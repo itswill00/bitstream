@@ -384,9 +384,22 @@ fun PlayerScreen(
     }
 
     fun updateOffset(ms: Long) {
-        val clamped = ms.coerceIn(-10_000L, 10_000L)
+        val clamped = ms.coerceIn(-30_000L, 30_000L)
         subOffsetState.longValue = clamped
         SubtitlePrefs.saveOffset(context, clamped)
+    }
+
+    // Pause while a picker/settings sheet is open, then resume when it closes.
+    var resumeAfterSheet by remember { mutableStateOf(false) }
+
+    fun pauseForSheet() {
+        resumeAfterSheet = exo.isPlaying
+        if (resumeAfterSheet) runCatching { exo.pause() }
+    }
+
+    fun resumeAfterSheetIfNeeded() {
+        if (resumeAfterSheet) runCatching { exo.play() }
+        resumeAfterSheet = false
     }
 
     // ---- Gesture / HUD state ----
@@ -472,6 +485,7 @@ fun PlayerScreen(
         playbackError = null
         buffering = true
         showSourceSheet = false
+        resumeAfterSheet = false
         variant = StreamVariant(
             url = link.url,
             referer = link.referer?.takeIf { it.isNotBlank() },
@@ -633,6 +647,7 @@ fun PlayerScreen(
             .setMaxVideoSize(Int.MAX_VALUE, if (height > 0) height else Int.MAX_VALUE)
             .build()
         showQualitySheet = false
+        resumeAfterSheetIfNeeded()
     }
 
     // Auto-hide the controls while playing.
@@ -699,6 +714,14 @@ fun PlayerScreen(
         ?.takeIf { it.width > 0 && it.height > 0 }
         ?.let { "${it.width}×${it.height}" }
 
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
+
+    // Subtitle appearance is driven by an effect: AndroidView's update block is
+    // not reliably re-run for style-only changes, which is why it "did nothing".
+    LaunchedEffect(subStyle, playerView) {
+        playerView?.let { applySubtitleStyle(it, subStyle) }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
@@ -707,12 +730,12 @@ fun PlayerScreen(
                     keepScreenOn = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     applySubtitleStyle(this, subStyle)
+                    playerView = this
                     player = exo
                 }
             },
             update = { view ->
                 view.resizeMode = ASPECT_MODES[aspectIndex]
-                applySubtitleStyle(view, subStyle)
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -1064,6 +1087,7 @@ fun PlayerScreen(
                         label = s.source,
                         active = false
                     ) {
+                        pauseForSheet()
                         loadSources(reload = false)
                         showSourceSheet = true
                         bumpControls()
@@ -1074,6 +1098,7 @@ fun PlayerScreen(
                             label = if (maxHeight > 0) "${maxHeight}p" else "Auto",
                             active = maxHeight > 0
                         ) {
+                            pauseForSheet()
                             showQualitySheet = true
                             bumpControls()
                         }
@@ -1083,7 +1108,17 @@ fun PlayerScreen(
                         label = activeSubtitle?.take(12) ?: "CC",
                         active = activeSubtitle != null
                     ) {
+                        pauseForSheet()
                         showSubtitleSheet = true
+                        bumpControls()
+                    }
+                    OptionChip(
+                        icon = R.drawable.ic_player_subtitle_style,
+                        label = s.subtitleStyle,
+                        active = false
+                    ) {
+                        pauseForSheet()
+                        showSubtitleStyleSheet = true
                         bumpControls()
                     }
                     OptionChip(
@@ -1110,7 +1145,10 @@ fun PlayerScreen(
 
     if (showSubtitleSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showSubtitleSheet = false },
+            onDismissRequest = {
+                showSubtitleSheet = false
+                resumeAfterSheetIfNeeded()
+            },
             containerColor = InkSurface
         ) {
             Column(
@@ -1130,12 +1168,14 @@ fun PlayerScreen(
                 ) {
                     disableSubtitles()
                     showSubtitleSheet = false
+                    resumeAfterSheetIfNeeded()
                 }
                 subtitleEntries.forEach { entry ->
                     Spacer(Modifier.height(8.dp))
                     SubtitleRow(label = entry.label, selected = entry.selected) {
                         selectSubtitle(entry)
                         showSubtitleSheet = false
+                        resumeAfterSheetIfNeeded()
                     }
                 }
                 if (subtitleEntries.isEmpty()) {
@@ -1146,31 +1186,6 @@ fun PlayerScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Spacer(Modifier.height(14.dp))
-                Pressable(
-                    onClick = {
-                        showSubtitleSheet = false
-                        showSubtitleStyleSheet = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(InkSurfaceVariant.copy(alpha = 0.5f))
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = s.subtitleStyle,
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleMedium)
-                    }
-                }
                 Spacer(Modifier.height(20.dp))
             }
         }
@@ -1178,7 +1193,10 @@ fun PlayerScreen(
 
     if (showSubtitleStyleSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showSubtitleStyleSheet = false },
+            onDismissRequest = {
+                showSubtitleStyleSheet = false
+                resumeAfterSheetIfNeeded()
+            },
             containerColor = InkSurface
         ) {
             Column(
@@ -1207,7 +1225,10 @@ fun PlayerScreen(
 
     if (showSourceSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showSourceSheet = false },
+            onDismissRequest = {
+                showSourceSheet = false
+                resumeAfterSheetIfNeeded()
+            },
             containerColor = InkSurface
         ) {
             Column(
@@ -1258,7 +1279,10 @@ fun PlayerScreen(
 
     if (showQualitySheet) {
         ModalBottomSheet(
-            onDismissRequest = { showQualitySheet = false },
+            onDismissRequest = {
+                showQualitySheet = false
+                resumeAfterSheetIfNeeded()
+            },
             containerColor = InkSurface
         ) {
             Column(
