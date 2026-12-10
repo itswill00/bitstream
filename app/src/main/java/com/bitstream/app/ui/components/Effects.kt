@@ -112,14 +112,3 @@ fun ShimmerPosterCard(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-fun ShimmerRow(count: Int = 4, width: Dp = 132.dp) {
-    androidx.compose.foundation.layout.Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
-    ) {
-        repeat(count) { ShimmerPosterCard(Modifier.width(width)) }
-    }
-}

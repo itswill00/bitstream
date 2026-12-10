@@ -87,7 +87,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
                 SubtitlePrefs.saveStyle(context, it)
             },
             onOffsetChange = {
-                val clamped = it.coerceIn(-10_000L, 10_000L)
+                val clamped = it.coerceIn(-30_000L, 30_000L)
                 offset = clamped
                 SubtitlePrefs.saveOffset(context, clamped)
             }
