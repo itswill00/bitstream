@@ -4,102 +4,170 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.engine.AvailableProvider
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.ProviderPrefs
+import com.bitstream.app.engine.installProvider
+import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.plugins.PluginManager
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProvidersScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    val version = ProviderPrefs.version
+    val scope = rememberCoroutineScope()
+    val providerVersion = ProviderPrefs.version
 
-    val apis = remember(version) {
+    var tab by remember { mutableIntStateOf(0) } // 0 = installed, 1 = available
+    var query by remember { mutableStateOf("") }
+    var version by remember { mutableIntStateOf(0) }
+    var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var installing by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(tab, version) {
+        if (tab == 1) {
+            loading = true
+            catalog = runCatching { loadProviderCatalog(context) }.getOrDefault(emptyList())
+            loading = false
+        }
+    }
+
+    val apis = remember(providerVersion, version) {
         APIHolder.apis.toList().distinctBy { it.name }.sortedBy { it.name }
     }
-    val plugins = remember(version) {
-        PluginManager.plugins.values.map { it.filename?.substringAfterLast('/') ?: "plugin" }
+    val installedPlugins = remember(version) { PluginManager.plugins.entries.toList() }
+
+    val filtered = remember(catalog, query) {
+        if (query.isBlank()) catalog
+        else catalog.filter {
+            it.name.contains(query, true) ||
+                it.internalName.contains(query, true) ||
+                (it.language ?: "").contains(query, true)
+        }
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(Ink)
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .systemBarsPadding(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
     ) {
-        Spacer(Modifier.height(12.dp))
-        Pressable(onClick = onBack) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(InkSurfaceVariant)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text("‹ ${s.back}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+        item {
+            Pressable(onClick = onBack) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(InkSurfaceVariant)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text("‹ ${s.back}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                }
             }
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.providersTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(14.dp))
-
-        Pressable(onClick = {
-            HomeFeedCache.clear(context)
-            Engine.resync(context)
-        }) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(InkSurfaceVariant)
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Text(s.reloadPlugins, color = BitCyan, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = s.providersTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TabChip(s.installed, tab == 0) { tab = 0 }
+                TabChip(s.available, tab == 1) { tab = 1 }
+                TabChip(s.reloadPlugins, false) {
+                    HomeFeedCache.clear(context)
+                    Engine.resync(context)
+                }
             }
+            Spacer(Modifier.height(14.dp))
         }
 
-        Spacer(Modifier.height(18.dp))
-
-        if (apis.isEmpty()) {
-            Text(s.providersActive(0), color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
+        if (tab == 1) {
+            item {
+                SearchField(query, s.searchProviders) { query = it }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (loading) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = BitCyan)
+                    }
+                }
+            } else if (filtered.isEmpty()) {
+                item { Text("—", color = CloudMuted) }
+            } else {
+                items(filtered, key = { it.internalName }) { provider ->
+                    AvailableRow(
+                        provider = provider,
+                        installing = installing == provider.internalName,
+                        installLabel = s.install,
+                        installedLabel = s.installed
+                    ) {
+                        if (!provider.installed && installing == null) {
+                            installing = provider.internalName
+                            scope.launch {
+                                installProvider(context, provider)
+                                installing = null
+                                version++
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
         } else {
-            apis.forEach { api ->
+            item {
+                SectionLabel("${s.enabled} (${apis.size})")
+            }
+            items(apis) { api ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -110,12 +178,8 @@ fun ProvidersScreen(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(
-                            text = api.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(text = api.mainUrl, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+                        Text(api.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(api.mainUrl, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
                     }
                     Switch(
                         checked = ProviderPrefs.isEnabled(api.name, context),
@@ -127,18 +191,150 @@ fun ProvidersScreen(onBack: () -> Unit) {
                     )
                 }
             }
+            item {
+                Spacer(Modifier.height(18.dp))
+                SectionLabel("${s.installedPlugins} (${installedPlugins.size})")
+            }
+            items(installedPlugins, key = { it.key }) { entry ->
+                val path = entry.key
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(InkSurface)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        path.substringAfterLast('/'),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Pressable(onClick = {
+                        PluginManager.uninstallByPath(path)
+                        HomeFeedCache.clear(context)
+                        version++
+                    }) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(InkSurfaceVariant)
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(s.uninstall, color = CloudMuted, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
         }
+    }
+}
 
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = s.installedPlugins,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.height(8.dp))
-        plugins.forEach { name ->
-            Text("• $name", color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        color = CloudMuted,
+        modifier = Modifier.padding(vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) BitCyan else InkSurfaceVariant)
+                .padding(horizontal = 16.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (selected) Ink else CloudMuted,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            )
         }
-        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun SearchField(query: String, placeholder: String, onChange: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(InkSurfaceVariant)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(placeholder, color = CloudFaint, style = MaterialTheme.typography.bodyLarge)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = CloudMuted,
+                    fontSize = MaterialTheme.typography.bodyLarge.fontSize
+                ),
+                cursorBrush = SolidColor(BitCyan),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun AvailableRow(
+    provider: AvailableProvider,
+    installing: Boolean,
+    installLabel: String,
+    installedLabel: String,
+    onInstall: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(InkSurface)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(provider.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = listOfNotNull(
+                    provider.language?.uppercase(),
+                    provider.tvTypes.take(3).joinToString(", "),
+                    provider.repoName
+                ).joinToString(" • "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = CloudMuted
+            )
+        }
+        if (provider.installed) {
+            Text(installedLabel, color = BitCyan, style = MaterialTheme.typography.labelLarge)
+        } else {
+            Pressable(onClick = onInstall) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(InkSurfaceVariant)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    if (installing) {
+                        CircularProgressIndicator(color = BitCyan, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    } else {
+                        Text(installLabel, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
     }
 }

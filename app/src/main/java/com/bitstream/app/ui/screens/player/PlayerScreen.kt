@@ -1,5 +1,8 @@
 package com.bitstream.app.ui.screens.player
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -58,10 +61,12 @@ import androidx.media3.ui.PlayerView
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
+import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.lagradost.cloudstream3.APIHolder
@@ -201,6 +206,7 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = "${error.errorCodeName}: ${error.message}"
+                Engine.note("Player error: ${error.errorCodeName} ${error.message} @ $url")
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -331,19 +337,27 @@ fun PlayerScreen(
                     color = CloudMuted,
                     style = MaterialTheme.typography.bodyMedium
                 )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = url,
+                    color = CloudFaint,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
                 Spacer(Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(InkSurfaceVariant)
-                        .clickable {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ErrorButton("Copy link") {
+                        runCatching {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("link", url))
                         }
-                        .padding(horizontal = 20.dp, vertical = 10.dp)
-                ) {
-                    Text("Open in browser", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                    ErrorButton("Open in browser") {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    }
                 }
             }
         }
@@ -438,6 +452,19 @@ fun PlayerScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ErrorButton(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(InkSurfaceVariant)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 10.dp)
+    ) {
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 

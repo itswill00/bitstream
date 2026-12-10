@@ -166,9 +166,28 @@ object PluginManager {
             }
     }
 
+    /** Unloads a plugin and deletes its file. */
+fun uninstallByPath(absolutePath: String) {
+        unloadPlugin(absolutePath)
+        runCatching { File(absolutePath).delete() }
+    }
+
     fun unloadPlugin(absolutePath: String) {
         synchronized(pluginData) { pluginData.remove(absolutePath) }
         val plugin = plugins.remove(absolutePath) ?: return
         runCatching { plugin.beforeUnload() }
+        runCatching { unregisterPluginProviders(plugin.filename) }
+    }
+
+    /** Removes every provider/extractor registered by a plugin (by file path). */
+    private fun unregisterPluginProviders(filename: String?) {
+        if (filename == null) return
+        runCatching {
+            com.lagradost.cloudstream3.APIHolder.apis =
+                com.lagradost.cloudstream3.APIHolder.apis.filter { it.sourcePlugin != filename }
+            val toRemove = com.lagradost.cloudstream3.APIHolder.allProviders
+                .filter { it.sourcePlugin == filename }
+            com.lagradost.cloudstream3.APIHolder.allProviders.removeAll(toRemove)
+        }
     }
 }

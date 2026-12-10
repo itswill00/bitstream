@@ -44,13 +44,6 @@ object Engine {
     private const val DEFAULTS_VERSION = 2
     private const val SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000L // 24 hours
 
-    private val FALLBACK_REPOS = listOf(
-        RepositoryData(
-            name = "Phisher Repo",
-            url = "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json"
-        )
-    )
-
     private data class Bundled(val internalName: String, val asset: String, val repoUrl: String)
 
     private val BUNDLED = listOf(
@@ -62,22 +55,12 @@ object Engine {
         Bundled(
             internalName = "StreamPlay",
             asset = "StreamPlay.cs3",
-            repoUrl = FALLBACK_REPOS.first().url
+            repoUrl = RepositoryManager.FALLBACK_REPOSITORIES.first().url
         )
     )
 
-    private val DEFAULT_PROVIDERS = listOf(
-        "MegaProvider",
-        "StreamPlay",
-        "SuperStream",
-        "IdlixProvider",
-        "LayarKacaProvider",
-        "Pencurimovie",
-        "KisskhProvider",
-        "Anichi",
-        "AnimePahe",
-        "Cinefreak"
-    )
+    /** Only these are auto-installed; everything else is picked manually from the catalog. */
+    private val DEFAULT_PROVIDERS = listOf("MegaProvider", "StreamPlay")
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -94,6 +77,9 @@ object Engine {
         HomeFeedCache.clear(context)
         scope.launch { sync(context.applicationContext, force = true) }
     }
+
+    /** Append a line to the in-app engine log (also used by the player). */
+    fun note(text: String) = log(text)
 
     private fun log(text: String) {
         _state.value = _state.value.copy(logs = (_state.value.logs + text).takeLast(40))
@@ -179,7 +165,7 @@ object Engine {
 
     /** Fetches every configured repo once, then installs the default provider set. */
 private suspend fun installDefaults(context: Context) {
-        val repos = (RepositoryManager.getRepositories().toList() + FALLBACK_REPOS)
+        val repos = (RepositoryManager.getRepositories().toList() + RepositoryManager.FALLBACK_REPOSITORIES)
             .distinctBy { it.url }
 
         val allPlugins = repos.flatMap { repo ->
