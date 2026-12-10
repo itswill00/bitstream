@@ -12,18 +12,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class EngineState(
     val syncing: Boolean = false,
     val plugins: Int = 0,
     val providers: Int = 0,
-    val message: String = "Belum disinkronkan"
+    val message: String = "Not synced yet",
+    val logs: List<String> = emptyList()
 )
 
 /**
- * Orchestrates the extension engine: loads installed `.cs3` plugins, installs
- * the default provider set (MegaProvider from the prebuilt megarepo, then
- * StreamPlay) and reports progress.
+ * Orchestrates the extension engine:
+ *  1. installs bundled plugins from assets (deterministic, offline),
+ *  2. loads every installed `.cs3`,
+ *  3. best-effort syncs the megarepo / provider repos for updates.
  */
 object Engine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -32,11 +35,25 @@ object Engine {
 
     private var started = false
 
-    /** Known-good source for StreamPlay, used as a fallback if megarepo lags. */
     private val FALLBACK_REPOS = listOf(
         RepositoryData(
             name = "Phisher Repo",
             url = "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json"
+        )
+    )
+
+    private data class Bundled(val internalName: String, val asset: String, val repoUrl: String)
+
+    private val BUNDLED = listOf(
+        Bundled(
+            internalName = "MegaProvider",
+            asset = "MegaProvider.cs3",
+            repoUrl = RepositoryManager.PREBUILT_REPOSITORIES.first().url
+        ),
+        Bundled(
+            internalName = "StreamPlay",
+            asset = "StreamPlay.cs3",
+            repoUrl = FALLBACK_REPOS.first().url
         )
     )
 
@@ -53,36 +70,66 @@ object Engine {
         scope.launch { sync(context.applicationContext) }
     }
 
-    private suspend fun sync(context: Context) {
-        _state.value = EngineState(syncing = true, message = "Menyiapkan sumber…")
-        try {
-            PluginManager.loadAllInstalled(context)
+    private fun log(text: String) {
+        _state.value = _state.value.copy(
+            logs = (_state.value.logs + text).takeLast(40)
+        )
+    }
 
+    private suspend fun sync(context: Context) {
+        _state.value = EngineState(syncing = true, message = "Preparing sources…")
+        try {
+            installBundled(context)
+            PluginManager.loadAllInstalled(context)
+            log("Installed plugins loaded: ${PluginManager.plugins.size}")
+
+            // Best-effort network sync for updates / extra providers.
             AUTO_INSTALL.forEach { name ->
-                installByName(context, name)
-                delay(1500)
+                val ok = installByName(context, name)
+                log("Sync $name: ${if (ok) "ok" else "skipped"}")
+                delay(800)
             }
 
             PluginManager.loadAllInstalled(context)
 
             val providers = APIHolder.apis.size
-            _state.value = EngineState(
+            log("Providers registered: $providers")
+            _state.value = _state.value.copy(
                 syncing = false,
                 plugins = PluginManager.plugins.size,
                 providers = providers,
-                message = if (providers > 0) "$providers provider aktif" else "Belum ada provider"
+                message = if (providers > 0) "$providers providers active" else "No providers loaded"
             )
         } catch (t: Throwable) {
-            _state.value = EngineState(
+            log("ERROR: ${t.message}")
+            _state.value = _state.value.copy(
                 syncing = false,
                 plugins = PluginManager.plugins.size,
                 providers = APIHolder.apis.size,
-                message = "Gagal: ${t.message}"
+                message = "Failed: ${t.message}"
             )
         }
     }
 
-    private suspend fun installByName(context: Context, name: String) {
+    private suspend fun installBundled(context: Context) = withContext(Dispatchers.IO) {
+        BUNDLED.forEach { bundled ->
+            try {
+                val target = PluginManager.getPluginPath(context, bundled.internalName, bundled.repoUrl)
+                if (!target.exists()) {
+                    target.parentFile?.mkdirs()
+                    context.assets.open("plugins/${bundled.asset}").use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+                val ok = PluginManager.loadPlugin(context, target, bundled.internalName, null)
+                log("Bundled ${bundled.internalName}: ${if (ok) "loaded" else "failed"}")
+            } catch (t: Throwable) {
+                log("Bundled ${bundled.internalName} error: ${t.message}")
+            }
+        }
+    }
+
+    private suspend fun installByName(context: Context, name: String): Boolean {
         val repos = (RepositoryManager.getRepositories().toList() + FALLBACK_REPOS)
             .distinctBy { it.url }
         for (repo in repos) {
@@ -91,8 +138,8 @@ object Engine {
             val target = plugins.firstOrNull {
                 it.second.internalName.equals(name, ignoreCase = true)
             } ?: continue
-            PluginManager.install(context, target.second, repo)
-            return
+            return PluginManager.install(context, target.second, repo)
         }
+        return false
     }
 }
