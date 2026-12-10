@@ -8,6 +8,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Typeface
+import android.media.AudioManager
 import android.net.Uri
 import android.util.TypedValue
 import androidx.compose.animation.AnimatedVisibility
@@ -15,6 +16,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -116,6 +121,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val SPEEDS = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 private val ASPECT_LABELS = listOf("Fit", "Zoom", "Fill")
@@ -381,6 +389,85 @@ fun PlayerScreen(
         SubtitlePrefs.saveOffset(context, clamped)
     }
 
+    // ---- Gesture / HUD state ----
+    val audioManager = remember {
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }
+    var locked by remember { mutableStateOf(false) }
+    var speedBoost by remember { mutableStateOf(false) }
+    var hudBrightness by remember { mutableFloatStateOf(-1f) }
+    var hudVolume by remember { mutableFloatStateOf(-1f) }
+    var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
+    var rippleSide by remember { mutableIntStateOf(0) }
+    val lastTapMs = remember { mutableLongStateOf(0L) }
+
+    fun applyBrightness(delta: Float) {
+        val window = activity?.window ?: return
+        val current = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+        val next = (current + delta).coerceIn(0.02f, 1f)
+        window.attributes = window.attributes.apply { screenBrightness = next }
+        hudBrightness = next
+    }
+
+    fun applyVolume(deltaFraction: Float) {
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val target = (current + deltaFraction * max).roundToInt().coerceIn(0, max)
+        if (target != current) {
+            runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
+        }
+        hudVolume = target.toFloat() / max
+    }
+
+    fun startSpeedBoost() {
+        if (!speedBoost) {
+            speedBoost = true
+            runCatching { exo.setPlaybackSpeed(2f) }
+        }
+    }
+
+    fun stopSpeedBoost() {
+        if (speedBoost) {
+            speedBoost = false
+            runCatching { exo.setPlaybackSpeed(SPEEDS[speedIndex]) }
+        }
+    }
+
+    /** CloudStream-style tap zones: sides seek ±10s, center toggles play/pause. */
+    fun handleTap(x: Float, width: Int) {
+        val now = System.currentTimeMillis()
+        if (now - lastTapMs.longValue < 260L) {
+            lastTapMs.longValue = 0L
+            val fraction = x / width.coerceAtLeast(1)
+            when {
+                fraction < 0.35f -> {
+                    val target = (exo.currentPosition - 10_000).coerceAtLeast(0)
+                    exo.seekTo(target)
+                    seekFlash = "−10s"
+                    rippleSide = -1
+                }
+                fraction > 0.65f -> {
+                    val target = (exo.currentPosition + 10_000)
+                        .coerceAtMost(exo.duration.coerceAtLeast(0))
+                    exo.seekTo(target)
+                    seekFlash = "+10s"
+                    rippleSide = 1
+                }
+                else -> if (exo.isPlaying) exo.pause() else exo.play()
+            }
+        } else {
+            lastTapMs.longValue = now
+            val token = now
+            scope.launch {
+                delay(260)
+                if (lastTapMs.longValue == token) {
+                    controlsVisible = !controlsVisible
+                    controlsEpoch++
+                }
+            }
+        }
+    }
+
     fun switchVariant(link: ExtractorLink) {
         playbackError = null
         buffering = true
@@ -630,21 +717,85 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Gesture layer: single tap toggles controls, double tap seeks.
+        // Gesture layer: tap / double-tap / swipe-seek / swipe volume-brightness /
+        // long-press speed boost — mirroring CloudStream's player gestures.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            controlsVisible = !controlsVisible
-                            controlsEpoch++
-                        },
-                        onDoubleTap = { offset ->
-                            val delta = if (offset.x < size.width / 2) -10_000L else 10_000L
-                            seekBy(delta)
+                .pointerInput(locked) {
+                    if (locked) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (down.isConsumed) return@awaitEachGesture
+                        val startPos = down.position
+                        var lastPos = startPos
+                        val startTime = System.currentTimeMillis()
+                        var startPositionMs = exo.currentPosition
+                        var mode = 0 // 0 none, 1 seek, 2 volume, 3 brightness
+                        var longPress = false
+                        var aborted = false
+                        val slop = 26f
+
+                        while (true) {
+                            val event = withTimeoutOrNull(45L) { awaitPointerEvent() }
+                            if (event == null) {
+                                if (!longPress && mode == 0 && exo.isPlaying &&
+                                    System.currentTimeMillis() - startTime >= 450L
+                                ) {
+                                    longPress = true
+                                    startSpeedBoost()
+                                }
+                                continue
+                            }
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            // A child (slider/button) is handling this pointer: back off.
+                            if (change.isConsumed) {
+                                aborted = true
+                                break
+                            }
+                            if (!change.pressed) break
+
+                            val total = change.position - startPos
+                            if (!longPress && mode == 0) {
+                                if (abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
+                                    mode = 1
+                                    startPositionMs = exo.currentPosition
+                                    controlsVisible = false
+                                } else if (abs(total.y) > slop && abs(total.y) > abs(total.x)) {
+                                    mode = if (startPos.x > size.width / 2f) 2 else 3
+                                    controlsVisible = false
+                                }
+                            }
+                            when (mode) {
+                                1 -> {
+                                    val duration = exo.duration.coerceAtLeast(1L)
+                                    val fraction = total.x / size.width.coerceAtLeast(1)
+                                    val delta =
+                                        (duration * fraction * fraction * 2.5f).toLong() *
+                                            (if (fraction < 0f) -1 else 1)
+                                    seekPreviewMs = (startPositionMs + delta).coerceIn(0L, duration)
+                                }
+                                2 -> applyVolume((lastPos.y - change.position.y) / size.height * 1.5f)
+                                3 -> applyBrightness((lastPos.y - change.position.y) / size.height * 1.5f)
+                            }
+                            lastPos = change.position
+                            change.consume()
                         }
-                    )
+
+                        if (longPress) {
+                            stopSpeedBoost()
+                        } else if (mode == 1) {
+                            seekPreviewMs?.let { exo.seekTo(it) }
+                            seekPreviewMs = null
+                        } else if (mode == 0 && !aborted) {
+                            val held = System.currentTimeMillis() - startTime
+                            if (held < 450L) {
+                                handleTap(lastPos.x, size.width)
+                            }
+                        }
+                        hudBrightness = -1f
+                        hudVolume = -1f
+                    }
                 }
         )
 
@@ -665,12 +816,73 @@ fun PlayerScreen(
             }
         }
 
-        // Seek feedback pill.
+        // Gesture HUD: speed boost / brightness / volume.
+        when {
+            speedBoost -> {
+                GestureHud(
+                    icon = R.drawable.ic_player_speed,
+                    label = "2× ▶▶",
+                    level = null,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 100.dp)
+                )
+            }
+            hudBrightness >= 0f -> {
+                GestureHud(
+                    icon = R.drawable.ic_player_brightness,
+                    label = "${(hudBrightness * 100).roundToInt()}%",
+                    level = hudBrightness,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+            hudVolume >= 0f -> {
+                GestureHud(
+                    icon = R.drawable.ic_player_volume,
+                    label = "${(hudVolume * 100).roundToInt()}%",
+                    level = hudVolume,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        }
+
+        // Seek preview while dragging.
+        seekPreviewMs?.let { target ->
+            val deltaMs = target - exo.currentPosition
+            val deltaLabel = if (abs(deltaMs) < 1000L) {
+                ""
+            } else {
+                "  ${if (deltaMs > 0) "+" else "−"}${abs(deltaMs) / 1000}s"
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 100.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xCC000000))
+                    .padding(horizontal = 22.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = formatTime(target) + deltaLabel,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        // Seek feedback pill (±10s), placed on the tapped side.
         AnimatedVisibility(
             visible = seekFlash != null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center)
+            modifier = Modifier
+                .align(
+                    when {
+                        rippleSide < 0 -> Alignment.CenterStart
+                        rippleSide > 0 -> Alignment.CenterEnd
+                        else -> Alignment.Center
+                    }
+                )
+                .padding(horizontal = 36.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -705,9 +917,43 @@ fun PlayerScreen(
             )
         }
 
+        // Lock indicator: only visible while locked; tap to unlock.
+        AnimatedVisibility(
+            visible = locked,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+        ) {
+            Pressable(onClick = { locked = false }) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x99000000))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_player_lock_open),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Unlock",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        }
+
         // Top bar + title + resolution.
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = controlsVisible && !locked,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopStart)
@@ -746,12 +992,17 @@ fun PlayerScreen(
                     Spacer(Modifier.width(10.dp))
                     InfoPill(resolutionLabel)
                 }
+                Spacer(Modifier.width(10.dp))
+                CircleButton(R.drawable.ic_player_lock, size = 40) {
+                    locked = true
+                    controlsVisible = false
+                }
             }
         }
 
         // Center transport controls.
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = controlsVisible && !locked,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.Center)
@@ -771,7 +1022,7 @@ fun PlayerScreen(
 
         // Bottom bar: seek + options.
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = controlsVisible && !locked,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomStart)
@@ -1289,3 +1540,53 @@ private fun ErrorButton(label: String, onClick: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun GestureHud(
+    icon: Int,
+    label: String,
+    level: Float?,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xB3000000))
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        if (level != null) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .width(140.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x55FFFFFF))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(level.coerceIn(0f, 1f))
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(BitCyan)
+                )
+            }
+        }
+    }
+}
