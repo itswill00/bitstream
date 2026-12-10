@@ -70,6 +70,19 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - **Fix**: detail now shows an error/retry state instead of spinning forever
   when a provider fails to load.
 
+### Player parity & UI (latest)
+- **Player now mirrors CloudStream**: `OkHttpDataSource` backed by the app's
+  OkHttp client, provider `User-Agent`, provider video interceptor, custom
+  `DefaultLoadControl`, explicit HLS/DASH MIME, buffering spinner, and an error
+  overlay with an **"Open in browser"** fallback.
+- Playback controls: speed (1x/1.25x/1.5x/2x), zoom (fit/zoom), subtitles
+  on/off, double-tap seek, resume and auto-save.
+- **Floating pill navigation** with refined Material icons (icon + label when
+  selected).
+- **More default providers** installed on first sync: SuperStream, IdlixProvider,
+  LayarKacaProvider, Pencurimovie, KisskhProvider, Anichi, AnimePahe, Cinefreak
+  (in addition to StreamPlay), all toggleable in Settings.
+
 ## 2026.12.10-2152 — Initial public build
 
 ### Added
