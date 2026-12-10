@@ -39,6 +39,8 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - Mark the dex file **read-only** before `PathClassLoader` — Android 14+ refuses
   to load writable dex files (this was aborting every plugin load).
 - Remove a plugin from the registry when its `load()` throws.
+- Add `Plugin.openSettings` compatibility — extensions call the inherited
+  `setOpenSettings(Function1)` (this was the last failure for StreamPlay).
 
 ## 2026.12.10-2152 — Initial public build
 

@@ -16,4 +16,7 @@ abstract class Plugin : BasePlugin() {
 
     /** Resources, present only when the extension declares `requiresResources`. */
     var resources: Resources? = null
+
+    /** Optional custom settings screen hook, set by some extensions. */
+    var openSettings: ((context: Context) -> Unit)? = null
 }
