@@ -11,8 +11,11 @@ interface SyncAPI {
     fun getItems(): List<Any?> = emptyList()
 
     class LibraryList {
+        val name: UiText = UiText.DynamicString("")
         fun getItems(): List<Any?> = emptyList()
     }
 
-    class LibraryMetadata
+    class LibraryMetadata {
+        fun getAllLibraryLists(): List<LibraryList> = emptyList()
+    }
 }

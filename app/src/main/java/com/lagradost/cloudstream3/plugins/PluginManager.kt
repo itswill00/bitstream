@@ -19,7 +19,19 @@ import java.io.File
 object PluginManager {
     private const val TAG = "BitstreamPlugins"
 
+    /** Last load failure (full stack trace), surfaced by the in-app engine log. */
+    @Volatile
+    var lastError: String? = null
+
     val plugins: MutableMap<String, BasePlugin> = LinkedHashMap()
+
+    private val pluginData: MutableMap<String, PluginData> = LinkedHashMap()
+
+    /** Compatibility: extensions query the list of installed online plugins. */
+    fun getPluginsOnline(): Array<PluginData> =
+        synchronized(pluginData) { pluginData.values.toTypedArray() }
+
+    fun getPluginsLocal(): Array<PluginData> = emptyArray()
 
     fun getPluginPath(context: Context, internalName: String, repositoryUrl: String): File {
         val folder = sanitize(repositoryUrl) + "." + repositoryUrl.hashCode()
@@ -80,11 +92,22 @@ object PluginManager {
             instance.filename = path
 
             synchronized(plugins) { plugins[path] = instance }
+            synchronized(pluginData) {
+                pluginData[path] = PluginData(
+                    internalName = internalName,
+                    url = url,
+                    isOnline = true,
+                    filePath = path,
+                    version = manifest.version ?: 0
+                )
+            }
 
             if (instance is Plugin) instance.load(context) else instance.load()
             Log.i(TAG, "Loaded plugin '$internalName' from $path")
+            lastError = null
             true
         } catch (t: Throwable) {
+            lastError = t.stackTraceToString()
             Log.e(TAG, "Failed to load plugin '$internalName' ($path)", t)
             false
         }
@@ -103,6 +126,7 @@ object PluginManager {
     }
 
     fun unloadPlugin(absolutePath: String) {
+        synchronized(pluginData) { pluginData.remove(absolutePath) }
         val plugin = plugins.remove(absolutePath) ?: return
         runCatching { plugin.beforeUnload() }
     }
