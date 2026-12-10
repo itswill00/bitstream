@@ -54,7 +54,7 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
-import com.bitstream.app.ui.components.ShimmerRow
+import com.bitstream.app.ui.components.ShimmerHomeFeed
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitViolet
@@ -280,16 +280,7 @@ private fun Hero(item: LiveResult, watchLabel: String, onClick: () -> Unit) {
 
 @Composable
 private fun LoadingFeed() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        repeat(3) {
-            ShimmerRow(count = 4, width = 132.dp)
-        }
-    }
+    ShimmerHomeFeed()
 }
 
 @Composable

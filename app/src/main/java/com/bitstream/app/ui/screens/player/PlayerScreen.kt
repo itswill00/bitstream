@@ -1,10 +1,14 @@
 package com.bitstream.app.ui.screens.player
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.util.TypedValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,15 +20,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -33,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,20 +51,28 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
@@ -65,10 +80,12 @@ import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.watchKey
+import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
-import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.Ink
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
@@ -76,7 +93,13 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import kotlinx.coroutines.delay
 
-private val SPEEDS = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+private val SPEEDS = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+private val ASPECT_LABELS = listOf("Fit", "Zoom", "Fill")
+private val ASPECT_MODES = listOf(
+    AspectRatioFrameLayout.RESIZE_MODE_FIT,
+    AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+    AspectRatioFrameLayout.RESIZE_MODE_FILL
+)
 
 private fun mimeForType(type: String?): String? = when (type) {
     "M3U8" -> MimeTypes.APPLICATION_M3U8
@@ -84,11 +107,18 @@ private fun mimeForType(type: String?): String? = when (type) {
     else -> null
 }
 
+/** Mirrors CloudStream's subtitle mime detection, defaulting to SubRip. */
 private fun mimeForSubtitle(url: String): String = when {
-    url.contains(".srt", true) -> MimeTypes.APPLICATION_SUBRIP
-    url.contains(".ass", true) || url.contains(".ssa", true) -> MimeTypes.TEXT_SSA
-    else -> MimeTypes.TEXT_VTT
+    url.endsWith("vtt", true) -> MimeTypes.TEXT_VTT
+    url.endsWith("srt", true) -> MimeTypes.APPLICATION_SUBRIP
+    url.endsWith("xml", true) || url.endsWith("ttml", true) -> MimeTypes.APPLICATION_TTML
+    url.endsWith("ass", true) || url.endsWith("ssa", true) -> MimeTypes.TEXT_SSA
+    else -> MimeTypes.APPLICATION_SUBRIP
 }
+
+/** Some extensions omit the protocol; media3 needs an absolute URL. */
+private fun fixedSubtitleUrl(url: String): String =
+    if (url.startsWith("//")) "https:$url" else url
 
 private fun formatTime(ms: Long): String {
     if (ms <= 0) return "00:00"
@@ -97,6 +127,15 @@ private fun formatTime(ms: Long): String {
     val m = (total % 3600) / 60
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
+
+private fun Context.findActivity(): Activity? {
+    var ctx: Context = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }
 
 @Composable
@@ -114,9 +153,10 @@ fun PlayerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val watchKeyValue = key ?: watchKey(apiName, title)
 
-    // Mirror CloudStream: use the app OkHttp client (+provider interceptor), real UA.
+    // Mirror CloudStream: app OkHttp client (+provider interceptor), real UA.
     val dataSourceFactory = remember(url) {
         val link = runCatching {
             @Suppress("DEPRECATION")
@@ -161,8 +201,9 @@ fun PlayerScreen(
     val mediaItem = remember(url, subtitles, type) {
         val subs = decodeSubtitles(subtitles).mapNotNull { (u, lang) ->
             runCatching {
-                MediaItem.SubtitleConfiguration.Builder(Uri.parse(u))
-                    .setMimeType(mimeForSubtitle(u))
+                val fixed = fixedSubtitleUrl(u)
+                MediaItem.SubtitleConfiguration.Builder(Uri.parse(fixed))
+                    .setMimeType(mimeForSubtitle(fixed))
                     .setLanguage(lang.takeIf { it.isNotBlank() })
                     .setLabel(lang.ifBlank { "Subtitle" })
                     .build()
@@ -184,6 +225,8 @@ fun PlayerScreen(
                     .build()
             )
             .setHandleAudioBecomingNoisy(true)
+            .setSeekBackIncrementMs(10_000)
+            .setSeekForwardIncrementMs(10_000)
             .build()
             .apply {
                 setMediaItem(mediaItem)
@@ -198,9 +241,48 @@ fun PlayerScreen(
     var duration by remember { mutableLongStateOf(0L) }
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
-    var speedIndex by remember { mutableStateOf(0) }
-    var zoomed by remember { mutableStateOf(false) }
+    var speedIndex by remember { mutableIntStateOf(0) }
+    var aspectIndex by remember { mutableIntStateOf(0) }
     var captionsOn by remember { mutableStateOf(true) }
+    var videoSize by remember { mutableStateOf<VideoSize?>(null) }
+    var controlsEpoch by remember { mutableIntStateOf(0) }
+    var seekFlash by remember { mutableStateOf<String?>(null) }
+
+    fun bumpControls() {
+        controlsVisible = true
+        controlsEpoch++
+    }
+
+    // Auto-rotate to landscape while playing, like CloudStream.
+    DisposableEffect(activity) {
+        val previous = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            activity?.requestedOrientation =
+                previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    // Immersive: hide the system bars when the controls hide.
+    DisposableEffect(activity, controlsVisible) {
+        val window = activity?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            if (controlsVisible) {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {
+            activity?.window?.let {
+                WindowCompat.getInsetsController(it, it.decorView)
+                    .show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
 
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
@@ -211,6 +293,10 @@ fun PlayerScreen(
 
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
+            }
+
+            override fun onVideoSizeChanged(size: VideoSize) {
+                videoSize = size
             }
         }
         exo.addListener(listener)
@@ -229,7 +315,7 @@ fun PlayerScreen(
             isPlaying = exo.isPlaying
             position = exo.currentPosition.coerceAtLeast(0)
             duration = exo.duration.coerceAtLeast(0)
-            delay(500)
+            delay(400)
         }
     }
 
@@ -237,6 +323,28 @@ fun PlayerScreen(
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captionsOn)
             .build()
+    }
+
+    // Auto-hide the controls while playing.
+    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError) {
+        if (controlsVisible && isPlaying && playbackError == null) {
+            delay(4_000)
+            controlsVisible = false
+        }
+    }
+
+    LaunchedEffect(seekFlash) {
+        if (seekFlash != null) {
+            delay(700)
+            seekFlash = null
+        }
+    }
+
+    fun seekBy(deltaMs: Long) {
+        val target = (exo.currentPosition + deltaMs)
+            .coerceIn(0, exo.duration.coerceAtLeast(0))
+        exo.seekTo(target)
+        seekFlash = if (deltaMs < 0) "−10s" else "+10s"
     }
 
     fun persistProgress() {
@@ -277,6 +385,10 @@ fun PlayerScreen(
         }
     }
 
+    val resolutionLabel = videoSize
+        ?.takeIf { it.width > 0 && it.height > 0 }
+        ?.let { "${it.width}×${it.height}" }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
@@ -284,84 +396,103 @@ fun PlayerScreen(
                     useController = false
                     keepScreenOn = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    subtitleView?.setStyle(
+                        CaptionStyleCompat(
+                            android.graphics.Color.WHITE,
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                            CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+                            android.graphics.Color.BLACK,
+                            null
+                        )
+                    )
+                    subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    subtitleView?.setBottomPaddingFraction(0.08f)
                     player = exo
                 }
             },
             update = { view ->
-                view.resizeMode = if (zoomed) {
-                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                } else {
-                    AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
+                view.resizeMode = ASPECT_MODES[aspectIndex]
             },
             modifier = Modifier.fillMaxSize()
         )
 
+        // Gesture layer: single tap toggles controls, double tap seeks.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onTap = { controlsVisible = !controlsVisible },
+                        onTap = {
+                            controlsVisible = !controlsVisible
+                            controlsEpoch++
+                        },
                         onDoubleTap = { offset ->
-                            val delta = if (offset.x < size.width / 2) -10_000 else 10_000
-                            exo.seekTo((exo.currentPosition + delta).coerceIn(0, exo.duration.coerceAtLeast(0)))
+                            val delta = if (offset.x < size.width / 2) -10_000L else 10_000L
+                            seekBy(delta)
                         }
                     )
                 }
         )
 
         if (buffering && playbackError == null) {
-            CircularProgressIndicator(
-                color = BitCyan,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
-
-        playbackError?.let { message ->
-            Column(
+            Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x66000000)),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "Playback error",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                androidx.compose.material3.CircularProgressIndicator(
+                    color = BitCyan,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(30.dp)
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = message,
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = url,
-                    color = CloudFaint,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ErrorButton("Copy link") {
-                        runCatching {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("link", url))
-                        }
-                    }
-                    ErrorButton("Open in browser") {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }
-                    }
-                }
             }
         }
 
+        // Seek feedback pill.
+        AnimatedVisibility(
+            visible = seekFlash != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x99000000))
+                    .padding(horizontal = 22.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = seekFlash ?: "",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        playbackError?.let { message ->
+            PlayerError(
+                message = message,
+                url = url,
+                onCopy = {
+                    runCatching {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("link", url))
+                    }
+                },
+                onOpen = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+                }
+            )
+        }
+
+        // Top bar + title + resolution.
         AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(),
@@ -371,38 +502,61 @@ fun PlayerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
-                    .systemBarsPadding()
+                    .background(Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)))
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x66000000))
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = "‹", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                }
+                CircleButton(R.drawable.ic_player_back) { onBack() }
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    text = title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                SmallChip(if (SPEEDS[speedIndex] == 1.0f) "1x" else "${SPEEDS[speedIndex]}x") {
-                    speedIndex = (speedIndex + 1) % SPEEDS.size
-                    exo.setPlaybackSpeed(SPEEDS[speedIndex])
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (resolutionLabel != null || !source.isNullOrBlank()) {
+                        Text(
+                            text = listOfNotNull(resolutionLabel, source?.takeIf { it.isNotBlank() })
+                                .joinToString(" • "),
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                SmallChip(if (zoomed) "⛶+" else "⛶") { zoomed = !zoomed }
+                if (resolutionLabel != null) {
+                    Spacer(Modifier.width(10.dp))
+                    InfoPill(resolutionLabel)
+                }
             }
         }
 
+        // Center transport controls.
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircleButton(R.drawable.ic_player_replay, size = 56) { seekBy(-10_000) }
+                PlayPauseButton(isPlaying = isPlaying) {
+                    if (exo.isPlaying) exo.pause() else exo.play()
+                    bumpControls()
+                }
+                CircleButton(R.drawable.ic_player_forward, size = 56) { seekBy(10_000) }
+            }
+        }
+
+        // Bottom bar: seek + options.
         AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(),
@@ -412,13 +566,13 @@ fun PlayerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))))
-                    .systemBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2000000))))
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
                 Slider(
                     value = if (duration > 0) position.toFloat() else 0f,
-                    onValueChange = { exo.seekTo(it.toLong()) },
+                    onValueChange = { exo.seekTo(it.toLong()); controlsEpoch++ },
                     valueRange = 0f..(if (duration > 0) duration.toFloat() else 1f),
                     colors = SliderDefaults.colors(
                         thumbColor = BitCyan,
@@ -430,25 +584,40 @@ fun PlayerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = formatTime(position), color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                    Text(text = formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
+                    Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                    Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ControlChip("⏪ 10") {
-                        exo.seekTo((exo.currentPosition - 10_000).coerceAtLeast(0))
+                    OptionChip(
+                        icon = R.drawable.ic_player_cc,
+                        label = "CC",
+                        active = captionsOn
+                    ) {
+                        captionsOn = !captionsOn
+                        bumpControls()
                     }
-                    ControlChip(if (isPlaying) "❚❚" else "▶") {
-                        if (exo.isPlaying) exo.pause() else exo.play()
+                    OptionChip(
+                        icon = R.drawable.ic_player_speed,
+                        label = if (SPEEDS[speedIndex] == 1.0f) "1x" else "${SPEEDS[speedIndex]}x",
+                        active = SPEEDS[speedIndex] != 1.0f
+                    ) {
+                        speedIndex = (speedIndex + 1) % SPEEDS.size
+                        exo.setPlaybackSpeed(SPEEDS[speedIndex])
+                        bumpControls()
                     }
-                    ControlChip("⏩ 10") {
-                        exo.seekTo((exo.currentPosition + 10_000).coerceAtMost(exo.duration.coerceAtLeast(0)))
+                    OptionChip(
+                        icon = R.drawable.ic_player_aspect,
+                        label = ASPECT_LABELS[aspectIndex],
+                        active = aspectIndex != 0
+                    ) {
+                        aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
+                        bumpControls()
                     }
-                    ControlChip("CC", active = captionsOn) { captionsOn = !captionsOn }
                 }
             }
         }
@@ -456,46 +625,149 @@ fun PlayerScreen(
 }
 
 @Composable
-private fun ErrorButton(label: String, onClick: () -> Unit) {
-    Box(
+private fun CircleButton(icon: Int, size: Int = 42, onClick: () -> Unit) {
+    Pressable(
+        onClick = onClick,
         modifier = Modifier
+            .size(size.dp)
             .clip(RoundedCornerShape(50))
-            .background(InkSurfaceVariant)
-            .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .background(Color(0x59000000))
     ) {
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size((size * 0.52f).dp)
+            )
+        }
     }
 }
 
 @Composable
-private fun SmallChip(label: String, onClick: () -> Unit) {
-    Box(
+private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
+    Pressable(
+        onClick = onClick,
         modifier = Modifier
+            .size(74.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color(0x66000000))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .background(Brush.linearGradient(listOf(BitBlue, BitCyan)))
     ) {
-        Text(text = label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(
+                    if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play
+                ),
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                tint = Ink,
+                modifier = Modifier.size(34.dp)
+            )
+        }
     }
 }
 
 @Composable
-private fun ControlChip(label: String, active: Boolean = false, onClick: () -> Unit) {
+private fun InfoPill(text: String) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (active) BitCyan.copy(alpha = 0.25f) else InkSurfaceVariant.copy(alpha = 0.8f))
-            .clickable { onClick() }
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
+            .background(Color(0x59000000))
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Text(
-            text = label,
-            color = if (active) BitCyan else Color.White,
-            style = MaterialTheme.typography.labelLarge
+            text = text,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun OptionChip(
+    icon: Int,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (active) BitCyan.copy(alpha = 0.22f) else Color(0x40000000))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = if (active) BitCyan else Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = label,
+                color = if (active) BitCyan else Color.White,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerError(
+    message: String,
+    url: String,
+    onCopy: () -> Unit,
+    onOpen: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xE6000000))
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Playback error",
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(text = message, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = url,
+            color = CloudFaint,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ErrorButton("Copy link") { onCopy() }
+            ErrorButton("Open in browser") { onOpen() }
+        }
+    }
+}
+
+@Composable
+private fun ErrorButton(label: String, onClick: () -> Unit) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0x33FFFFFF))
+    ) {
+        Text(
+            label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
         )
     }
 }

@@ -49,7 +49,7 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
-import com.bitstream.app.ui.components.ShimmerPosterCard
+import com.bitstream.app.ui.components.ShimmerGrid
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -207,17 +207,7 @@ private fun ResultGrid(items: List<LiveResult>, onOpenLive: (String, String) -> 
 
 @Composable
 private fun SkeletonGrid() {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        repeat(6) {
-            item { ShimmerPosterCard(modifier = Modifier.fillMaxWidth()) }
-        }
-    }
+    ShimmerGrid(count = 6)
 }
 
 @Composable
