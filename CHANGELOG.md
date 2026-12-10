@@ -94,6 +94,15 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - Player error overlay now shows the failing **URL** with **Copy link** /
   **Open in browser**, and errors are appended to the engine log.
 
+### Planted megarepo & provider picking (latest)
+- Megarepo is planted and a broad provider set is **auto-installed** on first
+  sync: StreamPlay, SuperStream, Cinefreak, Goojara, HDhub4u, MoviesDrive,
+  VegaMovies, MovieBoxProvider, UHDmoviesProvider, YTS, IdlixProvider,
+  LayarKacaProvider, Pencurimovie, KisskhProvider, Anichi, AnimePahe, HiAnime,
+  Kickassanime.
+- Users simply **pick which providers to use** (toggle) in Settings → Sources.
+- Any remaining provider can still be installed from the Available catalog.
+
 ## 2026.12.10-2152 — Initial public build
 
 ### Added
