@@ -5,6 +5,13 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Added — in-app updater
+- **Self-updating from GitHub Releases**: checks `releases/latest` (stable only),
+  compares the date-time version stamp, and shows the changelog with the download
+  size. Downloads with progress and installs through the system package installer
+  (with the unknown-sources permission flow). Auto-checks at most every 12 hours,
+  supports **skip this version**, and can be triggered from Settings.
+
 ### Fixed — episode runtime, loading states and misc bugs
 - **Episode duration** now shows correctly (providers give minutes, not seconds);
   it is hidden instead of showing "0 menit", and long ones read "1h 24m".

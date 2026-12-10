@@ -1,31 +1,85 @@
 # Bitstream
 
-**Bitstream** is an Android media center that works **out of the box** — no
-manual repository setup. Install the APK, open it, start watching.
+**A modern, extension-based Android media center that works out of the box.**
+Install the APK, pick the providers you want, and start watching — no repository
+setup, no manual plugin hunting.
 
-<p align="left"><img src="https://img.shields.io/badge/status-testing-22D3EE" /> <img src="https://img.shields.io/badge/license-GPL--3.0-5B8CFF" /></p>
+<p align="left">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Android-22D3EE" />
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-5B8CFF" />
+  <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-A78BFA" />
+  <a href="https://github.com/itswill00/bitstream/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/itswill00/bitstream?label=download" /></a>
+</p>
 
-## Features
+## Download
 
-- **Zero setup** — the community **megarepo** ships preconfigured and is non-removable.
-- **Providers ready on first launch** — the engine installs `MegaProvider` and `StreamPlay` automatically.
-- **CloudStream extension compatible** — uses the official CloudStream `library`, so existing `.cs3` extensions keep working.
-- **Custom UI/UX** — Kotlin + Jetpack Compose, Material 3, dark-first, fluid animations.
-- **i18n** — English (default) and Bahasa Indonesia with a runtime language switch.
-- **Modern player** — ExoPlayer (Media3) with HLS/DASH.
-- **Live provider data** — cross-provider search, real detail pages, episode lists, link resolution.
+Grab the latest signed APK from **[Releases](https://github.com/itswill00/bitstream/releases/latest)**
+(`bitstream-<version>-release.apk`), then allow installation from unknown sources
+when Android asks.
 
-## Build
+- **Android 6.0+** (API 23). The liquid-glass blur needs **Android 12+**; older
+  devices get a solid fallback.
+- The app can **update itself** from GitHub Releases (Settings → Check for updates).
 
-All builds go through one smart script. **Dirty / incremental builds are the
-default** (Gradle daemon + build cache, so they are fast).
+## Highlights
+
+**Zero setup**
+- A community **megarepo** is planted and a broad set of providers is installed on
+  first sync. You only choose **which providers to use** (toggle on/off) — the rest
+  stay available in the catalog.
+- Existing **CloudStream `.cs3` extensions** keep working through a vendored
+  extension API and a host-compatibility layer.
+
+**Interface**
+- Five-tab layout: **Home · Search · Library · Sources · Settings**.
+- **Liquid-glass floating navigation** (real backdrop blur and refraction, with a
+  graceful fallback).
+- Home opens with an **auto-advancing hero**, followed by **Continue watching** and
+  provider shelves.
+- **Library** with continue-watching and a personal **My list** (bookmarks).
+- Shimmer skeletons that mirror the real layouts; language follows the system
+  (English / Bahasa Indonesia).
+
+**Player**
+- ExoPlayer (Media3) with HLS/DASH.
+- **Gestures**: double-tap sides to seek ±10s, double-tap center to play/pause,
+  drag to seek with a live preview, swipe for brightness/volume with a HUD,
+  long-press for a temporary 2× speed boost, plus a **lock** control.
+- Auto-landscape, immersive controls, and a **resolution indicator**.
+- **Switch source and quality while watching**, without losing your position.
+- **Subtitles**: track picker (side-loaded + embedded), separate **subtitle style**
+  screen (size, color, outline, background, bold, position) and **sync** offset
+  (millisecond steps, "earlier/later"), applied live.
+
+**Settings**
+- Engine status, provider management, player options.
+- **Data & storage**: clear history, searches, cache and list.
+- **About** screen with developer card, credits and disclaimer.
+- **In-app updater** with changelog, download progress and skip-version support.
+
+## First run
+
+1. Open the app. The engine loads bundled extensions and syncs the planted repo.
+2. Go to **Sources** and enable the providers you like (or install more from
+   **Available**).
+3. Search or browse Home, open a title, pick a source, and play.
+
+> The first sync can take a little while while it downloads plugins; bundled
+> providers are already usable during that time.
+
+## Build from source
+
+Requirements: **JDK 17**, **Android SDK** (`compileSdk 37`), and `ANDROID_HOME` set.
+
+All builds go through one script. **Dirty / incremental builds are the default**
+(Gradle daemon + build cache, so they are fast).
 
 ```bash
 # Incremental debug build
 scripts/build.sh
 
 # Incremental release build + auto-sign (when a keystore exists)
-scripts/build.sh -t release
+scripts/build.sh -t release -s
 
 # Explicit version (format: YYYY.MM.DD-HHMM)
 scripts/build.sh -t release -v 2026.12.10-2230 -s
@@ -38,40 +92,61 @@ scripts/build.sh --config-cache    # enable Gradle configuration cache
 scripts/build.sh --clean           # explicit clean build (slower, opt-in)
 ```
 
-Output goes to `dist/bitstream-<version>-<type>.apk`.
+Output: `dist/bitstream-<version>-<type>.apk`.
+
+Signing is read from `$BITSTREAM_KEYSTORE` / `$BITSTREAM_KEY_ALIAS` /
+`$BITSTREAM_KEY_PASS` (or `~/.bitstream-keys/bitstream-release.jks`), and is never
+committed — add your own keystore to build release APKs.
 
 ### Versioning
 
-Default format: **`YYYY.MM.DD-HHMM`** (full date + time), generated at build
-time. Override it with `-v`.
+Default format **`YYYY.MM.DD-HHMM`** (full date + time), generated at build time;
+override with `-v`. The in-app updater compares these stamps.
 
-## Structure
+## Project structure
 
 ```
 app/src/main/java/com/bitstream/app/
-  BitstreamApp.kt        # Application: starts the engine
-  MainActivity.kt        # navigation, locale, root Compose
-  data/                  # models and demo content
-  engine/                # engine orchestration, live search, link resolution
-  ui/i18n/               # English / Indonesian strings + language pref
-  ui/theme/              # color, type, shape, theme
-  ui/components/         # logo, buttons, poster cards, effects, bottom bar
-  ui/screens/            # onboarding, home, search, detail, player, settings
-  ui/navigation/         # saveable back stack
+  BitstreamApp.kt          Application: starts the engine
+  MainActivity.kt          root Compose, navigation, locale, updater host
+  data/                    models and local stores (watch, list, prefs)
+  engine/                  sync, search, link resolution, subtitles, updater
+  ui/glass/                vendored liquid-glass engine (Kyant0/backdrop)
+  ui/components/           design system primitives + skeletons
+  ui/i18n/                 English / Indonesian strings (system language)
+  ui/navigation/           tab + overlay navigator
+  ui/screens/              onboarding, home, search, detail, player, library,
+                           providers, settings, update
+  ui/theme/                color, type, shape
 
 app/src/main/java/com/lagradost/cloudstream3/
-  plugins/               # extension host compatibility (loader + registry)
-  syncproviders/         # sync API compatibility stubs
-  utils/                 # DataStore / Event / UiText compatibility
-  network/               # CloudflareKiller / WebViewResolver stubs
+  plugins/                 extension loader + registry (host compatibility)
+  syncproviders/ utils/    compatibility stubs for extensions
 
-app/src/main/assets/plugins/   # bundled default extensions (.cs3)
-library/                       # vendored CloudStream extension API
-scripts/build.sh               # smart build script
+app/src/main/assets/plugins/   bundled default extensions (.cs3)
+library/                       vendored CloudStream extension API (GPL-3.0)
+scripts/build.sh               smart build script
 ```
 
-## Safety & legal
+## Credits
 
-- Bitstream ships **no media sources**; providers are third-party extensions.
-- Distribute via sideload / APK, not the Play Store.
-- `library/` is derived from CloudStream (GPL-3.0) — see `LICENSE` and `NOTICE.md`.
+- **[CloudStream](https://github.com/recloudstream/cloudstream)** — extension API
+  and compatible extensions (GPL-3.0).
+- **[Kyant0/backdrop](https://github.com/Kyant0/backdrop)** — liquid-glass engine
+  (Apache-2.0), vendored under `com.bitstream.app.ui.glass`.
+- **Community repositories** — the video providers themselves.
+- **[AndroidX Media3](https://github.com/androidx/media)** — ExoPlayer.
+
+See [`NOTICE.md`](NOTICE.md) for details.
+
+## Disclaimer
+
+Bitstream ships **no media sources**. Video content comes from third-party
+extensions installed at runtime; their code and content are the responsibility of
+their authors. Bitstream is not affiliated with CloudStream or any extension
+author. Distribute via sideload / your own release APKs — not the Play Store.
+
+## License
+
+[GPL-3.0](LICENSE). The `library/` module is derived from CloudStream under the
+same license; all upstream notices are retained.
