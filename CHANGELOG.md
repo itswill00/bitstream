@@ -83,6 +83,17 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   LayarKacaProvider, Pencurimovie, KisskhProvider, Anichi, AnimePahe, Cinefreak
   (in addition to StreamPlay), all toggleable in Settings.
 
+### Manual provider catalog & player hardening (latest)
+- **Provider catalog**: Settings → Sources & providers has **Installed** and
+  **Available** tabs. Available lists every provider from all configured repos
+  with search + **Install**; Installed lets you enable/disable providers and
+  **uninstall** plugins.
+- Only **MegaProvider + StreamPlay** are auto-installed; everything else is
+  chosen manually (dozens of providers available).
+- **Allow cleartext HTTP** for media (fixes many links that failed silently).
+- Player error overlay now shows the failing **URL** with **Copy link** /
+  **Open in browser**, and errors are appended to the engine log.
+
 ## 2026.12.10-2152 — Initial public build
 
 ### Added
