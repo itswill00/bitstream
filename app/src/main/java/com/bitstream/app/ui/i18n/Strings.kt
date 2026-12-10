@@ -42,6 +42,7 @@ data class BitStrings(
     val replayOnboardingDesc: String,
 
     val homeContinue: String,
+    val resumeLeft: (Int) -> String,
     val homePopular: String,
     val homeNew: String,
     val homeAnime: String,
@@ -154,6 +155,7 @@ data class BitStrings(
     val done: String,
     val checkUpdates: String,
     val checkUpdatesDesc: String,
+    val loading: String,
     val errorLoading: String
 )
 
@@ -197,6 +199,7 @@ val EnglishStrings = BitStrings(
     replayOnboardingDesc = "Replay the welcome tour",
 
     homeContinue = "Continue watching",
+    resumeLeft = { min -> if (min <= 1) "<1 min left" else "$min min left" },
     homePopular = "Popular on Bitstream",
     homeNew = "Newly added",
     homeAnime = "Anime",
@@ -309,6 +312,7 @@ val EnglishStrings = BitStrings(
     done = "Done",
     checkUpdates = "Check for updates",
     checkUpdatesDesc = "Open the releases page on GitHub",
+    loading = "Loading…",
     errorLoading = "Could not load this page"
 )
 
@@ -352,6 +356,7 @@ val IndonesianStrings = BitStrings(
     replayOnboardingDesc = "Putar ulang tur pembuka",
 
     homeContinue = "Lanjut tonton",
+    resumeLeft = { min -> if (min <= 1) "<1 mnt lagi" else "$min mnt lagi" },
     homePopular = "Populer di Bitstream",
     homeNew = "Baru ditambahkan",
     homeAnime = "Anime",
@@ -464,6 +469,7 @@ val IndonesianStrings = BitStrings(
     done = "Beres",
     checkUpdates = "Cek pembaruan",
     checkUpdatesDesc = "Buka halaman rilis di GitHub",
+    loading = "Memuat…",
     errorLoading = "Gagal memuat halaman"
 )
 

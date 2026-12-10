@@ -181,13 +181,10 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
     subtitleView.setApplyEmbeddedFontSizes(false)
     subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSizeSp)
     subtitleView.setBottomPaddingFraction(0f)
-    val elevationPx = (style.elevationDp * view.resources.displayMetrics.density).toInt()
-    subtitleView.setPadding(
-        subtitleView.paddingLeft,
-        elevationPx,
-        subtitleView.paddingRight,
-        subtitleView.paddingBottom
-    )
+    // Raise the captions off the bottom with a translation (CloudStream does the
+    // same); padding does nothing for bottom-anchored cues.
+    val elevationPx = style.elevationDp * view.resources.displayMetrics.density
+    subtitleView.translationY = -elevationPx
 }
 
 private fun formatTime(ms: Long): String {
@@ -342,10 +339,11 @@ fun PlayerScreen(
     // Re-prepare (keeping the current position) when the subtitle settings change.
     LaunchedEffect(mediaItem) {
         if (exo.currentMediaItem?.mediaId != mediaItem.mediaId) {
+            val wasPlaying = exo.playWhenReady
             val resume = exo.currentPosition.coerceAtLeast(0L)
             exo.setMediaItem(mediaItem, resume)
             exo.prepare()
-            exo.playWhenReady = true
+            exo.playWhenReady = wasPlaying
         }
     }
 
@@ -422,13 +420,15 @@ fun PlayerScreen(
         hudBrightness = next
     }
 
-    fun applyVolume(deltaFraction: Float) {
+    fun currentVolumeFraction(): Float {
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val target = (current + deltaFraction * max).roundToInt().coerceIn(0, max)
-        if (target != current) {
-            runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
-        }
+        return audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+    }
+
+    fun setVolumeLevel(level: Float) {
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val target = (level * max).roundToInt().coerceIn(0, max)
+        runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
         hudVolume = target.toFloat() / max
     }
 
@@ -533,6 +533,20 @@ fun PlayerScreen(
         }
     }
 
+    // Restore the app window's original brightness when leaving the player.
+    val originalBrightness = remember {
+        activity?.window?.attributes?.screenBrightness ?: -1f
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            activity?.window?.let { window ->
+                window.attributes = window.attributes.apply {
+                    screenBrightness = originalBrightness
+                }
+            }
+        }
+    }
+
     // Immersive: hide the system bars when the controls hide.
     DisposableEffect(activity, controlsVisible) {
         val window = activity?.window
@@ -580,7 +594,9 @@ fun PlayerScreen(
     LaunchedEffect(exo) {
         if (SettingsPrefs.resume(context)) {
             val saved = WatchStore.get(context, watchKeyValue)
-            if (saved != null && saved.positionMs > 5_000) exo.seekTo(saved.positionMs)
+            if (saved != null && !saved.isFinished && saved.positionMs > 5_000) {
+                exo.seekTo(saved.positionMs)
+            }
         }
     }
 
@@ -681,16 +697,18 @@ fun PlayerScreen(
                 WatchEntry(
                     key = watchKeyValue,
                     title = title,
-                    url = url,
-                    referer = referer,
-                    headers = headers,
+                    url = variant.url,
+                    referer = variant.referer,
+                    headers = variant.headers,
                     posterUrl = posterUrl,
                     apiName = apiName,
                     positionMs = p,
                     durationMs = d,
                     updatedAt = System.currentTimeMillis(),
-                    source = source,
-                    type = type
+                    source = variant.source,
+                    type = variant.type,
+                    subtitles = subtitles,
+                    resolveData = resolveData
                 )
             )
         }
@@ -757,6 +775,7 @@ fun PlayerScreen(
                         var mode = 0 // 0 none, 1 seek, 2 volume, 3 brightness
                         var longPress = false
                         var aborted = false
+                        var volumeLevel = 0f
                         val slop = 26f
 
                         while (true) {
@@ -786,6 +805,7 @@ fun PlayerScreen(
                                     controlsVisible = false
                                 } else if (abs(total.y) > slop && abs(total.y) > abs(total.x)) {
                                     mode = if (startPos.x > size.width / 2f) 2 else 3
+                                    if (mode == 2) volumeLevel = currentVolumeFraction()
                                     controlsVisible = false
                                 }
                             }
@@ -798,7 +818,13 @@ fun PlayerScreen(
                                             (if (fraction < 0f) -1 else 1)
                                     seekPreviewMs = (startPositionMs + delta).coerceIn(0L, duration)
                                 }
-                                2 -> applyVolume((lastPos.y - change.position.y) / size.height * 1.5f)
+                                2 -> {
+                                    volumeLevel = (
+                                        volumeLevel +
+                                            (lastPos.y - change.position.y) / size.height * 1.2f
+                                        ).coerceIn(0f, 1f)
+                                    setVolumeLevel(volumeLevel)
+                                }
                                 3 -> applyBrightness((lastPos.y - change.position.y) / size.height * 1.5f)
                             }
                             lastPos = change.position
@@ -1011,9 +1037,11 @@ fun PlayerScreen(
                         )
                     }
                 }
+                Spacer(Modifier.width(10.dp))
                 if (resolutionLabel != null) {
-                    Spacer(Modifier.width(10.dp))
                     InfoPill(resolutionLabel)
+                } else if (playbackError == null) {
+                    InfoPillLoading()
                 }
                 Spacer(Modifier.width(10.dp))
                 CircleButton(R.drawable.ic_player_lock, size = 40) {
@@ -1082,15 +1110,17 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OptionChip(
-                        icon = R.drawable.ic_player_sources,
-                        label = s.source,
-                        active = false
-                    ) {
-                        pauseForSheet()
-                        loadSources(reload = false)
-                        showSourceSheet = true
-                        bumpControls()
+                    if (apiName != null && !resolveData.isNullOrBlank()) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_sources,
+                            label = s.source,
+                            active = false
+                        ) {
+                            pauseForSheet()
+                            loadSources(reload = false)
+                            showSourceSheet = true
+                            bumpControls()
+                        }
                     }
                     if (videoHeights.size > 1) {
                         OptionChip(
@@ -1180,11 +1210,27 @@ fun PlayerScreen(
                 }
                 if (subtitleEntries.isEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = s.noSubtitles,
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    if (trackInfo == null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                color = BitCyan,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = s.loading,
+                                color = CloudMuted,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = s.noSubtitles,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -1471,6 +1517,24 @@ private fun InfoPill(text: String) {
             color = Color.White,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/** Resolution pill placeholder while the player reports the video size. */
+@Composable
+private fun InfoPillLoading() {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0x59000000))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(
+            color = Color.White,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(12.dp)
         )
     }
 }
