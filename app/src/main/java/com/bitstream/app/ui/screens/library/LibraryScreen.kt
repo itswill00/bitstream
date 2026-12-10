@@ -121,7 +121,7 @@ fun LibraryScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -199,7 +199,7 @@ private fun ContinueRow(
                 modifier = Modifier
                     .width(72.dp)
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.linearGradient(
                             listOf(InkSurfaceVariant, BitBlue.copy(alpha = 0.35f))

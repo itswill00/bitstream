@@ -265,7 +265,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
         HorizontalPager(
             state = pagerState,
             pageSpacing = 12.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(440.dp)

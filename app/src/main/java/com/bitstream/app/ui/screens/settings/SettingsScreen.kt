@@ -234,7 +234,7 @@ private fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(InkSurface)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,

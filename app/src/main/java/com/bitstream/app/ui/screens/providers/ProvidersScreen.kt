@@ -176,7 +176,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(InkSurface)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -205,7 +205,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(InkSurface)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -225,7 +225,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(InkSurfaceVariant)
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .padding(horizontal = 16.dp, vertical = 9.dp)
                         ) {
                             Text(s.uninstall, color = CloudMuted, style = MaterialTheme.typography.labelLarge)
                         }
@@ -253,13 +253,14 @@ private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(if (selected) BitCyan else InkSurfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 9.dp)
+                .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(
                 text = label,
                 color = if (selected) Ink else CloudMuted,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1
             )
         }
     }
@@ -270,7 +271,7 @@ private fun SearchField(query: String, placeholder: String, onChange: (String) -
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(InkSurfaceVariant)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -305,7 +306,7 @@ private fun AvailableRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(InkSurface)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -330,7 +331,7 @@ private fun AvailableRow(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(InkSurfaceVariant)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
                 ) {
                     if (installing) {
                         CircularProgressIndicator(color = BitCyan, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))

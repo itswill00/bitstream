@@ -85,7 +85,7 @@ fun GhostButton(
             .background(InkSurfaceVariant)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
