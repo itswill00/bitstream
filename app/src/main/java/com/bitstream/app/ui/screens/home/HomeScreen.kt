@@ -89,7 +89,7 @@ fun HomeScreen(
     var reload by remember { mutableStateOf(0) }
 
     val revision = WatchStore.revision
-    val continueEntries = remember(revision) { WatchStore.all(context) }
+    val continueEntries = remember(revision) { WatchStore.continueWatching(context) }
 
     val providerVersion = ProviderPrefs.version
     val cachedFeed = remember(providerVersion) { HomeFeedCache.get(context)?.first ?: emptyList() }
@@ -201,13 +201,19 @@ private fun FeedContent(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     itemsIndexed(continueEntries) { i, entry ->
+                        val remainingMin = ((entry.remainingMs + 59_999L) / 60_000L).toInt()
                         Pressable(onClick = { onResumePlay(entry.toPlayRequest()) }) {
                             RemotePosterCard(
                                 title = entry.title,
-                                subtitle = "Resume • ${(entry.progress * 100).toInt()}%",
+                                subtitle = if (entry.durationMs > 0) {
+                                    s.resumeLeft(remainingMin)
+                                } else {
+                                    entry.apiName.orEmpty()
+                                },
                                 posterUrl = entry.posterUrl,
                                 index = i,
-                                width = 132.dp
+                                width = 132.dp,
+                                progress = entry.progress
                             )
                         }
                     }

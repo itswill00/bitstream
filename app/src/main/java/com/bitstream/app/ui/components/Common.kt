@@ -244,7 +244,8 @@ fun RemotePosterCard(
     index: Int,
     modifier: Modifier = Modifier,
     width: Dp = 132.dp,
-    fillWidth: Boolean = false
+    fillWidth: Boolean = false,
+    progress: Float? = null
 ) {
     val colors = PosterGradients[index % PosterGradients.size]
     Column(
@@ -277,6 +278,22 @@ fun RemotePosterCard(
                         )
                     )
             )
+            if (progress != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(Color(0x66000000))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(4.dp)
+                            .background(BitCyan)
+                    )
+                }
+            }
         }
         Text(
             text = title,

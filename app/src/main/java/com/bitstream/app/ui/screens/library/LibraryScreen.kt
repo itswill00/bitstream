@@ -66,7 +66,7 @@ fun LibraryScreen(
     var tab by remember { mutableIntStateOf(0) }
 
     val watchRevision = WatchStore.revision
-    val continueEntries = remember(watchRevision) { WatchStore.all(context) }
+    val continueEntries = remember(watchRevision) { WatchStore.continueWatching(context) }
 
     val listRevision = WatchlistStore.revision
     val listEntries = remember(listRevision) { WatchlistStore.all(context) }
