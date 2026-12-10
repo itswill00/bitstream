@@ -123,7 +123,13 @@ fun LiveDetailScreen(
                 subtitles = encodeSubtitles(subs),
                 key = watchKey(apiName, title),
                 posterUrl = response.posterUrl,
-                apiName = apiName
+                apiName = apiName,
+                source = link.source,
+                type = when {
+                    link.isM3u8 -> "M3U8"
+                    link.isDash -> "DASH"
+                    else -> "VIDEO"
+                }
             )
         )
     }

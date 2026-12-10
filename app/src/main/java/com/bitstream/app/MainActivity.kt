@@ -12,17 +12,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.ui.components.BitNavigationBar
 import com.bitstream.app.ui.components.BitTab
@@ -67,26 +70,12 @@ class MainActivity : ComponentActivity() {
                         val nav = rememberAppNavigator(BitTab.Home)
                         BackHandler(enabled = nav.hasOverlay) { nav.back() }
 
-                        Scaffold(
-                            containerColor = Ink,
-                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                            bottomBar = {
-                                if (!nav.hasOverlay) {
-                                    BitNavigationBar(
-                                        active = nav.tab,
-                                        homeLabel = s.navHome,
-                                        searchLabel = s.navSearch,
-                                        settingsLabel = s.navSettings,
-                                        onSelect = { nav.selectTab(it) }
-                                    )
-                                }
-                            }
-                        ) { padding ->
+                        Box(modifier = Modifier.fillMaxSize().background(Ink)) {
                             AnimatedContent(
                                 targetState = nav.current,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(padding),
+                                    .padding(bottom = if (nav.hasOverlay) 0.dp else 96.dp),
                                 transitionSpec = {
                                     (fadeIn(tween(220)) + slideInVertically { it / 14 }) togetherWith
                                         (fadeOut(tween(150)) + slideOutVertically { -it / 14 })
@@ -133,9 +122,25 @@ class MainActivity : ComponentActivity() {
                                         key = route.key,
                                         posterUrl = route.posterUrl,
                                         apiName = route.apiName,
+                                        source = route.source,
+                                        type = route.type,
                                         onBack = { nav.back() }
                                     )
                                 }
+                            }
+
+                            if (!nav.hasOverlay) {
+                                BitNavigationBar(
+                                    active = nav.tab,
+                                    homeLabel = s.navHome,
+                                    searchLabel = s.navSearch,
+                                    settingsLabel = s.navSettings,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                                    onSelect = { nav.selectTab(it) }
+                                )
                             }
                         }
                     }
@@ -158,5 +163,7 @@ private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     subtitles = subtitles,
     key = key,
     posterUrl = posterUrl,
-    apiName = apiName
+    apiName = apiName,
+    source = source,
+    type = type
 )

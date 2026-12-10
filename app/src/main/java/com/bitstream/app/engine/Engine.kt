@@ -64,7 +64,18 @@ object Engine {
         )
     )
 
-    private val AUTO_INSTALL = listOf("MegaProvider", "StreamPlay")
+    private val DEFAULT_PROVIDERS = listOf(
+        "MegaProvider",
+        "StreamPlay",
+        "SuperStream",
+        "IdlixProvider",
+        "LayarKacaProvider",
+        "Pencurimovie",
+        "KisskhProvider",
+        "Anichi",
+        "AnimePahe",
+        "Cinefreak"
+    )
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -110,11 +121,7 @@ object Engine {
             }
 
             _state.value = _state.value.copy(syncing = true, message = "Updating sources…")
-            AUTO_INSTALL.forEach { name ->
-                val ok = installByName(context, name)
-                log("Sync $name: ${if (ok) "ok" else "skipped"}")
-                delay(600)
-            }
+            installDefaults(context)
             PluginManager.loadAllInstalled(context)
             prefs(context).edit().putLong(KEY_LAST_SYNC, System.currentTimeMillis()).apply()
 
@@ -162,17 +169,26 @@ object Engine {
         }
     }
 
-    private suspend fun installByName(context: Context, name: String): Boolean {
+    /** Fetches every configured repo once, then installs the default provider set. */
+private suspend fun installDefaults(context: Context) {
         val repos = (RepositoryManager.getRepositories().toList() + FALLBACK_REPOS)
             .distinctBy { it.url }
-        for (repo in repos) {
-            val plugins = runCatching { RepositoryManager.getRepoPlugins(repo) }
-                .getOrDefault(emptyList())
-            val target = plugins.firstOrNull {
-                it.second.internalName.equals(name, ignoreCase = true)
-            } ?: continue
-            return PluginManager.install(context, target.second, repo)
+
+        val allPlugins = repos.flatMap { repo ->
+            runCatching { RepositoryManager.getRepoPlugins(repo) }.getOrDefault(emptyList())
+        }.distinctBy { it.second.internalName.lowercase() }
+
+        val byName = allPlugins.groupBy { it.second.internalName.lowercase() }
+
+        DEFAULT_PROVIDERS.forEach { name ->
+            val entry = byName[name.lowercase()]?.firstOrNull { it.second.url.isNotBlank() }
+            if (entry == null) {
+                log("Install $name: not found")
+                return@forEach
+            }
+            val ok = PluginManager.install(context, entry.second, entry.first)
+            log("Install $name: ${if (ok) "ok" else "failed"}")
+            delay(250)
         }
-        return false
     }
 }

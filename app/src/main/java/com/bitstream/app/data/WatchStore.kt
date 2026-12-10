@@ -15,7 +15,9 @@ data class WatchEntry(
     val apiName: String?,
     val positionMs: Long,
     val durationMs: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val source: String? = null,
+    val type: String? = null
 ) {
     val progress: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -28,7 +30,9 @@ data class WatchEntry(
         subtitles = null,
         key = key,
         posterUrl = posterUrl,
-        apiName = apiName
+        apiName = apiName,
+        source = source,
+        type = type
     )
 }
 
@@ -61,7 +65,9 @@ object WatchStore {
                     apiName = o.optString("apiName").ifBlank { null },
                     positionMs = o.optLong("positionMs"),
                     durationMs = o.optLong("durationMs"),
-                    updatedAt = o.optLong("updatedAt")
+                    updatedAt = o.optLong("updatedAt"),
+                    source = o.optString("source").ifBlank { null },
+                    type = o.optString("type").ifBlank { null }
                 )
             }
         }.getOrDefault(emptyList())
@@ -88,6 +94,8 @@ object WatchStore {
                         put("positionMs", e.positionMs)
                         put("durationMs", e.durationMs)
                         put("updatedAt", e.updatedAt)
+                        put("source", e.source ?: "")
+                        put("type", e.type ?: "")
                     }
                 )
             }
@@ -113,6 +121,8 @@ object WatchStore {
                         put("positionMs", e.positionMs)
                         put("durationMs", e.durationMs)
                         put("updatedAt", e.updatedAt)
+                        put("source", e.source ?: "")
+                        put("type", e.type ?: "")
                     }
                 )
             }

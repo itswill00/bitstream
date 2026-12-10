@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.player
 
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -42,11 +44,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchEntry
@@ -57,9 +64,22 @@ import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.lagradost.cloudstream3.APIHolder
+import com.lagradost.cloudstream3.USER_AGENT
+import com.lagradost.cloudstream3.app
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import kotlinx.coroutines.delay
 
-private fun mimeFor(url: String): String = when {
+private val SPEEDS = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+
+private fun mimeForType(type: String?): String? = when (type) {
+    "M3U8" -> MimeTypes.APPLICATION_M3U8
+    "DASH" -> MimeTypes.APPLICATION_MPD
+    else -> null
+}
+
+private fun mimeForSubtitle(url: String): String = when {
     url.contains(".srt", true) -> MimeTypes.APPLICATION_SUBRIP
     url.contains(".ass", true) || url.contains(".ssa", true) -> MimeTypes.TEXT_SSA
     else -> MimeTypes.TEXT_VTT
@@ -84,26 +104,60 @@ fun PlayerScreen(
     key: String?,
     posterUrl: String?,
     apiName: String?,
+    source: String?,
+    type: String?,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val watchKeyValue = key ?: watchKey(apiName, title)
 
-    val dataSourceFactory = remember(headers, referer) {
-        DefaultHttpDataSource.Factory().apply {
-            val props = decodeHeaders(headers).toMutableMap()
-            if (!referer.isNullOrBlank() && props.keys.none { it.equals("referer", true) }) {
-                props["Referer"] = referer
-            }
+    // Mirror CloudStream: use the app OkHttp client (+provider interceptor), real UA.
+    val dataSourceFactory = remember(url) {
+        val link = runCatching {
+            @Suppress("DEPRECATION")
+            ExtractorLink(
+                source = source ?: "Bitstream",
+                name = title,
+                url = url,
+                referer = referer ?: "",
+                quality = 0,
+                headers = decodeHeaders(headers),
+                type = when (type) {
+                    "M3U8" -> ExtractorLinkType.M3U8
+                    "DASH" -> ExtractorLinkType.DASH
+                    else -> ExtractorLinkType.VIDEO
+                }
+            )
+        }.getOrNull()
+
+        val interceptor = runCatching {
+            apiName?.let { APIHolder.getApiFromNameNull(it)?.getVideoInterceptor(link!!) }
+        }.getOrNull()
+
+        val client = if (interceptor != null) {
+            app.baseClient.newBuilder().addInterceptor(interceptor).build()
+        } else {
+            app.baseClient
+        }
+
+        val userAgent = decodeHeaders(headers).entries
+            .firstOrNull { it.key.equals("User-Agent", true) }?.value ?: USER_AGENT
+
+        val props = decodeHeaders(headers).toMutableMap()
+        if (!referer.isNullOrBlank() && props.keys.none { it.equals("referer", true) }) {
+            props["referer"] = referer
+        }
+
+        OkHttpDataSource.Factory(client).setUserAgent(userAgent).apply {
             if (props.isNotEmpty()) setDefaultRequestProperties(props)
         }
     }
 
-    val mediaItem = remember(url, subtitles) {
+    val mediaItem = remember(url, subtitles, type) {
         val subs = decodeSubtitles(subtitles).mapNotNull { (u, lang) ->
             runCatching {
                 MediaItem.SubtitleConfiguration.Builder(Uri.parse(u))
-                    .setMimeType(mimeFor(u))
+                    .setMimeType(mimeForSubtitle(u))
                     .setLanguage(lang.takeIf { it.isNotBlank() })
                     .setLabel(lang.ifBlank { "Subtitle" })
                     .build()
@@ -111,6 +165,7 @@ fun PlayerScreen(
         }
         MediaItem.Builder()
             .setUri(url)
+            .apply { mimeForType(type)?.let { setMimeType(it) } }
             .setSubtitleConfigurations(subs)
             .build()
     }
@@ -118,6 +173,12 @@ fun PlayerScreen(
     val exo = remember {
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(15_000, 50_000, 2_500, 5_000)
+                    .build()
+            )
+            .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
                 setMediaItem(mediaItem)
@@ -130,13 +191,30 @@ fun PlayerScreen(
     var isPlaying by remember { mutableStateOf(true) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var buffering by remember { mutableStateOf(true) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+    var speedIndex by remember { mutableStateOf(0) }
+    var zoomed by remember { mutableStateOf(false) }
+    var captionsOn by remember { mutableStateOf(true) }
+
+    DisposableEffect(exo) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = "${error.errorCodeName}: ${error.message}"
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                buffering = state == Player.STATE_BUFFERING
+            }
+        }
+        exo.addListener(listener)
+        onDispose { exo.removeListener(listener) }
+    }
 
     LaunchedEffect(exo) {
         if (SettingsPrefs.resume(context)) {
             val saved = WatchStore.get(context, watchKeyValue)
-            if (saved != null && saved.positionMs > 5_000) {
-                exo.seekTo(saved.positionMs)
-            }
+            if (saved != null && saved.positionMs > 5_000) exo.seekTo(saved.positionMs)
         }
     }
 
@@ -147,6 +225,12 @@ fun PlayerScreen(
             duration = exo.duration.coerceAtLeast(0)
             delay(500)
         }
+    }
+
+    LaunchedEffect(captionsOn, exo) {
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captionsOn)
+            .build()
     }
 
     fun persistProgress() {
@@ -165,7 +249,9 @@ fun PlayerScreen(
                     apiName = apiName,
                     positionMs = p,
                     durationMs = d,
-                    updatedAt = System.currentTimeMillis()
+                    updatedAt = System.currentTimeMillis(),
+                    source = source,
+                    type = type
                 )
             )
         }
@@ -190,13 +276,21 @@ fun PlayerScreen(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
+                    keepScreenOn = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     player = exo
+                }
+            },
+            update = { view ->
+                view.resizeMode = if (zoomed) {
+                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                } else {
+                    AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
             },
             modifier = Modifier.fillMaxSize()
         )
 
-        // Gesture layer: tap toggles controls, double-tap seeks ±10s.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -210,6 +304,49 @@ fun PlayerScreen(
                     )
                 }
         )
+
+        if (buffering && playbackError == null) {
+            CircularProgressIndicator(
+                color = BitCyan,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+
+        playbackError?.let { message ->
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Playback error",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = message,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(14.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(InkSurfaceVariant)
+                        .clickable {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                ) {
+                    Text("Open in browser", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
 
         AnimatedVisibility(
             visible = controlsVisible,
@@ -240,8 +377,15 @@ fun PlayerScreen(
                     text = title,
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
                 )
+                SmallChip(if (SPEEDS[speedIndex] == 1.0f) "1x" else "${SPEEDS[speedIndex]}x") {
+                    speedIndex = (speedIndex + 1) % SPEEDS.size
+                    exo.setPlaybackSpeed(SPEEDS[speedIndex])
+                }
+                Spacer(Modifier.width(8.dp))
+                SmallChip(if (zoomed) "⛶+" else "⛶") { zoomed = !zoomed }
             }
         }
 
@@ -290,6 +434,7 @@ fun PlayerScreen(
                     ControlChip("⏩ 10") {
                         exo.seekTo((exo.currentPosition + 10_000).coerceAtMost(exo.duration.coerceAtLeast(0)))
                     }
+                    ControlChip("CC", active = captionsOn) { captionsOn = !captionsOn }
                 }
             }
         }
@@ -297,15 +442,33 @@ fun PlayerScreen(
 }
 
 @Composable
-private fun ControlChip(label: String, onClick: () -> Unit) {
+private fun SmallChip(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(InkSurfaceVariant.copy(alpha = 0.8f))
+            .background(Color(0x66000000))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun ControlChip(label: String, active: Boolean = false, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (active) BitCyan.copy(alpha = 0.25f) else InkSurfaceVariant.copy(alpha = 0.8f))
             .clickable { onClick() }
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = label,
+            color = if (active) BitCyan else Color.White,
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
