@@ -45,7 +45,8 @@ import com.bitstream.app.ui.glass.shadow.Shadow
 fun rememberAppBackdrop(): LayerBackdrop = rememberLayerBackdrop()
 
 /** Marks a composable's subtree as the source content the glass samples. */
-fun Modifier.appBackdrop(backdrop: LayerBackdrop): Modifier = layerBackdrop(backdrop)
+fun Modifier.appBackdrop(backdrop: LayerBackdrop): Modifier =
+    if (isRenderEffectSupported()) layerBackdrop(backdrop) else this
 
 /** The glass tint: dark, translucent, theme-consistent. */
 private val GlassTint = Color(0xFF0B0D12).copy(alpha = 0.42f)
