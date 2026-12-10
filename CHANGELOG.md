@@ -5,7 +5,12 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
-### Added — in-player source/quality switching, cleaner subtitles, UI polish
+### Added — subtitle style & sync, in-player source/quality switching
+- **Subtitle appearance controls** (in the player, via CC → Subtitle style):
+  text size, text color, outline, background, bold, and vertical position; all
+  applied live and persisted.
+- **Subtitle sync (offset)** −10s…+10s in 0.5s steps, applied by a custom media3
+  `SubtitleParser` that shifts cue times (side-loaded tracks) and persisted.
 - **Switch source and quality while watching**: the player's control bar now has
   **Sources** (re-resolve and switch stream in place, keeping position, with a
   reload action) and **Quality** (Auto / 1080p / 720p …) menus, like CloudStream.
