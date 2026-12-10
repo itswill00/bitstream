@@ -5,7 +5,16 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
-### Added — subtitle picker, seasons, source resolution, glass nav, home hero
+### Added — in-player source/quality switching, cleaner subtitles, UI polish
+- **Switch source and quality while watching**: the player's control bar now has
+  **Sources** (re-resolve and switch stream in place, keeping position, with a
+  reload action) and **Quality** (Auto / 1080p / 720p …) menus, like CloudStream.
+- **Cleaner subtitle names**: provider filenames like `moviesdrive.mov` are
+  resolved to a real language (tag → language name → URL hints), falling back to
+  `Subtitle N`; the language tag is preserved through the pipeline.
+- **UI consistency pass**: unified 20dp screen gutters (home hero, library grid,
+  bottom nav), 18dp card corners, and matched selector/action pill sizes across
+  screens.
 - **Subtitle picker in the player**: the CC control opens a sheet listing every
   available text track (side-loaded and embedded) plus Off, with the active
   track highlighted — mirroring CloudStream's track selection. Autoplay now
