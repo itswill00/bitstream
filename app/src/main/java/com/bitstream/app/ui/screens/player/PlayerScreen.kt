@@ -14,7 +14,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -99,6 +98,7 @@ import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
@@ -180,13 +180,6 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
         subtitleView.paddingRight,
         subtitleView.paddingBottom
     )
-}
-
-private fun formatSubtitleOffset(ms: Long): String {
-    if (ms == 0L) return "0.0s"
-    val sign = if (ms > 0) "+" else "−"
-    val abs = kotlin.math.abs(ms)
-    return if (abs < 1000) "$sign${abs}ms" else "$sign%.1fs".format(abs / 1000.0)
 }
 
 private fun formatTime(ms: Long): String {
@@ -949,70 +942,13 @@ fun PlayerScreen(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                SliderRow(
-                    label = s.sync,
-                    valueLabel = formatSubtitleOffset(subOffset),
-                    value = subOffset.toFloat(),
-                    range = -10_000f..10_000f,
-                    steps = 39
-                ) { updateOffset(it.toLong()) }
+                SubtitleStyleEditor(
+                    style = subStyle,
+                    offsetMs = subOffset,
+                    onStyleChange = { updateStyle(it) },
+                    onOffsetChange = { updateOffset(it) }
+                )
 
-                SliderRow(
-                    label = s.textSize,
-                    valueLabel = "${subStyle.fontSizeSp.toInt()} sp",
-                    value = subStyle.fontSizeSp,
-                    range = 12f..34f,
-                    steps = 21
-                ) { updateStyle(subStyle.copy(fontSizeSp = it)) }
-
-                SliderRow(
-                    label = s.position,
-                    valueLabel = "${subStyle.elevationDp} dp",
-                    value = subStyle.elevationDp.toFloat(),
-                    range = 0f..100f,
-                    steps = 19
-                ) { updateStyle(subStyle.copy(elevationDp = it.toInt())) }
-
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = s.textColor,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    GhostPill(s.reset) { updateStyle(SubtitleStyle()) }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SUBTITLE_COLORS.forEach { color ->
-                        ColorSwatch(color, selected = subStyle.textColor == color) {
-                            updateStyle(subStyle.copy(textColor = color))
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SubtitleToggle(s.bold, subStyle.bold) {
-                        updateStyle(subStyle.copy(bold = it))
-                    }
-                    SubtitleToggle(s.uppercase, subStyle.uppercase) {
-                        updateStyle(subStyle.copy(uppercase = it))
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SubtitleToggle(s.outline, subStyle.outline) {
-                        updateStyle(subStyle.copy(outline = it))
-                    }
-                    SubtitleToggle(s.background, subStyle.background) {
-                        updateStyle(subStyle.copy(background = it))
-                    }
-                }
                 Spacer(Modifier.height(20.dp))
             }
         }
@@ -1353,86 +1289,3 @@ private fun ErrorButton(label: String, onClick: () -> Unit) {
     }
 }
 
-private val SUBTITLE_COLORS = listOf(
-    0xFFFFFFFF.toInt(), // white
-    0xFFFFEB3B.toInt(), // yellow
-    0xFF22D3EE.toInt(), // cyan
-    0xFF69F0AE.toInt(), // green
-    0xFFFF80AB.toInt(), // pink
-    0xFFFFB74D.toInt()  // orange
-)
-
-@Composable
-private fun SliderRow(
-    label: String,
-    valueLabel: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    onChange: (Float) -> Unit
-) {
-    Column(modifier = Modifier.padding(top = 6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text = valueLabel,
-                color = BitCyan,
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = range,
-            steps = steps,
-            colors = SliderDefaults.colors(
-                thumbColor = BitCyan,
-                activeTrackColor = BitCyan,
-                inactiveTrackColor = Color(0x55FFFFFF)
-            )
-        )
-    }
-}
-
-@Composable
-private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(color))
-                .border(
-                    width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) BitCyan else Color(0x55FFFFFF),
-                    shape = RoundedCornerShape(50)
-                )
-        )
-    }
-}
-
-@Composable
-private fun SubtitleToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Pressable(onClick = { onChange(!checked) }) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (checked) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 9.dp)
-        ) {
-            Text(
-                text = label,
-                color = if (checked) BitCyan else Color.White,
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
-    }
-}

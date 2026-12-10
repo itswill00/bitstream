@@ -46,6 +46,7 @@ import com.bitstream.app.ui.screens.providers.ProvidersScreen
 import com.bitstream.app.ui.screens.search.SearchScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
+import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
 import com.lagradost.cloudstream3.CommonActivity
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onOpenProviders = { nav.push(Route.Providers) },
                                         onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
+                                        onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
                                         onReplayOnboarding = {
                                             OnboardingPrefs.setDone(context, false)
                                             onboarding = true
@@ -125,6 +127,7 @@ class MainActivity : ComponentActivity() {
                                         showBack = nav.hasOverlay
                                     )
                                     Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
+                                    Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
 
                                     is Route.LiveDetail -> LiveDetailScreen(
                                         apiName = route.apiName,

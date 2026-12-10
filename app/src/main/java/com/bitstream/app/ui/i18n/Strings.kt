@@ -124,6 +124,20 @@ data class BitStrings(
     val english: String,
     val indonesian: String,
     val brand: String,
+    val aboutApp: String,
+    val developedBy: String,
+    val viewProfile: String,
+    val credits: String,
+    val creditCloudstream: String,
+    val creditBackdrop: String,
+    val creditProviders: String,
+    val disclaimer: String,
+    val openRepository: String,
+    val shareApp: String,
+    val sectionPlayback: String,
+    val sectionApp: String,
+    val subtitleSettings: String,
+    val subtitleSettingsDesc: String,
     val errorLoading: String
 )
 
@@ -249,6 +263,20 @@ val EnglishStrings = BitStrings(
     english = "English",
     indonesian = "Bahasa Indonesia",
     brand = "Bitstream",
+    aboutApp = "About app",
+    developedBy = "Developed by",
+    viewProfile = "View GitHub profile",
+    credits = "Credits",
+    creditCloudstream = "CloudStream — extension API and compatible extensions",
+    creditBackdrop = "Kyant0/backdrop — liquid glass engine (Apache-2.0)",
+    creditProviders = "Community repositories — video providers",
+    disclaimer = "Bitstream ships no media sources. It is not affiliated with CloudStream or any extension author.",
+    openRepository = "Open repository",
+    shareApp = "Share app",
+    sectionPlayback = "Playback",
+    sectionApp = "App",
+    subtitleSettings = "Subtitle style",
+    subtitleSettingsDesc = "Size, color, sync and more",
     errorLoading = "Could not load this page"
 )
 
@@ -374,6 +402,20 @@ val IndonesianStrings = BitStrings(
     english = "English",
     indonesian = "Bahasa Indonesia",
     brand = "Bitstream",
+    aboutApp = "Tentang aplikasi",
+    developedBy = "Dikembangkan oleh",
+    viewProfile = "Buka profil GitHub",
+    credits = "Kredit",
+    creditCloudstream = "CloudStream — API extension & extension yang kompatibel",
+    creditBackdrop = "Kyant0/backdrop — mesin liquid glass (Apache-2.0)",
+    creditProviders = "Repo komunitas — provider video",
+    disclaimer = "Bitstream tidak menyediakan sumber media. Tidak berafiliasi dengan CloudStream maupun penulis extension mana pun.",
+    openRepository = "Buka repositori",
+    shareApp = "Bagikan aplikasi",
+    sectionPlayback = "Pemutaran",
+    sectionApp = "Aplikasi",
+    subtitleSettings = "Gaya subtitle",
+    subtitleSettingsDesc = "Ukuran, warna, sinkron, dll",
     errorLoading = "Gagal memuat halaman"
 )
 

@@ -16,6 +16,7 @@ sealed interface Route {
     data object Settings : Route
     data object Providers : Route
     data object PlayerSettings : Route
+    data object SubtitleSettings : Route
     data class LiveDetail(val apiName: String, val url: String) : Route
 
     data class Play(
