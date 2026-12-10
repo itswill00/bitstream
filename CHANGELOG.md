@@ -5,6 +5,22 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Changed — settings polish, subtitle controls, system language
+- **Language now follows the system** (English / Indonesian auto-selected); the
+  in-app language picker was removed.
+- **About app is now the first card in Settings** and opens a dedicated
+  **About** screen (logo, version, developer card with GitHub avatar, credits,
+  "built with" list, disclaimer). Section labels are normal case, not all caps.
+- New **Data & storage** section: clear watch history / searches / home cache /
+  my list, plus **Check for updates** (GitHub releases).
+- **Subtitle style is its own player button** (no longer nested in the subtitle
+  picker), and the style now actually applies — it is driven by an effect
+  instead of AndroidView's update block.
+- **Pickers auto-pause** playback (sources, quality, subtitles, subtitle style)
+  and resume when closed.
+- **Subtitle sync matches CloudStream**: millisecond offset applied by shifting
+  cue times, shown as "earlier / later", stepped by ±100 ms and ±1000 ms.
+
 ### Added — CloudStream-style player gestures & lock
 - **Full gesture model**: single tap toggles the UI, **double-tap left/right**
   seeks ±10s (with side feedback) and **double-tap center** toggles play/pause,
