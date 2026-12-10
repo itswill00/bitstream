@@ -103,6 +103,12 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - Users simply **pick which providers to use** (toggle) in Settings → Sources.
 - Any remaining provider can still be installed from the Available catalog.
 
+### Network reliability & catalog snapshot (latest)
+- Raw GitHub URLs are now fetched through **jsDelivr** (with a raw fallback) for
+  repo metadata, plugin lists and `.cs3` downloads. Fixes the **empty Available
+  catalog** on networks that block `raw.githubusercontent.com`.
+- Bundled an **offline provider catalog snapshot** so `Available` is never empty.
+
 ## 2026.12.10-2152 — Initial public build
 
 ### Added
