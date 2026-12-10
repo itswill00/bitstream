@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -52,7 +53,9 @@ import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
+import com.bitstream.app.engine.declaredQualityLabel
 import com.bitstream.app.engine.loadLive
+import com.bitstream.app.engine.probeResolution
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
@@ -117,6 +120,25 @@ fun LiveDetailScreen(
         mutableStateOf(WatchlistStore.contains(context, response.url))
     }
     var resolveJob by remember { mutableStateOf<Job?>(null) }
+    val qualityByUrl = remember { mutableStateMapOf<String, String>() }
+
+    // Fill in each source's resolution: declared value first, then a manifest probe.
+    LaunchedEffect(sheetLinks) {
+        sheetLinks.forEach { link ->
+            if (!qualityByUrl.containsKey(link.url)) {
+                val declared = declaredQualityLabel(link)
+                qualityByUrl[link.url] = declared ?: "…"
+                launch {
+                    val probed = probeResolution(link)
+                    when {
+                        probed != null -> qualityByUrl[link.url] = probed
+                        declared != null -> qualityByUrl[link.url] = declared
+                        else -> qualityByUrl[link.url] = ""
+                    }
+                }
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
 
     val episodes: List<Episode> = when (response) {
@@ -364,7 +386,10 @@ fun LiveDetailScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 sheetLinks.forEach { link ->
-                    LinkRow(link) { showSheet = false; playLink(link, sheetTitle, sheetSubs) }
+                    LinkRow(link, qualityByUrl[link.url]) {
+                        showSheet = false
+                        playLink(link, sheetTitle, sheetSubs)
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 if (sheetLinks.isEmpty() && resolving) {
@@ -398,7 +423,7 @@ private fun DetailError(onBack: () -> Unit, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun LinkRow(link: ExtractorLink, onClick: () -> Unit) {
+private fun LinkRow(link: ExtractorLink, quality: String?, onClick: () -> Unit) {
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -420,8 +445,29 @@ private fun LinkRow(link: ExtractorLink, onClick: () -> Unit) {
                     color = CloudMuted
                 )
             }
+            if (!quality.isNullOrBlank()) {
+                QualityBadge(quality)
+                Spacer(Modifier.width(10.dp))
+            }
             Text(text = "▶", color = BitCyan)
         }
+    }
+}
+
+@Composable
+private fun QualityBadge(label: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(BitCyan.copy(alpha = 0.16f))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text = label,
+            color = BitCyan,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 

@@ -5,7 +5,10 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
-### Added — liquid glass navigation, home hero
+### Added — source picker resolution, liquid glass navigation, home hero
+- **Resolution shown in the source picker**: each source now shows its quality
+  (`1080p`, `720p`, `4K`, `Auto`). It uses the link's declared quality/name
+  first, then probes the HLS/DASH manifest for the real highest resolution.
 - **Liquid glass navigation bar**: the floating bottom bar now renders a real
   backdrop blur with a directional glass rim and soft shadow (vendored
   Kyant0/backdrop engine, Apache-2.0), sampling the page content behind it. On
