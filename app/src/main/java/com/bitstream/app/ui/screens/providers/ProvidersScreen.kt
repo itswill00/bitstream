@@ -118,6 +118,8 @@ fun ProvidersScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold
             )
+            Spacer(Modifier.height(6.dp))
+            Text(s.providersHint, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TabChip(s.installed, tab == 0) { tab = 0 }

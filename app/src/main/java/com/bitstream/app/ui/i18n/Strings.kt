@@ -52,6 +52,7 @@ data class BitStrings(
     val install: String,
     val uninstall: String,
     val searchProviders: String,
+    val providersHint: String,
 
     val synopsis: String,
     val source: String,
@@ -138,6 +139,7 @@ val EnglishStrings = BitStrings(
     install = "Install",
     uninstall = "Uninstall",
     searchProviders = "Search providers",
+    providersHint = "Pick the providers you want to use.",
 
     synopsis = "Synopsis",
     source = "Source",
@@ -224,6 +226,7 @@ val IndonesianStrings = BitStrings(
     install = "Pasang",
     uninstall = "Hapus",
     searchProviders = "Cari provider",
+    providersHint = "Pilih provider yang mau kamu pakai.",
 
     synopsis = "Sinopsis",
     source = "Sumber",

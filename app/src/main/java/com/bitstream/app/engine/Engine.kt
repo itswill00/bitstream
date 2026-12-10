@@ -41,7 +41,7 @@ object Engine {
     private const val PREFS = "bitstream_engine"
     private const val KEY_LAST_SYNC = "last_sync_ms"
     private const val KEY_DEFAULTS_VERSION = "defaults_version"
-    private const val DEFAULTS_VERSION = 2
+    private const val DEFAULTS_VERSION = 3
     private const val SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000L // 24 hours
 
     private data class Bundled(val internalName: String, val asset: String, val repoUrl: String)
@@ -59,8 +59,34 @@ object Engine {
         )
     )
 
-    /** Only these are auto-installed; everything else is picked manually from the catalog. */
-    private val DEFAULT_PROVIDERS = listOf("MegaProvider", "StreamPlay")
+    /**
+ * Auto-installed from the planted megarepo so the user only has to pick which
+ * providers to use (toggle on/off). The rest are available in the catalog.
+ */
+    private val DEFAULT_PROVIDERS = listOf(
+        "MegaProvider",
+        // Multi / movies & series
+        "StreamPlay",
+        "SuperStream",
+        "Cinefreak",
+        "Goojara",
+        "HDhub4u",
+        "MoviesDrive",
+        "VegaMovies",
+        "MovieBoxProvider",
+        "UHDmoviesProvider",
+        "YTS",
+        // Indonesia / Asian
+        "IdlixProvider",
+        "LayarKacaProvider",
+        "Pencurimovie",
+        "KisskhProvider",
+        // Anime
+        "Anichi",
+        "AnimePahe",
+        "HiAnime",
+        "Kickassanime"
+    )
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
