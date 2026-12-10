@@ -244,14 +244,12 @@ fun RemotePosterCard(
     index: Int,
     modifier: Modifier = Modifier,
     width: Dp = 132.dp,
-    fillWidth: Boolean = false,
-    onClick: () -> Unit = {}
+    fillWidth: Boolean = false
 ) {
     val colors = PosterGradients[index % PosterGradients.size]
     Column(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(width))
-            .clickable { onClick() }
     ) {
         Box(
             modifier = Modifier

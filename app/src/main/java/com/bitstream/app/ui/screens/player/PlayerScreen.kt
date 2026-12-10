@@ -48,6 +48,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.engine.decodeHeaders
@@ -131,9 +132,11 @@ fun PlayerScreen(
     var duration by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(exo) {
-        val saved = WatchStore.get(context, watchKeyValue)
-        if (saved != null && saved.positionMs > 5_000) {
-            exo.seekTo(saved.positionMs)
+        if (SettingsPrefs.resume(context)) {
+            val saved = WatchStore.get(context, watchKeyValue)
+            if (saved != null && saved.positionMs > 5_000) {
+                exo.seekTo(saved.positionMs)
+            }
         }
     }
 

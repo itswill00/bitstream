@@ -35,7 +35,9 @@ import com.bitstream.app.ui.screens.detail.LiveDetailScreen
 import com.bitstream.app.ui.screens.home.HomeScreen
 import com.bitstream.app.ui.screens.onboarding.OnboardingScreen
 import com.bitstream.app.ui.screens.player.PlayerScreen
+import com.bitstream.app.ui.screens.providers.ProvidersScreen
 import com.bitstream.app.ui.screens.search.SearchScreen
+import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
@@ -107,8 +109,13 @@ class MainActivity : ComponentActivity() {
                                         onLanguageChange = {
                                             lang = it
                                             LangPrefs.set(context, it)
-                                        }
+                                        },
+                                        onOpenProviders = { nav.push(Route.Providers) },
+                                        onOpenPlayerSettings = { nav.push(Route.PlayerSettings) }
                                     )
+
+                                    Route.Providers -> ProvidersScreen(onBack = { nav.back() })
+                                    Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
 
                                     is Route.LiveDetail -> LiveDetailScreen(
                                         apiName = route.apiName,

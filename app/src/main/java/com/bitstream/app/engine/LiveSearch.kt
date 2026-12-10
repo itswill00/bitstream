@@ -20,7 +20,7 @@ private inline fun <T> safeList(block: () -> List<T>?): List<T> =
 
 /** Search across every loaded provider. */
 suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatchers.IO) {
-    APIHolder.apis.toList().flatMap { api ->
+    ProviderPrefs.enabledApis().flatMap { api ->
         safeList { api.search(query) }.map { r ->
             LiveResult(
                 name = r.name,
@@ -63,4 +63,4 @@ suspend fun resolvePlayback(
     links.distinctBy { it.url } to subtitles.distinctBy { it.url }
 }
 
-fun providerNames(): List<String> = APIHolder.apis.toList().map { it.name }.distinct()
+fun providerNames(): List<String> = ProviderPrefs.enabledApis().map { it.name }.distinct()

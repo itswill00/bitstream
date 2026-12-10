@@ -42,7 +42,9 @@ import coil3.compose.AsyncImage
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.HomeSection
+import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.ui.components.BitstreamMark
@@ -80,13 +82,20 @@ fun HomeScreen(
     val revision = WatchStore.revision
     val continueEntries = remember(revision) { WatchStore.all(context) }
 
-    val feed by produceState<FeedState>(FeedState.Loading, engineState.providers, reload) {
+    val providerVersion = ProviderPrefs.version
+    val cachedFeed = remember(providerVersion) { HomeFeedCache.get(context)?.first ?: emptyList() }
+    val feed by produceState<FeedState>(
+        if (cachedFeed.isNotEmpty()) FeedState.Ready(cachedFeed) else FeedState.Loading,
+        engineState.providers,
+        reload,
+        providerVersion
+    ) {
         if (engineState.providers <= 0) {
             value = if (engineState.syncing) FeedState.Loading else FeedState.Empty
             return@produceState
         }
-        value = FeedState.Loading
-        val sections = runCatching { loadHomeFeed() }.getOrDefault(emptyList())
+        val sections = runCatching { loadHomeFeed(context, force = reload > 0) }
+            .getOrDefault(emptyList())
         value = if (sections.isEmpty()) FeedState.Empty else FeedState.Ready(sections)
     }
 

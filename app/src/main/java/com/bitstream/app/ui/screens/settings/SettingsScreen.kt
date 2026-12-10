@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.settings
 
+import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,12 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +36,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import android.content.Intent
+import com.bitstream.app.BuildConfig
 import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -44,11 +51,13 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 fun SettingsScreen(
     language: String,
     onLanguageChange: (String) -> Unit,
-    onBack: () -> Unit = {}
+    onOpenProviders: () -> Unit,
+    onOpenPlayerSettings: () -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val state by Engine.state.collectAsState()
+    var showAbout by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -106,40 +115,20 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(InkSurfaceVariant)
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Pressable(onClick = { if (!state.syncing) Engine.resync(context) }) {
-                    Text(
-                        text = if (state.syncing) s.syncing else s.syncNow,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.labelLarge
-                    )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton(text = if (state.syncing) s.syncing else s.syncNow) {
+                    if (!state.syncing) {
+                        HomeFeedCache.clear(context)
+                        Engine.resync(context)
+                    }
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(InkSurfaceVariant)
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Pressable(onClick = {
+                PillButton(text = "Share log") {
                     val log = state.logs.joinToString("\n").ifBlank { "(empty)" }
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, log)
                     }
                     context.startActivity(Intent.createChooser(intent, "Engine log"))
-                }) {
-                    Text(
-                        text = "Share log",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.labelLarge
-                    )
                 }
             }
         }
@@ -148,10 +137,41 @@ fun SettingsScreen(
         LanguageSelector(language = language, onChange = onLanguageChange)
 
         Spacer(Modifier.height(16.dp))
-        SettingItem(s.sourceProvider, s.sourceProviderDesc)
-        SettingItem(s.player, s.playerDesc)
-        SettingItem(s.about, com.bitstream.app.BuildConfig.VERSION_NAME)
+        SettingItem(s.sourceProvider, s.sourceProviderDesc, onClick = onOpenProviders)
+        SettingItem(s.player, s.playerDesc, onClick = onOpenPlayerSettings)
+        SettingItem(s.about, BuildConfig.VERSION_NAME, onClick = { showAbout = true })
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) { Text(s.close) }
+            },
+            title = { Text(s.aboutTitle) },
+            text = {
+                Text("Bitstream ${BuildConfig.VERSION_NAME}\ngithub.com/itswill00/bitstream")
+            }
+        )
+    }
+}
+
+@Composable
+private fun PillButton(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(InkSurfaceVariant)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+    ) {
+        Pressable(onClick = onClick) {
+            Text(
+                text = text,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 }
 
@@ -207,8 +227,8 @@ private fun LangOption(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SettingItem(title: String, subtitle: String) {
-    Column {
+private fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -228,6 +248,5 @@ private fun SettingItem(title: String, subtitle: String) {
             }
             Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
         }
-        Spacer(Modifier.padding(top = 10.dp))
     }
 }

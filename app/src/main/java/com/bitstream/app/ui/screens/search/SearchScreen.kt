@@ -152,7 +152,7 @@ private fun BlankState(
 
     val trending by produceState<List<LiveResult>>(emptyList(), hasProviders) {
         value = if (!hasProviders) emptyList()
-        else runCatching { loadHomeFeed().firstOrNull()?.items ?: emptyList() }.getOrDefault(emptyList())
+        else runCatching { loadHomeFeed(context).firstOrNull()?.items ?: emptyList() }.getOrDefault(emptyList())
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

@@ -23,10 +23,13 @@ data class EngineState(
 )
 
 /**
- * Orchestrates the extension engine:
- *  1. installs bundled plugins from assets (deterministic, offline),
- *  2. loads every installed `.cs3`,
- *  3. best-effort syncs the megarepo / provider repos for updates.
+ * Orchestrates the extension engine.
+ *
+ * Caching strategy:
+ *  - Bundled/installed plugins are loaded from disk on every launch (fast, local),
+ *    so providers are available immediately.
+ *  - The network sync (repository update) runs at most once per [SYNC_INTERVAL_MS],
+ *    or when the user explicitly taps "Resync".
  */
 object Engine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -34,6 +37,10 @@ object Engine {
     val state: StateFlow<EngineState> = _state
 
     private var started = false
+
+    private const val PREFS = "bitstream_engine"
+    private const val KEY_LAST_SYNC = "last_sync_ms"
+    private const val SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000L // 24 hours
 
     private val FALLBACK_REPOS = listOf(
         RepositoryData(
@@ -59,38 +66,57 @@ object Engine {
 
     private val AUTO_INSTALL = listOf("MegaProvider", "StreamPlay")
 
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
     fun start(context: Context) {
         RepositoryManager.init(context)
         if (started) return
         started = true
-        scope.launch { sync(context.applicationContext) }
+        scope.launch { sync(context.applicationContext, force = false) }
     }
 
+    /** Force a repository update (also clears the cached home feed). */
     fun resync(context: Context) {
-        scope.launch { sync(context.applicationContext) }
+        HomeFeedCache.clear(context)
+        scope.launch { sync(context.applicationContext, force = true) }
     }
 
     private fun log(text: String) {
-        _state.value = _state.value.copy(
-            logs = (_state.value.logs + text).takeLast(40)
-        )
+        _state.value = _state.value.copy(logs = (_state.value.logs + text).takeLast(40))
     }
 
-    private suspend fun sync(context: Context) {
-        _state.value = EngineState(syncing = true, message = "Preparing sources…")
+    private suspend fun sync(context: Context, force: Boolean) {
+        _state.value = EngineState(syncing = true, message = "Loading plugins…")
         try {
+            // Fast, local path: bundled + installed plugins.
             installBundled(context)
             PluginManager.loadAllInstalled(context)
-            log("Installed plugins loaded: ${PluginManager.plugins.size}")
+            val localProviders = APIHolder.apis.size
+            log("Local load: ${PluginManager.plugins.size} plugins, $localProviders providers")
+            _state.value = _state.value.copy(
+                syncing = false,
+                plugins = PluginManager.plugins.size,
+                providers = localProviders,
+                message = if (localProviders > 0) "$localProviders providers active" else "No providers"
+            )
 
-            // Best-effort network sync for updates / extra providers.
+            // Network path is throttled.
+            val last = prefs(context).getLong(KEY_LAST_SYNC, 0L)
+            val due = force || System.currentTimeMillis() - last > SYNC_INTERVAL_MS
+            if (!due) {
+                log("Network sync skipped (cached)")
+                return
+            }
+
+            _state.value = _state.value.copy(syncing = true, message = "Updating sources…")
             AUTO_INSTALL.forEach { name ->
                 val ok = installByName(context, name)
                 log("Sync $name: ${if (ok) "ok" else "skipped"}")
-                delay(800)
+                delay(600)
             }
-
             PluginManager.loadAllInstalled(context)
+            prefs(context).edit().putLong(KEY_LAST_SYNC, System.currentTimeMillis()).apply()
 
             val providers = APIHolder.apis.size
             log("Providers registered: $providers")
@@ -98,7 +124,7 @@ object Engine {
                 syncing = false,
                 plugins = PluginManager.plugins.size,
                 providers = providers,
-                message = if (providers > 0) "$providers providers active" else "No providers loaded"
+                message = if (providers > 0) "$providers providers active" else "No providers"
             )
         } catch (t: Throwable) {
             log("ERROR: ${t.message}")

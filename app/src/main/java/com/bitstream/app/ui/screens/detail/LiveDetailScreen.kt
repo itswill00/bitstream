@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bitstream.app.data.PlayRequest
+import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.loadLive
@@ -78,10 +79,24 @@ fun LiveDetailScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    val responseState = produceState<LoadResponse?>(initialValue = null, apiName, url) {
-        value = loadLive(apiName, url)
+    var reload by remember { mutableStateOf(0) }
+    val state by produceState<DetailState>(DetailState.Loading, apiName, url, reload) {
+        value = DetailState.Loading
+        val loaded = loadLive(apiName, url)
+        value = if (loaded == null) DetailState.Error else DetailState.Ready(loaded)
     }
-    val response = responseState.value
+
+    if (state is DetailState.Loading) {
+        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = BitCyan)
+        }
+        return
+    }
+    if (state is DetailState.Error) {
+        DetailError(onBack = onBack, onRetry = { reload++ })
+        return
+    }
+    val response = (state as DetailState.Ready).data
 
     var status by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
@@ -98,44 +113,43 @@ fun LiveDetailScreen(
     }
     val movieData = (response as? MovieLoadResponse)?.dataUrl
 
+    fun playLink(link: ExtractorLink, title: String, subs: List<SubtitleFile>) {
+        onPlay(
+            PlayRequest(
+                title = title,
+                url = link.url,
+                referer = link.referer,
+                headers = encodeHeaders(link.getAllHeaders()),
+                subtitles = encodeSubtitles(subs),
+                key = watchKey(apiName, title),
+                posterUrl = response.posterUrl,
+                apiName = apiName
+            )
+        )
+    }
+
     fun resolve(data: String, title: String) {
         scope.launch {
             resolving = true
             status = s.findingLink
             val (links, subs) = resolvePlayback(apiName, data)
             resolving = false
-            if (links.isEmpty()) {
-                status = s.noPlayableLink
-            } else {
-                status = ""
-                sheetLinks = links
-                sheetSubs = subs
-                sheetTitle = title
-                showSheet = true
+            when {
+                links.isEmpty() -> status = s.noPlayableLink
+                SettingsPrefs.autoPlay(context) -> {
+                    status = ""
+                    showSheet = false
+                    playLink(links.first(), title, subs)
+                }
+                else -> {
+                    status = ""
+                    sheetLinks = links
+                    sheetSubs = subs
+                    sheetTitle = title
+                    showSheet = true
+                }
             }
         }
-    }
-
-    fun choose(link: ExtractorLink) {
-        val request = PlayRequest(
-            title = sheetTitle,
-            url = link.url,
-            referer = link.referer,
-            headers = encodeHeaders(link.getAllHeaders()),
-            subtitles = encodeSubtitles(sheetSubs),
-            key = watchKey(apiName, sheetTitle),
-            posterUrl = response?.posterUrl,
-            apiName = apiName
-        )
-        showSheet = false
-        onPlay(request)
-    }
-
-    if (response == null) {
-        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = BitCyan)
-        }
-        return
     }
 
     val accent = listOf(BitBlue, BitCyan, BitViolet)[apiName.hashCode().mod(3)]
@@ -266,10 +280,31 @@ fun LiveDetailScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 sheetLinks.forEach { link ->
-                    LinkRow(link) { choose(link) }
+                    LinkRow(link) { showSheet = false; playLink(link, sheetTitle, sheetSubs) }
                     Spacer(Modifier.height(8.dp))
                 }
                 Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+private sealed interface DetailState {
+    data object Loading : DetailState
+    data object Error : DetailState
+    data class Ready(val data: LoadResponse) : DetailState
+}
+
+@Composable
+private fun DetailError(onBack: () -> Unit, onRetry: () -> Unit) {
+    val s = LocalStrings.current
+    Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text = s.errorLoading, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostButton(text = s.back) { onBack() }
+                GhostButton(text = s.syncNow) { onRetry() }
             }
         }
     }
