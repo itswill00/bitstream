@@ -23,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.bitstream.app.data.SampleData
+import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.ui.components.BitNavigationBar
 import com.bitstream.app.ui.components.BitTab
 import com.bitstream.app.ui.i18n.LangPrefs
@@ -31,7 +31,6 @@ import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.stringsFor
 import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.rememberAppNavigator
-import com.bitstream.app.ui.screens.detail.DetailScreen
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
 import com.bitstream.app.ui.screens.home.HomeScreen
 import com.bitstream.app.ui.screens.onboarding.OnboardingScreen
@@ -95,11 +94,11 @@ class MainActivity : ComponentActivity() {
                                 when (route) {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
-                                        onOpenSearch = { nav.selectTab(BitTab.Search) }
+                                        onOpenSearch = { nav.selectTab(BitTab.Search) },
+                                        onResumePlay = { request -> nav.push(request.toRoute()) }
                                     )
 
                                     Route.Search -> SearchScreen(
-                                        onOpenDetail = { nav.push(Route.Detail(it)) },
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
                                     )
 
@@ -111,25 +110,22 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
 
-                                    is Route.Detail -> DetailScreen(
-                                        titleId = route.id,
-                                        onBack = { nav.back() },
-                                        onPlay = { id ->
-                                            val title = SampleData.byId(id)
-                                            nav.push(Route.Play(title.name, null))
-                                        }
-                                    )
-
                                     is Route.LiveDetail -> LiveDetailScreen(
                                         apiName = route.apiName,
                                         url = route.url,
                                         onBack = { nav.back() },
-                                        onPlay = { title, url -> nav.push(Route.Play(title, url)) }
+                                        onPlay = { request -> nav.push(request.toRoute()) }
                                     )
 
                                     is Route.Play -> PlayerScreen(
                                         title = route.title,
                                         url = route.url,
+                                        referer = route.referer,
+                                        headers = route.headers,
+                                        subtitles = route.subtitles,
+                                        key = route.key,
+                                        posterUrl = route.posterUrl,
+                                        apiName = route.apiName,
                                         onBack = { nav.back() }
                                     )
                                 }
@@ -146,3 +142,14 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
+private fun PlayRequest.toRoute(): Route.Play = Route.Play(
+    title = title,
+    url = url,
+    referer = referer,
+    headers = headers,
+    subtitles = subtitles,
+    key = key,
+    posterUrl = posterUrl,
+    apiName = apiName
+)

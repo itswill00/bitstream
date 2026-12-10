@@ -2,6 +2,7 @@ package com.bitstream.app.engine
 
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,5 +47,20 @@ suspend fun resolveLinks(apiName: String, data: String): List<ExtractorLink> =
         }
         out.distinctBy { it.url }
     }
+
+/** Resolves all playable links and subtitle tracks for a data url. */
+suspend fun resolvePlayback(
+    apiName: String,
+    data: String
+): Pair<List<ExtractorLink>, List<SubtitleFile>> = withContext(Dispatchers.IO) {
+    val api = APIHolder.getApiFromNameNull(apiName)
+        ?: return@withContext emptyList<ExtractorLink>() to emptyList()
+    val links = mutableListOf<ExtractorLink>()
+    val subtitles = mutableListOf<SubtitleFile>()
+    runCatching {
+        api.loadLinks(data, false, { subtitles.add(it) }, { links.add(it) })
+    }
+    links.distinctBy { it.url } to subtitles.distinctBy { it.url }
+}
 
 fun providerNames(): List<String> = APIHolder.apis.toList().map { it.name }.distinct()

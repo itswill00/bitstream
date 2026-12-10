@@ -5,8 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.bitstream.app.ui.components.BitTab
@@ -15,35 +13,18 @@ sealed interface Route {
     data object Home : Route
     data object Search : Route
     data object Settings : Route
-    data class Detail(val id: String) : Route
     data class LiveDetail(val apiName: String, val url: String) : Route
-    data class Play(val title: String, val url: String?) : Route
-}
 
-private const val SEP = "\u0001"
-
-private fun encodeTab(tab: BitTab): String = "tab:" + tab.name
-
-private fun routeToString(route: Route): String = when (route) {
-    Route.Home -> "home"
-    Route.Search -> "search"
-    Route.Settings -> "settings"
-    is Route.Detail -> "detail$SEP${route.id}"
-    is Route.LiveDetail -> "live$SEP${route.apiName}$SEP${route.url}"
-    is Route.Play -> "play$SEP${route.title}$SEP${route.url ?: ""}"
-}
-
-private fun stringToRoute(s: String): Route? {
-    val p = s.split(SEP)
-    return when (p.firstOrNull()) {
-        "home" -> Route.Home
-        "search" -> Route.Search
-        "settings" -> Route.Settings
-        "detail" -> Route.Detail(p.getOrElse(1) { "" })
-        "live" -> Route.LiveDetail(p.getOrElse(1) { "" }, p.getOrElse(2) { "" })
-        "play" -> Route.Play(p.getOrElse(1) { "" }, p.getOrElse(2) { "" }.ifBlank { null })
-        else -> null
-    }
+    data class Play(
+        val title: String,
+        val url: String,
+        val referer: String? = null,
+        val headers: String? = null,
+        val subtitles: String? = null,
+        val key: String? = null,
+        val posterUrl: String? = null,
+        val apiName: String? = null
+    ) : Route
 }
 
 /**

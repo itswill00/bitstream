@@ -35,9 +35,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.bitstream.app.data.PlayRequest
+import com.bitstream.app.data.WatchStore
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeSection
 import com.bitstream.app.engine.LiveResult
@@ -52,7 +55,6 @@ import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerRow
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
-import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitViolet
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
@@ -67,11 +69,16 @@ private sealed interface FeedState {
 @Composable
 fun HomeScreen(
     onOpenLive: (String, String) -> Unit,
-    onOpenSearch: () -> Unit
+    onOpenSearch: () -> Unit,
+    onResumePlay: (PlayRequest) -> Unit
 ) {
     val s = LocalStrings.current
+    val context = LocalContext.current
     val engineState by Engine.state.collectAsState()
     var reload by remember { mutableStateOf(0) }
+
+    val revision = WatchStore.revision
+    val continueEntries = remember(revision) { WatchStore.all(context) }
 
     val feed by produceState<FeedState>(FeedState.Loading, engineState.providers, reload) {
         if (engineState.providers <= 0) {
@@ -85,10 +92,39 @@ fun HomeScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopBar(onOpenSearch)
-        when (val state = feed) {
-            FeedState.Loading -> LoadingFeed()
-            FeedState.Empty -> EmptyFeed(onRetry = { reload++ })
-            is FeedState.Ready -> FeedContent(state.sections, onOpenLive)
+
+        if (continueEntries.isNotEmpty()) {
+            SectionHeader(
+                title = s.homeContinue,
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .fillMaxWidth()
+            )
+            LazyRow(
+                modifier = Modifier.padding(bottom = 6.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                itemsIndexed(continueEntries) { i, entry ->
+                    Pressable(onClick = { onResumePlay(entry.toPlayRequest()) }) {
+                        RemotePosterCard(
+                            title = entry.title,
+                            subtitle = "Resume • ${(entry.progress * 100).toInt()}%",
+                            posterUrl = entry.posterUrl,
+                            index = i,
+                            width = 132.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f)) {
+            when (val state = feed) {
+                FeedState.Loading -> LoadingFeed()
+                FeedState.Empty -> EmptyFeed(onRetry = { reload++ })
+                is FeedState.Ready -> FeedContent(state.sections, onOpenLive)
+            }
         }
     }
 }
@@ -252,11 +288,7 @@ private fun EmptyFeed(onRetry: () -> Unit) {
     val s = LocalStrings.current
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = s.emptyHome,
-                color = CloudMuted,
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Text(text = s.emptyHome, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(14.dp))
             GhostButton(text = s.syncNow) { onRetry() }
         }

@@ -7,46 +7,44 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.bitstream.app.data.SampleData
-import com.bitstream.app.data.Title
+import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.LiveResult
+import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.providerNames
 import com.bitstream.app.engine.searchLive
-import com.bitstream.app.ui.components.BitBottomBar
-import com.bitstream.app.ui.components.BitTab
 import com.bitstream.app.ui.components.Chip
-import com.bitstream.app.ui.components.PosterCard
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
@@ -62,21 +60,17 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun SearchScreen(
-    onOpenDetail: (String) -> Unit,
     onOpenLive: (String, String) -> Unit
 ) {
     val s = LocalStrings.current
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var live by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var recentVersion by remember { mutableStateOf(0) }
 
     val engineState by Engine.state.collectAsState()
     val hasProviders = engineState.providers > 0 || providerNames().isNotEmpty()
-
-    val sampleResults: List<Title> = remember(query) {
-        if (query.isBlank()) emptyList()
-        else SampleData.all.filter { it.name.contains(query, ignoreCase = true) }
-    }
 
     LaunchedEffect(query, hasProviders) {
         if (query.length >= 2 && hasProviders) {
@@ -84,6 +78,10 @@ fun SearchScreen(
             delay(350)
             live = searchLive(query)
             loading = false
+            if (live.isNotEmpty()) {
+                RecentSearches.add(context, query)
+                recentVersion++
+            }
         } else {
             live = emptyList()
             loading = false
@@ -96,70 +94,114 @@ fun SearchScreen(
             .statusBarsPadding()
             .padding(horizontal = 20.dp)
     ) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = s.searchTitle,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (hasProviders) s.providersActive(engineState.providers) else s.preparingProviders,
-                color = CloudMuted,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Spacer(Modifier.height(14.dp))
-            SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
-            Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = s.searchTitle,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = if (hasProviders) s.providersActive(engineState.providers) else s.preparingProviders,
+            color = CloudMuted,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(Modifier.height(14.dp))
+        SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
+        Spacer(Modifier.height(20.dp))
 
-            when {
-                query.isBlank() -> DefaultContent(s.recentSearch, s.exploreGenres, s.trending, onOpenDetail)
-                loading -> SkeletonGrid()
-                live.isNotEmpty() -> {
-                    Text(
-                        text = s.resultsProviders(live.size),
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        itemsIndexed(live) { i, item ->
-                            Pressable(onClick = { onOpenLive(item.apiName, item.url) }) {
-                                RemotePosterCard(
-                                    title = item.name,
-                                    subtitle = item.apiName,
-                                    posterUrl = item.posterUrl,
-                                    index = i,
-                                    fillWidth = true
-                                )
-                            }
-                        }
+        when {
+            query.isBlank() -> BlankState(
+                recentVersion = recentVersion,
+                hasProviders = hasProviders,
+                onPickQuery = { query = it },
+                onOpenLive = onOpenLive
+            )
+            loading -> SkeletonGrid()
+            live.isNotEmpty() -> {
+                Text(
+                    text = s.resultsProviders(live.size),
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(12.dp))
+                ResultGrid(live, onOpenLive)
+            }
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Text(
+                    text = s.noResults(query),
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlankState(
+    recentVersion: Int,
+    hasProviders: Boolean,
+    onPickQuery: (String) -> Unit,
+    onOpenLive: (String, String) -> Unit
+) {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+    val recents = remember(recentVersion) { RecentSearches.all(context) }
+
+    val trending by produceState<List<LiveResult>>(emptyList(), hasProviders) {
+        value = if (!hasProviders) emptyList()
+        else runCatching { loadHomeFeed().firstOrNull()?.items ?: emptyList() }.getOrDefault(emptyList())
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (recents.isNotEmpty()) {
+            SectionHeader(title = s.recentSearch)
+            Spacer(Modifier.height(10.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(recents.size) { i ->
+                    Pressable(onClick = { onPickQuery(recents[i]) }) {
+                        Chip(recents[i])
                     }
                 }
-                sampleResults.isNotEmpty() -> {
-                    Text(
-                        text = s.resultsSample(sampleResults.size),
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    SampleGrid(sampleResults, onOpenDetail)
-                }
-                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Text(
-                        text = s.noResults(query),
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
             }
+            Spacer(Modifier.height(20.dp))
+        }
+
+        SectionHeader(title = s.trending)
+        Spacer(Modifier.height(12.dp))
+
+        Box(modifier = Modifier.weight(1f)) {
+            if (trending.isEmpty()) {
+                SkeletonGrid()
+            } else {
+                ResultGrid(trending, onOpenLive)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultGrid(items: List<LiveResult>, onOpenLive: (String, String) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        itemsIndexed(items) { i, item ->
+            Pressable(onClick = { onOpenLive(item.apiName, item.url) }) {
+                RemotePosterCard(
+                    title = item.name,
+                    subtitle = item.apiName,
+                    posterUrl = item.posterUrl,
+                    index = i,
+                    fillWidth = true
+                )
+            }
+        }
     }
 }
 
@@ -172,58 +214,8 @@ private fun SkeletonGrid() {
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        items(6) {
-            ShimmerPosterCard(modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-private fun DefaultContent(
-    recent: String,
-    genres: String,
-    trending: String,
-    onOpenDetail: (String) -> Unit
-) {
-    SectionHeader(title = recent)
-    Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Chip("Midnight Signal")
-        Chip("Neon Harbor")
-        Chip("Anime")
-    }
-    Spacer(Modifier.height(24.dp))
-    SectionHeader(title = genres)
-    Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Chip("Action")
-        Chip("Sci-Fi")
-        Chip("Drama")
-    }
-    Spacer(Modifier.height(24.dp))
-    SectionHeader(title = trending)
-    Spacer(Modifier.height(12.dp))
-    SampleGrid(SampleData.popular, onOpenDetail)
-}
-
-@Composable
-private fun SampleGrid(items: List<Title>, onOpenDetail: (String) -> Unit) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        itemsIndexed(items) { i, item ->
-            Pressable(onClick = { onOpenDetail(item.id) }) {
-                PosterCard(
-                    title = item.name,
-                    subtitle = "${item.year} • ${item.rating}",
-                    index = i,
-                    fillWidth = true
-                )
-            }
+        repeat(6) {
+            item { ShimmerPosterCard(modifier = Modifier.fillMaxWidth()) }
         }
     }
 }

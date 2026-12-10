@@ -18,7 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,11 +40,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.bitstream.app.data.PlayRequest
+import com.bitstream.app.engine.encodeHeaders
+import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.loadLive
-import com.bitstream.app.engine.resolveLinks
+import com.bitstream.app.engine.resolvePlayback
+import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
+import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
@@ -57,22 +64,31 @@ import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.utils.ExtractorLink
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveDetailScreen(
     apiName: String,
     url: String,
     onBack: () -> Unit,
-    onPlay: (String, String) -> Unit
+    onPlay: (PlayRequest) -> Unit
 ) {
+    val s = LocalStrings.current
+    val context = LocalContext.current
     val responseState = produceState<LoadResponse?>(initialValue = null, apiName, url) {
         value = loadLive(apiName, url)
     }
     val response = responseState.value
-    val s = LocalStrings.current
-    val context = LocalContext.current
+
     var status by remember { mutableStateOf("") }
+    var resolving by remember { mutableStateOf(false) }
+    var sheetLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
+    var sheetSubs by remember { mutableStateOf<List<SubtitleFile>>(emptyList()) }
+    var sheetTitle by remember { mutableStateOf("") }
+    var showSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val episodes: List<Episode> = when (response) {
@@ -82,17 +98,37 @@ fun LiveDetailScreen(
     }
     val movieData = (response as? MovieLoadResponse)?.dataUrl
 
-    fun play(data: String, title: String) {
+    fun resolve(data: String, title: String) {
         scope.launch {
+            resolving = true
             status = s.findingLink
-            val links = resolveLinks(apiName, data)
-            if (links.isNotEmpty()) {
-                status = ""
-                onPlay(title, links.first().url)
-            } else {
+            val (links, subs) = resolvePlayback(apiName, data)
+            resolving = false
+            if (links.isEmpty()) {
                 status = s.noPlayableLink
+            } else {
+                status = ""
+                sheetLinks = links
+                sheetSubs = subs
+                sheetTitle = title
+                showSheet = true
             }
         }
+    }
+
+    fun choose(link: ExtractorLink) {
+        val request = PlayRequest(
+            title = sheetTitle,
+            url = link.url,
+            referer = link.referer,
+            headers = encodeHeaders(link.getAllHeaders()),
+            subtitles = encodeSubtitles(sheetSubs),
+            key = watchKey(apiName, sheetTitle),
+            posterUrl = response?.posterUrl,
+            apiName = apiName
+        )
+        showSheet = false
+        onPlay(request)
     }
 
     if (response == null) {
@@ -174,7 +210,7 @@ fun LiveDetailScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GradientButton(text = "▶  ${s.btnWatch}", modifier = Modifier.weight(1f)) {
                     val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
-                    play(data, response.name)
+                    resolve(data, response.name)
                 }
                 GhostButton(text = "↗") {
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -184,9 +220,13 @@ fun LiveDetailScreen(
                     context.startActivity(android.content.Intent.createChooser(intent, s.btnShare))
                 }
             }
-            if (status.isNotBlank()) {
+            if (status.isNotBlank() || resolving) {
                 Spacer(Modifier.height(10.dp))
-                Text(text = status, color = BitCyan, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = if (resolving) s.findingLink else status,
+                    color = BitCyan,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
 
             response.plot?.takeIf { it.isNotBlank() }?.let { plot ->
@@ -205,11 +245,60 @@ fun LiveDetailScreen(
                         number = episode.episode ?: (i + 1),
                         name = episode.name ?: "Episode ${i + 1}",
                         duration = episode.runTime?.let { "${it / 60} menit" } ?: "",
-                        onClick = { play(episode.data, response.name) }
+                        onClick = { resolve(episode.data, response.name) }
                     )
                 }
             }
             Spacer(Modifier.height(32.dp))
+        }
+    }
+
+    if (showSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSheet = false },
+            containerColor = InkSurface
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(
+                    text = "Choose a source",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
+                sheetLinks.forEach { link ->
+                    LinkRow(link) { choose(link) }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkRow(link: ExtractorLink, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(InkSurfaceVariant)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = link.name.ifBlank { "Source" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = link.source.ifBlank { "stream" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CloudMuted
+                )
+            }
+            Text(text = "▶", color = BitCyan)
         }
     }
 }
@@ -221,41 +310,41 @@ private fun EpisodeRow(
     duration: String,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(InkSurface)
-            .clickable { onClick() }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(InkSurfaceVariant),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(InkSurface)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "$number",
-                color = BitCyan,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (duration.isNotBlank()) {
-                Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(InkSurfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "$number",
+                    color = BitCyan,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (duration.isNotBlank()) {
+                    Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+                }
+            }
+            Text(text = "▶", color = CloudMuted)
         }
-        Text(text = "▶", color = CloudMuted)
     }
 }
