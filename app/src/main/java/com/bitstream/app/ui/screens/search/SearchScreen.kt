@@ -63,8 +63,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun SearchScreen(
     onOpenDetail: (String) -> Unit,
-    onOpenLive: (String, String) -> Unit,
-    onSelectTab: (BitTab) -> Unit
+    onOpenLive: (String, String) -> Unit
 ) {
     val s = LocalStrings.current
     var query by remember { mutableStateOf("") }
@@ -91,26 +90,12 @@ fun SearchScreen(
         }
     }
 
-    Scaffold(
-        containerColor = Ink,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            BitBottomBar(
-                active = BitTab.Search,
-                homeLabel = s.navHome,
-                searchLabel = s.navSearch,
-                settingsLabel = s.navSettings,
-                onSelect = onSelectTab
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .statusBarsPadding()
-                .padding(horizontal = 20.dp)
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
+    ) {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = s.searchTitle,
@@ -175,7 +160,6 @@ fun SearchScreen(
                     )
                 }
             }
-        }
     }
 }
 

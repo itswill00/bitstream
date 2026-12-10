@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.content.Intent
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -57,25 +58,7 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(InkSurfaceVariant)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Pressable(onClick = onBack) {
-                    Text(
-                        text = "‹ ${s.back}",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 0.dp)
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
             text = s.settingsTitle,
             style = MaterialTheme.typography.headlineMedium,
@@ -132,6 +115,28 @@ fun SettingsScreen(
                 Pressable(onClick = { if (!state.syncing) Engine.resync(context) }) {
                     Text(
                         text = if (state.syncing) s.syncing else s.syncNow,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(InkSurfaceVariant)
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            ) {
+                Pressable(onClick = {
+                    val log = state.logs.joinToString("\n").ifBlank { "(empty)" }
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, log)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Engine log"))
+                }) {
+                    Text(
+                        text = "Share log",
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.labelLarge
                     )

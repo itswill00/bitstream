@@ -50,30 +50,10 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
 @Composable
-fun HomeScreen(
-    onOpenDetail: (String) -> Unit,
-    onSelectTab: (BitTab) -> Unit
-) {
+fun HomeScreen(onOpenDetail: (String) -> Unit) {
     val s = LocalStrings.current
 
-    Scaffold(
-        containerColor = Ink,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            BitBottomBar(
-                active = BitTab.Home,
-                homeLabel = s.navHome,
-                searchLabel = s.navSearch,
-                settingsLabel = s.navSettings,
-                onSelect = onSelectTab
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
+    Column(modifier = Modifier.fillMaxSize()) {
             TopBar()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -113,7 +93,6 @@ fun HomeScreen(
                 }
                 item { PosterRow(SampleData.anime, onClick = onOpenDetail) }
             }
-        }
     }
 }
 

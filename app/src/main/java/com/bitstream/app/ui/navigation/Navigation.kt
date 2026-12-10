@@ -1,83 +1,90 @@
 package com.bitstream.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import com.bitstream.app.ui.components.BitTab
 
 sealed interface Route {
-    data object Onboarding : Route
     data object Home : Route
     data object Search : Route
     data object Settings : Route
-
-    /** Sample-data detail. */
     data class Detail(val id: String) : Route
-
-    /** Live provider result detail. */
     data class LiveDetail(val apiName: String, val url: String) : Route
-
-    /** Player. [url] == null shows the demo surface. */
     data class Play(val title: String, val url: String?) : Route
 }
 
 private const val SEP = "\u0001"
 
+private fun encodeTab(tab: BitTab): String = "tab:" + tab.name
+
 private fun routeToString(route: Route): String = when (route) {
-    Route.Onboarding -> "onboarding"
     Route.Home -> "home"
     Route.Search -> "search"
     Route.Settings -> "settings"
-    is Route.Detail -> "detail:$SEP${route.id}"
-    is Route.LiveDetail -> "live:$SEP${route.apiName}$SEP${route.url}"
-    is Route.Play -> "play:$SEP${route.title}$SEP${route.url ?: ""}"
+    is Route.Detail -> "detail$SEP${route.id}"
+    is Route.LiveDetail -> "live$SEP${route.apiName}$SEP${route.url}"
+    is Route.Play -> "play$SEP${route.title}$SEP${route.url ?: ""}"
 }
 
-private fun stringToRoute(s: String): Route {
-    val parts = s.split(SEP)
-    return when (parts.firstOrNull()) {
-        "onboarding" -> Route.Onboarding
+private fun stringToRoute(s: String): Route? {
+    val p = s.split(SEP)
+    return when (p.firstOrNull()) {
         "home" -> Route.Home
         "search" -> Route.Search
         "settings" -> Route.Settings
-        "detail" -> Route.Detail(parts.getOrElse(1) { "" })
-        "live" -> Route.LiveDetail(parts.getOrElse(1) { "" }, parts.getOrElse(2) { "" })
-        "play" -> Route.Play(parts.getOrElse(1) { "" }, parts.getOrElse(2) { "" }.ifBlank { null })
-        else -> Route.Home
+        "detail" -> Route.Detail(p.getOrElse(1) { "" })
+        "live" -> Route.LiveDetail(p.getOrElse(1) { "" }, p.getOrElse(2) { "" })
+        "play" -> Route.Play(p.getOrElse(1) { "" }, p.getOrElse(2) { "" }.ifBlank { null })
+        else -> null
     }
 }
 
+/**
+ * Tab-based navigator:
+ *  - [tab] is the persistent bottom-navigation tab,
+ *  - [overlay] is a stack for full-screen routes (detail / player) on top of it.
+ */
 class AppNavigator internal constructor(
-    private val stack: SnapshotStateList<Route>
+    initialTab: BitTab,
+    initialOverlay: List<Route>
 ) {
-    val current: Route get() = stack.lastOrNull() ?: Route.Home
-    val canGoBack: Boolean get() = stack.size > 1
+    var tab by mutableStateOf(initialTab)
+        private set
 
-    fun navigate(route: Route) {
-        stack.add(route)
+    private val overlay: SnapshotStateList<Route> =
+        mutableStateListOf<Route>().apply { addAll(initialOverlay) }
+
+    val hasOverlay: Boolean get() = overlay.isNotEmpty()
+
+    val current: Route
+        get() = overlay.lastOrNull() ?: when (tab) {
+            BitTab.Home -> Route.Home
+            BitTab.Search -> Route.Search
+            BitTab.Settings -> Route.Settings
+        }
+
+    fun selectTab(newTab: BitTab) {
+        tab = newTab
+        overlay.clear()
     }
 
-    fun replaceRoot(route: Route) {
-        stack.clear()
-        stack.add(route)
+    fun push(route: Route) {
+        overlay.add(route)
     }
 
     fun back() {
-        if (stack.size > 1) stack.removeAt(stack.size - 1)
+        if (overlay.isNotEmpty()) overlay.removeAt(overlay.size - 1)
     }
 }
 
 @Composable
-fun rememberAppNavigator(initial: Route = Route.Onboarding): AppNavigator {
-    val stack = rememberSaveable(
-        saver = Saver<SnapshotStateList<Route>, List<String>>(
-            save = { it.map(::routeToString) },
-            restore = { list -> mutableStateListOf<Route>().apply { addAll(list.map(::stringToRoute)) } }
-        )
-    ) {
-        mutableStateListOf(initial)
-    }
-    return remember(stack) { AppNavigator(stack) }
+fun rememberAppNavigator(initialTab: BitTab = BitTab.Home): AppNavigator {
+    return remember { AppNavigator(initialTab, emptyList()) }
 }
