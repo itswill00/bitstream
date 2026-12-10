@@ -7,12 +7,14 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Typeface
 import android.net.Uri
 import android.util.TypedValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -87,6 +89,9 @@ import com.bitstream.app.data.WatchStore
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
+import com.bitstream.app.engine.SubtitleParserFactoryImpl
+import com.bitstream.app.engine.SubtitlePrefs
+import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
@@ -138,6 +143,51 @@ private fun mimeForSubtitle(url: String): String = when {
 /** Some extensions omit the protocol; media3 needs an absolute URL. */
 private fun fixedSubtitleUrl(url: String): String =
     if (url.startsWith("//")) "https:$url" else url
+
+/** Applies the user's subtitle appearance to a [PlayerView]'s subtitle view. */
+private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
+    val subtitleView = view.subtitleView ?: return
+    val edgeType = if (style.outline) {
+        CaptionStyleCompat.EDGE_TYPE_OUTLINE
+    } else {
+        CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+    }
+    val backgroundColor =
+        if (style.background) 0x99000000.toInt() else android.graphics.Color.TRANSPARENT
+    val typeface = if (style.bold) {
+        Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    } else {
+        Typeface.DEFAULT
+    }
+    subtitleView.setStyle(
+        CaptionStyleCompat(
+            style.textColor,
+            backgroundColor,
+            android.graphics.Color.TRANSPARENT,
+            edgeType,
+            android.graphics.Color.BLACK,
+            typeface
+        )
+    )
+    subtitleView.setApplyEmbeddedStyles(false)
+    subtitleView.setApplyEmbeddedFontSizes(false)
+    subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSizeSp)
+    subtitleView.setBottomPaddingFraction(0f)
+    val elevationPx = (style.elevationDp * view.resources.displayMetrics.density).toInt()
+    subtitleView.setPadding(
+        subtitleView.paddingLeft,
+        elevationPx,
+        subtitleView.paddingRight,
+        subtitleView.paddingBottom
+    )
+}
+
+private fun formatSubtitleOffset(ms: Long): String {
+    if (ms == 0L) return "0.0s"
+    val sign = if (ms > 0) "+" else "−"
+    val abs = kotlin.math.abs(ms)
+    return if (abs < 1000) "$sign${abs}ms" else "$sign%.1fs".format(abs / 1000.0)
+}
 
 private fun formatTime(ms: Long): String {
     if (ms <= 0) return "00:00"
@@ -235,7 +285,17 @@ fun PlayerScreen(
         }
     }
 
-    val mediaItem = remember(variant, subtitles) {
+    val subStyleState = remember { mutableStateOf(SubtitlePrefs.style(context)) }
+    val subOffsetState = remember { mutableLongStateOf(SubtitlePrefs.offsetMs(context)) }
+
+    val subtitleParserFactory = remember {
+        SubtitleParserFactoryImpl(
+            offsetMs = { subOffsetState.longValue },
+            uppercase = { subStyleState.value.uppercase }
+        )
+    }
+
+    val mediaItem = remember(variant, subtitles, subOffsetState.longValue, subStyleState.value.uppercase) {
         val subs = subtitleTracks.mapIndexedNotNull { index, track ->
             runCatching {
                 val fixed = fixedSubtitleUrl(track.url)
@@ -249,13 +309,19 @@ fun PlayerScreen(
         MediaItem.Builder()
             .setUri(variant.url)
             .apply { mimeForType(variant.type)?.let { setMimeType(it) } }
+            // Revision in the id so a sync/uppercase change re-creates the source
+            // and the subtitle parser runs again with the new settings.
+            .setMediaId("${variant.url}|${subOffsetState.longValue}|${subStyleState.value.uppercase}")
             .setSubtitleConfigurations(subs)
             .build()
     }
 
     val exo = remember(variant.url) {
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(dataSourceFactory)
+                    .setSubtitleParserFactory(subtitleParserFactory)
+            )
             .setLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(15_000, 50_000, 2_500, 5_000)
@@ -272,6 +338,16 @@ fun PlayerScreen(
             }
     }
 
+    // Re-prepare (keeping the current position) when the subtitle settings change.
+    LaunchedEffect(mediaItem) {
+        if (exo.currentMediaItem?.mediaId != mediaItem.mediaId) {
+            val resume = exo.currentPosition.coerceAtLeast(0L)
+            exo.setMediaItem(mediaItem, resume)
+            exo.prepare()
+            exo.playWhenReady = true
+        }
+    }
+
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
     var position by remember { mutableLongStateOf(0L) }
@@ -284,6 +360,7 @@ fun PlayerScreen(
     var showSubtitleSheet by remember { mutableStateOf(false) }
     var showSourceSheet by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
+    var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourceJob by remember { mutableStateOf<Job?>(null) }
@@ -295,6 +372,20 @@ fun PlayerScreen(
     fun bumpControls() {
         controlsVisible = true
         controlsEpoch++
+    }
+
+    val subStyle = subStyleState.value
+    val subOffset = subOffsetState.longValue
+
+    fun updateStyle(style: SubtitleStyle) {
+        subStyleState.value = style
+        SubtitlePrefs.saveStyle(context, style)
+    }
+
+    fun updateOffset(ms: Long) {
+        val clamped = ms.coerceIn(-10_000L, 10_000L)
+        subOffsetState.longValue = clamped
+        SubtitlePrefs.saveOffset(context, clamped)
     }
 
     fun switchVariant(link: ExtractorLink) {
@@ -535,23 +626,13 @@ fun PlayerScreen(
                     useController = false
                     keepScreenOn = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    subtitleView?.setStyle(
-                        CaptionStyleCompat(
-                            android.graphics.Color.WHITE,
-                            android.graphics.Color.TRANSPARENT,
-                            android.graphics.Color.TRANSPARENT,
-                            CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
-                            android.graphics.Color.BLACK,
-                            null
-                        )
-                    )
-                    subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                    subtitleView?.setBottomPaddingFraction(0.08f)
+                    applySubtitleStyle(this, subStyle)
                     player = exo
                 }
             },
             update = { view ->
                 view.resizeMode = ASPECT_MODES[aspectIndex]
+                applySubtitleStyle(view, subStyle)
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -820,6 +901,117 @@ fun PlayerScreen(
                         color = CloudMuted,
                         style = MaterialTheme.typography.bodyMedium
                     )
+                }
+                Spacer(Modifier.height(14.dp))
+                Pressable(
+                    onClick = {
+                        showSubtitleSheet = false
+                        showSubtitleStyleSheet = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(InkSurfaceVariant.copy(alpha = 0.5f))
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = s.subtitleStyle,
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
+    if (showSubtitleStyleSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSubtitleStyleSheet = false },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = s.subtitleStyle,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(10.dp))
+
+                SliderRow(
+                    label = s.sync,
+                    valueLabel = formatSubtitleOffset(subOffset),
+                    value = subOffset.toFloat(),
+                    range = -10_000f..10_000f,
+                    steps = 39
+                ) { updateOffset(it.toLong()) }
+
+                SliderRow(
+                    label = s.textSize,
+                    valueLabel = "${subStyle.fontSizeSp.toInt()} sp",
+                    value = subStyle.fontSizeSp,
+                    range = 12f..34f,
+                    steps = 21
+                ) { updateStyle(subStyle.copy(fontSizeSp = it)) }
+
+                SliderRow(
+                    label = s.position,
+                    valueLabel = "${subStyle.elevationDp} dp",
+                    value = subStyle.elevationDp.toFloat(),
+                    range = 0f..100f,
+                    steps = 19
+                ) { updateStyle(subStyle.copy(elevationDp = it.toInt())) }
+
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = s.textColor,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    GhostPill(s.reset) { updateStyle(SubtitleStyle()) }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SUBTITLE_COLORS.forEach { color ->
+                        ColorSwatch(color, selected = subStyle.textColor == color) {
+                            updateStyle(subStyle.copy(textColor = color))
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SubtitleToggle(s.bold, subStyle.bold) {
+                        updateStyle(subStyle.copy(bold = it))
+                    }
+                    SubtitleToggle(s.uppercase, subStyle.uppercase) {
+                        updateStyle(subStyle.copy(uppercase = it))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SubtitleToggle(s.outline, subStyle.outline) {
+                        updateStyle(subStyle.copy(outline = it))
+                    }
+                    SubtitleToggle(s.background, subStyle.background) {
+                        updateStyle(subStyle.copy(background = it))
+                    }
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -1158,5 +1350,89 @@ private fun ErrorButton(label: String, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
         )
+    }
+}
+
+private val SUBTITLE_COLORS = listOf(
+    0xFFFFFFFF.toInt(), // white
+    0xFFFFEB3B.toInt(), // yellow
+    0xFF22D3EE.toInt(), // cyan
+    0xFF69F0AE.toInt(), // green
+    0xFFFF80AB.toInt(), // pink
+    0xFFFFB74D.toInt()  // orange
+)
+
+@Composable
+private fun SliderRow(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    onChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.padding(top = 6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = valueLabel,
+                color = BitCyan,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            steps = steps,
+            colors = SliderDefaults.colors(
+                thumbColor = BitCyan,
+                activeTrackColor = BitCyan,
+                inactiveTrackColor = Color(0x55FFFFFF)
+            )
+        )
+    }
+}
+
+@Composable
+private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color(color))
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) BitCyan else Color(0x55FFFFFF),
+                    shape = RoundedCornerShape(50)
+                )
+        )
+    }
+}
+
+@Composable
+private fun SubtitleToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Pressable(onClick = { onChange(!checked) }) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (checked) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant)
+                .padding(horizontal = 16.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (checked) BitCyan else Color.White,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 }
