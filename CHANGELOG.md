@@ -109,6 +109,12 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   catalog** on networks that block `raw.githubusercontent.com`.
 - Bundled an **offline provider catalog snapshot** so `Available` is never empty.
 
+### Search parity with CloudStream (latest)
+- Provider search now calls the **paginated `search(query, 1)`** first (like
+  CloudStream) and falls back to the single-arg variant. This fixes **empty
+  results** for providers that only implement paginated search (e.g. StreamPlay).
+- Provider search errors are written to the engine log for diagnostics.
+
 ## 2026.12.10-2152 — Initial public build
 
 ### Added
