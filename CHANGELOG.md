@@ -5,6 +5,16 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Added — CloudStream-style player gestures & lock
+- **Full gesture model**: single tap toggles the UI, **double-tap left/right**
+  seeks ±10s (with side feedback) and **double-tap center** toggles play/pause,
+  **horizontal swipe** seeks with a live time preview, **vertical swipe** adjusts
+  **brightness** (left) / **volume** (right) with a HUD, and **long-press** gives
+  a temporary **2× speed boost**.
+- **Lock control**: hide all controls and gestures; a single Unlock pill restores
+  them (handy to avoid accidental taps).
+- Gestures back off automatically when a control (slider/button) is being used.
+
 ### Added — redesigned Settings with About & credits
 - **Settings overhaul**: grouped sections (Playback / App / About) with a proper
   engine status card, language switcher, and one-tap entries.
