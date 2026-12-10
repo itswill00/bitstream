@@ -45,6 +45,17 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - Add `Plugin.openSettings` compatibility — extensions call the inherited
   `setOpenSettings(Function1)` (this was the last failure for StreamPlay).
 
+### Player & discovery (latest)
+- **Detail**: "Watch"/episode now opens a **source & quality picker** (bottom sheet)
+  listing every extractor link; subtitles are collected from the provider.
+- **Player**: sends `Referer`/custom headers, attaches sidecar subtitles, resumes
+  from the saved position, custom controls with **double-tap seek ±10s**, tap to
+  toggle controls, 10s buttons, and progress auto-saved every 5s.
+- **Home**: "Continue watching" row backed by local progress; tap to resume.
+- **Search**: removed all hardcoded content; persisted **recent searches** and a
+  live **Trending** grid from the provider main page.
+- **Removed** the hardcoded sample dataset and the sample detail screen.
+
 ## 2026.12.10-2152 — Initial public build
 
 ### Added
