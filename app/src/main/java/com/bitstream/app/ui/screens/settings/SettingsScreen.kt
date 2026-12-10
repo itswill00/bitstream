@@ -2,7 +2,7 @@ package com.bitstream.app.ui.screens.settings
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.animateColorAsState
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,25 +28,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.data.AppInfo
+import com.bitstream.app.data.RecentSearches
+import com.bitstream.app.data.WatchStore
+import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
+import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
-import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
-import com.bitstream.app.ui.theme.BitViolet
-import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
@@ -55,16 +52,23 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 
 @Composable
 fun SettingsScreen(
-    language: String,
-    onLanguageChange: (String) -> Unit,
     onOpenProviders: () -> Unit,
     onOpenPlayerSettings: () -> Unit,
     onOpenSubtitleSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     onReplayOnboarding: () -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val state by Engine.state.collectAsState()
+
+    fun toast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    fun openUrl(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
 
     Column(
         modifier = Modifier
@@ -81,6 +85,10 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.Bold
         )
+
+        // About app — first thing on the page, with its own screen.
+        Spacer(Modifier.height(16.dp))
+        AboutCard(onOpenAbout)
 
         Spacer(Modifier.height(16.dp))
         EngineCard(
@@ -113,39 +121,81 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.sectionApp)
-        LanguageSelector(language = language, onChange = onLanguageChange)
-        Spacer(Modifier.height(10.dp))
         SettingItem(s.replayOnboarding, s.replayOnboardingDesc, onClick = onReplayOnboarding)
+        SettingItem(s.checkUpdates, s.checkUpdatesDesc, onClick = { openUrl(AppInfo.RELEASES_URL) })
 
         Spacer(Modifier.height(22.dp))
-        SectionLabel(s.aboutApp)
-        AboutCard()
-        Spacer(Modifier.height(10.dp))
-        DeveloperCard(
-            onOpenProfile = { openUrl(context, AppInfo.GITHUB_USER_URL) }
-        )
-        Spacer(Modifier.height(10.dp))
-        CreditsCard()
+        SectionLabel(s.dataStorage)
+        SettingItem(s.clearWatchHistory, s.clearWatchHistoryDesc) {
+            WatchStore.clear(context)
+            toast(s.done)
+        }
+        SettingItem(s.clearSearches, s.clearSearchesDesc) {
+            RecentSearches.clear(context)
+            toast(s.done)
+        }
+        SettingItem(s.clearCache, s.clearCacheDesc) {
+            HomeFeedCache.clear(context)
+            PlaybackResolver.clear()
+            toast(s.done)
+        }
+        SettingItem(s.clearMyList, s.clearMyListDesc) {
+            WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
+            toast(s.done)
+        }
 
         Spacer(Modifier.height(120.dp))
-    }
-}
-
-private fun openUrl(context: android.content.Context, url: String) {
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelLarge,
-        color = BitCyan,
-        fontWeight = FontWeight.Bold,
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = CloudMuted,
+        fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
     )
+}
+
+@Composable
+private fun AboutCard(onOpenAbout: () -> Unit) {
+    val s = LocalStrings.current
+    Pressable(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(InkSurface)
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BitstreamMark(size = 52.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = s.appName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = BitCyan
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = s.aboutApp,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    }
 }
 
 @Composable
@@ -205,227 +255,6 @@ private fun EngineCard(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(text = if (syncing) s.syncing else s.syncNow) { onResync() }
             PillButton(text = "Share log") { onShareLog() }
-        }
-    }
-}
-
-@Composable
-private fun AboutCard() {
-    val s = LocalStrings.current
-    val context = LocalContext.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(InkSurface)
-            .padding(18.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BitstreamMark(size = 52.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = s.appName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = BitCyan
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = s.tagline,
-            style = MaterialTheme.typography.bodyMedium,
-            color = CloudMuted
-        )
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(text = s.openRepository) { openUrl(context, AppInfo.GITHUB_REPO_URL) }
-            PillButton(text = s.shareApp) {
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(
-                        Intent.EXTRA_TEXT,
-                        "Bitstream — ${AppInfo.GITHUB_REPO_URL}"
-                    )
-                }
-                context.startActivity(Intent.createChooser(intent, s.shareApp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeveloperCard(onOpenProfile: () -> Unit) {
-    val s = LocalStrings.current
-    Pressable(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(InkSurface)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(listOf(BitBlue, BitViolet, BitCyan))
-                    )
-            ) {
-                AsyncImage(
-                    model = AppInfo.AVATAR_URL,
-                    contentDescription = AppInfo.DEVELOPER,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = s.developedBy,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CloudMuted
-                )
-                Text(
-                    text = AppInfo.DEVELOPER,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = s.viewProfile,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = BitCyan
-                )
-            }
-            Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
-        }
-    }
-}
-
-@Composable
-private fun CreditsCard() {
-    val s = LocalStrings.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(InkSurface)
-            .padding(16.dp)
-    ) {
-        Text(
-            text = s.credits,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(Modifier.height(10.dp))
-        CreditLine(s.creditCloudstream)
-        CreditLine(s.creditBackdrop)
-        CreditLine(s.creditProviders)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = s.disclaimer,
-            style = MaterialTheme.typography.bodySmall,
-            color = CloudFaint
-        )
-    }
-}
-
-@Composable
-private fun CreditLine(text: String) {
-    Row(
-        modifier = Modifier.padding(vertical = 3.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(top = 7.dp)
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(BitCyan)
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = CloudMuted
-        )
-    }
-}
-
-@Composable
-private fun PillButton(text: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(InkSurfaceVariant)
-                .padding(horizontal = 18.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = text,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
-    }
-}
-
-@Composable
-private fun LanguageSelector(language: String, onChange: (String) -> Unit) {
-    val s = LocalStrings.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(InkSurface)
-            .padding(16.dp)
-    ) {
-        Text(
-            text = s.language,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(text = s.languageDesc, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LangOption(s.english, language !in listOf("in", "id")) { onChange("en") }
-            LangOption(s.indonesian, language in listOf("in", "id")) { onChange("in") }
-        }
-    }
-}
-
-@Composable
-private fun LangOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) BitCyan else InkSurfaceVariant,
-        label = "langBg"
-    )
-    val fg by animateColorAsState(
-        targetValue = if (selected) Ink else CloudMuted,
-        label = "langFg"
-    )
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(bg)
-                .padding(horizontal = 18.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = label,
-                color = fg,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
         }
     }
 }

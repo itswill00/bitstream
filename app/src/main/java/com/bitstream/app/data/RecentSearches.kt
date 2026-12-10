@@ -27,4 +27,8 @@ object RecentSearches {
             prefs(ctx).edit().putString(KEY, arr.toString()).apply()
         }
     }
+
+    fun clear(ctx: Context) {
+        prefs(ctx).edit().remove(KEY).apply()
+    }
 }

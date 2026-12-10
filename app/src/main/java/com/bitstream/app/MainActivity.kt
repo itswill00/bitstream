@@ -1,5 +1,6 @@
 package com.bitstream.app
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.OnboardingPrefs
@@ -32,7 +34,6 @@ import com.bitstream.app.ui.components.BitTab
 import com.bitstream.app.ui.glass.BitGlassNavigationBar
 import com.bitstream.app.ui.glass.appBackdrop
 import com.bitstream.app.ui.glass.rememberAppBackdrop
-import com.bitstream.app.ui.i18n.LangPrefs
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.stringsFor
 import com.bitstream.app.ui.navigation.Route
@@ -44,6 +45,7 @@ import com.bitstream.app.ui.screens.onboarding.OnboardingScreen
 import com.bitstream.app.ui.screens.player.PlayerScreen
 import com.bitstream.app.ui.screens.providers.ProvidersScreen
 import com.bitstream.app.ui.screens.search.SearchScreen
+import com.bitstream.app.ui.screens.settings.AboutScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
 import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
@@ -59,7 +61,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val context = LocalContext.current
-            var lang by remember { mutableStateOf(LangPrefs.get(context)) }
+            val configuration = LocalConfiguration.current
+            val lang = remember(configuration) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    configuration.locales[0].language
+                } else {
+                    @Suppress("DEPRECATION")
+                    configuration.locale.language
+                }
+            }
             var onboarding by remember { mutableStateOf(!OnboardingPrefs.isDone(context)) }
 
             CompositionLocalProvider(LocalStrings provides stringsFor(lang)) {
@@ -108,14 +118,10 @@ class MainActivity : ComponentActivity() {
                                     )
 
                                     Route.Settings -> SettingsScreen(
-                                        language = lang,
-                                        onLanguageChange = {
-                                            lang = it
-                                            LangPrefs.set(context, it)
-                                        },
                                         onOpenProviders = { nav.push(Route.Providers) },
                                         onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
                                         onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
+                                        onOpenAbout = { nav.push(Route.About) },
                                         onReplayOnboarding = {
                                             OnboardingPrefs.setDone(context, false)
                                             onboarding = true
@@ -128,6 +134,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
                                     Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
+                                    Route.About -> AboutScreen(onBack = { nav.back() })
 
                                     is Route.LiveDetail -> LiveDetailScreen(
                                         apiName = route.apiName,

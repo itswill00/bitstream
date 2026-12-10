@@ -130,4 +130,9 @@ object WatchStore {
             revisionState.intValue++
         }
     }
+
+    fun clear(ctx: Context) {
+        prefs(ctx).edit().remove(KEY).apply()
+        revisionState.intValue++
+    }
 }
