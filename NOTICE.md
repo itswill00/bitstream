@@ -18,3 +18,15 @@ extensions installed at runtime (e.g. from community repositories). Their code
 and content are the responsibility of their respective authors.
 
 Bitstream is not affiliated with CloudStream, nor with any extension author.
+
+## Liquid glass engine (`app/src/main/java/com/bitstream/app/ui/glass/`)
+
+The liquid glass backdrop engine is vendored from Kyant0/backdrop:
+
+- Project: https://github.com/Kyant0/backdrop
+- Copyright 2025 Kyant0
+- License: Apache License 2.0
+
+It is included as source under `com.bitstream.app.ui.glass` so the effect builds
+against this app's Compose version. Upstream copyright/license headers are kept
+in the vendored files.

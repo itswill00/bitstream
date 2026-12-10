@@ -5,6 +5,15 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Added — liquid glass navigation, home hero
+- **Liquid glass navigation bar**: the floating bottom bar now renders a real
+  backdrop blur with a directional glass rim and soft shadow (vendored
+  Kyant0/backdrop engine, Apache-2.0), sampling the page content behind it. On
+  Android < 12 it falls back to a solid translucent surface.
+- **Home hero**: a full-bleed, auto-advancing featured carousel with page dots,
+  provider/type chips, title and Watch/Save actions.
+- **Continue watching now sits below the hero** (layout reordered).
+
 ### Changed — onboarding, navigation & player refresh
 - **Onboarding no longer reappears.** Completion is persisted in
   `SharedPreferences`, which survives app updates; it only shows on a fresh
