@@ -142,7 +142,7 @@ fun SettingsScreen(
         SettingItem(s.player, s.playerDesc, onClick = onOpenPlayerSettings)
         SettingItem(s.replayOnboarding, s.replayOnboardingDesc, onClick = onReplayOnboarding)
         SettingItem(s.about, BuildConfig.VERSION_NAME, onClick = { showAbout = true })
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(120.dp))
     }
 
     if (showAbout) {

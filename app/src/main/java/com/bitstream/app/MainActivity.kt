@@ -28,8 +28,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.OnboardingPrefs
 import com.bitstream.app.data.PlayRequest
-import com.bitstream.app.ui.components.BitNavigationBar
 import com.bitstream.app.ui.components.BitTab
+import com.bitstream.app.ui.glass.BitGlassNavigationBar
+import com.bitstream.app.ui.glass.appBackdrop
+import com.bitstream.app.ui.glass.rememberAppBackdrop
 import com.bitstream.app.ui.i18n.LangPrefs
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.stringsFor
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
                         )
                     } else {
                         val nav = rememberAppNavigator(BitTab.Home)
+                        val appBackdrop = rememberAppBackdrop()
                         BackHandler(enabled = nav.hasOverlay) { nav.back() }
 
                         Box(modifier = Modifier.fillMaxSize().background(Ink)) {
@@ -79,7 +82,8 @@ class MainActivity : ComponentActivity() {
                                 targetState = nav.current,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(bottom = if (nav.hasOverlay) 0.dp else 96.dp),
+                                    .background(Ink)
+                                    .appBackdrop(appBackdrop),
                                 transitionSpec = {
                                     (fadeIn(tween(220)) + slideInVertically { it / 14 }) togetherWith
                                         (fadeOut(tween(150)) + slideOutVertically { -it / 14 })
@@ -146,7 +150,8 @@ class MainActivity : ComponentActivity() {
                             }
 
                             if (!nav.hasOverlay) {
-                                BitNavigationBar(
+                                BitGlassNavigationBar(
+                                    backdrop = appBackdrop,
                                     active = nav.tab,
                                     homeLabel = s.navHome,
                                     searchLabel = s.navSearch,

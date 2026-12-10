@@ -186,7 +186,7 @@ private fun BlankState(
 private fun ResultGrid(items: List<LiveResult>, onOpenLive: (String, String) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = 120.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize()
@@ -207,7 +207,7 @@ private fun ResultGrid(items: List<LiveResult>, onOpenLive: (String, String) -> 
 
 @Composable
 private fun SkeletonGrid() {
-    ShimmerGrid(count = 6)
+    ShimmerGrid(count = 6, bottomPadding = 120.dp)
 }
 
 @Composable
