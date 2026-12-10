@@ -5,6 +5,29 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Changed — onboarding, navigation & player refresh
+- **Onboarding no longer reappears.** Completion is persisted in
+  `SharedPreferences`, which survives app updates; it only shows on a fresh
+  install (or when replayed from Settings).
+- Onboarding redesigned as a 3-step tour with animated page transitions, a
+  progress-dots indicator, Skip and Back actions.
+- Bottom navigation now has **five tabs** (Home, Search, Library, Sources,
+  Settings) with a new **Library** screen (continue watching + My list) and a
+  native **Sources** tab; icons are vector-based.
+- Live detail pages gained a bookmark (**Save / Saved**) action wired to a new
+  `WatchlistStore`.
+- **Faster playback start.** Links now resolve **incrementally** through
+  `PlaybackResolver`: the first working link is surfaced (or auto-played)
+  immediately while the remaining sources keep loading. Resolutions launched as
+  soon as a detail page opens (prefetch) and results are cached for 10 minutes.
+- **Player rebuild**: auto-rotates to landscape, hides system bars when idle,
+  shows the **video resolution** (e.g. `1920×1080`) and source, adds Fit/Zoom/Fill
+  aspect modes, seek feedback, and a redesigned vector control layout.
+- Fixed subtitles: correct SubRip/VTT/TTML mime detection, protocol-relative
+  (`//`) URL fixing, and a readable default caption style.
+- Skeleton loaders now mirror the real layouts (hero + sections, result grid,
+  detail page) and always fit the screen width.
+
 ### Added
 - Host-compatibility layer for extensions: `CloudStreamApp`, `CommonActivity`,
   `MainActivity`, `CloudflareKiller`, `WebViewResolver`, `DataStore`, `Event`,
