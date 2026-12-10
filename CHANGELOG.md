@@ -56,6 +56,20 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   live **Trending** grid from the provider main page.
 - **Removed** the hardcoded sample dataset and the sample detail screen.
 
+### Caching & settings (latest)
+- **Throttled sync**: repository updates run at most once per 24h. On launch,
+  installed/bundled plugins load from disk immediately, so there is no wait.
+- **Home feed cache**: persisted to disk (6h TTL) and shown instantly on cold
+  start; "Resync" clears it.
+- **Provider switcher**: Settings → Sources & providers lists every provider
+  with an enable/disable toggle (persisted). Search and Home respect it.
+- **Actionable settings**: Sources, Player settings and About are now clickable
+  (Player settings has resume + auto-play toggles; About shows a dialog).
+- **Fix**: poster cards swallowed taps (inner `clickable`), so opening a title
+  did nothing — removed; tapping a poster now opens detail.
+- **Fix**: detail now shows an error/retry state instead of spinning forever
+  when a provider fails to load.
+
 ## 2026.12.10-2152 — Initial public build
 
 ### Added
