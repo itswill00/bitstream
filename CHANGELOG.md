@@ -5,6 +5,30 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Fixed — episode runtime, loading states and misc bugs
+- **Episode duration** now shows correctly (providers give minutes, not seconds);
+  it is hidden instead of showing "0 menit", and long ones read "1h 24m".
+- **Loading animations** wherever data comes from the network: source resolution
+  badges, the player's resolution pill, the subtitle picker, the detail
+  "finding a link" state and the provider catalog all show spinners.
+- **Volume swipe** now accumulates properly (it barely moved before);
+  **brightness is restored** when leaving the player.
+- Subtitle **position** now works (raises captions by translation, not padding).
+- Autoplay starts as soon as resolution finishes (no longer waits the full
+  subtitle window), and failed resolutions are retried instead of cached.
+- Search queries providers **in parallel** (much faster); the Sources button is
+  hidden when a stream has no resolve-data.
+
+### Fixed — continue watching
+- **Finished titles no longer linger**: an entry is dropped once playback passes
+  ~95%, and near-start entries (<10 s) are ignored.
+- Continue watching now **dedupes by title** (one card even if a title was
+  opened from several providers) and shows **time remaining** with a progress bar
+  on the poster instead of a raw percentage.
+- Resuming saves and restores the **active source** (and resolve-data), so it no
+  longer reopens a stale stream after switching sources, and it never resumes
+  near the end.
+
 ### Changed — settings polish, subtitle controls, system language
 - **Language now follows the system** (English / Indonesian auto-selected); the
   in-app language picker was removed.
