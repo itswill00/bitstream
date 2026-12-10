@@ -5,6 +5,16 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Added — redesigned Settings with About & credits
+- **Settings overhaul**: grouped sections (Playback / App / About) with a proper
+  engine status card, language switcher, and one-tap entries.
+- **About app**: app logo, version, tagline, *Open repository* / *Share app*, a
+  **developer card** with the GitHub avatar and profile link (`itswill00`), and
+  a **credits** block (CloudStream, Kyant0/backdrop, community repositories)
+  plus a not-affiliated disclaimer.
+- **Subtitle style screen** in Settings, reusing the same editor as the player
+  (shared `SubtitleStyleEditor`).
+
 ### Added — subtitle style & sync, in-player source/quality switching
 - **Subtitle appearance controls** (in the player, via CC → Subtitle style):
   text size, text color, outline, background, bold, and vertical position; all
