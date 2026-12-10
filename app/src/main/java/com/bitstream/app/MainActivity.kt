@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.data.OnboardingPrefs
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.ui.components.BitNavigationBar
 import com.bitstream.app.ui.components.BitTab
@@ -36,6 +37,7 @@ import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.rememberAppNavigator
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
 import com.bitstream.app.ui.screens.home.HomeScreen
+import com.bitstream.app.ui.screens.library.LibraryScreen
 import com.bitstream.app.ui.screens.onboarding.OnboardingScreen
 import com.bitstream.app.ui.screens.player.PlayerScreen
 import com.bitstream.app.ui.screens.providers.ProvidersScreen
@@ -55,7 +57,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             var lang by remember { mutableStateOf(LangPrefs.get(context)) }
-            var onboarding by remember { mutableStateOf(true) }
+            var onboarding by remember { mutableStateOf(!OnboardingPrefs.isDone(context)) }
 
             CompositionLocalProvider(LocalStrings provides stringsFor(lang)) {
                 BitstreamTheme {
@@ -63,8 +65,10 @@ class MainActivity : ComponentActivity() {
 
                     if (onboarding) {
                         OnboardingScreen(
-                            onStart = { onboarding = false },
-                            onSecondary = { onboarding = false }
+                            onFinish = {
+                                OnboardingPrefs.setDone(context, true)
+                                onboarding = false
+                            }
                         )
                     } else {
                         val nav = rememberAppNavigator(BitTab.Home)
@@ -93,6 +97,11 @@ class MainActivity : ComponentActivity() {
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
                                     )
 
+                                    Route.Library -> LibraryScreen(
+                                        onResumePlay = { request -> nav.push(request.toRoute()) },
+                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
+                                    )
+
                                     Route.Settings -> SettingsScreen(
                                         language = lang,
                                         onLanguageChange = {
@@ -100,10 +109,17 @@ class MainActivity : ComponentActivity() {
                                             LangPrefs.set(context, it)
                                         },
                                         onOpenProviders = { nav.push(Route.Providers) },
-                                        onOpenPlayerSettings = { nav.push(Route.PlayerSettings) }
+                                        onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
+                                        onReplayOnboarding = {
+                                            OnboardingPrefs.setDone(context, false)
+                                            onboarding = true
+                                        }
                                     )
 
-                                    Route.Providers -> ProvidersScreen(onBack = { nav.back() })
+                                    Route.Providers -> ProvidersScreen(
+                                        onBack = { nav.back() },
+                                        showBack = nav.hasOverlay
+                                    )
                                     Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
 
                                     is Route.LiveDetail -> LiveDetailScreen(
@@ -134,11 +150,13 @@ class MainActivity : ComponentActivity() {
                                     active = nav.tab,
                                     homeLabel = s.navHome,
                                     searchLabel = s.navSearch,
+                                    libraryLabel = s.navLibrary,
+                                    sourcesLabel = s.navSources,
                                     settingsLabel = s.navSettings,
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .navigationBarsPadding()
-                                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                                        .padding(horizontal = 14.dp, vertical = 14.dp),
                                     onSelect = { nav.selectTab(it) }
                                 )
                             }

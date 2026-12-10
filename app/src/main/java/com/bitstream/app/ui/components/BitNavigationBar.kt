@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,33 +32,37 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
-/** Floating, pill-shaped bottom navigation. */
+/** Floating, pill-shaped bottom navigation with an expanding active item. */
 @Composable
 fun BitNavigationBar(
     active: BitTab,
     homeLabel: String,
     searchLabel: String,
+    libraryLabel: String,
+    sourcesLabel: String,
     settingsLabel: String,
     modifier: Modifier = Modifier,
     onSelect: (BitTab) -> Unit
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(30.dp),
         color = InkSurface,
         tonalElevation = 6.dp,
-        shadowElevation = 14.dp
+        shadowElevation = 16.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 10.dp),
+                .height(66.dp)
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavItem(R.drawable.ic_nav_home, homeLabel, active == BitTab.Home) { onSelect(BitTab.Home) }
             NavItem(R.drawable.ic_nav_search, searchLabel, active == BitTab.Search) { onSelect(BitTab.Search) }
+            NavItem(R.drawable.ic_nav_library, libraryLabel, active == BitTab.Library) { onSelect(BitTab.Library) }
+            NavItem(R.drawable.ic_nav_sources, sourcesLabel, active == BitTab.Sources) { onSelect(BitTab.Sources) }
             NavItem(R.drawable.ic_nav_settings, settingsLabel, active == BitTab.Settings) { onSelect(BitTab.Settings) }
         }
     }
@@ -70,8 +75,12 @@ private fun NavItem(iconRes: Int, label: String, selected: Boolean, onClick: () 
         label = "navColor"
     )
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.96f,
+        targetValue = if (selected) 1f else 0.94f,
         label = "navScale"
+    )
+    val horizontalPadding by animateDpAsState(
+        targetValue = if (selected) 15.dp else 13.dp,
+        label = "navPad"
     )
 
     Pressable(onClick = onClick) {
@@ -80,7 +89,7 @@ private fun NavItem(iconRes: Int, label: String, selected: Boolean, onClick: () 
                 .scale(scale)
                 .clip(RoundedCornerShape(50))
                 .background(if (selected) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0f))
-                .padding(horizontal = if (selected) 16.dp else 14.dp, vertical = 10.dp),
+                .padding(horizontal = horizontalPadding, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -95,7 +104,8 @@ private fun NavItem(iconRes: Int, label: String, selected: Boolean, onClick: () 
                     text = label,
                     color = color,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
                 )
             }
         }

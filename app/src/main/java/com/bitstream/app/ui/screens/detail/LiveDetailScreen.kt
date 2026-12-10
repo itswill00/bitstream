@@ -19,10 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,21 +39,27 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.bitstream.app.R
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.WatchlistEntry
+import com.bitstream.app.data.WatchlistStore
+import com.bitstream.app.engine.PlaybackEvent
+import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.loadLive
-import com.bitstream.app.engine.resolvePlayback
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionHeader
+import com.bitstream.app.ui.components.ShimmerDetail
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
@@ -67,6 +75,9 @@ import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,9 +98,7 @@ fun LiveDetailScreen(
     }
 
     if (state is DetailState.Loading) {
-        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = BitCyan)
-        }
+        Box(Modifier.fillMaxSize().background(Ink)) { ShimmerDetail() }
         return
     }
     if (state is DetailState.Error) {
@@ -104,6 +113,10 @@ fun LiveDetailScreen(
     var sheetSubs by remember { mutableStateOf<List<SubtitleFile>>(emptyList()) }
     var sheetTitle by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
+    var inList by remember(response.url) {
+        mutableStateOf(WatchlistStore.contains(context, response.url))
+    }
+    var resolveJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
     val episodes: List<Episode> = when (response) {
@@ -135,27 +148,61 @@ fun LiveDetailScreen(
     }
 
     fun resolve(data: String, title: String) {
-        scope.launch {
-            resolving = true
-            status = s.findingLink
-            val (links, subs) = resolvePlayback(apiName, data)
+        resolveJob?.cancel()
+        resolving = true
+        status = s.findingLink
+        showSheet = false
+        sheetLinks = emptyList()
+        sheetSubs = emptyList()
+        sheetTitle = title
+
+        val autoPlay = SettingsPrefs.autoPlay(context)
+        val collected = mutableListOf<ExtractorLink>()
+        val collectedSubs = mutableListOf<SubtitleFile>()
+        var started = false
+
+        resolveJob = scope.launch {
+            PlaybackResolver.session(apiName, data).flow
+                .takeWhile { it !is PlaybackEvent.Done }
+                .collect { event ->
+                    when (event) {
+                        is PlaybackEvent.Link -> {
+                            if (collected.none { it.url == event.link.url }) {
+                                collected.add(event.link)
+                                sheetLinks = collected.toList()
+                                if (!started) {
+                                    // First working link: surface it immediately.
+                                    started = true
+                                    resolving = false
+                                    status = ""
+                                    if (autoPlay) {
+                                        delay(700) // let subtitles catch up a beat
+                                        playLink(event.link, title, collectedSubs.toList())
+                                    } else {
+                                        showSheet = true
+                                    }
+                                }
+                            }
+                        }
+                        is PlaybackEvent.Subtitle -> {
+                            if (collectedSubs.none { it.url == event.file.url }) {
+                                collectedSubs.add(event.file)
+                                sheetSubs = collectedSubs.toList()
+                            }
+                        }
+                        PlaybackEvent.Done -> Unit
+                    }
+                }
             resolving = false
-            when {
-                links.isEmpty() -> status = s.noPlayableLink
-                SettingsPrefs.autoPlay(context) -> {
-                    status = ""
-                    showSheet = false
-                    playLink(links.first(), title, subs)
-                }
-                else -> {
-                    status = ""
-                    sheetLinks = links
-                    sheetSubs = subs
-                    sheetTitle = title
-                    showSheet = true
-                }
-            }
+            status = if (collected.isEmpty()) s.noPlayableLink else ""
         }
+    }
+
+    // Warm-start resolution as soon as the detail page opens, so tapping Watch
+    // (or an episode) has the first links ready.
+    LaunchedEffect(apiName, url) {
+        val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
+        if (!data.isNullOrBlank()) PlaybackResolver.prefetch(apiName, data)
     }
 
     val accent = listOf(BitBlue, BitCyan, BitViolet)[apiName.hashCode().mod(3)]
@@ -232,7 +279,24 @@ fun LiveDetailScreen(
                     val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
                     resolve(data, response.name)
                 }
-                GhostButton(text = "↗") {
+                CircleIconButton(
+                    icon = if (inList) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
+                    tint = if (inList) BitCyan else MaterialTheme.colorScheme.onSurface
+                ) {
+                    inList = WatchlistStore.toggle(
+                        context,
+                        WatchlistEntry(
+                            key = response.url,
+                            title = response.name,
+                            url = response.url,
+                            posterUrl = response.posterUrl,
+                            apiName = apiName,
+                            type = response.type?.name,
+                            addedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+                CircleIconButton(icon = R.drawable.ic_share) {
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(android.content.Intent.EXTRA_TEXT, "${response.name} — on Bitstream")
@@ -278,16 +342,33 @@ fun LiveDetailScreen(
             onDismissRequest = { showSheet = false },
             containerColor = InkSurface
         ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(
-                    text = "Choose a source",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = s.source,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (resolving) {
+                        CircularProgressIndicator(
+                            color = BitCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 sheetLinks.forEach { link ->
                     LinkRow(link) { showSheet = false; playLink(link, sheetTitle, sheetSubs) }
                     Spacer(Modifier.height(8.dp))
+                }
+                if (sheetLinks.isEmpty() && resolving) {
+                    Text(s.findingLink, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -386,6 +467,30 @@ private fun EpisodeRow(
                 }
             }
             Text(text = "▶", color = CloudMuted)
+        }
+    }
+}
+
+@Composable
+private fun CircleIconButton(
+    icon: Int,
+    tint: Color = Color.White,
+    onClick: () -> Unit
+) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier
+            .size(52.dp)
+            .clip(RoundedCornerShape(50))
+            .background(InkSurfaceVariant)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }

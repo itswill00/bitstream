@@ -27,13 +27,15 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurface
 
-enum class BitTab { Home, Search, Settings }
+enum class BitTab { Home, Search, Library, Sources, Settings }
 
 @Composable
 fun BitBottomBar(
     active: BitTab,
     homeLabel: String,
     searchLabel: String,
+    libraryLabel: String,
+    sourcesLabel: String,
     settingsLabel: String,
     onSelect: (BitTab) -> Unit
 ) {
@@ -52,6 +54,8 @@ fun BitBottomBar(
         ) {
             NavItem(homeLabel, active == BitTab.Home) { onSelect(BitTab.Home) }
             NavItem(searchLabel, active == BitTab.Search) { onSelect(BitTab.Search) }
+            NavItem(libraryLabel, active == BitTab.Library) { onSelect(BitTab.Library) }
+            NavItem(sourcesLabel, active == BitTab.Sources) { onSelect(BitTab.Sources) }
             NavItem(settingsLabel, active == BitTab.Settings) { onSelect(BitTab.Settings) }
         }
     }

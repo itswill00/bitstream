@@ -52,7 +52,8 @@ fun SettingsScreen(
     language: String,
     onLanguageChange: (String) -> Unit,
     onOpenProviders: () -> Unit,
-    onOpenPlayerSettings: () -> Unit
+    onOpenPlayerSettings: () -> Unit,
+    onReplayOnboarding: () -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -139,6 +140,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(16.dp))
         SettingItem(s.sourceProvider, s.sourceProviderDesc, onClick = onOpenProviders)
         SettingItem(s.player, s.playerDesc, onClick = onOpenPlayerSettings)
+        SettingItem(s.replayOnboarding, s.replayOnboardingDesc, onClick = onReplayOnboarding)
         SettingItem(s.about, BuildConfig.VERSION_NAME, onClick = { showAbout = true })
         Spacer(Modifier.height(24.dp))
     }

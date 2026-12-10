@@ -6,7 +6,10 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 
 data class LiveResult(
@@ -65,8 +68,39 @@ suspend fun resolvePlayback(
     val subtitles = mutableListOf<SubtitleFile>()
     runCatching {
         api.loadLinks(data, false, { subtitles.add(it) }, { links.add(it) })
-    }
+    }.onFailure { if (it is CancellationException) throw it }
     links.distinctBy { it.url } to subtitles.distinctBy { it.url }
+}
+
+/** A single event emitted while a provider resolves playback links. */
+sealed interface PlaybackEvent {
+    data class Link(val link: ExtractorLink) : PlaybackEvent
+    data class Subtitle(val file: SubtitleFile) : PlaybackEvent
+    data object Done : PlaybackEvent
+}
+
+/**
+ * Resolves playback links **incrementally**: every link is emitted through the
+ * flow as soon as its extractor finishes, instead of waiting for the whole
+ * provider to finish. This lets the UI show/auto-play the first link quickly
+ * while the remaining sources keep resolving in the background.
+ */
+fun resolvePlaybackFlow(apiName: String, data: String): Flow<PlaybackEvent> = callbackFlow {
+    val api = APIHolder.getApiFromNameNull(apiName)
+    if (api == null) {
+        close()
+        return@callbackFlow
+    }
+    runCatching {
+        api.loadLinks(
+            data,
+            false,
+            { trySend(PlaybackEvent.Subtitle(it)) },
+            { trySend(PlaybackEvent.Link(it)) }
+        )
+    }.onFailure { if (it is CancellationException) throw it }
+    trySend(PlaybackEvent.Done)
+    close()
 }
 
 suspend fun resolveLinks(apiName: String, data: String): List<ExtractorLink> =

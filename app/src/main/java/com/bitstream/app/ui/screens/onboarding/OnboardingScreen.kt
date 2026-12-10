@@ -1,7 +1,17 @@
 package com.bitstream.app.ui.screens.onboarding
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,30 +43,46 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.LaunchedEffect
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
+import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.BitViolet
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
-import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.InkSurfaceVariant
+
+private data class OnboardPage(
+    val emoji: String,
+    val title: String,
+    val desc: String,
+    val accent: Color
+)
 
 @Composable
-fun OnboardingScreen(
-    onStart: () -> Unit,
-    onSecondary: () -> Unit = {}
-) {
+fun OnboardingScreen(onFinish: () -> Unit) {
     val s = LocalStrings.current
+    var page by remember { mutableIntStateOf(0) }
 
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
-    val rise by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(600),
-        label = "onboardingRise"
+    val pages = listOf(
+        OnboardPage("🎬", s.ob1Title, s.ob1Desc, BitBlue),
+        OnboardPage("🧩", s.ob2Title, s.ob2Desc, BitViolet),
+        OnboardPage("⚡", s.ob3Title, s.ob3Desc, BitCyan)
+    )
+    val isLast = page == pages.lastIndex
+
+    val transition = rememberInfiniteTransition(label = "onboard")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "drift"
     )
 
     Box(
@@ -68,15 +94,27 @@ fun OnboardingScreen(
                 )
             )
     ) {
+        // Ambient glows.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp)
+                .height(460.dp)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(BitBlue.copy(alpha = 0.28f), Color.Transparent),
-                        center = Offset(540f, 260f),
-                        radius = 720f
+                        colors = listOf(BitBlue.copy(alpha = 0.26f), Color.Transparent),
+                        center = Offset(560f + drift * 60f, 240f),
+                        radius = 760f
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(BitViolet.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(120f - drift * 40f, 1400f),
+                        radius = 640f
                     )
                 )
         )
@@ -85,95 +123,126 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 28.dp)
-                .scale(0.96f + 0.04f * rise),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 26.dp)
         ) {
-            Spacer(Modifier.weight(0.5f))
-
-            BitstreamMark(size = 92.dp)
-
-            Spacer(Modifier.height(28.dp))
-
-            Text(
-                text = s.appName,
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = s.tagline,
-                style = MaterialTheme.typography.titleMedium,
-                color = BitCyan
-            )
-
-            Spacer(Modifier.height(18.dp))
-
-            Text(
-                text = s.onboardingSub,
-                style = MaterialTheme.typography.bodyLarge,
-                color = CloudMuted,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(Modifier.height(36.dp))
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            // Header.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                FeatureRow("⚡", s.featReadyTitle, s.featReadyDesc)
-                FeatureRow("🎬", s.featWatchTitle, s.featWatchDesc)
-                FeatureRow("🧩", s.featExtTitle, s.featExtDesc)
+                BitstreamMark(size = 38.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = s.appName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.weight(1f))
+                Pressable(onClick = onFinish) {
+                    Text(
+                        text = s.onboardSkip,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(0.35f))
 
-            GradientButton(text = s.startWatching, modifier = Modifier.fillMaxWidth()) { onStart() }
+            // Paged content.
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    val enter = slideInHorizontally { if (forward) it / 3 else -it / 3 } + fadeIn(tween(280))
+                    val exit = slideOutHorizontally { if (forward) -it / 3 else it / 3 } + fadeOut(tween(180))
+                    enter togetherWith exit
+                },
+                label = "onboardPage"
+            ) { index ->
+                val current = pages[index]
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(128.dp)
+                            .clip(RoundedCornerShape(34.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(current.accent.copy(alpha = 0.35f), InkSurfaceVariant)
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = current.emoji, style = MaterialTheme.typography.displayMedium)
+                    }
+                    Spacer(Modifier.height(30.dp))
+                    Text(
+                        text = current.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = current.desc,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = CloudMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(0.7f))
+
+            // Dots.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                pages.indices.forEach { i ->
+                    val selected = i == page
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .width(if (selected) 26.dp else 8.dp)
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) BitCyan else InkSurfaceVariant)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(26.dp))
+
+            GradientButton(
+                text = if (isLast) s.startWatching else s.onboardNext,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (isLast) onFinish() else page++
+            }
 
             Spacer(Modifier.height(10.dp))
 
-            GhostButton(text = s.learnMore, modifier = Modifier.fillMaxWidth()) { onSecondary() }
+            AnimatedContent(
+                targetState = page > 0,
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+                label = "onboardBack"
+            ) { showBack ->
+                if (showBack) {
+                    GhostButton(text = s.back, modifier = Modifier.fillMaxWidth()) { page-- }
+                } else {
+                    Box(Modifier.height(48.dp))
+                }
+            }
 
             Spacer(Modifier.height(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun FeatureRow(emoji: String, title: String, desc: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(InkSurface)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Ink),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text = emoji, style = MaterialTheme.typography.titleLarge)
-        }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = desc,
-                style = MaterialTheme.typography.bodyMedium,
-                color = CloudMuted
-            )
         }
     }
 }

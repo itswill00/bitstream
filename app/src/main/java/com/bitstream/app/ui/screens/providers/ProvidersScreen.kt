@@ -58,7 +58,7 @@ import com.lagradost.cloudstream3.plugins.PluginManager
 import kotlinx.coroutines.launch
 
 @Composable
-fun ProvidersScreen(onBack: () -> Unit) {
+fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -101,17 +101,19 @@ fun ProvidersScreen(onBack: () -> Unit) {
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
     ) {
         item {
-            Pressable(onClick = onBack) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(InkSurfaceVariant)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text("‹ ${s.back}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+            if (showBack) {
+                Pressable(onClick = onBack) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(InkSurfaceVariant)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text("‹ ${s.back}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
+                Spacer(Modifier.height(18.dp))
             }
-            Spacer(Modifier.height(18.dp))
             Text(
                 text = s.providersTitle,
                 style = MaterialTheme.typography.headlineMedium,

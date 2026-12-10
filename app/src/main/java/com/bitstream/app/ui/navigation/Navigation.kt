@@ -12,6 +12,7 @@ import com.bitstream.app.ui.components.BitTab
 sealed interface Route {
     data object Home : Route
     data object Search : Route
+    data object Library : Route
     data object Settings : Route
     data object Providers : Route
     data object PlayerSettings : Route
@@ -52,6 +53,8 @@ class AppNavigator internal constructor(
         get() = overlay.lastOrNull() ?: when (tab) {
             BitTab.Home -> Route.Home
             BitTab.Search -> Route.Search
+            BitTab.Library -> Route.Library
+            BitTab.Sources -> Route.Providers
             BitTab.Settings -> Route.Settings
         }
 
