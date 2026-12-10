@@ -40,6 +40,8 @@ object Engine {
 
     private const val PREFS = "bitstream_engine"
     private const val KEY_LAST_SYNC = "last_sync_ms"
+    private const val KEY_DEFAULTS_VERSION = "defaults_version"
+    private const val DEFAULTS_VERSION = 2
     private const val SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000L // 24 hours
 
     private val FALLBACK_REPOS = listOf(
@@ -114,7 +116,10 @@ object Engine {
 
             // Network path is throttled.
             val last = prefs(context).getLong(KEY_LAST_SYNC, 0L)
-            val due = force || System.currentTimeMillis() - last > SYNC_INTERVAL_MS
+            val storedDefaults = prefs(context).getInt(KEY_DEFAULTS_VERSION, 0)
+            val due = force ||
+                storedDefaults != DEFAULTS_VERSION ||
+                System.currentTimeMillis() - last > SYNC_INTERVAL_MS
             if (!due) {
                 log("Network sync skipped (cached)")
                 return
@@ -123,7 +128,10 @@ object Engine {
             _state.value = _state.value.copy(syncing = true, message = "Updating sources…")
             installDefaults(context)
             PluginManager.loadAllInstalled(context)
-            prefs(context).edit().putLong(KEY_LAST_SYNC, System.currentTimeMillis()).apply()
+            prefs(context).edit()
+                .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
+                .putInt(KEY_DEFAULTS_VERSION, DEFAULTS_VERSION)
+                .apply()
 
             val providers = APIHolder.apis.size
             log("Providers registered: $providers")
