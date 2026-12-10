@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
-## Unreleased
+## 2026.12.11-0203 — First public release
 
 ### Added — in-app updater
 - **Self-updating from GitHub Releases**: checks `releases/latest` (stable only),
