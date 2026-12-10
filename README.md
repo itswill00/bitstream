@@ -1,72 +1,77 @@
 # Bitstream
 
-**Bitstream** adalah media center Android yang **langsung siap dipakai** — tanpa
-setup repo manual. Install APK, buka, langsung tonton.
+**Bitstream** is an Android media center that works **out of the box** — no
+manual repository setup. Install the APK, open it, start watching.
 
-<p align="left"><img src="https://img.shields.io/badge/status-first%20release-22D3EE" /> <img src="https://img.shields.io/badge/license-GPL--3.0-5B8CFF" /></p>
+<p align="left"><img src="https://img.shields.io/badge/status-testing-22D3EE" /> <img src="https://img.shields.io/badge/license-GPL--3.0-5B8CFF" /></p>
 
-## Fitur
+## Features
 
-- **Zero setup** — repo komunitas (**megarepo**) sudah terpasang bawaan dan tidak bisa dihapus.
-- **Provider langsung aktif** — engine otomatis memasang `MegaProvider` lalu `StreamPlay`.
-- **Kompatibel extension CloudStream** — memakai `library` resmi CloudStream, jadi extension `.cs3` yang ada tetap jalan.
-- **UI/UX dari nol** — Kotlin + Jetpack Compose, Material 3, dark-first.
-- **Pemutar modern** — ExoPlayer (Media3) + HLS/DASH.
-- **Detail provider nyata** — cari lintas provider, buka detail, pilih episode, putar.
+- **Zero setup** — the community **megarepo** ships preconfigured and is non-removable.
+- **Providers ready on first launch** — the engine installs `MegaProvider` and `StreamPlay` automatically.
+- **CloudStream extension compatible** — uses the official CloudStream `library`, so existing `.cs3` extensions keep working.
+- **Custom UI/UX** — Kotlin + Jetpack Compose, Material 3, dark-first, fluid animations.
+- **i18n** — English (default) and Bahasa Indonesia with a runtime language switch.
+- **Modern player** — ExoPlayer (Media3) with HLS/DASH.
+- **Live provider data** — cross-provider search, real detail pages, episode lists, link resolution.
 
 ## Build
 
-Semua build lewat satu script pintar. **Dirty / incremental build adalah default**
-(memakai Gradle daemon + build cache, jadi cepat).
+All builds go through one smart script. **Dirty / incremental builds are the
+default** (Gradle daemon + build cache, so they are fast).
 
 ```bash
-# Debug incremental
+# Incremental debug build
 scripts/build.sh
 
-# Release incremental + auto-sign (kalau keystore tersedia)
+# Incremental release build + auto-sign (when a keystore exists)
 scripts/build.sh -t release
 
-# Versi tertentu (format tanggal lengkap + jam: YYYY.MM.DD-HHMM)
-scripts/build.sh -t release -v 2026.12.10-2152 -s
+# Explicit version (format: YYYY.MM.DD-HHMM)
+scripts/build.sh -t release -v 2026.12.10-2230 -s
 
-# Build lalu install ke device
+# Build then install on a connected device
 scripts/build.sh -i
 
-# Opsi lain
-scripts/build.sh --config-cache    # aktifkan Gradle configuration cache
-scripts/build.sh --clean           # clean build (lebih lambat, opt-in)
+# Other options
+scripts/build.sh --config-cache    # enable Gradle configuration cache
+scripts/build.sh --clean           # explicit clean build (slower, opt-in)
 ```
 
-Output ditaruh di `dist/bitstream-<versi>-<tipe>.apk`.
+Output goes to `dist/bitstream-<version>-<type>.apk`.
 
 ### Versioning
 
-Format default: **`YYYY.MM.DD-HHMM`** (tanggal lengkap + jam), dihitung otomatis
-saat build. Bisa di-override dengan `-v`.
+Default format: **`YYYY.MM.DD-HHMM`** (full date + time), generated at build
+time. Override it with `-v`.
 
-## Struktur
+## Structure
 
 ```
 app/src/main/java/com/bitstream/app/
-  BitstreamApp.kt        # Application: menyalakan engine
-  MainActivity.kt        # navigasi & root Compose
-  data/                  # model & konten contoh
-  engine/                # orkestrasi engine, live search, resolusi link
-  ui/theme/              # warna, tipografi, shape, tema
-  ui/components/         # logo, tombol, kartu poster, bottom bar
+  BitstreamApp.kt        # Application: starts the engine
+  MainActivity.kt        # navigation, locale, root Compose
+  data/                  # models and demo content
+  engine/                # engine orchestration, live search, link resolution
+  ui/i18n/               # English / Indonesian strings + language pref
+  ui/theme/              # color, type, shape, theme
+  ui/components/         # logo, buttons, poster cards, effects, bottom bar
   ui/screens/            # onboarding, home, search, detail, player, settings
-  ui/navigation/         # navigator back-stack
+  ui/navigation/         # saveable back stack
 
 app/src/main/java/com/lagradost/cloudstream3/
-  plugins/               # layer kompatibilitas host extension
-  ui/settings/extensions/# RepositoryData (kompat)
+  plugins/               # extension host compatibility (loader + registry)
+  syncproviders/         # sync API compatibility stubs
+  utils/                 # DataStore / Event / UiText compatibility
+  network/               # CloudflareKiller / WebViewResolver stubs
 
-library/                 # CloudStream extension API (vendor)
-scripts/build.sh         # build script pintar
+app/src/main/assets/plugins/   # bundled default extensions (.cs3)
+library/                       # vendored CloudStream extension API
+scripts/build.sh               # smart build script
 ```
 
-## Keamanan & legal
+## Safety & legal
 
-- Bitstream **tidak menyediakan sumber media**. Provider adalah extension pihak ketiga.
-- Distribusi lewat sideload / APK, bukan Play Store.
-- `library/` berasal dari CloudStream (GPL-3.0) — lihat `LICENSE` dan `NOTICE.md`.
+- Bitstream ships **no media sources**; providers are third-party extensions.
+- Distribute via sideload / APK, not the Play Store.
+- `library/` is derived from CloudStream (GPL-3.0) — see `LICENSE` and `NOTICE.md`.
