@@ -42,4 +42,8 @@ object LinkCache {
     }
 
     fun clear() = map.clear()
+
+    fun invalidate(apiName: String, data: String) {
+        map.remove(key(apiName, data))
+    }
 }

@@ -105,6 +105,17 @@ object PlaybackResolver {
         session(apiName, data)
     }
 
+    /** Snapshot of the links resolved so far for a session. */
+    fun currentLinks(apiName: String, data: String): List<ExtractorLink> =
+        session(apiName, data).links.toList()
+
+    /** Discards the cached session and starts resolving again from scratch. */
+    fun reload(apiName: String, data: String): Session {
+        sessions.remove(key(apiName, data))?.job?.cancel()
+        LinkCache.invalidate(apiName, data)
+        return session(apiName, data)
+    }
+
     fun clear() {
         sessions.clear()
         LinkCache.clear()

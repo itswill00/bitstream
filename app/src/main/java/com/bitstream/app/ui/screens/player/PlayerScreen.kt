@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,8 +85,13 @@ import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.PlaybackEvent
+import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
+import com.bitstream.app.engine.declaredQualityLabel
+import com.bitstream.app.engine.encodeHeaders
+import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -100,7 +107,10 @@ import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
 
 private val SPEEDS = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 private val ASPECT_LABELS = listOf("Fit", "Zoom", "Fill")
@@ -147,6 +157,14 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
+private data class StreamVariant(
+    val url: String,
+    val referer: String?,
+    val headers: String?,
+    val source: String?,
+    val type: String?
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -160,25 +178,33 @@ fun PlayerScreen(
     apiName: String?,
     source: String?,
     type: String?,
+    resolveData: String? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
     val activity = remember(context) { context.findActivity() }
+    val scope = rememberCoroutineScope()
     val watchKeyValue = key ?: watchKey(apiName, title)
 
+    // The currently playing stream; swapping a source replaces this.
+    var variant by remember {
+        mutableStateOf(StreamVariant(url, referer, headers, source, type))
+    }
+    val subtitleTracks = remember(subtitles) { decodeSubtitles(subtitles) }
+
     // Mirror CloudStream: app OkHttp client (+provider interceptor), real UA.
-    val dataSourceFactory = remember(url) {
+    val dataSourceFactory = remember(variant) {
         val link = runCatching {
             @Suppress("DEPRECATION")
             ExtractorLink(
-                source = source ?: "Bitstream",
+                source = variant.source ?: "Bitstream",
                 name = title,
-                url = url,
-                referer = referer ?: "",
+                url = variant.url,
+                referer = variant.referer ?: "",
                 quality = 0,
-                headers = decodeHeaders(headers),
-                type = when (type) {
+                headers = decodeHeaders(variant.headers),
+                type = when (variant.type) {
                     "M3U8" -> ExtractorLinkType.M3U8
                     "DASH" -> ExtractorLinkType.DASH
                     else -> ExtractorLinkType.VIDEO
@@ -196,12 +222,12 @@ fun PlayerScreen(
             app.baseClient
         }
 
-        val userAgent = decodeHeaders(headers).entries
+        val userAgent = decodeHeaders(variant.headers).entries
             .firstOrNull { it.key.equals("User-Agent", true) }?.value ?: USER_AGENT
 
-        val props = decodeHeaders(headers).toMutableMap()
-        if (!referer.isNullOrBlank() && props.keys.none { it.equals("referer", true) }) {
-            props["referer"] = referer
+        val props = decodeHeaders(variant.headers).toMutableMap()
+        variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
+            if (props.keys.none { it.equals("referer", true) }) props["referer"] = ref
         }
 
         OkHttpDataSource.Factory(client).setUserAgent(userAgent).apply {
@@ -209,25 +235,25 @@ fun PlayerScreen(
         }
     }
 
-    val mediaItem = remember(url, subtitles, type) {
-        val subs = decodeSubtitles(subtitles).mapNotNull { (u, lang) ->
+    val mediaItem = remember(variant, subtitles) {
+        val subs = subtitleTracks.mapIndexedNotNull { index, track ->
             runCatching {
-                val fixed = fixedSubtitleUrl(u)
+                val fixed = fixedSubtitleUrl(track.url)
                 MediaItem.SubtitleConfiguration.Builder(Uri.parse(fixed))
                     .setMimeType(mimeForSubtitle(fixed))
-                    .setLanguage(lang.takeIf { it.isNotBlank() })
-                    .setLabel(lang.ifBlank { "Subtitle" })
+                    .setLanguage(track.langTag ?: track.lang.takeIf { it.isNotBlank() })
+                    .setLabel(subtitleDisplayLabel(track, index))
                     .build()
             }.getOrNull()
         }
         MediaItem.Builder()
-            .setUri(url)
-            .apply { mimeForType(type)?.let { setMimeType(it) } }
+            .setUri(variant.url)
+            .apply { mimeForType(variant.type)?.let { setMimeType(it) } }
             .setSubtitleConfigurations(subs)
             .build()
     }
 
-    val exo = remember {
+    val exo = remember(variant.url) {
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setLoadControl(
@@ -256,6 +282,12 @@ fun PlayerScreen(
     var aspectIndex by remember { mutableIntStateOf(0) }
     var trackInfo by remember { mutableStateOf<Tracks?>(null) }
     var showSubtitleSheet by remember { mutableStateOf(false) }
+    var showSourceSheet by remember { mutableStateOf(false) }
+    var showQualitySheet by remember { mutableStateOf(false) }
+    var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
+    var sourcesLoading by remember { mutableStateOf(false) }
+    var sourceJob by remember { mutableStateOf<Job?>(null) }
+    var maxHeight by remember { mutableIntStateOf(0) }
     var videoSize by remember { mutableStateOf<VideoSize?>(null) }
     var controlsEpoch by remember { mutableIntStateOf(0) }
     var seekFlash by remember { mutableStateOf<String?>(null) }
@@ -263,6 +295,47 @@ fun PlayerScreen(
     fun bumpControls() {
         controlsVisible = true
         controlsEpoch++
+    }
+
+    fun switchVariant(link: ExtractorLink) {
+        playbackError = null
+        buffering = true
+        showSourceSheet = false
+        variant = StreamVariant(
+            url = link.url,
+            referer = link.referer?.takeIf { it.isNotBlank() },
+            headers = encodeHeaders(link.getAllHeaders()),
+            source = link.source.takeIf { it.isNotBlank() },
+            type = when {
+                link.isM3u8 -> "M3U8"
+                link.isDash -> "DASH"
+                else -> "VIDEO"
+            }
+        )
+    }
+
+    fun loadSources(reload: Boolean) {
+        val data = resolveData
+        if (apiName == null || data.isNullOrBlank()) {
+            sourceLinks = emptyList()
+            sourcesLoading = false
+            return
+        }
+        sourcesLoading = true
+        val session = if (reload) PlaybackResolver.reload(apiName, data)
+        else PlaybackResolver.session(apiName, data)
+        sourceLinks = session.links.toList()
+        sourceJob?.cancel()
+        sourceJob = scope.launch {
+            session.flow
+                .takeWhile { it !is PlaybackEvent.Done }
+                .collect { event ->
+                    if (event is PlaybackEvent.Link && sourceLinks.none { it.url == event.link.url }) {
+                        sourceLinks = sourceLinks + event.link
+                    }
+                }
+            sourcesLoading = false
+        }
     }
 
     // Auto-rotate to landscape while playing, like CloudStream.
@@ -374,6 +447,23 @@ fun PlayerScreen(
             .build()
     }
 
+    // Distinct video heights exposed by the stream (adaptive manifests expose many).
+    val videoHeights = trackInfo?.groups
+        ?.filter { it.type == C.TRACK_TYPE_VIDEO }
+        ?.flatMap { group -> (0 until group.length).map { group.getTrackFormat(it).height } }
+        ?.filter { it > 0 }
+        ?.distinct()
+        ?.sortedDescending()
+        ?: emptyList()
+
+    fun applyMaxHeight(height: Int) {
+        maxHeight = height
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, if (height > 0) height else Int.MAX_VALUE)
+            .build()
+        showQualitySheet = false
+    }
+
     // Auto-hide the controls while playing.
     LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError) {
         if (controlsVisible && isPlaying && playbackError == null) {
@@ -427,7 +517,7 @@ fun PlayerScreen(
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(exo) {
         onDispose {
             persistProgress()
             exo.release()
@@ -638,10 +728,31 @@ fun PlayerScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    OptionChip(
+                        icon = R.drawable.ic_player_sources,
+                        label = s.source,
+                        active = false
+                    ) {
+                        loadSources(reload = false)
+                        showSourceSheet = true
+                        bumpControls()
+                    }
+                    if (videoHeights.size > 1) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_quality,
+                            label = if (maxHeight > 0) "${maxHeight}p" else "Auto",
+                            active = maxHeight > 0
+                        ) {
+                            showQualitySheet = true
+                            bumpControls()
+                        }
+                    }
                     OptionChip(
                         icon = R.drawable.ic_player_cc,
                         label = activeSubtitle?.take(12) ?: "CC",
@@ -713,6 +824,159 @@ fun PlayerScreen(
                 Spacer(Modifier.height(20.dp))
             }
         }
+    }
+
+    if (showSourceSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSourceSheet = false },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = s.source,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (sourcesLoading) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            color = BitCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                sourceLinks.forEach { link ->
+                    val isCurrent = link.url == variant.url
+                    SourceRow(
+                        name = link.name.ifBlank { link.source.ifBlank { "Source" } },
+                        quality = declaredQualityLabel(link),
+                        subtitle = link.source,
+                        selected = isCurrent,
+                        onClick = { if (!isCurrent) switchVariant(link) }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (sourceLinks.isEmpty() && !sourcesLoading) {
+                    Text(
+                        text = s.noPlayableLink,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                GhostPill(s.reloadSources) { loadSources(reload = true) }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
+    if (showQualitySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showQualitySheet = false },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = s.quality,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
+                SubtitleRow(label = "Auto", selected = maxHeight == 0) { applyMaxHeight(0) }
+                videoHeights.forEach { height ->
+                    Spacer(Modifier.height(8.dp))
+                    SubtitleRow(
+                        label = if (height >= 2160) "4K" else "${height}p",
+                        selected = maxHeight == height
+                    ) { applyMaxHeight(height) }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceRow(
+    name: String,
+    quality: String?,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (selected) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant.copy(alpha = 0.5f))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    color = if (selected) BitCyan else Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (!quality.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(BitCyan.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = quality,
+                        color = BitCyan,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+            }
+            if (selected) {
+                Text(text = "✓", color = BitCyan, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GhostPill(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Text(
+            text = label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(InkSurfaceVariant)
+                .padding(horizontal = 18.dp, vertical = 10.dp)
+        )
     }
 }
 

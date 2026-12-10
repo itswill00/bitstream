@@ -11,5 +11,7 @@ data class PlayRequest(
     val posterUrl: String? = null,
     val apiName: String? = null,
     val source: String? = null,
-    val type: String? = null
+    val type: String? = null,
+    /** The provider's resolve-data URL, so the player can reload/switch sources. */
+    val resolveData: String? = null
 )

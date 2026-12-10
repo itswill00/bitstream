@@ -119,6 +119,7 @@ fun LiveDetailScreen(
     var sheetLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sheetSubs by remember { mutableStateOf<List<SubtitleFile>>(emptyList()) }
     var sheetTitle by remember { mutableStateOf("") }
+    var sheetData by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
     var inList by remember(response.url) {
         mutableStateOf(WatchlistStore.contains(context, response.url))
@@ -165,7 +166,7 @@ fun LiveDetailScreen(
         ?: seasonGroups.firstOrNull()?.second
         ?: emptyList()
 
-    fun playLink(link: ExtractorLink, title: String, subs: List<SubtitleFile>) {
+    fun playLink(link: ExtractorLink, title: String, subs: List<SubtitleFile>, data: String) {
         onPlay(
             PlayRequest(
                 title = title,
@@ -181,7 +182,8 @@ fun LiveDetailScreen(
                     link.isM3u8 -> "M3U8"
                     link.isDash -> "DASH"
                     else -> "VIDEO"
-                }
+                },
+                resolveData = data
             )
         )
     }
@@ -194,6 +196,7 @@ fun LiveDetailScreen(
         sheetLinks = emptyList()
         sheetSubs = emptyList()
         sheetTitle = title
+        sheetData = data
 
         val autoPlay = SettingsPrefs.autoPlay(context)
         val collected = mutableListOf<ExtractorLink>()
@@ -222,7 +225,7 @@ fun LiveDetailScreen(
                                             withTimeoutOrNull(2_500) {
                                                 while (collectedSubs.isEmpty()) delay(100)
                                             }
-                                            playLink(link, title, collectedSubs.toList())
+                                            playLink(link, title, collectedSubs.toList(), data)
                                         }
                                     } else {
                                         showSheet = true
@@ -379,8 +382,7 @@ fun LiveDetailScreen(
                     ) {
                         seasonGroups.forEach { (season, list) ->
                             SeasonChip(
-                                label = s.season(season),
-                                count = list.size,
+                                label = "${s.season(season)} · ${list.size}",
                                 selected = season == selectedSeason
                             ) { selectedSeason = season }
                         }
@@ -429,7 +431,7 @@ fun LiveDetailScreen(
                 sheetLinks.forEach { link ->
                     LinkRow(link, qualityByUrl[link.url]) {
                         showSheet = false
-                        playLink(link, sheetTitle, sheetSubs)
+                        playLink(link, sheetTitle, sheetSubs, sheetData)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -513,7 +515,7 @@ private fun QualityBadge(label: String) {
 }
 
 @Composable
-private fun SeasonChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+private fun SeasonChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(
         targetValue = if (selected) BitCyan else InkSurfaceVariant,
         label = "seasonBg"
@@ -523,23 +525,18 @@ private fun SeasonChip(label: String, count: Int, selected: Boolean, onClick: ()
         label = "seasonFg"
     )
     Pressable(onClick = onClick) {
-        Column(
+        Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(50))
                 .background(bg)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(
                 text = label,
                 color = fg,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
-            Text(
-                text = "$count",
-                color = if (selected) Ink.copy(alpha = 0.7f) else CloudMuted,
-                style = MaterialTheme.typography.bodySmall
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1
             )
         }
     }
@@ -556,7 +553,7 @@ private fun EpisodeRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(InkSurface)
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -564,7 +561,7 @@ private fun EpisodeRow(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(InkSurfaceVariant),
                 contentAlignment = Alignment.Center
             ) {

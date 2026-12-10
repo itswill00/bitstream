@@ -28,7 +28,8 @@ sealed interface Route {
         val posterUrl: String? = null,
         val apiName: String? = null,
         val source: String? = null,
-        val type: String? = null
+        val type: String? = null,
+        val resolveData: String? = null
     ) : Route
 }
 

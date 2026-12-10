@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
                                         apiName = route.apiName,
                                         source = route.source,
                                         type = route.type,
+                                        resolveData = route.resolveData,
                                         onBack = { nav.back() }
                                     )
                                 }
@@ -161,7 +162,7 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .navigationBarsPadding()
-                                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                                        .padding(horizontal = 20.dp, vertical = 14.dp),
                                     onSelect = { nav.selectTab(it) }
                                 )
                             }
@@ -188,5 +189,6 @@ private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     posterUrl = posterUrl,
     apiName = apiName,
     source = source,
-    type = type
+    type = type,
+    resolveData = resolveData
 )
