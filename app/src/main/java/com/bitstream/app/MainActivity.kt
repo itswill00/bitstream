@@ -94,7 +94,8 @@ class MainActivity : ComponentActivity() {
                             ) { route ->
                                 when (route) {
                                     Route.Home -> HomeScreen(
-                                        onOpenDetail = { nav.push(Route.Detail(it)) }
+                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
+                                        onOpenSearch = { nav.selectTab(BitTab.Search) }
                                     )
 
                                     Route.Search -> SearchScreen(

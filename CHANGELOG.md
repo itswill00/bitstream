@@ -31,6 +31,9 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   Settings) and a separate full-screen overlay stack for detail and player.
 - Engine log now captures the failing step plus the top of the stack trace, and
   can be shared from Settings.
+- **Home now loads live content** from provider main pages (StreamPlay first)
+  instead of the hardcoded sample list. Posters load from the provider, with a
+  gradient fallback. Empty/loading/retry states are handled.
 
 ### Fixed (plugin loader)
 - Read `manifest.json` directly from the `.cs3` zip instead of relying on

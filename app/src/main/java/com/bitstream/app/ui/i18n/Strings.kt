@@ -37,6 +37,7 @@ data class BitStrings(
     val noResults: (String) -> String,
     val providersActive: (Int) -> String,
     val preparingProviders: String,
+    val emptyHome: String,
 
     val synopsis: String,
     val source: String,
@@ -108,6 +109,7 @@ val EnglishStrings = BitStrings(
     noResults = { q -> "No results for \"$q\"" },
     providersActive = { n -> "$n providers active" },
     preparingProviders = "Preparing providers…",
+    emptyHome = "No content yet — tap Resync",
 
     synopsis = "Synopsis",
     source = "Source",
@@ -179,6 +181,7 @@ val IndonesianStrings = BitStrings(
     noResults = { q -> "Tidak ada hasil untuk \"$q\"" },
     providersActive = { n -> "$n provider aktif" },
     preparingProviders = "Menyiapkan provider…",
+    emptyHome = "Belum ada konten — tekan Sinkron ulang",
 
     synopsis = "Sinopsis",
     source = "Sumber",
