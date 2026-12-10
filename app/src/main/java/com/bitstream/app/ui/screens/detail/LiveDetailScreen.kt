@@ -202,6 +202,7 @@ fun LiveDetailScreen(
         val collected = mutableListOf<ExtractorLink>()
         val collectedSubs = mutableListOf<SubtitleFile>()
         var started = false
+        var flowDone = false
 
         resolveJob = scope.launch {
             PlaybackResolver.session(apiName, data).flow
@@ -219,11 +220,13 @@ fun LiveDetailScreen(
                                     status = ""
                                     if (autoPlay) {
                                         val link = event.link
-                                        // Give subtitles a moment to arrive so they
-                                        // are attached to the stream we start.
+                                        // Wait briefly for subtitles, but start as soon
+                                        // as resolution finishes so playback stays fast.
                                         launch {
-                                            withTimeoutOrNull(2_500) {
-                                                while (collectedSubs.isEmpty()) delay(100)
+                                            withTimeoutOrNull(1_200) {
+                                                while (collectedSubs.isEmpty() && !flowDone) {
+                                                    delay(100)
+                                                }
                                             }
                                             playLink(link, title, collectedSubs.toList(), data)
                                         }
@@ -242,6 +245,7 @@ fun LiveDetailScreen(
                         PlaybackEvent.Done -> Unit
                     }
                 }
+            flowDone = true
             resolving = false
             status = if (collected.isEmpty()) s.noPlayableLink else ""
         }
@@ -353,13 +357,23 @@ fun LiveDetailScreen(
                     context.startActivity(android.content.Intent.createChooser(intent, s.btnShare))
                 }
             }
-            if (status.isNotBlank() || resolving) {
+            if (resolving || status.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    text = if (resolving) s.findingLink else status,
-                    color = BitCyan,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (resolving) {
+                        CircularProgressIndicator(
+                            color = BitCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = if (resolving) s.findingLink else status,
+                        color = BitCyan,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
 
             response.plot?.takeIf { it.isNotBlank() }?.let { plot ->
@@ -393,7 +407,7 @@ fun LiveDetailScreen(
                     EpisodeRow(
                         number = episode.episode ?: (i + 1),
                         name = episode.name ?: "Episode ${i + 1}",
-                        duration = episode.runTime?.let { "${it / 60} menit" } ?: "",
+                        duration = formatRuntime(episode.runTime),
                         onClick = { resolve(episode.data, response.name) }
                     )
                 }
@@ -503,14 +517,38 @@ private fun QualityBadge(label: String) {
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(BitCyan.copy(alpha = 0.16f))
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = BitCyan,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
+        if (label == QUALITY_LOADING) {
+            CircularProgressIndicator(
+                color = BitCyan,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(12.dp)
+            )
+        } else {
+            Text(
+                text = label,
+                color = BitCyan,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+/** Placeholder shown while a source's resolution is being probed. */
+private const val QUALITY_LOADING = "…"
+
+/** Episode runtime: providers give minutes (CloudStream multiplies by 60). */
+private fun formatRuntime(minutes: Int?): String {
+    if (minutes == null || minutes <= 0) return ""
+    val h = minutes / 60
+    val m = minutes % 60
+    return when {
+        h > 0 && m > 0 -> "${h}h ${m}m"
+        h > 0 -> "${h}h"
+        else -> "${minutes}m"
     }
 }
 

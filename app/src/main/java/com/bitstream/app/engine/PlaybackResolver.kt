@@ -50,7 +50,11 @@ object PlaybackResolver {
         val now = System.currentTimeMillis()
 
         sessions[key]?.let { existing ->
-            if (now - existing.at < TTL_MS) return existing
+            val fresh = now - existing.at < TTL_MS
+            val running = !existing.job.isCompleted
+            // Reuse a live session, or a finished one that actually found links.
+            // A finished empty attempt is retried instead of cached.
+            if (fresh && (running || existing.links.isNotEmpty())) return existing
             sessions.remove(key)
         }
 

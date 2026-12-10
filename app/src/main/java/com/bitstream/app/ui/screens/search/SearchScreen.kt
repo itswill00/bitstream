@@ -173,10 +173,19 @@ private fun BlankState(
         Spacer(Modifier.height(12.dp))
 
         Box(modifier = Modifier.weight(1f)) {
-            if (trending.isEmpty()) {
-                SkeletonGrid()
-            } else {
-                ResultGrid(trending, onOpenLive)
+            when {
+                !hasProviders -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        Text(
+                            text = s.preparingProviders,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+                trending.isEmpty() -> SkeletonGrid()
+                else -> ResultGrid(trending, onOpenLive)
             }
         }
     }

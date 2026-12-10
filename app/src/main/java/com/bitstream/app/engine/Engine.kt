@@ -12,6 +12,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class EngineState(
@@ -111,7 +113,8 @@ object Engine {
         _state.value = _state.value.copy(logs = (_state.value.logs + text).takeLast(40))
     }
 
-    private suspend fun sync(context: Context, force: Boolean) {
+    private val syncMutex = Mutex()
+    private suspend fun sync(context: Context, force: Boolean) = syncMutex.withLock {
         _state.value = EngineState(syncing = true, message = "Loading plugins…")
         try {
             // Fast, local path: bundled + installed plugins.

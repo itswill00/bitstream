@@ -8,6 +8,9 @@ import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
@@ -31,25 +34,30 @@ private suspend fun searchOne(api: MainAPI, query: String): List<SearchResponse>
     return emptyList()
 }
 
-/** Search across every enabled provider. */
+/** Search across every enabled provider, in parallel. */
 suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatchers.IO) {
-    ProviderPrefs.enabledApis().flatMap { api ->
-        val results = try {
-            searchOne(api, query)
-        } catch (t: Throwable) {
-            Engine.note("Search '${api.name}' error: ${t.message}")
-            emptyList()
-        }
-        results.map { r ->
-            LiveResult(
-                name = r.name,
-                url = r.url,
-                apiName = r.apiName,
-                posterUrl = r.posterUrl,
-                type = r.type?.name
-            )
-        }
-    }.distinctBy { it.apiName + "|" + it.url }
+    val apis = ProviderPrefs.enabledApis()
+    coroutineScope {
+        apis.map { api ->
+            async {
+                val results = try {
+                    searchOne(api, query)
+                } catch (t: Throwable) {
+                    Engine.note("Search '${api.name}' error: ${t.message}")
+                    emptyList()
+                }
+                results.map { r ->
+                    LiveResult(
+                        name = r.name,
+                        url = r.url,
+                        apiName = r.apiName,
+                        posterUrl = r.posterUrl,
+                        type = r.type?.name
+                    )
+                }
+            }
+        }.awaitAll().flatten().distinctBy { it.apiName + "|" + it.url }
+    }
 }
 
 suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(Dispatchers.IO) {

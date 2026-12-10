@@ -40,6 +40,15 @@ private fun heightToLabel(height: Int): String? = when {
 suspend fun probeResolution(link: ExtractorLink): String? {
     if (!link.isM3u8 && !link.isDash) return null
 
+    // Only fetch when the URL clearly points to a manifest; some providers
+    // mislabel direct media as HLS and we must not download the whole file.
+    val looksLikeManifest = if (link.isM3u8) {
+        link.url.contains("m3u8", ignoreCase = true)
+    } else {
+        link.url.contains(".mpd", ignoreCase = true)
+    }
+    if (!looksLikeManifest) return null
+
     val text = withTimeoutOrNull(6_000) {
         runCatching { app.get(link.url, headers = link.getAllHeaders()).text }.getOrNull()
     } ?: return null
