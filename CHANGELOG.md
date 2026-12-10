@@ -21,6 +21,15 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 ### Fixed
 - Double status-bar inset that pushed the top header down.
 - Providers failing to register because host classes were missing.
+- **Root cause of empty providers:** extensions call `PluginManager.getPluginsOnline()`,
+  which the compatibility loader did not expose (`NoSuchMethodError`). Added it
+  (plus `getPluginsLocal` and a plugin-data registry). The StreamPlay dex is now
+  verified 100% binary-compatible (0 missing classes, 0 missing members).
+
+### Changed
+- Rebuilt navigation: Material 3 `NavigationBar` with three tabs (Home / Search /
+  Settings) and a separate full-screen overlay stack for detail and player.
+- Engine log now captures full stack traces and can be shared from Settings.
 
 ## 2026.12.10-2152 — Initial public build
 
