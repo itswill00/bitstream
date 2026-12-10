@@ -1,0 +1,181 @@
+package com.bitstream.app.engine
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import com.lagradost.cloudstream3.app
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+
+/** Lets Settings ask the update host to check manually. */
+object UpdateBus {
+    /** Incremented by the UI to force a check. */
+    val force = MutableStateFlow(0)
+
+    fun requestCheck() {
+        force.value += 1
+    }
+}
+
+/**
+ * GitHub Releases updater.
+ *
+ * - Reads `releases/latest` (stable only) and picks the first `.apk` asset.
+ * - Compares versions by their numeric stamp (`YYYY.MM.DD-HHMM` → digits), which
+ *   matches the app's own date-time versioning, falling back to the version code
+ *   baked into the asset name.
+ * - Downloads with progress and installs through the system package installer.
+ */
+object Updater {
+    private const val API_URL = "https://api.github.com/repos/itswill00/bitstream/releases/latest"
+    private const val TAG = "Updater"
+
+    data class UpdateInfo(
+        val version: String,
+        val notes: String,
+        val apkUrl: String,
+        val apkSize: Long,
+        val publishedAt: String
+    ) {
+        val sizeLabel: String
+            get() = when {
+                apkSize <= 0 -> ""
+                apkSize < 1024 * 1024 -> "%.0f KB".format(apkSize / 1024.0)
+                else -> "%.1f MB".format(apkSize / (1024.0 * 1024.0))
+            }
+    }
+
+    /** Numeric comparison stamp for a date-time version string. */
+    private fun stamp(version: String): Long =
+        version.filter { it.isDigit() }.take(14).toLongOrNull() ?: 0L
+
+    fun isNewer(remote: String, current: String): Boolean {
+        val remoteStamp = stamp(remote)
+        val currentStamp = stamp(current)
+        return when {
+            remoteStamp > 0 && currentStamp > 0 -> remoteStamp > currentStamp
+            remote.isNotBlank() -> remote != current
+            else -> false
+        }
+    }
+
+    /** Returns the latest release, or null when it cannot be read. */
+    suspend fun latestRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
+        runCatching {
+            val text = app.get(
+                url = API_URL,
+                headers = mapOf(
+                    "Accept" to "application/vnd.github+json",
+                    "User-Agent" to "Bitstream"
+                )
+            ).text
+            val release = JSONObject(text)
+            if (release.optBoolean("draft") || release.optBoolean("prerelease")) return@runCatching null
+
+            val assets = release.optJSONArray("assets") ?: return@runCatching null
+            var apkUrl: String? = null
+            var apkSize = 0L
+            var version: String? = null
+            for (i in 0 until assets.length()) {
+                val asset = assets.optJSONObject(i) ?: continue
+                val name = asset.optString("name")
+                if (!name.endsWith(".apk", ignoreCase = true)) continue
+                apkUrl = asset.optString("browser_download_url")
+                apkSize = asset.optLong("size")
+                version = Regex("""bitstream-(.+?)-release\.apk""")
+                    .find(name)?.groupValues?.get(1)
+                break
+            }
+
+            val resolvedVersion = version
+                ?: release.optString("tag_name").removePrefix("v").takeIf { it.isNotBlank() }
+                ?: return@runCatching null
+            val url = apkUrl ?: return@runCatching null
+
+            UpdateInfo(
+                version = resolvedVersion,
+                notes = release.optString("body"),
+                apkUrl = url,
+                apkSize = apkSize,
+                publishedAt = release.optString("published_at")
+            )
+        }.getOrNull()
+    }
+
+    fun canInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+
+    /** Opens the "install unknown apps" settings page for this app. */
+    fun openInstallPermission(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
+    /** Streams the APK to app storage, reporting progress in 0..1. */
+    suspend fun download(
+        context: Context,
+        info: UpdateInfo,
+        onProgress: (Float) -> Unit
+    ): File? = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = File(context.getExternalFilesDir(null) ?: context.cacheDir, "updates")
+                .apply { mkdirs() }
+            // Keep only the newest download.
+            dir.listFiles()?.forEach { it.delete() }
+
+            val target = File(dir, "bitstream-${info.version}.apk")
+            val body = app.get(info.apkUrl).okhttpResponse.body ?: return@runCatching null
+            val total = body.contentLength().takeIf { it > 0 } ?: info.apkSize
+
+            body.byteStream().use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        done += read
+                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                    }
+                }
+            }
+            if (target.length() > 0) target else null
+        }.getOrNull()
+    }
+
+    /** Launches the system installer for a downloaded APK. */
+    fun install(context: Context, file: File) {
+        if (!canInstall(context)) {
+            openInstallPermission(context)
+            return
+        }
+        runCatching {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+}

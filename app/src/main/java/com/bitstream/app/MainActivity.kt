@@ -49,6 +49,7 @@ import com.bitstream.app.ui.screens.settings.AboutScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
 import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
+import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
 import com.lagradost.cloudstream3.CommonActivity
@@ -75,6 +76,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalStrings provides stringsFor(lang)) {
                 BitstreamTheme {
                     val s = LocalStrings.current
+
+                    UpdateHost()
 
                     if (onboarding) {
                         OnboardingScreen(

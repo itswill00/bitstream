@@ -156,6 +156,16 @@ data class BitStrings(
     val checkUpdates: String,
     val checkUpdatesDesc: String,
     val loading: String,
+    val updateAvailable: String,
+    val updateNow: String,
+    val updateLater: String,
+    val updateSkip: String,
+    val upToDate: String,
+    val checkingUpdate: String,
+    val downloadingUpdate: String,
+    val updateFailed: String,
+    val installPermission: String,
+    val whatsNew: String,
     val errorLoading: String
 )
 
@@ -311,8 +321,18 @@ val EnglishStrings = BitStrings(
     clearMyListDesc = "Remove all saved titles",
     done = "Done",
     checkUpdates = "Check for updates",
-    checkUpdatesDesc = "Open the releases page on GitHub",
+    checkUpdatesDesc = "Look for a newer build",
     loading = "Loading…",
+    updateAvailable = "Update available",
+    updateNow = "Update now",
+    updateLater = "Later",
+    updateSkip = "Skip this version",
+    upToDate = "You're on the latest version.",
+    checkingUpdate = "Checking for updates…",
+    downloadingUpdate = "Downloading update…",
+    updateFailed = "Couldn't check for updates.",
+    installPermission = "Allow installing apps from Bitstream, then tap Update again.",
+    whatsNew = "What's new",
     errorLoading = "Could not load this page"
 )
 
@@ -468,8 +488,18 @@ val IndonesianStrings = BitStrings(
     clearMyListDesc = "Hapus semua judul tersimpan",
     done = "Beres",
     checkUpdates = "Cek pembaruan",
-    checkUpdatesDesc = "Buka halaman rilis di GitHub",
+    checkUpdatesDesc = "Cari versi terbaru",
     loading = "Memuat…",
+    updateAvailable = "Pembaruan tersedia",
+    updateNow = "Perbarui sekarang",
+    updateLater = "Nanti",
+    updateSkip = "Lewati versi ini",
+    upToDate = "Kamu sudah di versi terbaru.",
+    checkingUpdate = "Memeriksa pembaruan…",
+    downloadingUpdate = "Mengunduh pembaruan…",
+    updateFailed = "Gagal memeriksa pembaruan.",
+    installPermission = "Izinkan pemasangan aplikasi dari Bitstream, lalu tekan Perbarui lagi.",
+    whatsNew = "Yang baru",
     errorLoading = "Gagal memuat halaman"
 )
 

@@ -1,7 +1,6 @@
 package com.bitstream.app.ui.screens.settings
 
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +40,7 @@ import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.PlaybackResolver
+import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -64,10 +64,6 @@ fun SettingsScreen(
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-    }
-
-    fun openUrl(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
     Column(
@@ -122,7 +118,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.sectionApp)
         SettingItem(s.replayOnboarding, s.replayOnboardingDesc, onClick = onReplayOnboarding)
-        SettingItem(s.checkUpdates, s.checkUpdatesDesc, onClick = { openUrl(AppInfo.RELEASES_URL) })
+        SettingItem(s.checkUpdates, s.checkUpdatesDesc, onClick = { UpdateBus.requestCheck() })
 
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.dataStorage)
