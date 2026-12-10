@@ -21,6 +21,9 @@ object RepositoryManager {
     private const val PREFS = "bitstream_repo_store"
     private const val KEY_REPOS = "repositories"
 
+    private val GH_REGEX =
+        Regex("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.*)$")
+
     private var context: Context? = null
 
     /** The repository that ships with the app. */
@@ -44,6 +47,24 @@ object RepositoryManager {
 
     fun init(ctx: Context) {
         context = ctx.applicationContext
+    }
+
+    /** Rewrites raw GitHub URLs through jsDelivr (works where raw is blocked). */
+    fun convertRawGitUrl(url: String): String {
+        val match = GH_REGEX.find(url) ?: return url
+        val (user, repo, branch, path) = match.destructured
+        return "https://cdn.jsdelivr.net/gh/$user/$repo@$branch/$path"
+    }
+
+    /** Fetch text, preferring jsDelivr for raw GitHub URLs, with a raw fallback. */
+    suspend fun getText(url: String): String? {
+        val isRaw = url.contains("raw.githubusercontent.com")
+        val primary = if (isRaw) convertRawGitUrl(url) else url
+        runCatching { app.get(primary).text }.getOrNull()?.let { return it }
+        if (primary != url) {
+            runCatching { app.get(url).text }.getOrNull()?.let { return it }
+        }
+        return null
     }
 
     private fun prefs() = context!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -73,17 +94,17 @@ object RepositoryManager {
     }
 
     suspend fun parseRepository(url: String): Repository? {
-        return runCatching {
-            json.decodeFromString<Repository>(app.get(url).text)
-        }.getOrNull()
+        val text = getText(url) ?: return null
+        return runCatching { json.decodeFromString<Repository>(text) }.getOrNull()
     }
 
     /** Resolve all plugins advertised by a repository. */
     suspend fun getRepoPlugins(data: RepositoryData): List<Pair<RepositoryData, SitePlugin>> {
         val repo = parseRepository(data.url) ?: return emptyList()
         return repo.pluginLists.flatMap { listUrl ->
+            val text = getText(listUrl) ?: return@flatMap emptyList()
             runCatching {
-                json.decodeFromString<List<SitePlugin>>(app.get(listUrl).text)
+                json.decodeFromString<List<SitePlugin>>(text)
             }.getOrDefault(emptyList()).map { plugin -> data to plugin }
         }
     }

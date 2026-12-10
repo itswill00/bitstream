@@ -7,6 +7,7 @@ import com.lagradost.cloudstream3.plugins.SitePlugin
 import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 
 data class AvailableProvider(
     val name: String,
@@ -46,8 +47,40 @@ suspend fun loadProviderCatalog(context: Context): List<AvailableProvider> =
                     )
                 }
         }
-        result.distinctBy { it.internalName }.sortedBy { it.name.lowercase() }
+        val network = result.distinctBy { it.internalName }.sortedBy { it.name.lowercase() }
+        if (network.isNotEmpty()) network else loadSnapshot(context)
     }
+
+/** Offline fallback catalog bundled in the APK, so "Available" is never empty. */
+private fun loadSnapshot(context: Context): List<AvailableProvider> {
+    val repo = RepositoryManager.FALLBACK_REPOSITORIES.first()
+    val text = runCatching {
+        context.assets.open("catalog/phisher.json").bufferedReader().use { it.readText() }
+    }.getOrNull() ?: return emptyList()
+
+    return runCatching {
+        val arr = JSONArray(text)
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val internalName = o.optString("internalName")
+            val pluginUrl = o.optString("url")
+            if (internalName.isBlank() || pluginUrl.isBlank()) return@mapNotNull null
+            val tvTypes = o.optJSONArray("tvTypes")?.let { a ->
+                (0 until a.length()).map { a.optString(it) }
+            } ?: emptyList()
+            AvailableProvider(
+                name = o.optString("name").ifBlank { internalName },
+                internalName = internalName,
+                language = o.optString("language").ifBlank { null },
+                tvTypes = tvTypes,
+                repoName = repo.name,
+                repoUrl = repo.url,
+                pluginUrl = pluginUrl,
+                installed = PluginManager.getPluginPath(context, internalName, repo.url).exists()
+            )
+        }.distinctBy { it.internalName }.sortedBy { it.name.lowercase() }
+    }.getOrDefault(emptyList())
+}
 
 suspend fun installProvider(context: Context, available: AvailableProvider): Boolean =
     withContext(Dispatchers.IO) {

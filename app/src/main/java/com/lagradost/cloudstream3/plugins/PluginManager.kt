@@ -59,11 +59,9 @@ object PluginManager {
         withContext(Dispatchers.IO) {
             runCatching {
                 target.parentFile?.mkdirs()
-                val body = app.get(url).okhttpResponse.body
+                val bytes = fetchBytes(url)
                     ?: throw IllegalStateException("Empty body for $url")
-                body.byteStream().use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
+                target.outputStream().use { it.write(bytes) }
                 true
             }.getOrElse {
                 lastError = "download failed: ${it.stackTraceToString()}"
@@ -71,6 +69,21 @@ object PluginManager {
                 false
             }
         }
+
+    /** Downloads bytes, preferring jsDelivr for raw GitHub URLs with a raw fallback. */
+    private suspend fun fetchBytes(url: String): ByteArray? {
+        val isRaw = url.contains("raw.githubusercontent.com")
+        val primary = if (isRaw) RepositoryManager.convertRawGitUrl(url) else url
+        runCatching {
+            app.get(primary).okhttpResponse.body?.bytes()
+        }.getOrNull()?.let { return it }
+        if (primary != url) {
+            runCatching {
+                app.get(url).okhttpResponse.body?.bytes()
+            }.getOrNull()?.let { return it }
+        }
+        return null
+    }
 
     private fun readManifest(file: File): String? {
         return runCatching {
