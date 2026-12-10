@@ -1,0 +1,21 @@
+*.iml
+.gradle/
+.idea/
+.DS_Store
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Build output
+build/
+**/build/
+
+# Signing material
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Local build artifacts
+dist/
