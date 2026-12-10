@@ -126,7 +126,9 @@ object Engine {
                     log("Bundled ${bundled.internalName}: loaded")
                 } else {
                     log("Bundled ${bundled.internalName}: FAILED")
-                    PluginManager.lastError?.let { log(it.takeLast(600)) }
+                    PluginManager.lastError?.let { err ->
+                        log(err.lineSequence().take(16).joinToString("\n"))
+                    }
                 }
             } catch (t: Throwable) {
                 log("Bundled ${bundled.internalName} error: ${t.message}")

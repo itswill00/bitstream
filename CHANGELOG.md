@@ -29,7 +29,16 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 ### Changed
 - Rebuilt navigation: Material 3 `NavigationBar` with three tabs (Home / Search /
   Settings) and a separate full-screen overlay stack for detail and player.
-- Engine log now captures full stack traces and can be shared from Settings.
+- Engine log now captures the failing step plus the top of the stack trace, and
+  can be shared from Settings.
+
+### Fixed (plugin loader)
+- Read `manifest.json` directly from the `.cs3` zip instead of relying on
+  class-loader resource lookup.
+- Parse the manifest with `org.json` instead of Jackson.
+- Mark the dex file **read-only** before `PathClassLoader` — Android 14+ refuses
+  to load writable dex files (this was aborting every plugin load).
+- Remove a plugin from the registry when its `load()` throws.
 
 ## 2026.12.10-2152 — Initial public build
 

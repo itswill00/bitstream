@@ -3,13 +3,14 @@ package com.lagradost.cloudstream3.plugins
 import android.content.Context
 import android.util.Log
 import com.lagradost.cloudstream3.app
-import com.lagradost.cloudstream3.mapper
 import com.lagradost.cloudstream3.plugins.RepositoryManager.ONLINE_PLUGINS_FOLDER
 import com.lagradost.cloudstream3.plugins.RepositoryManager.sanitize
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
+import java.util.zip.ZipFile
 
 /**
  * Minimal but functional plugin loader, compatible with CloudStream `.cs3`
@@ -19,7 +20,7 @@ import java.io.File
 object PluginManager {
     private const val TAG = "BitstreamPlugins"
 
-    /** Last load failure (full stack trace), surfaced by the in-app engine log. */
+    /** Last load failure (step + full stack trace), surfaced by the engine log. */
     @Volatile
     var lastError: String? = null
 
@@ -48,13 +49,13 @@ object PluginManager {
         val target = getPluginPath(context, plugin.internalName, repository.url)
 
         if (!target.exists()) {
-            val ok = download(context, plugin.url, target)
+            val ok = download(plugin.url, target)
             if (!ok) return false
         }
         return loadPlugin(context, target, plugin.internalName, plugin.url)
     }
 
-    private suspend fun download(context: Context, url: String, target: File): Boolean =
+    private suspend fun download(url: String, target: File): Boolean =
         withContext(Dispatchers.IO) {
             runCatching {
                 target.parentFile?.mkdirs()
@@ -65,10 +66,22 @@ object PluginManager {
                 }
                 true
             }.getOrElse {
+                lastError = "download failed: ${it.stackTraceToString()}"
                 Log.e(TAG, "Download failed: $url", it)
                 false
             }
         }
+
+    private fun readManifest(file: File): String? {
+        return runCatching {
+            ZipFile(file).use { zip ->
+                val entry = zip.getEntry("manifest.json")
+                    ?: zip.entries().asSequence().firstOrNull { it.name.endsWith("manifest.json") }
+                    ?: return@use null
+                zip.getInputStream(entry).bufferedReader().use { it.readText() }
+            }
+        }.getOrNull()
+    }
 
     suspend fun loadPlugin(
         context: Context,
@@ -78,16 +91,40 @@ object PluginManager {
     ): Boolean = withContext(Dispatchers.IO) {
         val path = file.absolutePath
         if (plugins.containsKey(path)) return@withContext true
-        if (!file.exists()) return@withContext false
+        if (!file.exists()) {
+            lastError = "file not found: $path"
+            return@withContext false
+        }
 
+        var step = "start"
         try {
-            val loader = PathClassLoader(path, context.classLoader)
-            val manifestText = loader.getResourceAsStream("manifest.json")
-                ?.bufferedReader()?.use { it.readText() } ?: return@withContext false
-            val manifest = mapper.readValue(manifestText, BasePlugin.Manifest::class.java)
-            val className = manifest.pluginClassName ?: return@withContext false
+            step = "read-manifest"
+            val manifestText = readManifest(file)
+            if (manifestText.isNullOrBlank()) {
+                lastError = "manifest.json missing/unreadable in $path"
+                return@withContext false
+            }
 
+            step = "parse-manifest"
+            val json = JSONObject(manifestText)
+            val className = json.optString("pluginClassName", "")
+            if (className.isBlank()) {
+                lastError = "no pluginClassName in manifest: $manifestText"
+                return@withContext false
+            }
+            val version = json.optInt("version", 0)
+
+            step = "set-readonly"
+            // Android 14+ refuses to load dex from writable files.
+            runCatching { file.setReadOnly() }
+
+            step = "classloader"
+            val loader = PathClassLoader(path, context.classLoader)
+
+            step = "load-class ($className)"
             val pluginClass = loader.loadClass(className)
+
+            step = "instantiate ($className)"
             val instance = pluginClass.getDeclaredConstructor().newInstance() as BasePlugin
             instance.filename = path
 
@@ -98,16 +135,20 @@ object PluginManager {
                     url = url,
                     isOnline = true,
                     filePath = path,
-                    version = manifest.version ?: 0
+                    version = version
                 )
             }
 
+            step = "plugin-load ($className)"
             if (instance is Plugin) instance.load(context) else instance.load()
+
             Log.i(TAG, "Loaded plugin '$internalName' from $path")
             lastError = null
             true
         } catch (t: Throwable) {
-            lastError = t.stackTraceToString()
+            synchronized(plugins) { plugins.remove(path) }
+            synchronized(pluginData) { pluginData.remove(path) }
+            lastError = "step=$step\n" + t.stackTraceToString()
             Log.e(TAG, "Failed to load plugin '$internalName' ($path)", t)
             false
         }
