@@ -52,22 +52,23 @@ fun GradientButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Box(
+    Pressable(
+        onClick = onClick,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(
-                Brush.horizontalGradient(listOf(BitBlue, BitCyan)),
-            )
-            .clickable { onClick() }
-            .padding(horizontal = 32.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center
+            .background(Brush.horizontalGradient(listOf(BitBlue, BitCyan)))
     ) {
-        Text(
-            text = text,
-            color = Ink,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold
-        )
+        Box(
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                color = Ink,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -77,19 +78,22 @@ fun GhostButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Box(
+    Pressable(
+        onClick = onClick,
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
-            .clickable { onClick() }
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge
-        )
+        Box(
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 }
 

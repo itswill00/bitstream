@@ -1,0 +1,125 @@
+package com.bitstream.app.ui.components
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.InkSurfaceVariant
+
+/** Wraps content with a subtle press-scale micro-interaction. */
+@Composable
+fun Pressable(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    pressedScale: Float = 0.96f,
+    content: @Composable () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
+        label = "pressScale"
+    )
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+    ) {
+        content()
+    }
+}
+
+/** Animated shimmer placeholder. */
+@Composable
+fun ShimmerBox(
+    modifier: Modifier = Modifier,
+    corner: Dp = 12.dp
+) {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val x by transition.animateFloat(
+        initialValue = -400f,
+        targetValue = 1200f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmerX"
+    )
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(corner))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(InkSurface, InkSurfaceVariant, InkSurface),
+                    start = Offset(x - 400f, 0f),
+                    end = Offset(x, 0f)
+                )
+            )
+    )
+}
+
+@Composable
+fun ShimmerPosterCard(modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        ShimmerBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f),
+            corner = 18.dp
+        )
+        Spacer(Modifier.height(8.dp))
+        ShimmerBox(modifier = Modifier.fillMaxWidth().height(14.dp), corner = 6.dp)
+        Spacer(Modifier.height(6.dp))
+        ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f).height(11.dp), corner = 6.dp)
+    }
+}
+
+@Composable
+fun ShimmerRow(count: Int = 4, width: Dp = 132.dp) {
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
+    ) {
+        repeat(count) { ShimmerPosterCard(Modifier.width(width)) }
+    }
+}

@@ -1,25 +1,25 @@
 package com.bitstream.app.ui.screens.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -47,9 +47,12 @@ import com.bitstream.app.ui.components.BitBottomBar
 import com.bitstream.app.ui.components.BitTab
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.PosterCard
+import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
+import com.bitstream.app.ui.components.ShimmerPosterCard
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
@@ -63,6 +66,7 @@ fun SearchScreen(
     onOpenLive: (String, String) -> Unit,
     onSelectTab: (BitTab) -> Unit
 ) {
+    val s = LocalStrings.current
     var query by remember { mutableStateOf("") }
     var live by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -89,40 +93,47 @@ fun SearchScreen(
 
     Scaffold(
         containerColor = Ink,
-        bottomBar = { BitBottomBar(active = BitTab.Search, onSelect = onSelectTab) }
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            BitBottomBar(
+                active = BitTab.Search,
+                homeLabel = s.navHome,
+                searchLabel = s.navSearch,
+                settingsLabel = s.navSettings,
+                onSelect = onSelectTab
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .systemBarsPadding()
+                .statusBarsPadding()
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Cari",
+                text = s.searchTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = if (hasProviders) "${engineState.providers} provider aktif" else "Menyiapkan provider…",
+                text = if (hasProviders) s.providersActive(engineState.providers) else s.preparingProviders,
                 color = CloudMuted,
                 style = MaterialTheme.typography.bodyMedium
             )
             Spacer(Modifier.height(14.dp))
-            SearchBar(query = query, onQueryChange = { query = it })
+            SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
             Spacer(Modifier.height(20.dp))
 
             when {
-                query.isBlank() -> DefaultContent(onOpenDetail)
-                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    CircularProgressIndicator(color = BitCyan)
-                }
+                query.isBlank() -> DefaultContent(s.recentSearch, s.exploreGenres, s.trending, onOpenDetail)
+                loading -> SkeletonGrid()
                 live.isNotEmpty() -> {
                     Text(
-                        text = "${live.size} hasil dari provider",
+                        text = s.resultsProviders(live.size),
                         color = CloudMuted,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -135,20 +146,21 @@ fun SearchScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         itemsIndexed(live) { i, item ->
-                            RemotePosterCard(
-                                title = item.name,
-                                subtitle = item.apiName,
-                                posterUrl = item.posterUrl,
-                                index = i,
-                                fillWidth = true,
-                                onClick = { onOpenLive(item.apiName, item.url) }
-                            )
+                            Pressable(onClick = { onOpenLive(item.apiName, item.url) }) {
+                                RemotePosterCard(
+                                    title = item.name,
+                                    subtitle = item.apiName,
+                                    posterUrl = item.posterUrl,
+                                    index = i,
+                                    fillWidth = true
+                                )
+                            }
                         }
                     }
                 }
                 sampleResults.isNotEmpty() -> {
                     Text(
-                        text = "${sampleResults.size} hasil (contoh)",
+                        text = s.resultsSample(sampleResults.size),
                         color = CloudMuted,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -157,7 +169,7 @@ fun SearchScreen(
                 }
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     Text(
-                        text = "Nggak ada hasil untuk \"$query\"",
+                        text = s.noResults(query),
                         color = CloudMuted,
                         style = MaterialTheme.typography.bodyLarge
                     )
@@ -168,8 +180,28 @@ fun SearchScreen(
 }
 
 @Composable
-private fun DefaultContent(onOpenDetail: (String) -> Unit) {
-    SectionHeader(title = "Pencarian terakhir")
+private fun SkeletonGrid() {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        items(6) {
+            ShimmerPosterCard(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun DefaultContent(
+    recent: String,
+    genres: String,
+    trending: String,
+    onOpenDetail: (String) -> Unit
+) {
+    SectionHeader(title = recent)
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Chip("Midnight Signal")
@@ -177,15 +209,15 @@ private fun DefaultContent(onOpenDetail: (String) -> Unit) {
         Chip("Anime")
     }
     Spacer(Modifier.height(24.dp))
-    SectionHeader(title = "Jelajahi genre")
+    SectionHeader(title = genres)
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Chip("Aksi")
+        Chip("Action")
         Chip("Sci-Fi")
         Chip("Drama")
     }
     Spacer(Modifier.height(24.dp))
-    SectionHeader(title = "Trending")
+    SectionHeader(title = trending)
     Spacer(Modifier.height(12.dp))
     SampleGrid(SampleData.popular, onOpenDetail)
 }
@@ -200,19 +232,20 @@ private fun SampleGrid(items: List<Title>, onOpenDetail: (String) -> Unit) {
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(items) { i, item ->
-            PosterCard(
-                title = item.name,
-                subtitle = "${item.year} • ${item.rating}",
-                index = i,
-                fillWidth = true,
-                modifier = Modifier.clickable { onOpenDetail(item.id) }
-            )
+            Pressable(onClick = { onOpenDetail(item.id) }) {
+                PosterCard(
+                    title = item.name,
+                    subtitle = "${item.year} • ${item.rating}",
+                    index = i,
+                    fillWidth = true
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
+private fun SearchBar(query: String, placeholder: String, onQueryChange: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -225,11 +258,7 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
         Spacer(Modifier.width(12.dp))
         Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                Text(
-                    text = "Cari film, series, anime…",
-                    color = CloudFaint,
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                Text(text = placeholder, color = CloudFaint, style = MaterialTheme.typography.bodyLarge)
             }
             BasicTextField(
                 value = query,
@@ -240,7 +269,7 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize,
                     fontWeight = FontWeight.Medium
                 ),
-                cursorBrush = SolidColor(CloudMuted),
+                cursorBrush = SolidColor(BitCyan),
                 modifier = Modifier.fillMaxWidth()
             )
         }

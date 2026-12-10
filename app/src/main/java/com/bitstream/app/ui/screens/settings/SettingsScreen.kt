@@ -1,7 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.engine.Engine
+import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
@@ -37,7 +40,12 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit = {}) {
+fun SettingsScreen(
+    language: String,
+    onLanguageChange: (String) -> Unit,
+    onBack: () -> Unit = {}
+) {
+    val s = LocalStrings.current
     val context = LocalContext.current
     val state by Engine.state.collectAsState()
 
@@ -55,26 +63,27 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(InkSurfaceVariant)
-                    .clickable { onBack() }
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text = "‹ Kembali",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge
-                )
+                Pressable(onClick = onBack) {
+                    Text(
+                        text = "‹ ${s.back}",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 0.dp)
+                    )
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "Pengaturan",
+            text = s.settingsTitle,
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.Bold
         )
 
         Spacer(Modifier.height(16.dp))
-        // Engine status card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -84,54 +93,111 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Mesin Extension",
+                    text = s.engine,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 if (state.syncing) {
-                    CircularProgressIndicator(
-                        color = BitCyan,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.width(18.dp)
-                    )
+                    CircularProgressIndicator(color = BitCyan, strokeWidth = 2.dp, modifier = Modifier.width(18.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "${state.providers} provider aktif • ${state.plugins} plugin",
+                text = s.providersPlugins(state.providers, state.plugins),
                 style = MaterialTheme.typography.bodyLarge,
                 color = BitCyan,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = state.message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = CloudMuted
-            )
+            Text(text = state.message, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+
+            if (state.logs.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = state.logs.takeLast(6).joinToString("\n"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CloudMuted,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
             Spacer(Modifier.height(14.dp))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(InkSurfaceVariant)
-                    .clickable(enabled = !state.syncing) { Engine.resync(context) }
                     .padding(horizontal = 20.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text = if (state.syncing) "Menyinkronkan…" else "Sinkron ulang",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge
-                )
+                Pressable(onClick = { if (!state.syncing) Engine.resync(context) }) {
+                    Text(
+                        text = if (state.syncing) s.syncing else s.syncNow,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         }
 
         Spacer(Modifier.height(16.dp))
-        SettingItem("Sumber & Provider", "Kelola repo dan extension")
-        SettingItem("Pemutar", "Buffer, subtitle, kualitas")
-        SettingItem("Tampilan", "Tema, layout, bahasa")
-        SettingItem("Tentang Bitstream", "Versi 0.1.0")
+        LanguageSelector(language = language, onChange = onLanguageChange)
+
+        Spacer(Modifier.height(16.dp))
+        SettingItem(s.sourceProvider, s.sourceProviderDesc)
+        SettingItem(s.player, s.playerDesc)
+        SettingItem(s.about, com.bitstream.app.BuildConfig.VERSION_NAME)
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun LanguageSelector(language: String, onChange: (String) -> Unit) {
+    val s = LocalStrings.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(InkSurface)
+            .padding(16.dp)
+    ) {
+        Text(
+            text = s.language,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(text = s.languageDesc, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LangOption(s.english, language !in listOf("in", "id")) { onChange("en") }
+            LangOption(s.indonesian, language in listOf("in", "id")) { onChange("in") }
+        }
+    }
+}
+
+@Composable
+private fun LangOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) BitCyan else InkSurfaceVariant,
+        label = "langBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) Ink else CloudMuted,
+        label = "langFg"
+    )
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(bg)
+                .padding(horizontal = 18.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            )
+        }
     }
 }
 
@@ -153,11 +219,7 @@ private fun SettingItem(title: String, subtitle: String) {
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CloudMuted
-                )
+                Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
             }
             Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
         }

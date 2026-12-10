@@ -34,14 +34,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.engine.resolveLinks
 import com.bitstream.app.ui.components.Chip
+import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
 import com.bitstream.app.ui.components.SectionHeader
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitViolet
@@ -67,6 +70,8 @@ fun LiveDetailScreen(
         value = loadLive(apiName, url)
     }
     val response = responseState.value
+    val s = LocalStrings.current
+    val context = LocalContext.current
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
@@ -79,13 +84,13 @@ fun LiveDetailScreen(
 
     fun play(data: String, title: String) {
         scope.launch {
-            status = "Mencari link…"
+            status = s.findingLink
             val links = resolveLinks(apiName, data)
             if (links.isNotEmpty()) {
                 status = ""
                 onPlay(title, links.first().url)
             } else {
-                status = "Nggak ada link yang bisa diputar"
+                status = s.noPlayableLink
             }
         }
     }
@@ -166,9 +171,18 @@ fun LiveDetailScreen(
             }
 
             Spacer(Modifier.height(18.dp))
-            GradientButton(text = "▶  Tonton", modifier = Modifier.fillMaxWidth()) {
-                val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
-                play(data, response.name)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GradientButton(text = "▶  ${s.btnWatch}", modifier = Modifier.weight(1f)) {
+                    val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
+                    play(data, response.name)
+                }
+                GhostButton(text = "↗") {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, "${response.name} — on Bitstream")
+                    }
+                    context.startActivity(android.content.Intent.createChooser(intent, s.btnShare))
+                }
             }
             if (status.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
@@ -177,14 +191,14 @@ fun LiveDetailScreen(
 
             response.plot?.takeIf { it.isNotBlank() }?.let { plot ->
                 Spacer(Modifier.height(20.dp))
-                SectionHeader(title = "Sinopsis")
+                SectionHeader(title = s.synopsis)
                 Spacer(Modifier.height(8.dp))
                 Text(text = plot, style = MaterialTheme.typography.bodyLarge, color = CloudMuted)
             }
 
             if (episodes.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
-                SectionHeader(title = "Episode", action = "${episodes.size} total")
+                SectionHeader(title = s.episodes, action = s.totalEpisodes(episodes.size))
                 Spacer(Modifier.height(12.dp))
                 episodes.forEachIndexed { i, episode ->
                     EpisodeRow(

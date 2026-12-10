@@ -1,7 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,13 +32,16 @@ enum class BitTab { Home, Search, Settings }
 @Composable
 fun BitBottomBar(
     active: BitTab,
+    homeLabel: String,
+    searchLabel: String,
+    settingsLabel: String,
     onSelect: (BitTab) -> Unit
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(InkSurface)
-            .systemBarsPadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -46,34 +50,37 @@ fun BitBottomBar(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavItem("Beranda", active == BitTab.Home) { onSelect(BitTab.Home) }
-            NavItem("Cari", active == BitTab.Search) { onSelect(BitTab.Search) }
-            NavItem("Atur", active == BitTab.Settings) { onSelect(BitTab.Settings) }
+            NavItem(homeLabel, active == BitTab.Home) { onSelect(BitTab.Home) }
+            NavItem(searchLabel, active == BitTab.Search) { onSelect(BitTab.Search) }
+            NavItem(settingsLabel, active == BitTab.Settings) { onSelect(BitTab.Settings) }
         }
     }
 }
 
 @Composable
 private fun NavItem(label: String, active: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(RoundedCornerShape(50))
-                .background(if (active) BitCyan else Color.Transparent)
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (active) BitCyan else CloudMuted,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
-        )
+    val color by animateColorAsState(
+        targetValue = if (active) BitCyan else CloudMuted,
+        label = "navColor"
+    )
+    Pressable(onClick = onClick) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (active) BitCyan else Color.Transparent)
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = color,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+            )
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.onboarding
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,21 +19,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
-import com.bitstream.app.ui.theme.BitViolet
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
@@ -41,6 +49,16 @@ fun OnboardingScreen(
     onStart: () -> Unit,
     onSecondary: () -> Unit = {}
 ) {
+    val s = LocalStrings.current
+
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    val rise by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(600),
+        label = "onboardingRise"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -50,7 +68,6 @@ fun OnboardingScreen(
                 )
             )
     ) {
-        // Ambient glow
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -68,7 +85,8 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 28.dp)
+                .scale(0.96f + 0.04f * rise),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.weight(0.5f))
@@ -78,7 +96,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(28.dp))
 
             Text(
-                text = "Bitstream",
+                text = s.appName,
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold
@@ -87,7 +105,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = "Install. Watch. Done.",
+                text = s.tagline,
                 style = MaterialTheme.typography.titleMedium,
                 color = BitCyan
             )
@@ -95,8 +113,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                text = "Nggak perlu setting repo, nggak perlu login. " +
-                    "Buka aplikasi dan langsung tonton.",
+                text = s.onboardingSub,
                 style = MaterialTheme.typography.bodyLarge,
                 color = CloudMuted,
                 textAlign = TextAlign.Center
@@ -108,36 +125,18 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                FeatureRow(
-                    emoji = "⚡",
-                    title = "Siap pakai",
-                    desc = "Repo bawaan sudah terpasang."
-                )
-                FeatureRow(
-                    emoji = "🎬",
-                    title = "Langsung tonton",
-                    desc = "Provider aktif sejak pertama buka."
-                )
-                FeatureRow(
-                    emoji = "🧩",
-                    title = "Bebas dikembangkan",
-                    desc = "Dukungan extension CloudStream."
-                )
+                FeatureRow("⚡", s.featReadyTitle, s.featReadyDesc)
+                FeatureRow("🎬", s.featWatchTitle, s.featWatchDesc)
+                FeatureRow("🧩", s.featExtTitle, s.featExtDesc)
             }
 
             Spacer(Modifier.weight(1f))
 
-            GradientButton(
-                text = "Mulai Nonton",
-                modifier = Modifier.fillMaxWidth()
-            ) { onStart() }
+            GradientButton(text = s.startWatching, modifier = Modifier.fillMaxWidth()) { onStart() }
 
             Spacer(Modifier.height(10.dp))
 
-            GhostButton(
-                text = "Pelajari dulu",
-                modifier = Modifier.fillMaxWidth()
-            ) { onSecondary() }
+            GhostButton(text = s.learnMore, modifier = Modifier.fillMaxWidth()) { onSecondary() }
 
             Spacer(Modifier.height(18.dp))
         }

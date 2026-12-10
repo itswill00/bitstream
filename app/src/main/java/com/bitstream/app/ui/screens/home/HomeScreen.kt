@@ -1,20 +1,20 @@
 package com.bitstream.app.ui.screens.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -39,8 +39,10 @@ import com.bitstream.app.ui.components.BitTab
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.PosterCard
+import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitViolet
@@ -52,9 +54,20 @@ fun HomeScreen(
     onOpenDetail: (String) -> Unit,
     onSelectTab: (BitTab) -> Unit
 ) {
+    val s = LocalStrings.current
+
     Scaffold(
         containerColor = Ink,
-        bottomBar = { BitBottomBar(active = BitTab.Home, onSelect = onSelectTab) }
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            BitBottomBar(
+                active = BitTab.Home,
+                homeLabel = s.navHome,
+                searchLabel = s.navSearch,
+                settingsLabel = s.navSettings,
+                onSelect = onSelectTab
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -70,38 +83,32 @@ fun HomeScreen(
                 item { CategoryChips() }
                 item {
                     SectionHeader(
-                        title = "Lanjut Tonton",
+                        title = s.homeContinue,
                         modifier = Modifier.padding(horizontal = 20.dp),
-                        action = "Semua"
+                        action = s.seeAll
                     )
                 }
-                item {
-                    PosterRow(
-                        items = SampleData.continueWatching,
-                        land = true,
-                        onClick = onOpenDetail
-                    )
-                }
+                item { PosterRow(SampleData.continueWatching, land = true, onClick = onOpenDetail) }
                 item {
                     SectionHeader(
-                        title = "Populer di Bitstream",
+                        title = s.homePopular,
                         modifier = Modifier.padding(horizontal = 20.dp),
-                        action = "Semua"
+                        action = s.seeAll
                     )
                 }
                 item { PosterRow(SampleData.popular, onClick = onOpenDetail) }
                 item {
                     SectionHeader(
-                        title = "Baru Ditambahkan",
+                        title = s.homeNew,
                         modifier = Modifier.padding(horizontal = 20.dp)
                     )
                 }
                 item { PosterRow(SampleData.newlyAdded, onClick = onOpenDetail) }
                 item {
                     SectionHeader(
-                        title = "Anime",
+                        title = s.homeAnime,
                         modifier = Modifier.padding(horizontal = 20.dp),
-                        action = "Semua"
+                        action = s.seeAll
                     )
                 }
                 item { PosterRow(SampleData.anime, onClick = onOpenDetail) }
@@ -112,17 +119,18 @@ fun HomeScreen(
 
 @Composable
 private fun TopBar() {
+    val s = LocalStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .systemBarsPadding()
+            .statusBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BitstreamMark(size = 34.dp)
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "Bitstream",
+            text = s.appName,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.Bold
@@ -142,58 +150,55 @@ private fun TopBar() {
 
 @Composable
 private fun Hero(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .aspectRatio(16f / 10f)
-            .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF233A7A), BitBlue, BitViolet),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                )
-            )
-            .clickable { onClick() }
-    ) {
+    val s = LocalStrings.current
+    Pressable(onClick = onClick, modifier = Modifier.padding(horizontal = 20.dp)) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .aspectRatio(16f / 10f)
+                .clip(RoundedCornerShape(26.dp))
                 .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color(0xCC000000))
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF233A7A), BitBlue, BitViolet),
+                        start = Offset.Zero,
+                        end = Offset.Infinite
                     )
                 )
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(20.dp)
         ) {
-            Chip("Pilihan Editor")
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Malam di Kota Neon",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White)
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0xCC000000))
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(20.dp)
             ) {
-                Text(text = "▶", color = Ink, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(8.dp))
+                Chip(s.editorPick)
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Tonton",
-                    color = Ink,
-                    style = MaterialTheme.typography.labelLarge
+                    text = "Neon City Nights",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
                 )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White)
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "▶", color = Ink, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = s.watch, color = Ink, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }
@@ -201,7 +206,7 @@ private fun Hero(onClick: () -> Unit) {
 
 @Composable
 private fun CategoryChips() {
-    val cats = listOf("Film", "Series", "Anime", "Drama", "Kartun", "LIVE")
+    val cats = listOf("Movies", "Series", "Anime", "Drama", "Cartoon", "LIVE")
     LazyRow(
         modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -241,13 +246,14 @@ private fun PosterRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         itemsIndexed(items) { i, t ->
-            PosterCard(
-                title = t.name,
-                subtitle = "${t.year} • ${t.rating}",
-                index = i,
-                width = if (land) 200.dp else 132.dp,
-                modifier = Modifier.clickable { onClick(t.id) }
-            )
+            Pressable(onClick = { onClick(t.id) }) {
+                PosterCard(
+                    title = t.name,
+                    subtitle = "${t.year} • ${t.rating}",
+                    index = i,
+                    width = if (land) 200.dp else 132.dp
+                )
+            }
         }
     }
 }
