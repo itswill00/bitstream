@@ -122,7 +122,12 @@ object Engine {
                     }
                 }
                 val ok = PluginManager.loadPlugin(context, target, bundled.internalName, null)
-                log("Bundled ${bundled.internalName}: ${if (ok) "loaded" else "failed"}")
+                if (ok) {
+                    log("Bundled ${bundled.internalName}: loaded")
+                } else {
+                    log("Bundled ${bundled.internalName}: FAILED")
+                    PluginManager.lastError?.let { log(it.takeLast(600)) }
+                }
             } catch (t: Throwable) {
                 log("Bundled ${bundled.internalName} error: ${t.message}")
             }
