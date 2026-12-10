@@ -1,0 +1,247 @@
+package com.bitstream.app.ui.screens.detail
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.bitstream.app.engine.loadLive
+import com.bitstream.app.engine.resolveLinks
+import com.bitstream.app.ui.components.Chip
+import com.bitstream.app.ui.components.GradientButton
+import com.bitstream.app.ui.components.SectionHeader
+import com.bitstream.app.ui.theme.BitBlue
+import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.BitViolet
+import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.lagradost.cloudstream3.AnimeLoadResponse
+import com.lagradost.cloudstream3.Episode
+import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.MovieLoadResponse
+import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import kotlinx.coroutines.launch
+
+@Composable
+fun LiveDetailScreen(
+    apiName: String,
+    url: String,
+    onBack: () -> Unit,
+    onPlay: (String, String) -> Unit
+) {
+    val responseState = produceState<LoadResponse?>(initialValue = null, apiName, url) {
+        value = loadLive(apiName, url)
+    }
+    val response = responseState.value
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    val episodes: List<Episode> = when (response) {
+        is TvSeriesLoadResponse -> response.episodes
+        is AnimeLoadResponse -> response.episodes.values.flatten()
+        else -> emptyList()
+    }
+    val movieData = (response as? MovieLoadResponse)?.dataUrl
+
+    fun play(data: String, title: String) {
+        scope.launch {
+            status = "Mencari link…"
+            val links = resolveLinks(apiName, data)
+            if (links.isNotEmpty()) {
+                status = ""
+                onPlay(title, links.first().url)
+            } else {
+                status = "Nggak ada link yang bisa diputar"
+            }
+        }
+    }
+
+    if (response == null) {
+        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = BitCyan)
+        }
+        return
+    }
+
+    val accent = listOf(BitBlue, BitCyan, BitViolet)[apiName.hashCode().mod(3)]
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(320.dp)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF171B2C), accent.copy(alpha = 0.85f)),
+                        start = Offset.Zero,
+                        end = Offset.Infinite
+                    )
+                )
+        ) {
+            val image = response.backgroundPosterUrl ?: response.posterUrl
+            if (!image.isNullOrBlank()) {
+                AsyncImage(
+                    model = image,
+                    contentDescription = response.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0x66000000), Color.Transparent, Ink)
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .systemBarsPadding()
+                    .padding(start = 16.dp, top = 8.dp)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x66000000))
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "‹", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = response.name,
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Chip(apiName)
+                response.year?.let { Chip(it.toString()) }
+                response.type?.name?.let { Chip(it) }
+                response.score?.let { Chip("★ ${it.toInt(100)}") }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            GradientButton(text = "▶  Tonton", modifier = Modifier.fillMaxWidth()) {
+                val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
+                play(data, response.name)
+            }
+            if (status.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(text = status, color = BitCyan, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            response.plot?.takeIf { it.isNotBlank() }?.let { plot ->
+                Spacer(Modifier.height(20.dp))
+                SectionHeader(title = "Sinopsis")
+                Spacer(Modifier.height(8.dp))
+                Text(text = plot, style = MaterialTheme.typography.bodyLarge, color = CloudMuted)
+            }
+
+            if (episodes.isNotEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                SectionHeader(title = "Episode", action = "${episodes.size} total")
+                Spacer(Modifier.height(12.dp))
+                episodes.forEachIndexed { i, episode ->
+                    EpisodeRow(
+                        number = episode.episode ?: (i + 1),
+                        name = episode.name ?: "Episode ${i + 1}",
+                        duration = episode.runTime?.let { "${it / 60} menit" } ?: "",
+                        onClick = { play(episode.data, response.name) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun EpisodeRow(
+    number: Int,
+    name: String,
+    duration: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(InkSurface)
+            .clickable { onClick() }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(InkSurfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "$number",
+                color = BitCyan,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (duration.isNotBlank()) {
+                Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+            }
+        }
+        Text(text = "▶", color = CloudMuted)
+    }
+}
