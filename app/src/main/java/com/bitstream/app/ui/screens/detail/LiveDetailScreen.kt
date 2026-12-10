@@ -1,7 +1,9 @@
 package com.bitstream.app.ui.screens.detail
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -82,6 +85,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,6 +152,19 @@ fun LiveDetailScreen(
     }
     val movieData = (response as? MovieLoadResponse)?.dataUrl
 
+    // Group episodes per season (sorted) so multi-season shows stay organised.
+    val seasonGroups = remember(episodes) {
+        episodes.groupBy { it.season ?: 1 }
+            .toSortedMap()
+            .map { (season, list) -> season to list.sortedBy { it.episode ?: Int.MAX_VALUE } }
+    }
+    var selectedSeason by remember(response.url) {
+        mutableIntStateOf(seasonGroups.firstOrNull()?.first ?: 1)
+    }
+    val currentEpisodes = seasonGroups.firstOrNull { it.first == selectedSeason }?.second
+        ?: seasonGroups.firstOrNull()?.second
+        ?: emptyList()
+
     fun playLink(link: ExtractorLink, title: String, subs: List<SubtitleFile>) {
         onPlay(
             PlayRequest(
@@ -198,8 +215,15 @@ fun LiveDetailScreen(
                                     resolving = false
                                     status = ""
                                     if (autoPlay) {
-                                        delay(700) // let subtitles catch up a beat
-                                        playLink(event.link, title, collectedSubs.toList())
+                                        val link = event.link
+                                        // Give subtitles a moment to arrive so they
+                                        // are attached to the stream we start.
+                                        launch {
+                                            withTimeoutOrNull(2_500) {
+                                                while (collectedSubs.isEmpty()) delay(100)
+                                            }
+                                            playLink(link, title, collectedSubs.toList())
+                                        }
                                     } else {
                                         showSheet = true
                                     }
@@ -345,8 +369,25 @@ fun LiveDetailScreen(
             if (episodes.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 SectionHeader(title = s.episodes, action = s.totalEpisodes(episodes.size))
+                if (seasonGroups.size > 1) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        seasonGroups.forEach { (season, list) ->
+                            SeasonChip(
+                                label = s.season(season),
+                                count = list.size,
+                                selected = season == selectedSeason
+                            ) { selectedSeason = season }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
-                episodes.forEachIndexed { i, episode ->
+                currentEpisodes.forEachIndexed { i, episode ->
                     EpisodeRow(
                         number = episode.episode ?: (i + 1),
                         name = episode.name ?: "Episode ${i + 1}",
@@ -468,6 +509,39 @@ private fun QualityBadge(label: String) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
         )
+    }
+}
+
+@Composable
+private fun SeasonChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) BitCyan else InkSurfaceVariant,
+        label = "seasonBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) Ink else CloudMuted,
+        label = "seasonFg"
+    )
+    Pressable(onClick = onClick) {
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(bg)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            )
+            Text(
+                text = "$count",
+                color = if (selected) Ink.copy(alpha = 0.7f) else CloudMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 }
 

@@ -29,9 +29,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -64,6 +68,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -81,11 +87,14 @@ import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
@@ -138,6 +147,7 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
     title: String,
@@ -153,6 +163,7 @@ fun PlayerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val s = LocalStrings.current
     val activity = remember(context) { context.findActivity() }
     val watchKeyValue = key ?: watchKey(apiName, title)
 
@@ -243,7 +254,8 @@ fun PlayerScreen(
     var playbackError by remember { mutableStateOf<String?>(null) }
     var speedIndex by remember { mutableIntStateOf(0) }
     var aspectIndex by remember { mutableIntStateOf(0) }
-    var captionsOn by remember { mutableStateOf(true) }
+    var trackInfo by remember { mutableStateOf<Tracks?>(null) }
+    var showSubtitleSheet by remember { mutableStateOf(false) }
     var videoSize by remember { mutableStateOf<VideoSize?>(null) }
     var controlsEpoch by remember { mutableIntStateOf(0) }
     var seekFlash by remember { mutableStateOf<String?>(null) }
@@ -298,6 +310,10 @@ fun PlayerScreen(
             override fun onVideoSizeChanged(size: VideoSize) {
                 videoSize = size
             }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                trackInfo = tracks
+            }
         }
         exo.addListener(listener)
         onDispose { exo.removeListener(listener) }
@@ -319,9 +335,42 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(captionsOn, exo) {
+    LaunchedEffect(exo) {
+        trackInfo = exo.currentTracks
+    }
+
+    // Subtitle tracks exposed by the current media (side-loaded + embedded).
+    val textGroups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_TEXT } ?: emptyList()
+    val subtitleEntries = buildList {
+        textGroups.forEachIndexed { groupIndex, group ->
+            for (trackIndex in 0 until group.length) {
+                val format = group.getTrackFormat(trackIndex)
+                val label = format.label ?: format.language ?: "Subtitle ${size + 1}"
+                add(
+                    SubtitleEntry(
+                        groupIndex = groupIndex,
+                        trackIndex = trackIndex,
+                        label = label,
+                        selected = group.isSelected && group.isTrackSelected(trackIndex)
+                    )
+                )
+            }
+        }
+    }
+    val activeSubtitle = subtitleEntries.firstOrNull { it.selected }?.label
+
+    fun selectSubtitle(entry: SubtitleEntry) {
+        val group = textGroups.getOrNull(entry.groupIndex) ?: return
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captionsOn)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, entry.trackIndex))
+            .build()
+    }
+
+    fun disableSubtitles() {
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .build()
     }
 
@@ -595,10 +644,10 @@ fun PlayerScreen(
                 ) {
                     OptionChip(
                         icon = R.drawable.ic_player_cc,
-                        label = "CC",
-                        active = captionsOn
+                        label = activeSubtitle?.take(12) ?: "CC",
+                        active = activeSubtitle != null
                     ) {
-                        captionsOn = !captionsOn
+                        showSubtitleSheet = true
                         bumpControls()
                     }
                     OptionChip(
@@ -619,6 +668,82 @@ fun PlayerScreen(
                         bumpControls()
                     }
                 }
+            }
+        }
+    }
+
+    if (showSubtitleSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSubtitleSheet = false },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = s.subtitles,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
+                SubtitleRow(
+                    label = s.subtitlesOff,
+                    selected = activeSubtitle == null
+                ) {
+                    disableSubtitles()
+                    showSubtitleSheet = false
+                }
+                subtitleEntries.forEach { entry ->
+                    Spacer(Modifier.height(8.dp))
+                    SubtitleRow(label = entry.label, selected = entry.selected) {
+                        selectSubtitle(entry)
+                        showSubtitleSheet = false
+                    }
+                }
+                if (subtitleEntries.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = s.noSubtitles,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+private data class SubtitleEntry(
+    val groupIndex: Int,
+    val trackIndex: Int,
+    val label: String,
+    val selected: Boolean
+)
+
+@Composable
+private fun SubtitleRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (selected) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant.copy(alpha = 0.5f))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = if (selected) BitCyan else Color.White,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (selected) {
+                Text(text = "✓", color = BitCyan, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

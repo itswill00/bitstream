@@ -5,7 +5,14 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
-### Added — source picker resolution, liquid glass navigation, home hero
+### Added — subtitle picker, seasons, source resolution, glass nav, home hero
+- **Subtitle picker in the player**: the CC control opens a sheet listing every
+  available text track (side-loaded and embedded) plus Off, with the active
+  track highlighted — mirroring CloudStream's track selection. Autoplay now
+  waits briefly so subtitles are attached to the stream it starts.
+- **Episodes grouped by season**: multi-season shows now show a season selector
+  (with episode counts) and only list the selected season's episodes, sorted by
+  episode number, instead of one long merged list.
 - **Resolution shown in the source picker**: each source now shows its quality
   (`1080p`, `720p`, `4K`, `Auto`). It uses the link's declared quality/name
   first, then probes the HLS/DASH manifest for the real highest resolution.
