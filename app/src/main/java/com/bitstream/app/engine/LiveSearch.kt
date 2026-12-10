@@ -2,6 +2,8 @@ package com.bitstream.app.engine
 
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import kotlinx.coroutines.Dispatchers
@@ -15,13 +17,27 @@ data class LiveResult(
     val type: String?
 )
 
-private inline fun <T> safeList(block: () -> List<T>?): List<T> =
-    runCatching { block() }.getOrNull().orEmpty()
+/**
+ * Runs a provider search. CloudStream uses the paginated `search(query, page)`
+ * first; the single-arg variant throws `NotImplementedError` for providers that
+ * only implement pagination, so we try that as a secondary fallback.
+ */
+private suspend fun searchOne(api: MainAPI, query: String): List<SearchResponse> {
+    runCatching { api.search(query, 1)?.items }.getOrNull()?.let { return it }
+    runCatching { api.search(query) }.getOrNull()?.let { return it }
+    return emptyList()
+}
 
-/** Search across every loaded provider. */
+/** Search across every enabled provider. */
 suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatchers.IO) {
     ProviderPrefs.enabledApis().flatMap { api ->
-        safeList { api.search(query) }.map { r ->
+        val results = try {
+            searchOne(api, query)
+        } catch (t: Throwable) {
+            Engine.note("Search '${api.name}' error: ${t.message}")
+            emptyList()
+        }
+        results.map { r ->
             LiveResult(
                 name = r.name,
                 url = r.url,
@@ -38,16 +54,6 @@ suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(
     runCatching { api.load(url) }.getOrNull()
 }
 
-suspend fun resolveLinks(apiName: String, data: String): List<ExtractorLink> =
-    withContext(Dispatchers.IO) {
-        val api = APIHolder.getApiFromNameNull(apiName) ?: return@withContext emptyList()
-        val out = mutableListOf<ExtractorLink>()
-        runCatching {
-            api.loadLinks(data, false, {}, { link -> out.add(link) })
-        }
-        out.distinctBy { it.url }
-    }
-
 /** Resolves all playable links and subtitle tracks for a data url. */
 suspend fun resolvePlayback(
     apiName: String,
@@ -62,5 +68,8 @@ suspend fun resolvePlayback(
     }
     links.distinctBy { it.url } to subtitles.distinctBy { it.url }
 }
+
+suspend fun resolveLinks(apiName: String, data: String): List<ExtractorLink> =
+    resolvePlayback(apiName, data).first
 
 fun providerNames(): List<String> = ProviderPrefs.enabledApis().map { it.name }.distinct()
