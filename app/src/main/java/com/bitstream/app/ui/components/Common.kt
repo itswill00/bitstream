@@ -117,7 +117,8 @@ fun Chip(text: String, modifier: Modifier = Modifier) {
 fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
-    action: String? = null
+    action: String? = null,
+    onAction: (() -> Unit)? = null
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -127,14 +128,27 @@ fun SectionHeader(
         Text(
             text = title,
             color = MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
         if (action != null) {
-            Text(
-                text = action,
-                color = BitCyan,
-                style = MaterialTheme.typography.labelLarge
-            )
+            if (onAction != null) {
+                Pressable(onClick = onAction) {
+                    Text(
+                        text = action,
+                        color = BitCyan,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            } else {
+                Text(
+                    text = action,
+                    color = BitCyan,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
         }
     }
 }

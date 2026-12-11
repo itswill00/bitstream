@@ -170,7 +170,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun BackPill(label: String, onClick: () -> Unit) {
+internal fun BackPill(label: String, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier

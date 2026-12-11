@@ -20,6 +20,8 @@ sealed interface Route {
     data object SubtitleSync : Route
     data object OnlineSubtitles : Route
     data object About : Route
+    data object Logs : Route
+    data object BugReport : Route
     data class LiveDetail(val apiName: String, val url: String) : Route
 
     data class Play(
@@ -37,6 +39,13 @@ sealed interface Route {
         val detailUrl: String? = null,
         val episodes: String? = null,
         val episodeIndex: Int = 0
+    ) : Route
+
+    data class Category(
+        val apiName: String,
+        val requestIndex: Int,
+        val sourceName: String,
+        val title: String
     ) : Route
 }
 

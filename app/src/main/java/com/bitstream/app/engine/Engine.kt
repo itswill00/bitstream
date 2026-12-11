@@ -111,6 +111,7 @@ object Engine {
 
     private fun log(text: String) {
         _state.value = _state.value.copy(logs = (_state.value.logs + text).takeLast(40))
+        AppLog.i("Engine", text)
     }
 
     private val syncMutex = Mutex()

@@ -39,6 +39,7 @@ import com.bitstream.app.ui.i18n.stringsFor
 import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.rememberAppNavigator
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
+import com.bitstream.app.ui.screens.category.CategoryScreen
 import com.bitstream.app.ui.screens.home.HomeScreen
 import com.bitstream.app.ui.screens.library.LibraryScreen
 import com.bitstream.app.ui.screens.onboarding.OnboardingScreen
@@ -46,6 +47,8 @@ import com.bitstream.app.ui.screens.player.PlayerScreen
 import com.bitstream.app.ui.screens.providers.ProvidersScreen
 import com.bitstream.app.ui.screens.search.SearchScreen
 import com.bitstream.app.ui.screens.settings.AboutScreen
+import com.bitstream.app.ui.screens.settings.BugReportScreen
+import com.bitstream.app.ui.screens.settings.LogsScreen
 import com.bitstream.app.ui.screens.settings.OnlineSubtitlesScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
@@ -110,7 +113,10 @@ class MainActivity : ComponentActivity() {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
                                         onOpenSearch = { nav.selectTab(BitTab.Search) },
-                                        onResumePlay = { request -> nav.push(request.toRoute()) }
+                                        onResumePlay = { request -> nav.push(request.toRoute()) },
+                                        onOpenCategory = { api, idx, source, title ->
+                                            nav.push(Route.Category(api, idx, source, title))
+                                        }
                                     )
 
                                     Route.Search -> SearchScreen(
@@ -129,6 +135,8 @@ class MainActivity : ComponentActivity() {
                                         onOpenSubtitleSync = { nav.push(Route.SubtitleSync) },
                                         onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
                                         onOpenAbout = { nav.push(Route.About) },
+                                        onOpenLogs = { nav.push(Route.Logs) },
+                                        onOpenBugReport = { nav.push(Route.BugReport) },
                                         onReplayOnboarding = {
                                             OnboardingPrefs.setDone(context, false)
                                             onboarding = true
@@ -144,12 +152,23 @@ class MainActivity : ComponentActivity() {
                                     Route.SubtitleSync -> SubtitleSyncScreen(onBack = { nav.back() })
                                     Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
                                     Route.About -> AboutScreen(onBack = { nav.back() })
+                                    Route.Logs -> LogsScreen(onBack = { nav.back() })
+                                    Route.BugReport -> BugReportScreen(onBack = { nav.back() })
 
                                     is Route.LiveDetail -> LiveDetailScreen(
                                         apiName = route.apiName,
                                         url = route.url,
                                         onBack = { nav.back() },
                                         onPlay = { request -> nav.push(request.toRoute()) }
+                                    )
+
+                                    is Route.Category -> CategoryScreen(
+                                        apiName = route.apiName,
+                                        requestIndex = route.requestIndex,
+                                        sourceName = route.sourceName,
+                                        title = route.title,
+                                        onBack = { nav.back() },
+                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
                                     )
 
                                     is Route.Play -> PlayerScreen(

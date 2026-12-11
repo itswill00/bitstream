@@ -1,0 +1,200 @@
+package com.bitstream.app.ui.screens.category
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.bitstream.app.engine.LiveResult
+import com.bitstream.app.engine.loadSectionPage
+import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.RemotePosterCard
+import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkSurfaceVariant
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/**
+ * "See all" grid for a home section. Loads the next pages of the provider's main
+ * page as the user scrolls (CloudStream-style pagination).
+ */
+@Composable
+fun CategoryScreen(
+    apiName: String,
+    requestIndex: Int,
+    sourceName: String,
+    title: String,
+    onBack: () -> Unit,
+    onOpenLive: (String, String) -> Unit
+) {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+    var items by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
+    var page by remember { mutableIntStateOf(0) }
+    var hasNext by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
+
+    suspend fun loadNext() {
+        if (loading || !hasNext) return
+        loading = true
+        val nextPage = page + 1
+        val (more, hasMore) = loadSectionPage(apiName, requestIndex, sourceName, nextPage)
+        if (more.isNotEmpty()) {
+            items = (items + more).distinctBy { it.apiName + "|" + it.url }
+            page = nextPage
+        }
+        hasNext = hasMore && more.isNotEmpty()
+        loading = false
+    }
+
+    LaunchedEffect(apiName, requestIndex, sourceName) {
+        items = emptyList()
+        page = 0
+        hasNext = true
+        loadNext()
+    }
+
+    // Load the next page when the last row comes into view.
+    LaunchedEffect(gridState, items.size, hasNext) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .distinctUntilChanged()
+            .collect { last ->
+                if (last >= 0 && hasNext && last >= items.size - 5) loadNext()
+            }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink)
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Pressable(onClick = onBack) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(InkSurfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "‹",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = apiName,
+                color = CloudMuted,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            itemsIndexed(
+                items = items,
+                key = { _, item -> item.apiName + "|" + item.url }
+            ) { index, item ->
+                Pressable(onClick = { onOpenLive(item.apiName, item.url) }) {
+                    RemotePosterCard(
+                        title = item.name,
+                        subtitle = item.apiName,
+                        posterUrl = item.posterUrl,
+                        index = index,
+                        fillWidth = true
+                    )
+                }
+            }
+            if (loading) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = BitCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            } else if (!hasNext && items.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = s.noPlayableLink,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

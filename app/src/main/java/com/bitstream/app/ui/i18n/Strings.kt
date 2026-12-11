@@ -47,6 +47,7 @@ data class BitStrings(
     val homeNew: String,
     val homeAnime: String,
     val seeAll: String,
+    val all: String,
     val editorPick: String,
     val watch: String,
 
@@ -225,7 +226,31 @@ data class BitStrings(
     val openInBrowser: String,
     val unlock: String,
     val shareLog: String,
-    val engineLog: String
+    val engineLog: String,
+
+    val sectionDebug: String,
+    val settingsLogs: String,
+    val settingsLogsDesc: String,
+    val reportBug: String,
+    val reportBugDesc: String,
+    val shareDeviceInfo: String,
+    val shareDeviceInfoDesc: String,
+    val clear: String,
+    val refresh: String,
+    val copy: String,
+    val confirm: String,
+    val cancel: String,
+    val confirmUndo: String,
+    val logsAppTab: String,
+    val logsSystemTab: String,
+    val logsOnlyApp: String,
+    val logsEmpty: String,
+    val crashTitle: String,
+    val bugReportHint: String,
+    val bugReportPlaceholder: String,
+    val bugReportIncludeLogs: String,
+    val bugReportPreview: String,
+    val openGithub: String
 )
 
 val EnglishStrings = BitStrings(
@@ -273,6 +298,7 @@ val EnglishStrings = BitStrings(
     homeNew = "Newly added",
     homeAnime = "Anime",
     seeAll = "See all",
+    all = "All",
     editorPick = "Editor's pick",
     watch = "Watch",
 
@@ -451,7 +477,31 @@ val EnglishStrings = BitStrings(
     openInBrowser = "Open in browser",
     unlock = "Unlock",
     shareLog = "Share log",
-    engineLog = "Engine log"
+    engineLog = "Engine log",
+
+    sectionDebug = "Debug & support",
+    settingsLogs = "Logs",
+    settingsLogsDesc = "App log and device logcat",
+    reportBug = "Report a bug",
+    reportBugDesc = "Send a report with logs attached",
+    shareDeviceInfo = "Share device info",
+    shareDeviceInfoDesc = "App version, device and providers",
+    clear = "Clear",
+    refresh = "Refresh",
+    copy = "Copy",
+    confirm = "Confirm",
+    cancel = "Cancel",
+    confirmUndo = "This can't be undone.",
+    logsAppTab = "App log",
+    logsSystemTab = "Logcat",
+    logsOnlyApp = "Only this app",
+    logsEmpty = "No logs yet.",
+    crashTitle = "Last crash",
+    bugReportHint = "Describe what happened. Logs and device info are attached automatically.",
+    bugReportPlaceholder = "What went wrong? Steps to reproduce help a lot.",
+    bugReportIncludeLogs = "Include logs",
+    bugReportPreview = "Preview",
+    openGithub = "Open on GitHub"
 )
 
 val IndonesianStrings = BitStrings(
@@ -498,7 +548,8 @@ val IndonesianStrings = BitStrings(
     homePopular = "Populer di Bitstream",
     homeNew = "Baru ditambahkan",
     homeAnime = "Anime",
-    seeAll = "Semua",
+    seeAll = "Lihat semua",
+    all = "Semua",
     editorPick = "Pilihan editor",
     watch = "Tonton",
 
@@ -677,7 +728,31 @@ val IndonesianStrings = BitStrings(
     openInBrowser = "Buka di browser",
     unlock = "Buka kunci",
     shareLog = "Bagikan log",
-    engineLog = "Log mesin"
+    engineLog = "Log mesin",
+
+    sectionDebug = "Debug & dukungan",
+    settingsLogs = "Log",
+    settingsLogsDesc = "Log aplikasi dan logcat perangkat",
+    reportBug = "Laporkan bug",
+    reportBugDesc = "Kirim laporan beserta log",
+    shareDeviceInfo = "Bagikan info perangkat",
+    shareDeviceInfoDesc = "Versi aplikasi, perangkat, dan provider",
+    clear = "Hapus",
+    refresh = "Muat ulang",
+    copy = "Salin",
+    confirm = "Konfirmasi",
+    cancel = "Batal",
+    confirmUndo = "Tindakan ini tidak bisa dibatalkan.",
+    logsAppTab = "Log aplikasi",
+    logsSystemTab = "Logcat",
+    logsOnlyApp = "Hanya aplikasi ini",
+    logsEmpty = "Belum ada log.",
+    crashTitle = "Crash terakhir",
+    bugReportHint = "Jelaskan apa yang terjadi. Log dan info perangkat otomatis dilampirkan.",
+    bugReportPlaceholder = "Apa yang salah? Langkah reproduksi sangat membantu.",
+    bugReportIncludeLogs = "Sertakan log",
+    bugReportPreview = "Pratinjau",
+    openGithub = "Buka di GitHub"
 )
 
 val LocalStrings = staticCompositionLocalOf { EnglishStrings }

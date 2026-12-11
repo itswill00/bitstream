@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,7 @@ import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.HomeSection
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.ProviderPrefs
+import com.bitstream.app.engine.homeProviders
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.GhostButton
@@ -82,34 +85,47 @@ private sealed interface FeedState {
 fun HomeScreen(
     onOpenLive: (String, String) -> Unit,
     onOpenSearch: () -> Unit,
-    onResumePlay: (PlayRequest) -> Unit
+    onResumePlay: (PlayRequest) -> Unit,
+    onOpenCategory: (apiName: String, requestIndex: Int, sourceName: String, title: String) -> Unit
 ) {
     val engineState by Engine.state.collectAsState()
     val context = LocalContext.current
     var reload by remember { mutableStateOf(0) }
+    var selectedProvider by remember { mutableStateOf<String?>(null) }
 
     val revision = WatchStore.revision
     val continueEntries = remember(revision) { WatchStore.continueWatching(context) }
 
     val providerVersion = ProviderPrefs.version
-    val cachedFeed = remember(providerVersion) { HomeFeedCache.get(context)?.first ?: emptyList() }
+    val providers = remember(providerVersion, engineState.providers) { homeProviders() }
+    val cachedFeed = remember(providerVersion) { HomeFeedCache.peek(context) ?: emptyList() }
     val feed by produceState<FeedState>(
         if (cachedFeed.isNotEmpty()) FeedState.Ready(cachedFeed) else FeedState.Loading,
         engineState.providers,
         reload,
-        providerVersion
+        providerVersion,
+        selectedProvider
     ) {
         if (engineState.providers <= 0) {
             value = if (engineState.syncing) FeedState.Loading else FeedState.Empty
             return@produceState
         }
-        val sections = runCatching { loadHomeFeed(context, force = reload > 0) }
-            .getOrDefault(emptyList())
+        val sections = runCatching {
+            loadHomeFeed(context, provider = selectedProvider, force = reload > 0)
+        }.getOrDefault(emptyList())
         value = if (sections.isEmpty()) FeedState.Empty else FeedState.Ready(sections)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopBar(onOpenSearch)
+
+        if (providers.size > 1) {
+            ProviderChips(
+                providers = providers,
+                selected = selectedProvider,
+                onSelect = { selectedProvider = it }
+            )
+        }
 
         Box(modifier = Modifier.weight(1f)) {
             when (val state = feed) {
@@ -117,15 +133,57 @@ fun HomeScreen(
                 FeedState.Empty -> if (continueEntries.isEmpty()) {
                     EmptyFeed(onRetry = { reload++ })
                 } else {
-                    FeedContent(emptyList(), continueEntries, onOpenLive, onResumePlay)
+                    FeedContent(emptyList(), continueEntries, onOpenLive, onResumePlay, onOpenCategory)
                 }
                 is FeedState.Ready -> FeedContent(
                     state.sections,
                     continueEntries,
                     onOpenLive,
-                    onResumePlay
+                    onResumePlay,
+                    onOpenCategory
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ProviderChips(
+    providers: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit
+) {
+    val s = LocalStrings.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ProviderChip(label = s.all, selected = selected == null) { onSelect(null) }
+        providers.forEach { name ->
+            ProviderChip(label = name, selected = selected == name) { onSelect(name) }
+        }
+    }
+}
+
+@Composable
+private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) BitCyan else InkSurfaceVariant)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (selected) Ink else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1
+            )
         }
     }
 }
@@ -168,7 +226,8 @@ private fun FeedContent(
     sections: List<HomeSection>,
     continueEntries: List<WatchEntry>,
     onOpenLive: (String, String) -> Unit,
-    onResumePlay: (PlayRequest) -> Unit
+    onResumePlay: (PlayRequest) -> Unit,
+    onOpenCategory: (apiName: String, requestIndex: Int, sourceName: String, title: String) -> Unit
 ) {
     val s = LocalStrings.current
     val featured = remember(sections) {
@@ -235,8 +294,20 @@ private fun FeedContent(
 
         sections.forEach { section ->
             item {
+                val canExpand = section.requestIndex >= 0 && section.provider.isNotBlank()
                 SectionHeader(
                     title = section.name,
+                    action = if (canExpand) s.seeAll else null,
+                    onAction = if (canExpand) {
+                        {
+                            onOpenCategory(
+                                section.provider,
+                                section.requestIndex,
+                                section.sourceName,
+                                section.name
+                            )
+                        }
+                    } else null,
                     modifier = Modifier
                         .padding(start = 20.dp, end = 20.dp, top = 22.dp)
                         .fillMaxWidth()

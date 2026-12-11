@@ -19,8 +19,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +48,7 @@ import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
+import com.bitstream.app.engine.DeviceInfo
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -66,6 +69,8 @@ fun SettingsScreen(
     onOpenSubtitleSync: () -> Unit,
     onOpenOnlineSubtitles: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onOpenBugReport: () -> Unit,
     onReplayOnboarding: () -> Unit
 ) {
     val s = LocalStrings.current
@@ -74,6 +79,9 @@ fun SettingsScreen(
 
     var cacheLabel by remember { mutableStateOf("") }
     var cacheRev by remember { mutableIntStateOf(0) }
+    // Risky actions ask for confirmation first.
+    var confirmTitle by remember { mutableStateOf<String?>(null) }
+    var confirmAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(cacheRev) {
         val bytes = withContext(Dispatchers.IO) { dirSize(context.cacheDir) }
         cacheLabel = formatBytes(bytes)
@@ -142,25 +150,69 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.dataStorage)
         SettingItem(s.clearWatchHistory, s.clearWatchHistoryDesc) {
-            WatchStore.clear(context)
-            toast(s.done)
+            confirmTitle = s.clearWatchHistory
+            confirmAction = {
+                WatchStore.clear(context)
+                toast(s.done)
+            }
         }
         SettingItem(s.clearSearches, s.clearSearchesDesc) {
-            RecentSearches.clear(context)
-            toast(s.done)
+            confirmTitle = s.clearSearches
+            confirmAction = {
+                RecentSearches.clear(context)
+                toast(s.done)
+            }
         }
         SettingItem(s.clearCache, if (cacheLabel.isBlank()) s.clearCacheDesc else "${s.clearCacheDesc} · ${s.cacheUsage(cacheLabel)}") {
-            HomeFeedCache.clear(context)
-            PlaybackResolver.clear()
-            toast(s.done)
-            cacheRev++
+            confirmTitle = s.clearCache
+            confirmAction = {
+                HomeFeedCache.clear(context)
+                PlaybackResolver.clear()
+                toast(s.done)
+                cacheRev++
+            }
         }
         SettingItem(s.clearMyList, s.clearMyListDesc) {
-            WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
-            toast(s.done)
+            confirmTitle = s.clearMyList
+            confirmAction = {
+                WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
+                toast(s.done)
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionLabel(s.sectionDebug)
+        SettingItem(s.settingsLogs, s.settingsLogsDesc, onClick = onOpenLogs)
+        SettingItem(s.reportBug, s.reportBugDesc, onClick = onOpenBugReport)
+        SettingItem(s.shareDeviceInfo, s.shareDeviceInfoDesc) {
+            share(context, s.shareDeviceInfo, DeviceInfo.summary(context))
         }
 
         Spacer(Modifier.height(120.dp))
+    }
+
+    if (confirmTitle != null) {
+        AlertDialog(
+            onDismissRequest = {
+                confirmTitle = null
+                confirmAction = null
+            },
+            title = { Text(confirmTitle.orEmpty()) },
+            text = { Text(s.confirmUndo) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmAction?.invoke()
+                    confirmTitle = null
+                    confirmAction = null
+                }) { Text(s.confirm) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirmTitle = null
+                    confirmAction = null
+                }) { Text(s.cancel) }
+            }
+        )
     }
 }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.SearchResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -13,155 +14,244 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Cache key for the merged "all providers" feed. */
+const val ALL_PROVIDERS = "__all__"
+
+private const val MAX_MERGE_PROVIDERS = 4
+private const val MAX_SECTIONS_PER_PROVIDER = 9
+private const val MAX_TOTAL_SECTIONS = 30
+
 data class HomeSection(
     val name: String,
     val items: List<LiveResult>,
-    val horizontal: Boolean
+    val horizontal: Boolean = false,
+    /** Provider the section came from (provider picker + load more). */
+    val provider: String = "",
+    /** Section name before any provider prefix, used to match pages. */
+    val sourceName: String = name,
+    /** Index into the provider's `mainPage` requests, for loading more pages. */
+    val requestIndex: Int = -1,
+    /** Last loaded page. */
+    val page: Int = 1,
+    /** Whether the provider reports more pages. */
+    val hasNext: Boolean = false
 )
 
 /** Disk cache for the home feed so the app opens instantly. */
 object HomeFeedCache {
     private const val PREFS = "bitstream_cache"
-    private const val KEY_AT = "home_at"
-    private const val KEY_DATA = "home_data"
+    private const val KEY_FEEDS = "home_feeds"
     const val TTL_MS = 6 * 60 * 60 * 1000L // 6 hours
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun get(ctx: Context): Pair<List<HomeSection>, Long>? {
-        val raw = prefs(ctx).getString(KEY_DATA, null) ?: return null
-        val at = prefs(ctx).getLong(KEY_AT, 0L)
-        return runCatching {
-            val arr = JSONArray(raw)
-            val sections = (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val itemsArr = o.optJSONArray("items") ?: JSONArray()
-                val items = (0 until itemsArr.length()).mapNotNull { j ->
-                    val io = itemsArr.optJSONObject(j) ?: return@mapNotNull null
-                    LiveResult(
-                        name = io.optString("name"),
-                        url = io.optString("url"),
-                        apiName = io.optString("apiName"),
-                        posterUrl = io.optString("posterUrl").ifBlank { null },
-                        type = io.optString("type").ifBlank { null }
-                    )
-                }
-                if (items.isEmpty()) null else HomeSection(
-                    name = o.optString("name"),
-                    items = items,
-                    horizontal = o.optBoolean("horizontal", false)
+    private fun readFeeds(ctx: Context): JSONObject? =
+        prefs(ctx).getString(KEY_FEEDS, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
+    private fun parseSections(arr: JSONArray?): List<HomeSection> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val itemsArr = o.optJSONArray("items") ?: JSONArray()
+            val items = (0 until itemsArr.length()).mapNotNull { j ->
+                val io = itemsArr.optJSONObject(j) ?: return@mapNotNull null
+                LiveResult(
+                    name = io.optString("name"),
+                    url = io.optString("url"),
+                    apiName = io.optString("apiName"),
+                    posterUrl = io.optString("posterUrl").ifBlank { null },
+                    type = io.optString("type").ifBlank { null }
                 )
             }
-            sections to at
-        }.getOrNull()
+            if (items.isEmpty()) null else HomeSection(
+                name = o.optString("name"),
+                items = items,
+                horizontal = o.optBoolean("horizontal", false),
+                provider = o.optString("provider"),
+                sourceName = o.optString("sourceName").ifBlank { o.optString("name") },
+                requestIndex = o.optInt("requestIndex", -1),
+                page = o.optInt("page", 1),
+                hasNext = o.optBoolean("hasNext", false)
+            )
+        }
     }
 
-    fun put(ctx: Context, sections: List<HomeSection>) {
-        runCatching {
-            val arr = JSONArray()
-            sections.forEach { sec ->
-                val items = JSONArray()
-                sec.items.forEach { item ->
-                    items.put(
-                        JSONObject().apply {
-                            put("name", item.name)
-                            put("url", item.url)
-                            put("apiName", item.apiName)
-                            put("posterUrl", item.posterUrl ?: "")
-                            put("type", item.type ?: "")
-                        }
-                    )
+    private fun sectionToJson(sec: HomeSection): JSONObject {
+        val items = JSONArray()
+        sec.items.forEach { item ->
+            items.put(
+                JSONObject().apply {
+                    put("name", item.name)
+                    put("url", item.url)
+                    put("apiName", item.apiName)
+                    put("posterUrl", item.posterUrl ?: "")
+                    put("type", item.type ?: "")
                 }
-                arr.put(
-                    JSONObject().apply {
-                        put("name", sec.name)
-                        put("horizontal", sec.horizontal)
-                        put("items", items)
-                    }
-                )
-            }
-            prefs(ctx).edit()
-                .putLong(KEY_AT, System.currentTimeMillis())
-                .putString(KEY_DATA, arr.toString())
-                .apply()
+            )
+        }
+        return JSONObject().apply {
+            put("name", sec.name)
+            put("horizontal", sec.horizontal)
+            put("provider", sec.provider)
+            put("sourceName", sec.sourceName)
+            put("requestIndex", sec.requestIndex)
+            put("page", sec.page)
+            put("hasNext", sec.hasNext)
+            put("items", items)
+        }
+    }
+
+    /** Any cached feed, for an instant first paint before the network responds. */
+    fun peek(ctx: Context): List<HomeSection>? {
+        val feeds = readFeeds(ctx) ?: return null
+        val obj = feeds.optJSONObject(ALL_PROVIDERS) ?: return null
+        return parseSections(obj.optJSONArray("sections")).ifEmpty { null }
+    }
+
+    fun get(ctx: Context, key: String): Pair<List<HomeSection>, Long>? {
+        val feeds = readFeeds(ctx) ?: return null
+        val obj = feeds.optJSONObject(key) ?: return null
+        val sections = parseSections(obj.optJSONArray("sections"))
+        if (sections.isEmpty()) return null
+        return sections to obj.optLong("at", 0L)
+    }
+
+    fun put(ctx: Context, key: String, sections: List<HomeSection>) {
+        runCatching {
+            val feeds = readFeeds(ctx) ?: JSONObject()
+            val arr = JSONArray()
+            sections.forEach { arr.put(sectionToJson(it)) }
+            feeds.put(
+                key,
+                JSONObject().apply {
+                    put("at", System.currentTimeMillis())
+                    put("sections", arr)
+                }
+            )
+            prefs(ctx).edit().putString(KEY_FEEDS, feeds.toString()).apply()
         }
     }
 
     fun clear(ctx: Context) {
-        prefs(ctx).edit().remove(KEY_AT).remove(KEY_DATA).apply()
+        prefs(ctx).edit().remove(KEY_FEEDS).apply()
     }
+}
+
+/** Enabled providers that expose a home page, alphabetically. */
+fun homeProviders(): List<String> =
+    APIHolder.apis.toList()
+        .filter { it.mainPage.isNotEmpty() && ProviderPrefs.isEnabled(it.name) }
+        .map { it.name }
+        .distinct()
+        .sorted()
+
+private fun homeApis(): List<MainAPI> =
+    APIHolder.apis.toList()
+        .filter { it.mainPage.isNotEmpty() && ProviderPrefs.isEnabled(it.name) }
+        .distinctBy { it.name }
+        // Known-rich providers first, so the merged feed starts with fresh content.
+        .sortedByDescending { it.name.contains("StreamPlay", ignoreCase = true) }
+
+private fun toLive(r: SearchResponse): LiveResult? {
+    if (r.name.isBlank() || r.url.isBlank()) return null
+    return LiveResult(
+        name = r.name,
+        url = r.url,
+        apiName = r.apiName,
+        posterUrl = r.posterUrl,
+        type = r.type?.name
+    )
 }
 
 /**
- * Loads the home feed, using a disk cache. When the cache is fresh it is
- * returned without any network call, so opening the app is instant.
+ * Loads the home feed for a provider, or the merged feed of several providers
+ * when [provider] is null. Uses a disk cache so opening the app is instant.
  */
-suspend fun loadHomeFeed(context: Context, force: Boolean = false): List<HomeSection> =
-    withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        if (!force) {
-            val cached = HomeFeedCache.get(context)
-            if (cached != null && cached.first.isNotEmpty() && now - cached.second < HomeFeedCache.TTL_MS) {
-                return@withContext cached.first
-            }
-        }
-
-        val fresh = fetchHomeFeed()
-        if (fresh.isNotEmpty()) {
-            HomeFeedCache.put(context, fresh)
-            fresh
-        } else {
-            HomeFeedCache.get(context)?.first ?: emptyList()
-        }
+suspend fun loadHomeFeed(
+    context: Context,
+    provider: String? = null,
+    force: Boolean = false
+): List<HomeSection> = withContext(Dispatchers.IO) {
+    val key = provider ?: ALL_PROVIDERS
+    val now = System.currentTimeMillis()
+    val cached = HomeFeedCache.get(context, key)
+    if (!force && cached != null && now - cached.second < HomeFeedCache.TTL_MS) {
+        return@withContext cached.first
     }
+    val fresh = runCatching { fetchHomeFeed(provider) }.getOrDefault(emptyList())
+    if (fresh.isNotEmpty()) HomeFeedCache.put(context, key, fresh)
+    fresh.ifEmpty { cached?.first ?: emptyList() }
+}
 
-private suspend fun fetchHomeFeed(): List<HomeSection> {
-    val apis = APIHolder.apis.toList()
-        .filter { it.mainPage.isNotEmpty() && ProviderPrefs.isEnabled(it.name) }
-        .sortedByDescending { it.name.contains("StreamPlay", ignoreCase = true) }
+private suspend fun fetchHomeFeed(provider: String?): List<HomeSection> = coroutineScope {
+    val apis = homeApis()
+    val targets = if (provider == null) apis.take(MAX_MERGE_PROVIDERS)
+    else apis.filter { it.name == provider }
+    if (targets.isEmpty()) return@coroutineScope emptyList()
 
-    for (api in apis) {
-        val sections = loadProviderSections(api)
-        if (sections.isNotEmpty()) return sections
+    val results = targets.map { api ->
+        async {
+            api.name to runCatching { loadProviderSections(api) }.getOrDefault(emptyList())
+        }
+    }.awaitAll().filter { it.second.isNotEmpty() }
+
+    when {
+        results.isEmpty() -> emptyList()
+        provider != null -> results.first().second
+        results.size == 1 -> results.first().second
+        else -> results.flatMap { (name, sections) ->
+            sections.map { it.copy(name = "$name · ${it.name}") }
+        }.take(MAX_TOTAL_SECTIONS)
     }
-    return emptyList()
 }
 
 private suspend fun loadProviderSections(api: MainAPI): List<HomeSection> = coroutineScope {
-    val requests = api.mainPage.take(7)
-    val responses = requests.map { mp ->
+    val requests = api.mainPage
+    val responses = requests.mapIndexed { index, mp ->
         async {
-            withTimeoutOrNull(15_000) {
+            index to withTimeoutOrNull(15_000) {
                 runCatching {
-                    api.getMainPage(
-                        1,
-                        MainPageRequest(
-                            name = mp.name,
-                            data = mp.data,
-                            horizontalImages = mp.horizontalImages
-                        )
-                    )
+                    api.getMainPage(1, MainPageRequest(mp.name, mp.data, mp.horizontalImages))
                 }.getOrNull()
             }
         }
     }.awaitAll()
 
-    responses.filterNotNull().flatMap { response ->
-        response.items.mapNotNull { pageList ->
-            val items = pageList.list.mapNotNull { r ->
-                LiveResult(
-                    name = r.name,
-                    url = r.url,
-                    apiName = r.apiName,
-                    posterUrl = r.posterUrl,
-                    type = r.type?.name
-                )
-            }
+    responses.flatMap { (index, response) ->
+        val hasNext = response?.hasNext == true
+        response?.items?.mapNotNull { pageList ->
+            val items = pageList.list.mapNotNull { toLive(it) }
             if (items.isEmpty()) null else HomeSection(
                 name = pageList.name,
                 items = items,
-                horizontal = pageList.isHorizontalImages
+                horizontal = pageList.isHorizontalImages,
+                provider = api.name,
+                sourceName = pageList.name,
+                requestIndex = index,
+                page = 1,
+                hasNext = hasNext
             )
+        } ?: emptyList()
+    }.take(MAX_SECTIONS_PER_PROVIDER)
+}
+
+/** Loads [page] of a section (page 2, 3, ...). Returns the items and hasNext. */
+suspend fun loadSectionPage(
+    provider: String,
+    requestIndex: Int,
+    sourceName: String,
+    page: Int
+): Pair<List<LiveResult>, Boolean> = withContext(Dispatchers.IO) {
+    val api = APIHolder.getApiFromNameNull(provider) ?: return@withContext emptyList<LiveResult>() to false
+    val request = api.mainPage.getOrNull(requestIndex)
+        ?: return@withContext emptyList<LiveResult>() to false
+    val response = runCatching {
+        withTimeoutOrNull(20_000) {
+            api.getMainPage(page, MainPageRequest(request.name, request.data, request.horizontalImages))
         }
-    }
+    }.getOrNull() ?: return@withContext emptyList<LiveResult>() to false
+
+    val list = response.items.firstOrNull { it.name == sourceName } ?: response.items.firstOrNull()
+    val items = list?.list?.mapNotNull { toLive(it) } ?: emptyList()
+    items to response.hasNext
 }
