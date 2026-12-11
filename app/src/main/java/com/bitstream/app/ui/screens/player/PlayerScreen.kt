@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -183,7 +184,12 @@ private fun fixedSubtitleUrl(url: String): String =
     if (url.startsWith("//")) "https:$url" else url
 
 /** Applies the user's subtitle appearance to a [PlayerView]'s subtitle view. */
-private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle, raised: Boolean = false) {
+private fun applySubtitleStyle(
+    view: PlayerView,
+    style: SubtitleStyle,
+    raised: Boolean = false,
+    bottomInsetPx: Int = 0
+) {
     val subtitleView = view.subtitleView ?: return
     val edgeType = if (style.outline) {
         CaptionStyleCompat.EDGE_TYPE_OUTLINE
@@ -217,7 +223,7 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle, raised: B
     val density = view.resources.displayMetrics.density
     val elevationPx = style.elevationDp * density
     val controlsPx = if (raised) 84 * density else 0f
-    subtitleView.translationY = -(elevationPx + controlsPx)
+    subtitleView.translationY = -(elevationPx + controlsPx + bottomInsetPx)
 }
 
 private fun formatTime(ms: Long): String {
@@ -1155,11 +1161,13 @@ fun PlayerScreen(
         ?.let { "${it.width}×${it.height}" }
 
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    val density = LocalDensity.current
+    val safeBottomPx = WindowInsets.safeDrawing.getBottom(density)
 
     // Subtitle appearance is driven by an effect: AndroidView's update block is
     // not reliably re-run for style-only changes, which is why it "did nothing".
-    LaunchedEffect(subStyle, playerView, controlsVisible) {
-        playerView?.let { applySubtitleStyle(it, subStyle, controlsVisible) }
+    LaunchedEffect(subStyle, playerView, controlsVisible, safeBottomPx) {
+        playerView?.let { applySubtitleStyle(it, subStyle, controlsVisible, safeBottomPx) }
     }
 
     // When we draw a side-loaded track ourselves, hide media3's caption view so
@@ -1216,7 +1224,7 @@ fun PlayerScreen(
                             )
                         )
                     }
-                    applySubtitleStyle(this, subStyle, controlsVisible)
+                    applySubtitleStyle(this, subStyle, controlsVisible, safeBottomPx)
                     playerView = this
                     player = exo
                 }
