@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-1119
+
+### Added: bigger catalog on Home
+- **Provider picker** on Home: "All" plus every enabled provider.
+- The "All" feed **merges several providers** (sections labelled `Provider · Section`).
+- Every main-page section is loaded, and each row has a **See all** grid with
+  **pagination** (the next pages load as you scroll).
+
+### Added: settings & diagnostics
+- **Confirmation dialogs** for the destructive data tools.
+- **Logs** screen with the in-app app log and a **logcat reader** (only-this-app
+  filter, copy/share/refresh/clear).
+- **Report a bug**: description plus device info and logs, with copy, share and a
+  prefilled GitHub issue.
+- **Share device info** and last-crash capture.
+
+### Build
+- Release builds ship **per-ABI APKs** (`arm64-v8a`, `armeabi-v7a`) plus a
+  **universal** APK; the in-app updater picks the one matching the device.
+
 ## 2026.12.11-1048
 
 ### Fixed
