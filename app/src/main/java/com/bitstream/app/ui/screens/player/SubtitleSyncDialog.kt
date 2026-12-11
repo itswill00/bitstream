@@ -174,7 +174,7 @@ private fun CueList(
                 modifier = Modifier.align(Alignment.Center)
             )
             cues.isEmpty() -> Text(
-                text = s.noSubtitlesLoaded,
+                text = s.extra.noSubtitlesLoaded,
                 color = CloudMuted,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.align(Alignment.Center)
@@ -237,9 +237,9 @@ private fun Controls(
 ) {
     val s = LocalStrings.current
     val hint = when {
-        offsetMs > 0 -> s.subtitleDelayTooLate(offsetMs)
-        offsetMs < 0 -> s.subtitleDelayTooEarly(-offsetMs)
-        else -> s.subtitleDelayNone
+        offsetMs > 0 -> s.extra.subtitleDelayTooLate(offsetMs)
+        offsetMs < 0 -> s.extra.subtitleDelayTooEarly(-offsetMs)
+        else -> s.extra.subtitleDelayNone
     }
 
     Column(
@@ -247,7 +247,7 @@ private fun Controls(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = s.subtitleDelayTitle,
+            text = s.extra.subtitleDelayTitle,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold
@@ -288,7 +288,7 @@ private fun Controls(
         }
 
         Spacer(Modifier.height(16.dp))
-        PrimaryButton(s.applyBtn, onClick = onApply)
+        PrimaryButton(s.extra.applyBtn, onClick = onApply)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GhostButton(s.reset, onClick = onReset)
@@ -312,7 +312,7 @@ private fun OffsetField(
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
         if (text.isEmpty()) {
-            Text(s.subtitleOffsetMsHint, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
+            Text(s.extra.subtitleOffsetMsHint, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
         }
         BasicTextField(
             value = text,
