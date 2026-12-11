@@ -19,3 +19,7 @@ build/
 
 # Local build artifacts
 dist/
+
+# Python (release tooling)
+__pycache__/
+*.pyc
