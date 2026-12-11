@@ -228,7 +228,11 @@ private fun speedLabel(speed: Float): String =
 
 /** Stable identity for a text track, independent of the track list order. */
 private fun trackKey(format: Format): String =
-    format.id ?: "${format.language.orEmpty()}|${format.label.orEmpty()}"
+    (format.id ?: "${format.language.orEmpty()}|${format.label.orEmpty()}")
+        // media3 prefixes side-loaded subtitle ids with their list index
+        // ("287:content://…"), and that index changes on every re-prepare. Strip
+        // it so the key stays stable and selections survive a rebuild.
+        .replaceFirst(Regex("^\\d+:"), "")
 
 private fun Context.findActivity(): Activity? {
     var ctx: Context = this
