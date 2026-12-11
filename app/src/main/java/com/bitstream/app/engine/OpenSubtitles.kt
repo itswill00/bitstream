@@ -32,7 +32,9 @@ object OpenSubtitles {
         val language: String,
         val name: String,
         val downloads: Int,
-        val release: String? = null
+        val release: String? = null,
+        val season: Int? = null,
+        val episode: Int? = null
     )
 
     suspend fun search(
@@ -85,14 +87,26 @@ object OpenSubtitles {
                         language = attributes.optString("language"),
                         name = featureTitle ?: fileName ?: release ?: "Subtitle",
                         downloads = attributes.optInt("download_count"),
-                        release = release ?: fileName
+                        release = release ?: fileName,
+                        season = feature?.optInt("season_number", -1)?.takeIf { it > 0 },
+                        episode = feature?.optInt("episode_number", -1)?.takeIf { it > 0 }
                     )
                 )
-                if (out.size >= 40) break
+                if (out.size >= 60) break
             }
             out.distinctBy { it.fileId }
         }.getOrDefault(emptyList())
-            .let { if (imdbId != null && imdbId > 0) it else it.filter { r -> isRelevant(r, query) } }
+            .let { list ->
+                // Keep only the requested episode (when the API reports one) and drop
+                // results that share no meaningful word with the query.
+                val byEpisode = list.filter { r ->
+                    (season == null || season <= 0 || r.season == null || r.season == season) &&
+                        (episode == null || episode <= 0 || r.episode == null || r.episode == episode)
+                }
+                val relevant = if (imdbId != null && imdbId > 0) byEpisode
+                else byEpisode.filter { isRelevant(it, query) }
+                relevant.sortedByDescending { it.downloads }
+            }
     }
 
     /** Drops results that share no meaningful word with the query. */
@@ -102,6 +116,30 @@ object OpenSubtitles {
         val haystack = "${result.name} ${result.release.orEmpty()}".lowercase()
         val hits = words.count { haystack.contains(it) }
         return hits >= maxOf(1, words.size / 2)
+    }
+
+    /**
+     * Tries the most accurate search first and widens only when needed:
+     * 1. imdb id (exact), 2. query + season/episode, 3. query only.
+     */
+    suspend fun searchSmart(
+        apiKey: String,
+        query: String,
+        language: String? = null,
+        imdbId: Int? = null,
+        year: Int? = null,
+        season: Int? = null,
+        episode: Int? = null,
+        type: String? = null
+    ): List<Result> {
+        if ((imdbId ?: 0) > 0) {
+            val byImdb = search(apiKey, query, language, imdbId, year, season, episode, type)
+            if (byImdb.isNotEmpty()) return byImdb
+        }
+        val byQuery = search(apiKey, query, language, null, year, season, episode, type)
+        if (byQuery.isNotEmpty()) return byQuery
+        // Broadest: drop year/season/episode filters.
+        return search(apiKey, query, language, null, null, null, null, type)
     }
 
     /** Returns a bearer token, or null when the credentials are rejected. */

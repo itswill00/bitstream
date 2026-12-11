@@ -1014,7 +1014,8 @@ fun PlayerScreen(
                 context,
                 WatchEntry(
                     key = watchKeyValue,
-                    title = playingTitle,
+                    // Keep the series/movie title (stable), not the episode name.
+                    title = title,
                     url = variant.url,
                     referer = variant.referer,
                     headers = variant.headers,
@@ -1768,7 +1769,8 @@ fun PlayerScreen(
 
     if (showDownloadSheet) {
         SubtitleDownloadSheet(
-            title = playingTitle,
+            title = title,
+            isTv = episodeList.isNotEmpty(),
             season = currentSubSeason,
             episode = currentSubEpisode,
             year = year,
@@ -2042,6 +2044,24 @@ private fun GhostPill(label: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun LangChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) BitCyan else InkSurfaceVariant)
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (selected) Ink else Color.White,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
 private data class SubtitleEntry(
     val key: String,
     val label: String,
@@ -2311,6 +2331,7 @@ private fun GestureHud(
 @Composable
 private fun SubtitleDownloadSheet(
     title: String,
+    isTv: Boolean,
     season: Int?,
     episode: Int?,
     year: Int?,
@@ -2320,7 +2341,6 @@ private fun SubtitleDownloadSheet(
     val s = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isTv = (season ?: 0) > 0
     var query by remember { mutableStateOf(title) }
     var language by remember {
         mutableStateOf(Locale.getDefault().language.let { if (it == "in") "id" else it })
@@ -2342,10 +2362,10 @@ private fun SubtitleDownloadSheet(
             )
             Spacer(Modifier.height(6.dp))
             Text(s.osHint, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
-            if (isTv) {
+            if (isTv && (season ?: 0) > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "S${season}E${episode ?: 0}",
+                    text = "S${season}E${episode ?: 1}",
                     style = MaterialTheme.typography.bodySmall,
                     color = BitCyan
                 )
@@ -2355,6 +2375,18 @@ private fun SubtitleDownloadSheet(
             DownloadField(query, s.search) { query = it }
             Spacer(Modifier.height(8.dp))
             DownloadField(language, "en") { language = it }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "" to s.all, "en" to "EN", "id" to "ID",
+                    "es" to "ES", "fr" to "FR", "de" to "DE", "ar" to "AR"
+                ).forEach { (code, label) ->
+                    LangChip(label = label, selected = language.trim() == code) { language = code }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -2371,12 +2403,13 @@ private fun SubtitleDownloadSheet(
                                 val imdb = runCatching {
                                     TmdbMeta.imdbId(query.trim(), year, isTv)
                                 }.getOrNull()
-                                results = OpenSubtitles.search(
+                                results = OpenSubtitles.searchSmart(
                                     apiKey = key,
                                     query = query.trim(),
                                     language = language.trim().ifBlank { null },
                                     imdbId = imdb?.removePrefix("tt")?.toIntOrNull(),
-                                    year = year,
+                                    // The series' first-air year is wrong for episodes.
+                                    year = if (isTv) null else year,
                                     season = season?.takeIf { it > 0 },
                                     episode = episode?.takeIf { it > 0 },
                                     type = if (isTv) "episode" else "movie"
@@ -2438,7 +2471,8 @@ private fun SubtitleDownloadSheet(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = result.name.ifBlank { "Subtitle" },
+                                text = result.release?.takeIf { it.isNotBlank() }
+                                    ?: result.name.ifBlank { "Subtitle" },
                                 color = Color.White,
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
@@ -2446,7 +2480,7 @@ private fun SubtitleDownloadSheet(
                             )
                             Text(
                                 text = listOfNotNull(
-                                    result.release?.takeIf { it.isNotBlank() && it != result.name },
+                                    result.name.takeIf { it.isNotBlank() && it != result.release },
                                     result.language.takeIf { it.isNotBlank() },
                                     result.downloads.takeIf { it > 0 }?.let { "⬇ $it" }
                                 ).joinToString(" • "),
