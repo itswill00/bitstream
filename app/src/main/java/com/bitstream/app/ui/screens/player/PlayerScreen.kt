@@ -152,6 +152,7 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
 import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.i18n.flagForLanguage
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -2026,7 +2027,8 @@ fun PlayerScreen(
                     selected = selected,
                     leading = {
                         PickerBadge(
-                            text = entry.lang?.take(2)?.uppercase()
+                            text = flagForLanguage(entry.lang)
+                                ?: entry.lang?.take(2)?.uppercase()
                                 ?: entry.label.take(2).uppercase(),
                             accent = selected
                         )
@@ -3004,10 +3006,8 @@ private fun SubtitleDownloadSheet(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(
-                    "" to s.all, "en" to "EN", "id" to "ID",
-                    "es" to "ES", "fr" to "FR", "de" to "DE", "ar" to "AR"
-                ).forEach { (code, label) ->
+                listOf("", "en", "id", "es", "fr", "de", "ar").forEach { code ->
+                    val label = if (code.isEmpty()) s.all else flagForLanguage(code) ?: code.uppercase()
                     LangChip(label = label, selected = language.trim() == code) { language = code }
                 }
             }
@@ -3121,7 +3121,9 @@ private fun SubtitleDownloadSheet(
                             Text(
                                 text = listOfNotNull(
                                     result.name.takeIf { it.isNotBlank() && it != result.release },
-                                    result.language.takeIf { it.isNotBlank() },
+                                    result.language.takeIf { it.isNotBlank() }?.let { code ->
+                                        flagForLanguage(code) ?: code
+                                    },
                                     result.downloads.takeIf { it > 0 }?.let { "⬇ $it" }
                                 ).joinToString(" • "),
                                 color = CloudMuted,
