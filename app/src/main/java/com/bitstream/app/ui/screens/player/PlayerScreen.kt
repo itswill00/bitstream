@@ -389,6 +389,7 @@ fun PlayerScreen(
     var volumeBoostDb by remember { mutableIntStateOf(SettingsPrefs.volumeBoostDb(context)) }
     LaunchedEffect(volumeBoostDb) { VolumeBoost.setGainDb(volumeBoostDb.toFloat()) }
     val defaultQuality = remember { SettingsPrefs.defaultQualityHeight(context) }
+    val bufferProfile = remember { SettingsPrefs.BUFFER_PROFILES[SettingsPrefs.bufferProfile(context)] }
 
     // The currently playing stream; swapping a source / episode replaces this.
     var variant by remember {
@@ -550,7 +551,12 @@ fun PlayerScreen(
             )
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(15_000, 50_000, 2_500, 5_000)
+                    .setBufferDurationsMs(
+                        bufferProfile[0],
+                        bufferProfile[1],
+                        bufferProfile[2],
+                        bufferProfile[3]
+                    )
                     .build()
             )
             .setHandleAudioBecomingNoisy(true)

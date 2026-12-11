@@ -286,7 +286,14 @@ data class BitStringsExtra(
     val skipStampsDesc: String = "Use community timestamps to skip intros, recaps and endings",
     val volumeBoost: String = "Volume boost",
     val volumeBoostDesc: String = "Boosts quiet audio. High values can distort very loud scenes.",
-    val volumeBoostDb: (Int) -> String = { db -> if (db <= 0) "Off" else "+$db dB" }
+    val volumeBoostDb: (Int) -> String = { db -> if (db <= 0) "Off" else "+$db dB" },
+    val bufferTitle: String = "Buffering",
+    val bufferDesc: String = "How much video to buffer ahead. Higher is smoother on slow networks but starts slower.",
+    val bufferLow: String = "Low latency",
+    val bufferBalanced: String = "Balanced",
+    val bufferSmooth: String = "Smooth",
+    val bufferMax: String = "Max stability",
+    val subtitlePreviewSample: String = "This is how your subtitles will look"
 )
 
 val EnglishStrings = BitStrings(

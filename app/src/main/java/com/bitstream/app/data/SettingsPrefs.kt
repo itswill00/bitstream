@@ -20,6 +20,7 @@ object SettingsPrefs {
     private const val KEY_SKIP_INTRO = "skip_intro_seconds"
     private const val KEY_SKIP_STAMPS = "skip_stamps_enabled"
     private const val KEY_VOLUME_BOOST = "volume_boost_db"
+    private const val KEY_BUFFER_PROFILE = "buffer_profile"
 
     // Controls
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -41,6 +42,17 @@ object SettingsPrefs {
     val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
     val TIMEOUT_OPTIONS_S = listOf(2, 3, 4, 6, 0) // 0 = Never
     val SKIP_INTRO_OPTIONS_S = listOf(0, 30, 60, 85, 120)
+
+    /**
+     * Buffer profiles as [minMs, maxMs, playbackMs, rebufferMs] for
+     * DefaultLoadControl. Low values start faster but stall on shaky networks.
+     */
+    val BUFFER_PROFILES = listOf(
+        listOf(10_000, 30_000, 1_000, 3_000),
+        listOf(15_000, 50_000, 2_500, 5_000),
+        listOf(30_000, 120_000, 5_000, 15_000),
+        listOf(60_000, 300_000, 10_000, 30_000)
+    )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -94,6 +106,14 @@ object SettingsPrefs {
 
     fun setVolumeBoostDb(ctx: Context, value: Int) {
         prefs(ctx).edit().putInt(KEY_VOLUME_BOOST, value).apply()
+    }
+
+    /** Index into [BUFFER_PROFILES]; 1 = balanced (the previous default). */
+    fun bufferProfile(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_BUFFER_PROFILE, 1).coerceIn(0, BUFFER_PROFILES.size - 1)
+
+    fun setBufferProfile(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_BUFFER_PROFILE, value.coerceIn(0, BUFFER_PROFILES.size - 1)).apply()
     }
 
     fun keepScreenOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_SCREEN_ON, true)

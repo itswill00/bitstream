@@ -58,6 +58,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var timeout by remember { mutableIntStateOf(SettingsPrefs.controlsTimeoutSec(context)) }
     var skipIntro by remember { mutableIntStateOf(SettingsPrefs.skipIntroSeconds(context)) }
     var skipStampsEnabled by remember { mutableStateOf(SettingsPrefs.skipStamps(context)) }
+    var bufferProfile by remember { mutableIntStateOf(SettingsPrefs.bufferProfile(context)) }
     var gestureSeek by remember { mutableStateOf(SettingsPrefs.gestureSeek(context)) }
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
@@ -157,6 +158,15 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ToggleCard(s.extra.skipStamps, s.extra.skipStampsDesc, skipStampsEnabled) {
             skipStampsEnabled = it
             SettingsPrefs.setSkipStamps(context, it)
+        }
+        SegmentedCard(
+            title = s.extra.bufferTitle,
+            desc = s.extra.bufferDesc,
+            options = SettingsPrefs.BUFFER_PROFILES.indices.toList(),
+            selected = bufferProfile
+        ) {
+            bufferProfile = it
+            SettingsPrefs.setBufferProfile(context, it)
         }
 
         // ---- Gestures ----
@@ -288,6 +298,12 @@ private fun segmentLabel(
     }
     s.controlsTimeout -> if (value <= 0) s.never else s.secondsShort(value)
     s.skipIntro -> if (value <= 0) s.subtitlesOff else s.secondsShort(value)
+    s.extra.bufferTitle -> when (value) {
+        0 -> s.extra.bufferLow
+        1 -> s.extra.bufferBalanced
+        2 -> s.extra.bufferSmooth
+        else -> s.extra.bufferMax
+    }
     s.doubleTapSeek -> s.secondsShort(value / 1000)
     else -> value.toString()
 }

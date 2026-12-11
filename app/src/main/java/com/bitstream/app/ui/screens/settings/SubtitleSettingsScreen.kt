@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -19,6 +20,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +86,9 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
 
+        SubtitlePreview(style)
+        Spacer(Modifier.height(16.dp))
+
         SubtitleStyleEditor(
             style = style,
             onStyleChange = {
@@ -96,5 +108,46 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
             color = BitCyan
         )
         Spacer(Modifier.height(120.dp))
+    }
+}
+
+/**
+ * Live preview of the current subtitle style over a video-ish backdrop, so the
+ * size, colour, outline, background and capitalisation are visible while editing.
+ */
+@Composable
+private fun SubtitlePreview(style: SubtitleStyle) {
+    val sample = LocalStrings.current.extra.subtitlePreviewSample
+    val shown = if (style.uppercase) sample.uppercase() else sample
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(168.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF232A40), Color(0xFF0B0D12)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = shown,
+            textAlign = TextAlign.Center,
+            style = TextStyle(
+                color = Color(style.textColor),
+                fontSize = style.fontSizeSp.sp,
+                fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+                shadow = if (style.outline) {
+                    Shadow(color = Color.Black, offset = Offset.Zero, blurRadius = 8f)
+                } else {
+                    null
+                }
+            ),
+            modifier = if (style.background) {
+                Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xB3000000))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            } else {
+                Modifier.padding(horizontal = 12.dp)
+            }
+        )
     }
 }
