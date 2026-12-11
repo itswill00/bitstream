@@ -98,45 +98,67 @@ ELAPSED=$(( $(date +%s) - START ))
 
 # --- Collect + sign ----------------------------------------------------------
 mkdir -p "$DIST"
+shopt -s nullglob
+
+BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+APKSIGNER="$BUILD_TOOLS/apksigner"
+if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -z "$KS_PASS" ]; then
+  echo "⚠️  Keystore found but BITSTREAM_KEY_PASS is not set; building unsigned."
+fi
+CAN_SIGN=0
+if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -n "$KS_PASS" ] && [ -x "$APKSIGNER" ]; then
+  CAN_SIGN=1
+fi
+
+emit() { # $1 = input apk, $2 = output basename
+  local input="$1" name="$2" out="$DIST/$2"
+  if [ "$CAN_SIGN" = 1 ]; then
+    "$APKSIGNER" sign \
+      --ks "$KEYSTORE" --ks-key-alias "$KS_ALIAS" \
+      --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+      --out "$out" "$input"
+    "$APKSIGNER" verify "$out" >/dev/null 2>&1 && echo "  ✓ signed $name"
+  else
+    cp "$input" "$out"
+    echo "  • $name (unsigned)"
+  fi
+}
 
 if [ "$TYPE" = "release" ]; then
-  UNSIGNED="$PROJECT_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
-  SIGNED="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
-  INPUT=""
-  [ -f "$SIGNED" ] && INPUT="$SIGNED"
-  [ -z "$INPUT" ] && [ -f "$UNSIGNED" ] && INPUT="$UNSIGNED"
+  OUTDIR="$PROJECT_DIR/app/build/outputs/apk/release"
+  DEFAULT_OUT="$DIST/bitstream-$VERSION-release.apk" # universal (updater default)
+  ARM64_OUT=""
+  FOUND=0
+  for apk in "$OUTDIR"/*.apk; do
+    FOUND=1
+    base="$(basename "$apk")"
+    case "$base" in
+      *armeabi-v7a*) name="bitstream-$VERSION-armeabi-v7a-release.apk" ;;
+      *arm64-v8a*)   name="bitstream-$VERSION-arm64-v8a-release.apk"; ARM64_OUT="$DIST/$name" ;;
+      *x86_64*)      name="bitstream-$VERSION-x86_64-release.apk" ;;
+      *x86*)         name="bitstream-$VERSION-x86-release.apk" ;;
+      *)             name="bitstream-$VERSION-release.apk" ;;
+    esac
+    emit "$apk" "$name"
+  done
+  [ "$FOUND" = 1 ] || { echo "APK release tidak ditemukan." >&2; exit 1; }
 
-  if [ -z "$INPUT" ]; then
-    echo "APK release tidak ditemukan." >&2; exit 1
+  # Always provide a universal/default APK for the updater and older clients.
+  if [ ! -f "$DEFAULT_OUT" ] && [ -n "$ARM64_OUT" ]; then
+    cp "$ARM64_OUT" "$DEFAULT_OUT"
   fi
-
-  # Auto-sign only when a keystore and password are available.
-  if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -z "$KS_PASS" ]; then
-    echo "⚠️  Keystore found but BITSTREAM_KEY_PASS is not set; building unsigned."
-  fi
-
-  if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -n "$KS_PASS" ]; then
-    BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)"
-    APKSIGNER="$BUILD_TOOLS/apksigner"
-    if [ -x "$APKSIGNER" ] && [ "$INPUT" = "$UNSIGNED" ]; then
-      OUT="$DIST/bitstream-$VERSION-release.apk"
-      echo "▶ Signing with $KEYSTORE"
-      "$APKSIGNER" sign \
-        --ks "$KEYSTORE" --ks-key-alias "$KS_ALIAS" \
-        --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
-        --out "$OUT" "$INPUT"
-      "$APKSIGNER" verify "$OUT" && echo "✓ Signature verified"
-      INPUT="$OUT"
-    fi
-  fi
-
-  if [ "$INPUT" != "$DIST/bitstream-$VERSION-release.apk" ]; then
-    cp "$INPUT" "$DIST/bitstream-$VERSION-release.apk"
-  fi
-  OUTPUT="$DIST/bitstream-$VERSION-release.apk"
+  OUTPUT="$DEFAULT_OUT"
+  echo "▶ Artifacts:"
+  for f in "$DIST"/bitstream-"$VERSION"-*.apk; do echo "  $(basename "$f")"; done
 else
+  OUTDIR="$PROJECT_DIR/app/build/outputs/apk/debug"
+  APK_IN=""
+  for cand in "$OUTDIR"/*universal*debug*.apk "$OUTDIR"/*arm64-v8a*debug*.apk "$OUTDIR"/*debug*.apk; do
+    [ -f "$cand" ] && APK_IN="$cand" && break
+  done
+  [ -n "$APK_IN" ] || { echo "APK debug tidak ditemukan." >&2; exit 1; }
   OUTPUT="$DIST/bitstream-$VERSION-debug.apk"
-  cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$OUTPUT"
+  cp "$APK_IN" "$OUTPUT"
 fi
 
 # --- Install (optional) ------------------------------------------------------

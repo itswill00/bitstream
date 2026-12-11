@@ -36,6 +36,9 @@ object Updater {
     private const val API_URL = "https://api.github.com/repos/itswill00/bitstream/releases/latest"
     private const val TAG = "Updater"
 
+    /** ABI tokens used in release asset names (e.g. `...-arm64-v8a-release.apk`). */
+    private val KNOWN_ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
     data class UpdateInfo(
         val version: String,
         val notes: String,
@@ -79,30 +82,48 @@ object Updater {
             if (release.optBoolean("draft") || release.optBoolean("prerelease")) return@runCatching null
 
             val assets = release.optJSONArray("assets") ?: return@runCatching null
-            var apkUrl: String? = null
-            var apkSize = 0L
-            var version: String? = null
+
+            data class Candidate(val url: String, val size: Long, val version: String?, val abi: String?)
+
+            // Lower rank wins: the ABI matching this device (primary ABI first),
+            // then the universal APK, then anything else.
+            val deviceAbis = Build.SUPPORTED_ABIS.toList()
+            fun rank(abi: String?): Int = when {
+                abi == null -> deviceAbis.size
+                else -> deviceAbis.indexOf(abi).let { if (it >= 0) it else 100 }
+            }
+
+            val allApks = mutableListOf<Candidate>()
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
                 val name = asset.optString("name")
                 if (!name.endsWith(".apk", ignoreCase = true)) continue
-                apkUrl = asset.optString("browser_download_url")
-                apkSize = asset.optLong("size")
-                version = Regex("""bitstream-(.+?)-release\.apk""")
-                    .find(name)?.groupValues?.get(1)
-                break
+                val url = asset.optString("browser_download_url")
+                if (url.isBlank()) continue
+                val abi = KNOWN_ABIS.firstOrNull { name.contains("-$it-") }
+                val version = name.removePrefix("bitstream-")
+                    .removeSuffix(".apk")
+                    .removeSuffix("-release")
+                    .let { v -> KNOWN_ABIS.fold(v) { acc, a -> acc.removeSuffix("-$a") } }
+                    .takeIf { it.isNotBlank() && it != name }
+                allApks.add(Candidate(url, asset.optLong("size"), version, abi))
             }
+            val best = allApks
+                .filter { it.version != null }
+                .minByOrNull { rank(it.abi) }
+                ?: allApks.minByOrNull { rank(it.abi) }
+                ?: return@runCatching null
 
-            val resolvedVersion = version
+            val resolvedVersion = best.version
                 ?: release.optString("tag_name").removePrefix("v").takeIf { it.isNotBlank() }
                 ?: return@runCatching null
-            val url = apkUrl ?: return@runCatching null
+            val url = best.url
 
             UpdateInfo(
                 version = resolvedVersion,
                 notes = release.optString("body"),
                 apkUrl = url,
-                apkSize = apkSize,
+                apkSize = best.size,
                 publishedAt = release.optString("published_at")
             )
         }.getOrNull()

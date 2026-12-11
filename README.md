@@ -99,6 +99,15 @@ scripts/build.sh --clean           # explicit clean build (slower, opt-in)
 
 Output: `dist/bitstream-<version>-<type>.apk`.
 
+Release builds emit **ABI variants** (Gradle ABI splits), each signed:
+
+- `bitstream-<version>-arm64-v8a-release.apk` (64-bit ARM)
+- `bitstream-<version>-armeabi-v7a-release.apk` (32-bit ARM)
+- `bitstream-<version>-release.apk` (universal, contains every ABI)
+
+The in-app updater reads the release assets and picks the APK matching the
+device's `Build.SUPPORTED_ABIS`, falling back to the universal APK.
+
 Signing is read from `$BITSTREAM_KEYSTORE` / `$BITSTREAM_KEY_ALIAS` /
 `$BITSTREAM_KEY_PASS` (or `~/.bitstream-keys/bitstream-release.jks`), and is never
 committed. Add your own keystore to build release APKs.
