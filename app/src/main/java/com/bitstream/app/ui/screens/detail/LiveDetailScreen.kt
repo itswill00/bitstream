@@ -409,6 +409,24 @@ fun LiveDetailScreen(
                 Text(text = plot, style = MaterialTheme.typography.bodyLarge, color = CloudMuted)
             }
 
+            // Cast first, so series (with long episode lists) show it up top.
+            val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
+            if (actors.isNotEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                SectionHeader(title = s.cast)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    actors.forEach { data ->
+                        CastItem(actor = data.actor, role = data.roleString)
+                    }
+                }
+            }
+
             if (episodes.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 SectionHeader(title = s.episodes, action = s.totalEpisodes(episodes.size))
@@ -438,23 +456,6 @@ fun LiveDetailScreen(
                             ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
                         onClick = { resolve(episode.data, response.name) }
                     )
-                }
-            }
-
-            val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
-            if (actors.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                SectionHeader(title = s.cast)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    actors.forEach { data ->
-                        CastItem(actor = data.actor, role = data.roleString)
-                    }
                 }
             }
             Spacer(Modifier.height(32.dp))
