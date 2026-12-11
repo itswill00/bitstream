@@ -52,7 +52,7 @@ object SubtitlePrefs {
             .apply()
     }
 
-    /** Subtitle delay in milliseconds (positive = subtitles appear later). */
+    /** Subtitle delay in milliseconds (positive = subtitles appear earlier). */
     fun offsetMs(ctx: Context): Long = prefs(ctx).getLong(KEY_OFFSET, 0L)
 
     fun saveOffset(ctx: Context, value: Long) {
