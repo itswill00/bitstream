@@ -79,6 +79,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -244,15 +246,44 @@ private fun applySubtitleLayout(view: PlayerView, layout: SubtitleLayout) {
     if (subtitleView.translationY != target) {
         subtitleView.animate().translationY(target).setDuration(180L).start()
     }
-    val left = cutout?.left ?: 0
-    val right = cutout?.right ?: 0
+    // Mirror the larger side inset so centered captions stay centered even when
+    // the cutout is only on one side in landscape.
+    val side = maxOf(cutout?.left ?: 0, cutout?.right ?: 0)
     (subtitleView.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-        if (lp.leftMargin != left || lp.rightMargin != right) {
-            lp.leftMargin = left
-            lp.rightMargin = right
+        if (lp.leftMargin != side || lp.rightMargin != side) {
+            lp.leftMargin = side
+            lp.rightMargin = side
             subtitleView.layoutParams = lp
         }
     }
+}
+
+/**
+ * [WindowInsets] that mirrors the larger horizontal inset on both sides. In
+ * landscape the display cutout is only on one side, which would otherwise push
+ * centered content (subtitles, transport controls) off-centre. Applied as a
+ * normal insets modifier, so it still resolves at layout time and never forces a
+ * recomposition.
+ */
+private class SymmetricHorizontalInsets(private val base: WindowInsets) : WindowInsets {
+    override fun getLeft(density: Density, layoutDirection: LayoutDirection): Int =
+        maxOf(
+            base.getLeft(density, layoutDirection),
+            base.getRight(density, layoutDirection)
+        )
+
+    override fun getRight(density: Density, layoutDirection: LayoutDirection): Int =
+        getLeft(density, layoutDirection)
+
+    override fun getTop(density: Density): Int = base.getTop(density)
+
+    override fun getBottom(density: Density): Int = base.getBottom(density)
+}
+
+@Composable
+private fun rememberSymmetricSafeDrawing(): WindowInsets {
+    val base = WindowInsets.safeDrawing
+    return remember(base) { SymmetricHorizontalInsets(base) }
 }
 
 private fun formatTime(ms: Long): String {
@@ -1540,7 +1571,7 @@ fun PlayerScreen(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(16.dp)
         ) {
             Pressable(onClick = { locked = false }) {
@@ -1578,7 +1609,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)))
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1649,7 +1680,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2000000))))
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
                 PlayerSeekBar(
@@ -1755,7 +1786,7 @@ fun PlayerScreen(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(end = 16.dp)
         ) {
             Column(
@@ -1794,7 +1825,7 @@ fun PlayerScreen(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(start = 16.dp)
         ) {
             Column(
@@ -1827,7 +1858,7 @@ fun PlayerScreen(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(end = 16.dp, bottom = 132.dp)
         ) {
             OptionChip(
@@ -2797,7 +2828,7 @@ private fun PlayerSubtitleOverlay(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = bottomPad),
             contentAlignment = Alignment.Center
