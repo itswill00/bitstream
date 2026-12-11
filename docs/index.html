@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bitstream - Extension-based Android media center (CloudStream alternative)</title>
+  <meta name="description" content="Bitstream is a modern, extension-based Android media center and a CloudStream alternative. It runs CloudStream .cs3 extensions, works out of the box with a planted megarepo, and ships no media sources. Free, open source (GPL-3.0)." />
+  <meta name="keywords" content="Bitstream, Android media center, CloudStream alternative, cs3 extensions, ExoPlayer, Media3, streaming app, Android TV, sideload APK" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0B0D12" />
+  <link rel="canonical" href="https://itswill00.github.io/bitstream/" />
+  <link rel="icon" href="logo.png" type="image/png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Bitstream" />
+  <meta property="og:title" content="Bitstream - Extension-based Android media center" />
+  <meta property="og:description" content="A modern, extension-based Android media center and CloudStream alternative. Runs .cs3 extensions, works out of the box. Free and open source." />
+  <meta property="og:url" content="https://itswill00.github.io/bitstream/" />
+  <meta property="og:image" content="https://itswill00.github.io/bitstream/logo.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Bitstream - Extension-based Android media center" />
+  <meta name="twitter:description" content="A modern, extension-based Android media center and CloudStream alternative." />
+  <meta name="twitter:image" content="https://itswill00.github.io/bitstream/logo.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Bitstream",
+    "applicationCategory": "MultimediaApplication",
+    "applicationSubCategory": "Media center",
+    "operatingSystem": "Android 6.0+",
+    "softwareVersion": "2026.12.11-1629",
+    "description": "Extension-based Android media center and CloudStream alternative that runs .cs3 extensions and works out of the box.",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "isAccessibleForFree": true,
+    "downloadUrl": "https://github.com/itswill00/bitstream/releases/latest",
+    "codeRepository": "https://github.com/itswill00/bitstream",
+    "url": "https://itswill00.github.io/bitstream/",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "itswill00", "url": "https://github.com/itswill00" }
+  }
+  </script>
+
+  <style>
+    :root {
+      --ink: #0b0d12;
+      --surface: #12141a;
+      --surface-2: #1a1d26;
+      --outline: #2a2e3a;
+      --text: #e6e9f0;
+      --muted: #9aa0ae;
+      --blue: #5b8cff;
+      --cyan: #22d3ee;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 600px at 15% -10%, #1a1d26 0%, var(--ink) 55%) no-repeat, var(--ink);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 72px; }
+    header { display: flex; align-items: center; gap: 14px; }
+    header img { width: 48px; height: 48px; border-radius: 12px; }
+    header .name { font-size: 20px; font-weight: 700; }
+    .hero { margin-top: 40px; }
+    .hero h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 0 0 12px; }
+    .hero h1 .grad {
+      background: linear-gradient(90deg, var(--blue), var(--cyan), var(--violet));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero p { font-size: 18px; color: var(--muted); max-width: 640px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .btn {
+      display: inline-block; padding: 13px 22px; border-radius: 999px; font-weight: 700;
+      background: linear-gradient(90deg, var(--blue), var(--cyan)); color: var(--ink);
+    }
+    .btn.secondary { background: var(--surface-2); color: var(--text); }
+    h2 { font-size: 24px; margin-top: 56px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--outline); border-radius: 16px; padding: 18px; }
+    .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .faq dt { font-weight: 600; margin-top: 16px; }
+    .faq dd { margin: 4px 0 0; color: var(--muted); }
+    footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--outline); color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="logo.png" alt="Bitstream logo" width="48" height="48" />
+      <span class="name">Bitstream</span>
+    </header>
+
+    <section class="hero">
+      <h1>An <span class="grad">extension-based Android media center</span>, ready out of the box.</h1>
+      <p>
+        Bitstream is a modern, extension-based Android media center and a
+        <strong>CloudStream alternative</strong>. It runs CloudStream <code>.cs3</code>
+        extensions, ships no media sources, and works the moment you install it: the
+        community megarepo is planted and providers are ready to pick.
+      </p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/itswill00/bitstream/releases/latest">Download the APK</a>
+        <a class="btn secondary" href="https://github.com/itswill00/bitstream">View on GitHub</a>
+        <a class="btn secondary" href="https://t.me/bitstreamapp">Telegram channel</a>
+      </div>
+    </section>
+
+    <h2>Highlights</h2>
+    <div class="grid">
+      <div class="card"><h3>Zero setup</h3><p>A community megarepo is planted and a broad set of providers is installed on first sync. Just toggle the ones you want.</p></div>
+      <div class="card"><h3>CloudStream extensions</h3><p>Existing <code>.cs3</code> extensions keep working through a vendored extension API and a host-compatibility layer.</p></div>
+      <div class="card"><h3>Real player</h3><p>ExoPlayer (Media3) with HLS/DASH, gestures, source and quality switching without losing your place, subtitles and sync.</p></div>
+      <div class="card"><h3>Liquid-glass UI</h3><p>A five-tab Compose interface with a real backdrop-blur navigation bar and a graceful fallback.</p></div>
+      <div class="card"><h3>In-app updates</h3><p>Downloads the right per-ABI APK from GitHub Releases with changelog and a skip option.</p></div>
+      <div class="card"><h3>34 languages</h3><p>The interface follows the system language, with English fallbacks everywhere.</p></div>
+    </div>
+
+    <h2>Why Bitstream as a CloudStream alternative?</h2>
+    <p>
+      CloudStream is a great, long-running project. Bitstream takes the same idea, the
+      same extension format, and a from-scratch Compose interface, then focuses on the
+      parts that are easy to get wrong: a smooth player, subtitles that actually sync,
+      global continue-watching, in-player episode lists, skip intro and credits, and a
+      self-updater. If you already use CloudStream extensions, they work here too.
+    </p>
+
+    <h2>Frequently asked</h2>
+    <dl class="faq">
+      <dt>Is Bitstream free?</dt>
+      <dd>Yes. It is free and open source under GPL-3.0.</dd>
+      <dt>Does it ship any content?</dt>
+      <dd>No. Bitstream ships no media sources. Video comes from third-party extensions you install at runtime.</dd>
+      <dt>Which Android versions are supported?</dt>
+      <dd>Android 6.0 (API 23) and newer. The liquid-glass blur needs Android 12+; older devices get a solid fallback.</dd>
+      <dt>How do I install it?</dt>
+      <dd>Download the signed APK from <a href="https://github.com/itswill00/bitstream/releases/latest">GitHub Releases</a> and allow installation from unknown sources.</dd>
+    </dl>
+
+    <footer>
+      Bitstream is not affiliated with CloudStream or any extension author.
+      The <code>library/</code> module is derived from CloudStream under the same license.
+      &middot; <a href="https://github.com/itswill00/bitstream">GitHub</a>
+      &middot; <a href="https://t.me/bitstreamapp">Telegram</a>
+      &middot; <a href="llms.txt">llms.txt</a>
+    </footer>
+  </div>
+</body>
+</html>

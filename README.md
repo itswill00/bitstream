@@ -5,8 +5,9 @@
 <h1 align="center">Bitstream</h1>
 
 <p align="center">
-  <strong>A modern, extension-based Android media center that works out of the box.</strong><br>
-  Install the APK, pick the providers you want, and start watching. No repository setup, no manual plugin hunting.
+  <strong>A modern, extension-based Android media center and a CloudStream alternative.</strong><br>
+  Install the APK, pick the providers you want, and start watching. No repository setup, no manual plugin hunting.<br>
+  <sub>Runs CloudStream <code>.cs3</code> extensions. Android 6.0+. Free and open source (GPL-3.0).</sub>
 </p>
 
 <p align="center">
@@ -21,6 +22,8 @@
 Grab the latest signed APK from **[Releases](https://github.com/itswill00/bitstream/releases/latest)**
 (`bitstream-<version>-release.apk`), then allow installation from unknown sources
 when Android asks.
+
+🌐 **[Project site](https://itswill00.github.io/bitstream)** · 💬 **[Telegram](https://t.me/bitstreamapp)**
 
 - **Android 6.0+** (API 23). The liquid-glass blur needs **Android 12+**; older
   devices get a solid fallback.

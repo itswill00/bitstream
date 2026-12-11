@@ -1,0 +1,30 @@
+# Bitstream
+
+> Bitstream is a modern, extension-based Android media center and a CloudStream
+> alternative. It runs CloudStream `.cs3` extensions, works out of the box with a
+> planted community megarepo, and ships no media sources. Free and open source
+> under GPL-3.0.
+
+## Key facts
+
+- Platform: Android 6.0+ (API 23). The liquid-glass blur needs Android 12+, with a solid fallback on older devices.
+- Built with: Kotlin, Jetpack/Compose, and Media3 (ExoPlayer) with HLS/DASH.
+- Extension API: CloudStream-compatible (`.cs3`), through a vendored API and a host-compatibility layer.
+- Distribution: signed, per-ABI APKs on GitHub Releases, plus an in-app updater.
+- Player: gestures, source/quality switching without losing position, subtitles with live sync, in-player episode list, skip intro/recap/credits (TheIntroDB), volume boost.
+- Languages: 34, following the system locale, with English fallbacks.
+- License: GPL-3.0.
+
+## Links
+
+- Website: https://itswill00.github.io/bitstream/
+- GitHub: https://github.com/itswill00/bitstream
+- Releases (APK download): https://github.com/itswill00/bitstream/releases/latest
+- Telegram channel: https://t.me/bitstreamapp
+- License: https://www.gnu.org/licenses/gpl-3.0.html
+
+## Notes
+
+Bitstream ships no media content. Video comes from third-party extensions
+installed at runtime; their code and content are the responsibility of their
+authors. Bitstream is not affiliated with CloudStream or any extension author.

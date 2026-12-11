@@ -1,0 +1,26 @@
+User-agent: *
+Allow: /
+
+# Welcome AI crawlers (Google Gemini grounding, AI Overviews and assistants).
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+Sitemap: https://itswill00.github.io/bitstream/sitemap.xml
