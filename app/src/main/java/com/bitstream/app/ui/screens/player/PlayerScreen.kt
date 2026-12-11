@@ -78,6 +78,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -827,9 +828,11 @@ fun PlayerScreen(
             }
 
             override fun onCues(cueGroup: CueGroup) {
-                currentCue = cueGroup.cues
+                val text = cueGroup.cues
                     .joinToString("\n") { it.text?.toString().orEmpty() }
                     .trim()
+                currentCue = text
+                if (text.isNotBlank()) AppLog.d("Subtitles", "cue: ${text.replace('\n', ' ').take(70)}")
             }
         }
         exo.addListener(listener)
@@ -955,7 +958,13 @@ fun PlayerScreen(
             selectedSubtitleKey != null -> {
                 val key = selectedSubtitleKey!!
                 if (!applySubtitleOverride(key, selectedSubtitleLabel, selectedSubtitleLang)) {
-                    AppLog.w("Subtitles", "Track for key=$key not present yet; waiting for re-prepare")
+                    val summary = textGroups.joinToString(" ; ") { g ->
+                        (0 until g.length).joinToString(",") { i ->
+                            val f = g.getTrackFormat(i)
+                            "${f.id}|${f.label}|${f.language}|${f.sampleMimeType}"
+                        }
+                    }
+                    AppLog.w("Subtitles", "Track for key=$key not present yet; have [$summary]")
                 }
             }
         }
@@ -1876,8 +1885,16 @@ fun PlayerScreen(
                 resumeAfterSheetIfNeeded()
             },
             onPicked = { file, lang ->
-                val url = Uri.fromFile(file).toString()
-                AppLog.i("Subtitles", "Downloaded subtitle ($lang) -> ${file.name}")
+                // Share the download through the FileProvider: a content:// URI is
+                // reliably readable by the player, unlike a bare file:// path.
+                val url = runCatching {
+                    FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    ).toString()
+                }.getOrElse { Uri.fromFile(file).toString() }
+                AppLog.i("Subtitles", "Downloaded subtitle ($lang) -> ${file.name} (${file.length()} bytes)")
                 downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
                 // The downloaded track's media id is its URL; select it by key.
                 chooseSubtitle(url, lang.ifBlank { s.subtitles }, lang.ifBlank { null })
