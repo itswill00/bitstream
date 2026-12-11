@@ -514,8 +514,8 @@ fun PlayerScreen(
         )
     }
 
-    val allSubtitleTracks = effectiveTracks + downloadedSubs.map {
-        SubtitleTrack(it.url, it.lang, it.langTag)
+    val allSubtitleTracks = remember(effectiveTracks, downloadedSubs) {
+        effectiveTracks + downloadedSubs.map { SubtitleTrack(it.url, it.lang, it.langTag) }
     }
 
     val mediaItem = remember(variant, effectiveSubtitles, downloadedSubs) {
@@ -1002,28 +1002,36 @@ fun PlayerScreen(
 
     // Subtitle tracks exposed by the current media (side-loaded + embedded),
     // deduped by their visible label like CloudStream does.
-    val textGroups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_TEXT } ?: emptyList()
-    val subtitleEntries = buildList {
-        textGroups.forEach { group ->
-            for (trackIndex in 0 until group.length) {
-                val format = group.getTrackFormat(trackIndex)
-                val label = format.label ?: format.language ?: "Subtitle ${size + 1}"
-                add(
-                    SubtitleEntry(
-                        key = trackKey(format),
-                        label = label,
-                        lang = format.language,
-                        selected = group.isSelected && group.isTrackSelected(trackIndex)
+    val textGroups = remember(trackInfo) {
+        trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_TEXT } ?: emptyList()
+    }
+    val subtitleEntries = remember(textGroups) {
+        buildList {
+            textGroups.forEach { group ->
+                for (trackIndex in 0 until group.length) {
+                    val format = group.getTrackFormat(trackIndex)
+                    val label = format.label ?: format.language ?: "Subtitle ${size + 1}"
+                    add(
+                        SubtitleEntry(
+                            key = trackKey(format),
+                            label = label,
+                            lang = format.language,
+                            selected = group.isSelected && group.isTrackSelected(trackIndex)
+                        )
                     )
-                )
+                }
             }
-        }
-    }.distinctBy { it.label.trim().lowercase() }
+        }.distinctBy { it.label.trim().lowercase() }
+    }
 
     // Which text tracks are side-loaded (ours) versus embedded in the stream, so
     // the picker can label them clearly.
-    val sideLoadedKeys = allSubtitleTracks.map { stripSubtitleIndex(it.url) }.toSet()
-    val downloadedKeys = downloadedSubs.map { stripSubtitleIndex(it.url) }.toSet()
+    val sideLoadedKeys = remember(allSubtitleTracks) {
+        allSubtitleTracks.map { stripSubtitleIndex(it.url) }.toSet()
+    }
+    val downloadedKeys = remember(downloadedSubs) {
+        downloadedSubs.map { stripSubtitleIndex(it.url) }.toSet()
+    }
     fun subtitleKind(key: String): String {
         val k = stripSubtitleIndex(key)
         return when {
@@ -1161,22 +1169,26 @@ fun PlayerScreen(
     }
 
     // ---- Audio tracks ----
-    val audioGroups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_AUDIO } ?: emptyList()
-    val audioEntries = buildList {
-        audioGroups.forEach { group ->
-            for (i in 0 until group.length) {
-                val format = group.getTrackFormat(i)
-                val label = format.label ?: format.language ?: "Audio ${size + 1}"
-                add(
-                    AudioEntry(
-                        key = trackKey(format),
-                        label = label,
-                        selected = group.isSelected && group.isTrackSelected(i)
+    val audioGroups = remember(trackInfo) {
+        trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_AUDIO } ?: emptyList()
+    }
+    val audioEntries = remember(audioGroups) {
+        buildList {
+            audioGroups.forEach { group ->
+                for (i in 0 until group.length) {
+                    val format = group.getTrackFormat(i)
+                    val label = format.label ?: format.language ?: "Audio ${size + 1}"
+                    add(
+                        AudioEntry(
+                            key = trackKey(format),
+                            label = label,
+                            selected = group.isSelected && group.isTrackSelected(i)
+                        )
                     )
-                )
+                }
             }
-        }
-    }.distinctBy { it.label.trim().lowercase() }
+        }.distinctBy { it.label.trim().lowercase() }
+    }
     val activeAudio = audioEntries.firstOrNull { it.selected }?.label
 
     fun selectAudio(key: String) {
@@ -1210,13 +1222,15 @@ fun PlayerScreen(
     }
 
     // Distinct video heights exposed by the stream (adaptive manifests expose many).
-    val videoHeights = trackInfo?.groups
-        ?.filter { it.type == C.TRACK_TYPE_VIDEO }
-        ?.flatMap { group -> (0 until group.length).map { group.getTrackFormat(it).height } }
-        ?.filter { it > 0 }
-        ?.distinct()
-        ?.sortedDescending()
-        ?: emptyList()
+    val videoHeights = remember(trackInfo) {
+        trackInfo?.groups
+            ?.filter { it.type == C.TRACK_TYPE_VIDEO }
+            ?.flatMap { group -> (0 until group.length).map { group.getTrackFormat(it).height } }
+            ?.filter { it > 0 }
+            ?.distinct()
+            ?.sortedDescending()
+            ?: emptyList()
+    }
 
     fun applyMaxHeight(height: Int) {
         maxHeight = height
@@ -1639,7 +1653,7 @@ fun PlayerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)))
+                    .background(remember { Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)) })
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1710,7 +1724,7 @@ fun PlayerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2000000))))
+                    .background(remember { Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2000000))) })
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
