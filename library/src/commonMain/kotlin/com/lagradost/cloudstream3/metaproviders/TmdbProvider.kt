@@ -51,6 +51,11 @@ data class TmdbLink(
 )
 
 open class TmdbProvider : MainAPI() {
+    companion object {
+        /** Public TMDB v3 key used for metadata lookups (same one the provider uses). */
+        const val API_KEY = "e6333b32409e02a4a6eba6fb7ff866bb"
+    }
+
     // This should always be false, but might as well make it easier for forks
     open val includeAdult = false
 
@@ -64,7 +69,7 @@ open class TmdbProvider : MainAPI() {
     override val hasMainPage = true
     override val providerType = ProviderType.MetaProvider
 
-    private val tmdbApiKey = "e6333b32409e02a4a6eba6fb7ff866bb"
+    private val tmdbApiKey = API_KEY
     private val tmdbApiUrl = "https://api.themoviedb.org/3"
 
     @Serializable

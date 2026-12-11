@@ -58,6 +58,7 @@ import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.data.encodeEpisodes
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
+import com.bitstream.app.engine.TmdbMeta
 import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
@@ -157,6 +158,21 @@ fun LiveDetailScreen(
         else -> emptyList()
     }
     val movieData = (response as? MovieLoadResponse)?.dataUrl
+
+    // Enrich with TMDB (episode stills + cast) when the provider omits them,
+    // like CloudStream does with its bundled meta provider.
+    var enrichment by remember(response.url) { mutableStateOf(TmdbMeta.Enrichment()) }
+    LaunchedEffect(response.url) {
+        val needActors = response.actors.isNullOrEmpty()
+        val needStills = episodes.any { it.posterUrl.isNullOrBlank() }
+        if (!needActors && !needStills) return@LaunchedEffect
+        enrichment = TmdbMeta.enrich(
+            title = response.name,
+            year = response.year,
+            isTv = episodes.isNotEmpty(),
+            seasons = episodes.mapNotNull { it.season }.distinct().sorted()
+        )
+    }
 
     // Group episodes per season (sorted) so multi-season shows stay organised.
     val seasonGroups = remember(episodes) {
@@ -418,13 +434,14 @@ fun LiveDetailScreen(
                         number = episode.episode ?: (i + 1),
                         name = episode.name ?: "Episode ${i + 1}",
                         duration = formatRuntime(episode.runTime),
-                        posterUrl = episode.posterUrl,
+                        posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
+                            ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
                         onClick = { resolve(episode.data, response.name) }
                     )
                 }
             }
 
-            val actors = response.actors.orEmpty()
+            val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
             if (actors.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 SectionHeader(title = s.cast)
