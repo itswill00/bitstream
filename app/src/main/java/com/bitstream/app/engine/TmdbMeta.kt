@@ -35,6 +35,7 @@ object TmdbMeta {
 
     private val cache = ConcurrentHashMap<String, Enrichment>()
     private val imdbCache = ConcurrentHashMap<String, String>()
+    private val idCache = ConcurrentHashMap<String, Int>()
 
     /**
      * Resolves [title] on TMDB and returns the episode stills and cast. Safe to
@@ -86,6 +87,18 @@ object TmdbMeta {
             }.getOrNull()
             imdbCache[cacheKey] = imdb ?: ""
             imdb
+        }
+
+    /** TMDB id for a title, resolved through TMDB (used to look up skip timestamps). */
+    suspend fun tmdbId(title: String, year: Int?, isTv: Boolean): Int? =
+        withContext(Dispatchers.IO) {
+            val clean = title.trim()
+            if (clean.isBlank()) return@withContext null
+            val cacheKey = "$clean|$year|$isTv"
+            idCache[cacheKey]?.takeIf { it > 0 }?.let { return@withContext it }
+            val id = runCatching { findBestMatch(clean, isTv, year)?.first }.getOrNull()
+            if (id != null && id > 0) idCache[cacheKey] = id
+            id
         }
 
     private suspend fun findBestMatch(

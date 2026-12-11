@@ -118,13 +118,14 @@ import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.OpenSubtitles
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
+import com.bitstream.app.engine.SkipStamps
 import com.bitstream.app.engine.SubtitleCue
 import com.bitstream.app.engine.SubtitleCues
 import com.bitstream.app.engine.SubtitleParserFactoryImpl
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
-import com.bitstream.app.engine.SubtitleTrack
 import com.bitstream.app.engine.TmdbMeta
+import com.bitstream.app.engine.SubtitleTrack
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
@@ -373,6 +374,7 @@ fun PlayerScreen(
     val autoNextSource = remember { SettingsPrefs.autoPlayNextSource(context) }
     val autoNextEpisode = remember { SettingsPrefs.autoNextEpisode(context) }
     val skipIntroSeconds = remember { SettingsPrefs.skipIntroSeconds(context) }
+    val skipStampsEnabled = remember { SettingsPrefs.skipStamps(context) }
     val defaultQuality = remember { SettingsPrefs.defaultQualityHeight(context) }
 
     // The currently playing stream; swapping a source / episode replaces this.
@@ -578,6 +580,8 @@ fun PlayerScreen(
     }
     var aspectIndex by remember { mutableIntStateOf(0) }
     var trackInfo by remember { mutableStateOf<Tracks?>(null) }
+    // Community intro/recap/credits timestamps (TheIntroDB) for the skip buttons.
+    var skipStamps by remember { mutableStateOf<List<SkipStamps.Stamp>>(emptyList()) }
     var showSubtitleSheet by remember { mutableStateOf(false) }
     var showSourceSheet by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
@@ -587,6 +591,31 @@ fun PlayerScreen(
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showEpisodeSheet by remember { mutableStateOf(false) }
+
+    // Load TheIntroDB timestamps for the current title/episode (best effort).
+    LaunchedEffect(skipStampsEnabled, title, currentSubSeason, currentSubEpisode) {
+        if (!skipStampsEnabled) {
+            skipStamps = emptyList()
+            return@LaunchedEffect
+        }
+        val isTv = episodeList.isNotEmpty()
+        val id = TmdbMeta.tmdbId(title, year, isTv) ?: return@LaunchedEffect
+        skipStamps = SkipStamps.load(id, isTv, currentSubSeason, currentSubEpisode)
+    }
+
+    // Which skip button (if any) to show right now: real timestamps first, then
+    // the manual "skip intro" seconds as a fallback.
+    val activeSkip = skipStamps.firstOrNull { position >= it.startMs && position < it.endMs }
+    val skipLabel: String? = when {
+        activeSkip != null -> when (activeSkip.kind) {
+            SkipStamps.Kind.Intro -> s.skipIntroButton
+            SkipStamps.Kind.Recap -> s.extra.skipRecapButton
+            SkipStamps.Kind.Credits -> s.extra.skipCreditsButton
+            SkipStamps.Kind.Preview -> s.extra.skipPreviewButton
+        }
+        skipIntroSeconds > 0 && position in 1L..(skipIntroSeconds * 1000L) -> s.skipIntroButton
+        else -> null
+    }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourceJob by remember { mutableStateOf<Job?>(null) }
@@ -1902,10 +1931,9 @@ fun PlayerScreen(
             }
         }
 
-        // Floating "Skip intro", bottom-right above the seek bar.
+        // Floating "Skip intro / recap / credits", bottom-right above the seek bar.
         AnimatedVisibility(
-            visible = controlsVisible && !locked && skipIntroSeconds > 0 && duration > 0 &&
-                position in 1L..180_000L,
+            visible = controlsVisible && !locked && skipLabel != null && duration > 0,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -1915,10 +1943,16 @@ fun PlayerScreen(
         ) {
             OptionChip(
                 icon = R.drawable.ic_player_skip_intro,
-                label = s.skipIntroButton,
+                label = skipLabel ?: s.skipIntroButton,
                 active = false
             ) {
-                seekBy(skipIntroSeconds * 1000L)
+                val stamp = activeSkip
+                if (stamp != null) {
+                    val end = stamp.endMs.coerceAtMost(exo.duration.coerceAtLeast(0L))
+                    exo.seekTo(if (end > 0) end else stamp.endMs)
+                } else {
+                    seekBy(skipIntroSeconds * 1000L)
+                }
                 bumpControls()
             }
         }

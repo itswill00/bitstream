@@ -57,6 +57,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var quality by remember { mutableIntStateOf(SettingsPrefs.defaultQualityHeight(context)) }
     var timeout by remember { mutableIntStateOf(SettingsPrefs.controlsTimeoutSec(context)) }
     var skipIntro by remember { mutableIntStateOf(SettingsPrefs.skipIntroSeconds(context)) }
+    var skipStampsEnabled by remember { mutableStateOf(SettingsPrefs.skipStamps(context)) }
     var gestureSeek by remember { mutableStateOf(SettingsPrefs.gestureSeek(context)) }
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
@@ -152,6 +153,10 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ) {
             skipIntro = it
             SettingsPrefs.setSkipIntroSeconds(context, it)
+        }
+        ToggleCard(s.extra.skipStamps, s.extra.skipStampsDesc, skipStampsEnabled) {
+            skipStampsEnabled = it
+            SettingsPrefs.setSkipStamps(context, it)
         }
 
         // ---- Gestures ----

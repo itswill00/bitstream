@@ -278,7 +278,12 @@ data class BitStringsExtra(
     val subtitleKindExternal: String = "External",
     val sourcesNowPlaying: String = "Now playing",
     val resumeBtn: String = "Continue",
-    val episodeLabel: (Int, Int) -> String = { season, episode -> "S$season E$episode" }
+    val episodeLabel: (Int, Int) -> String = { season, episode -> "S$season E$episode" },
+    val skipRecapButton: String = "Skip recap",
+    val skipCreditsButton: String = "Skip credits",
+    val skipPreviewButton: String = "Skip outro",
+    val skipStamps: String = "Skip intro and credits",
+    val skipStampsDesc: String = "Use community timestamps to skip intros, recaps and endings"
 )
 
 val EnglishStrings = BitStrings(

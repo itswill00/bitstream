@@ -18,6 +18,7 @@ object SettingsPrefs {
     private const val KEY_AUTO_NEXT_EPISODE = "auto_next_episode"
     private const val KEY_DEFAULT_QUALITY = "default_quality_height"
     private const val KEY_SKIP_INTRO = "skip_intro_seconds"
+    private const val KEY_SKIP_STAMPS = "skip_stamps_enabled"
 
     // Controls
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -78,6 +79,13 @@ object SettingsPrefs {
 
     fun setSkipIntroSeconds(ctx: Context, value: Int) {
         prefs(ctx).edit().putInt(KEY_SKIP_INTRO, value).apply()
+    }
+
+    /** Show "Skip intro / credits" from TheIntroDB timestamps (best effort). */
+    fun skipStamps(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SKIP_STAMPS, true)
+
+    fun setSkipStamps(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SKIP_STAMPS, value).apply()
     }
 
     fun keepScreenOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_SCREEN_ON, true)
