@@ -59,8 +59,7 @@ fun SettingsScreen(
     onOpenOnlineSubtitles: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenLogs: () -> Unit,
-    onOpenBugReport: () -> Unit,
-    onReplayOnboarding: () -> Unit
+    onOpenBugReport: () -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -108,7 +107,6 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.sectionApp)
-        SettingItem(s.replayOnboarding, s.replayOnboardingDesc, onClick = onReplayOnboarding)
         SettingItem(s.checkUpdates, s.checkUpdatesDesc, onClick = { UpdateBus.requestCheck() })
 
         Spacer(Modifier.height(22.dp))

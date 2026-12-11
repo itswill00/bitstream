@@ -47,7 +47,7 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
 
@@ -113,6 +113,11 @@ fun AboutScreen(onBack: () -> Unit) {
                 }
                 context.startActivity(Intent.createChooser(intent, s.shareApp))
             }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(s.replayOnboarding) { onReplayOnboarding() }
         }
 
         Spacer(Modifier.height(20.dp))

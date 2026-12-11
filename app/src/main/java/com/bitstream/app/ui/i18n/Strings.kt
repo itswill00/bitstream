@@ -39,7 +39,6 @@ data class BitStrings(
     val inList: String,
 
     val replayOnboarding: String,
-    val replayOnboardingDesc: String,
 
     val homeContinue: String,
     val resumeLeft: (Int) -> String,
@@ -286,7 +285,6 @@ val EnglishStrings = BitStrings(
     inList = "Saved",
 
     replayOnboarding = "Show intro again",
-    replayOnboardingDesc = "Replay the welcome tour",
 
     homeContinue = "Continue watching",
     resumeLeft = { min -> if (min <= 1) "<1 min left" else "$min min left" },
@@ -533,7 +531,6 @@ val IndonesianStrings = BitStrings(
     inList = "Tersimpan",
 
     replayOnboarding = "Tampilkan intro lagi",
-    replayOnboardingDesc = "Putar ulang tur pembuka",
 
     homeContinue = "Lanjut tonton",
     resumeLeft = { min -> if (min <= 1) "<1 mnt lagi" else "$min mnt lagi" },

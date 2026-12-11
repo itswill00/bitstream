@@ -134,11 +134,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
                                         onOpenAbout = { nav.push(Route.About) },
                                         onOpenLogs = { nav.push(Route.Logs) },
-                                        onOpenBugReport = { nav.push(Route.BugReport) },
-                                        onReplayOnboarding = {
-                                            OnboardingPrefs.setDone(context, false)
-                                            onboarding = true
-                                        }
+                                        onOpenBugReport = { nav.push(Route.BugReport) }
                                     )
 
                                     Route.Providers -> ProvidersScreen(
@@ -148,7 +144,13 @@ class MainActivity : ComponentActivity() {
                                     Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
                                     Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
                                     Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
-                                    Route.About -> AboutScreen(onBack = { nav.back() })
+                                    Route.About -> AboutScreen(
+                                        onBack = { nav.back() },
+                                        onReplayOnboarding = {
+                                            OnboardingPrefs.setDone(context, false)
+                                            onboarding = true
+                                        }
+                                    )
                                     Route.Logs -> LogsScreen(onBack = { nav.back() })
                                     Route.BugReport -> BugReportScreen(onBack = { nav.back() })
 
