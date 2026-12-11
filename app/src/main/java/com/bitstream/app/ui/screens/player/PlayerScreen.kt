@@ -79,6 +79,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -215,6 +216,10 @@ private fun formatTime(ms: Long): String {
 private fun speedLabel(speed: Float): String =
     if (speed == speed.toInt().toFloat()) "${speed.toInt()}x" else "${speed}x"
 
+/** Stable identity for a text track, independent of the track list order. */
+private fun trackKey(format: Format): String =
+    format.id ?: "${format.language.orEmpty()}|${format.label.orEmpty()}"
+
 private fun Context.findActivity(): Activity? {
     var ctx: Context = this
     while (ctx is ContextWrapper) {
@@ -293,7 +298,10 @@ fun PlayerScreen(
     val effectiveSubtitles = currentSubtitles?.takeIf { it.isNotBlank() } ?: extraSubtitles
     val effectiveTracks = remember(effectiveSubtitles) { decodeSubtitles(effectiveSubtitles) }
     var downloadedSubs by remember { mutableStateOf<List<SubtitleFile>>(emptyList()) }
-    var pendingSubtitleId by remember { mutableStateOf<String?>(null) }
+    // The user's subtitle choice, remembered so it survives source rebuilds.
+    var selectedSubtitleKey by remember { mutableStateOf<String?>(null) }
+    var selectedSubtitleLabel by remember { mutableStateOf<String?>(null) }
+    var subtitlesOff by remember { mutableStateOf(false) }
 
     LaunchedEffect(apiName, currentData) {
         val api = apiName ?: return@LaunchedEffect
@@ -793,14 +801,13 @@ fun PlayerScreen(
     // deduped by their visible label like CloudStream does.
     val textGroups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_TEXT } ?: emptyList()
     val subtitleEntries = buildList {
-        textGroups.forEachIndexed { groupIndex, group ->
+        textGroups.forEach { group ->
             for (trackIndex in 0 until group.length) {
                 val format = group.getTrackFormat(trackIndex)
                 val label = format.label ?: format.language ?: "Subtitle ${size + 1}"
                 add(
                     SubtitleEntry(
-                        groupIndex = groupIndex,
-                        trackIndex = trackIndex,
+                        key = trackKey(format),
                         label = label,
                         selected = group.isSelected && group.isTrackSelected(trackIndex)
                     )
@@ -809,37 +816,54 @@ fun PlayerScreen(
         }
     }.distinctBy { it.label.trim().lowercase() }
     val activeSubtitle = subtitleEntries.firstOrNull { it.selected }?.label
+        ?: selectedSubtitleLabel?.takeIf { !subtitlesOff && selectedSubtitleKey != null }
 
-    fun selectSubtitle(entry: SubtitleEntry) {
-        val group = textGroups.getOrNull(entry.groupIndex) ?: return
-        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, entry.trackIndex))
-            .build()
+    // Select by a stable key (not by list index), so a re-prepare that rebuilds
+    // the track groups can't point the override at the wrong/old track.
+    fun applySubtitleOverride(key: String): Boolean {
+        for (group in textGroups) {
+            for (i in 0 until group.length) {
+                if (trackKey(group.getTrackFormat(i)) != key) continue
+                if (group.isSelected && group.isTrackSelected(i)) return true
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                    .build()
+                return true
+            }
+        }
+        return false
     }
 
-    fun disableSubtitles() {
+    fun applySubtitleDisabled() {
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .build()
     }
 
-    // Select a freshly downloaded subtitle track once it appears.
-    LaunchedEffect(trackInfo, pendingSubtitleId) {
-        val id = pendingSubtitleId ?: return@LaunchedEffect
-        val groups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_TEXT } ?: return@LaunchedEffect
-        for (group in groups) {
-            for (i in 0 until group.length) {
-                if (group.getTrackFormat(i).id?.contains(id) == true) {
-                    exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
-                        .build()
-                    pendingSubtitleId = null
-                    return@LaunchedEffect
-                }
-            }
+    fun chooseSubtitle(key: String, label: String) {
+        subtitlesOff = false
+        selectedSubtitleKey = key
+        selectedSubtitleLabel = label
+        applySubtitleOverride(key)
+    }
+
+    fun disableSubtitles() {
+        subtitlesOff = true
+        selectedSubtitleKey = null
+        selectedSubtitleLabel = null
+        applySubtitleDisabled()
+    }
+
+    // Re-assert the choice whenever the tracks are rebuilt (sync/uppercase
+    // change, source switch, download, re-prepare). This is what stops the
+    // "subtitle selected but not showing" case: the override is re-applied
+    // instead of silently pointing at a discarded track group.
+    LaunchedEffect(trackInfo, selectedSubtitleKey, subtitlesOff) {
+        when {
+            subtitlesOff -> applySubtitleDisabled()
+            selectedSubtitleKey != null -> applySubtitleOverride(selectedSubtitleKey!!)
         }
     }
 
@@ -994,7 +1018,7 @@ fun PlayerScreen(
         )
 
         // Gesture layer: tap / double-tap / swipe-seek / swipe volume-brightness /
-        // long-press speed boost — mirroring CloudStream's player gestures.
+        // long-press speed boost, mirroring CloudStream's player gestures.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1470,8 +1494,12 @@ fun PlayerScreen(
                 }
                 subtitleEntries.forEach { entry ->
                     Spacer(Modifier.height(8.dp))
-                    SubtitleRow(label = entry.label, selected = entry.selected) {
-                        selectSubtitle(entry)
+                    SubtitleRow(
+                        label = entry.label,
+                        selected = entry.selected ||
+                            (!subtitlesOff && selectedSubtitleKey == entry.key)
+                    ) {
+                        chooseSubtitle(entry.key, entry.label)
                         showSubtitleSheet = false
                         resumeAfterSheetIfNeeded()
                     }
@@ -1532,7 +1560,7 @@ fun PlayerScreen(
 
     if (showDownloadSheet) {
         SubtitleDownloadSheet(
-            title = title,
+            title = playingTitle,
             onDismiss = {
                 showDownloadSheet = false
                 resumeAfterSheetIfNeeded()
@@ -1540,7 +1568,8 @@ fun PlayerScreen(
             onPicked = { file, lang ->
                 val url = Uri.fromFile(file).toString()
                 downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
-                pendingSubtitleId = url
+                // The downloaded track's media id is its URL; select it by key.
+                chooseSubtitle(url, lang.ifBlank { s.subtitles })
                 showDownloadSheet = false
                 resumeAfterSheetIfNeeded()
             }
@@ -1777,8 +1806,7 @@ private fun GhostPill(label: String, onClick: () -> Unit) {
 }
 
 private data class SubtitleEntry(
-    val groupIndex: Int,
-    val trackIndex: Int,
+    val key: String,
     val label: String,
     val selected: Boolean
 )
