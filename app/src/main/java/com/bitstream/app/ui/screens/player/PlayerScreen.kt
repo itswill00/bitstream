@@ -833,11 +833,9 @@ fun PlayerScreen(
             }
 
             override fun onCues(cueGroup: CueGroup) {
-                val text = cueGroup.cues
+                currentCue = cueGroup.cues
                     .joinToString("\n") { it.text?.toString().orEmpty() }
                     .trim()
-                currentCue = text
-                if (text.isNotBlank()) AppLog.d("Subtitles", "cue: ${text.replace('\n', ' ').take(70)}")
             }
         }
         exo.addListener(listener)
@@ -963,13 +961,10 @@ fun PlayerScreen(
             selectedSubtitleKey != null -> {
                 val key = selectedSubtitleKey!!
                 if (!applySubtitleOverride(key, selectedSubtitleLabel, selectedSubtitleLang)) {
-                    val summary = textGroups.joinToString(" ; ") { g ->
-                        (0 until g.length).joinToString(",") { i ->
-                            val f = g.getTrackFormat(i)
-                            "${f.id}|${f.label}|${f.language}|${f.sampleMimeType}"
-                        }
-                    }
-                    AppLog.w("Subtitles", "Track for key=$key not present yet; have [$summary]")
+                    AppLog.w(
+                        "Subtitles",
+                        "Selected track not present yet ($key); ${textGroups.size} text groups available"
+                    )
                 }
             }
         }
