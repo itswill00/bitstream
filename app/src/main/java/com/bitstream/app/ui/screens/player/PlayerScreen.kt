@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -916,18 +917,18 @@ fun PlayerScreen(
         }
     }
 
-    // Immersive: hide the system bars when the controls hide.
-    DisposableEffect(activity, controlsVisible) {
+    // Immersive for the whole session: the system bars stay hidden and are only
+    // revealed transiently by a swipe. Tying them to the controls meant every tap
+    // animated the status/nav bars and churned the window insets for hundreds of
+    // milliseconds, which read as a shutter and forced the whole overlay to
+    // relayout on each frame of that animation.
+    DisposableEffect(activity) {
         val window = activity?.window
-        if (window != null) {
-            val controller = WindowCompat.getInsetsController(window, window.decorView)
-            if (controlsVisible) {
-                controller.show(WindowInsetsCompat.Type.systemBars())
-            } else {
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                controller.hide(WindowInsetsCompat.Type.systemBars())
-            }
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        if (controller != null) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {
             activity?.window?.let {
@@ -1254,7 +1255,10 @@ fun PlayerScreen(
     }
 
     // Auto-hide the controls while playing (0 = never; keep open while syncing).
-    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError, controlsTimeoutSec, showSyncSheet, showEpisodeSheet) {
+    // Keyed on controlsEpoch (bumped whenever the controls are shown) instead of
+    // controlsVisible, so the screen body does not subscribe to the visibility
+    // flag; reading it inside the block is not a composition read.
+    LaunchedEffect(controlsEpoch, isPlaying, playbackError, controlsTimeoutSec, showSyncSheet, showEpisodeSheet) {
         if (controlsVisible && isPlaying && playbackError == null && controlsTimeoutSec > 0 &&
             !showSyncSheet && !showEpisodeSheet
         ) {
@@ -1339,10 +1343,18 @@ fun PlayerScreen(
     }
     // Position and cutout insets are applied without a Compose style rebuild, and
     // the lift is animated, so showing/hiding the controls stays smooth.
-    LaunchedEffect(subStyle, controlsVisible, playerView) {
+    LaunchedEffect(subStyle, playerView) {
         subtitleLayout.elevationDp = subStyle.elevationDp
-        subtitleLayout.raised = controlsVisible
         playerView?.let { applySubtitleLayout(it, subtitleLayout) }
+    }
+    // Watch the controls through snapshotFlow rather than reading the flag in
+    // composition, so toggling them does not recompose the whole screen body.
+    LaunchedEffect(playerView) {
+        val view = playerView ?: return@LaunchedEffect
+        snapshotFlow { controlsVisible }.collect { raised ->
+            subtitleLayout.raised = raised
+            applySubtitleLayout(view, subtitleLayout)
+        }
     }
 
     // When we draw a side-loaded track ourselves, hide media3's caption view so
@@ -1414,10 +1426,15 @@ fun PlayerScreen(
                 }
             },
             update = { view ->
-                // Keep the view bound to the (single) player at all times.
+                // Only touch the view when a value actually changed: assigning the
+                // same resizeMode/keepScreenOn still triggers a requestLayout, and
+                // this block runs on every recompose (for example when the controls
+                // toggle), which showed up as a hitch on each tap.
                 if (view.player !== exo) view.player = exo
-                view.keepScreenOn = keepScreenOnPref
-                view.resizeMode = ASPECT_MODES[aspectIndex]
+                if (view.keepScreenOn != keepScreenOnPref) view.keepScreenOn = keepScreenOnPref
+                if (view.resizeMode != ASPECT_MODES[aspectIndex]) {
+                    view.resizeMode = ASPECT_MODES[aspectIndex]
+                }
             },
             modifier = Modifier.fillMaxSize()
         )
