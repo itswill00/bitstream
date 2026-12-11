@@ -14,6 +14,9 @@ import android.net.Uri
 import android.os.Build
 import android.util.Rational
 import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -65,14 +68,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
@@ -412,8 +418,11 @@ fun PlayerScreen(
     val subOffsetState = remember { mutableLongStateOf(SubtitlePrefs.offsetMs(context)) }
 
     val subtitleParserFactory = remember {
+        // The delay is applied when rendering (see the subtitle overlay below),
+        // which keeps it live and needs no re-parse. The parser is only kept to
+        // apply the uppercase transform to embedded tracks.
         SubtitleParserFactoryImpl(
-            offsetMs = { subOffsetState.longValue },
+            offsetMs = { 0L },
             uppercase = { subStyleState.value.uppercase }
         )
     }
@@ -523,31 +532,16 @@ fun PlayerScreen(
     val subStyle = subStyleState.value
     val subOffset = subOffsetState.longValue
 
-    // Re-run the subtitle parser with the current offset/uppercase without
-    // reloading the stream: toggling the text track off and on makes media3
-    // re-read and re-parse the cues.
-    fun reparseSubtitles() {
-        if (subtitlesOff) return
-        val params = exo.trackSelectionParameters
-        if (params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return
-        exo.trackSelectionParameters = params.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-            .build()
-        exo.trackSelectionParameters = params
-    }
-
+    // The delay is applied at render time, so no re-parse is needed here.
     fun updateStyle(style: SubtitleStyle) {
-        val uppercaseChanged = style.uppercase != subStyleState.value.uppercase
         subStyleState.value = style
         SubtitlePrefs.saveStyle(context, style)
-        if (uppercaseChanged) reparseSubtitles()
     }
 
     fun updateOffset(ms: Long) {
         val clamped = ms.coerceIn(-30_000L, 30_000L)
         subOffsetState.longValue = clamped
         SubtitlePrefs.saveOffset(context, clamped)
-        reparseSubtitles()
     }
 
     // Pause while a picker/settings sheet is open, then resume when it closes.
@@ -963,15 +957,17 @@ fun PlayerScreen(
     }
 
     // URL of the currently selected side-loaded subtitle (null for embedded ones,
-    // which have no file to list). Drives the sync screen's cue list.
+    // which have no file to list). Drives both the on-screen overlay and the sync
+    // screen's cue list.
     val selectedSideSubtitleUrl = selectedSubtitleKey?.let { key ->
         allSubtitleTracks.firstOrNull {
             stripSubtitleIndex(it.url) == stripSubtitleIndex(key)
         }?.url
     }
 
-    LaunchedEffect(showSyncSheet, selectedSideSubtitleUrl) {
-        if (!showSyncSheet) return@LaunchedEffect
+    // Load the cues of the selected side-loaded track. The delay is applied when
+    // rendering them, so this only needs to re-run when the selected track changes.
+    LaunchedEffect(selectedSideSubtitleUrl) {
         if (selectedSideSubtitleUrl == null) {
             syncCues = emptyList()
             syncLoading = false
@@ -988,11 +984,19 @@ fun PlayerScreen(
         syncLoading = false
     }
 
-    // Fast position ticker while the sync screen is open, for the cue highlight.
+    // Side-loaded subtitles are drawn by us (see the overlay below), so the delay
+    // can be applied live and the position is not tied to the video zoom mode.
+    val sideSubtitleActive =
+        !subtitlesOff && selectedSideSubtitleUrl != null && syncCues.isNotEmpty()
+    val overlayOffsetMs = if (showSyncSheet) syncEditMs else subOffset
+
+    // Fast position ticker for the sync screen's cue highlight (only while it is
+    // open). The on-screen overlay keeps its own ticker so it can update without
+    // recomposing the whole player.
     LaunchedEffect(showSyncSheet) {
         while (showSyncSheet) {
             syncPosition = exo.currentPosition.coerceAtLeast(0)
-            delay(120)
+            delay(100)
         }
     }
 
@@ -1155,6 +1159,13 @@ fun PlayerScreen(
         playerView?.let { applySubtitleStyle(it, subStyle) }
     }
 
+    // When we draw a side-loaded track ourselves, hide media3's caption view so
+    // the two renderers can't overlap.
+    LaunchedEffect(sideSubtitleActive, playerView) {
+        playerView?.subtitleView?.visibility =
+            if (sideSubtitleActive) View.INVISIBLE else View.VISIBLE
+    }
+
     // Back: unlock first, then reveal the controls, then leave the player.
     BackHandler(enabled = true) {
         when {
@@ -1201,6 +1212,19 @@ fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize()
         )
+
+        // Side-loaded subtitles are drawn here so the delay applies live and the
+        // position is independent of the video's zoom mode.
+        if (sideSubtitleActive) {
+            PlayerSubtitleOverlay(
+                exo = exo,
+                cues = syncCues,
+                offsetMs = overlayOffsetMs,
+                style = subStyle,
+                controlsVisible = controlsVisible,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
 
         // Gesture layer: tap / double-tap / swipe-seek / swipe volume-brightness /
         // long-press speed boost, mirroring CloudStream's player gestures.
@@ -2637,5 +2661,71 @@ private fun DownloadField(value: String, placeholder: String, onChange: (String)
             cursorBrush = SolidColor(BitCyan),
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+/**
+ * Draws the current side-loaded subtitle line. This is what makes the delay work
+ * live: the chosen line is shifted by the offset at render time, instead of being
+ * baked into the stream (which media3 never re-parses). The ticker lives here so
+ * a moving subtitle does not recompose the whole player.
+ */
+@Composable
+private fun PlayerSubtitleOverlay(
+    exo: Player,
+    cues: List<SubtitleCue>,
+    offsetMs: Long,
+    style: SubtitleStyle,
+    controlsVisible: Boolean,
+    modifier: Modifier = Modifier
+) {
+    var positionMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(exo, cues) {
+        while (true) {
+            positionMs = exo.currentPosition.coerceAtLeast(0L)
+            delay(100)
+        }
+    }
+
+    // The line to show right now: the last cue that has started once the delay is
+    // added. Cues without a duration stay up until the next one.
+    val line = remember(cues, positionMs, offsetMs) {
+        val at = positionMs + offsetMs
+        (cues.lastOrNull { at >= it.startMs && at < it.endMs }
+            ?: cues.lastOrNull { at >= it.startMs && it.durationMs <= 0L })?.text
+    }
+
+    if (line != null) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = style.elevationDp.dp + if (controlsVisible) 84.dp else 0.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (style.background) Color.Black.copy(alpha = 0.55f) else Color.Transparent
+                    )
+                    .padding(
+                        horizontal = if (style.background) 12.dp else 0.dp,
+                        vertical = if (style.background) 5.dp else 0.dp
+                    )
+            ) {
+                Text(
+                    text = if (style.uppercase) line.uppercase() else line,
+                    color = Color(style.textColor),
+                    fontSize = style.fontSizeSp.sp,
+                    fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        shadow = if (style.outline) Shadow(Color.Black, Offset(2f, 2f), 5f) else null
+                    )
+                )
+            }
+        }
     }
 }
