@@ -16,6 +16,7 @@ import android.util.Rational
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -73,6 +74,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -770,6 +772,28 @@ fun PlayerScreen(
         }
     }
 
+    // Let the video use the notch/cutout area while the player is open, like
+    // CloudStream. Without this the system can letterbox the screen around the
+    // cutout. The controls and subtitles still keep clear of it through the safe
+    // drawing insets.
+    DisposableEffect(activity) {
+        val window = activity?.window
+        val previous = window?.attributes?.layoutInDisplayCutoutMode
+        if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        onDispose {
+            if (window != null && previous != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = previous
+                }
+            }
+        }
+    }
+
     // Restore the app window's original brightness when leaving the player.
     val originalBrightness = remember {
         activity?.window?.attributes?.screenBrightness ?: -1f
@@ -1162,12 +1186,31 @@ fun PlayerScreen(
 
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val density = LocalDensity.current
-    val safeBottomPx = WindowInsets.safeDrawing.getBottom(density)
+    val layoutDirection = LocalLayoutDirection.current
+    val safeInsets = WindowInsets.safeDrawing
+    val safeLeftPx = safeInsets.getLeft(density, layoutDirection)
+    val safeRightPx = safeInsets.getRight(density, layoutDirection)
+    val safeBottomPx = safeInsets.getBottom(density)
 
     // Subtitle appearance is driven by an effect: AndroidView's update block is
     // not reliably re-run for style-only changes, which is why it "did nothing".
-    LaunchedEffect(subStyle, playerView, controlsVisible, safeBottomPx) {
-        playerView?.let { applySubtitleStyle(it, subStyle, controlsVisible, safeBottomPx) }
+    // It also keeps the embedded caption view clear of the system bars and the
+    // display cutout: margins on the sides, a lift at the bottom.
+    LaunchedEffect(
+        subStyle, playerView, controlsVisible, safeLeftPx, safeRightPx, safeBottomPx
+    ) {
+        playerView?.let { pv ->
+            applySubtitleStyle(pv, subStyle, controlsVisible, safeBottomPx)
+            pv.subtitleView?.let { sv ->
+                (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                    if (lp.leftMargin != safeLeftPx || lp.rightMargin != safeRightPx) {
+                        lp.leftMargin = safeLeftPx
+                        lp.rightMargin = safeRightPx
+                        sv.layoutParams = lp
+                    }
+                }
+            }
+        }
     }
 
     // When we draw a side-loaded track ourselves, hide media3's caption view so
