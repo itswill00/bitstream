@@ -45,6 +45,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bitstream.app.R
@@ -77,6 +79,7 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.lagradost.cloudstream3.AnimeLoadResponse
+import com.lagradost.cloudstream3.Actor
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MovieLoadResponse
@@ -415,8 +418,26 @@ fun LiveDetailScreen(
                         number = episode.episode ?: (i + 1),
                         name = episode.name ?: "Episode ${i + 1}",
                         duration = formatRuntime(episode.runTime),
+                        posterUrl = episode.posterUrl,
                         onClick = { resolve(episode.data, response.name) }
                     )
+                }
+            }
+
+            val actors = response.actors.orEmpty()
+            if (actors.isNotEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                SectionHeader(title = s.cast)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    actors.forEach { data ->
+                        CastItem(actor = data.actor, role = data.roleString)
+                    }
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -592,6 +613,7 @@ private fun EpisodeRow(
     number: Int,
     name: String,
     duration: String,
+    posterUrl: String?,
     onClick: () -> Unit
 ) {
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
@@ -600,35 +622,115 @@ private fun EpisodeRow(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(InkSurface)
-                .padding(14.dp),
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .width(120.dp)
+                    .height(68.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(InkSurfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "$number",
-                    color = BitCyan,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                val thumb = posterUrl?.takeIf { it.isNotBlank() }
+                if (thumb != null) {
+                    AsyncImage(
+                        model = thumb,
+                        contentDescription = name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xCC000000))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "$number",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "$number",
+                        color = BitCyan,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (duration.isNotBlank()) {
                     Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
                 }
             }
             Text(text = "▶", color = CloudMuted)
+        }
+    }
+}
+
+@Composable
+private fun CastItem(actor: Actor, role: String?) {
+    Column(
+        modifier = Modifier.width(86.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(76.dp)
+                .clip(RoundedCornerShape(50))
+                .background(InkSurfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            val image = actor.image?.takeIf { it.isNotBlank() }
+            if (image != null) {
+                AsyncImage(
+                    model = image,
+                    contentDescription = actor.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = actor.name.trim().firstOrNull()?.uppercase() ?: "?",
+                    color = BitCyan,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = actor.name,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+        if (!role.isNullOrBlank()) {
+            Text(
+                text = role,
+                color = CloudMuted,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
