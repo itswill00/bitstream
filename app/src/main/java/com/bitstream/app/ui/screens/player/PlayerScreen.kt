@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1373,53 +1374,69 @@ fun PlayerScreen(
                     Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.bodySmall)
                     Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
                 }
+                Spacer(Modifier.height(10.dp))
+                // Primary actions, centered under the seek bar.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OptionChip(
+                        icon = R.drawable.ic_player_cc,
+                        label = activeSubtitle?.take(14) ?: "CC",
+                        active = activeSubtitle != null
+                    ) {
+                        pauseForSheet()
+                        showSubtitleSheet = true
+                        bumpControls()
+                    }
+                    OptionChip(
+                        icon = R.drawable.ic_player_sync,
+                        label = if (subOffset == 0L) s.subtitleSync else subtitleOffsetText(subOffset),
+                        active = subOffset != 0L || showSyncSheet
+                    ) {
+                        showSyncSheet = !showSyncSheet
+                        bumpControls()
+                    }
+                    if (apiName != null && !currentData.isNullOrBlank()) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_sources,
+                            label = s.source,
+                            active = false
+                        ) {
+                            pauseForSheet()
+                            loadSources(reload = false)
+                            showSourceSheet = true
+                            bumpControls()
+                        }
+                    }
+                    if (videoHeights.size > 1) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_quality,
+                            label = if (maxHeight > 0) "${maxHeight}p" else s.auto,
+                            active = maxHeight > 0
+                        ) {
+                            pauseForSheet()
+                            showQualitySheet = true
+                            bumpControls()
+                        }
+                    }
+                    OptionChip(
+                        icon = R.drawable.ic_player_speed,
+                        label = speedLabel(SPEEDS[speedIndex]),
+                        active = SPEEDS[speedIndex] != 1.0f
+                    ) {
+                        pauseForSheet()
+                        showSpeedSheet = true
+                        bumpControls()
+                    }
+                }
             }
         }
 
-        // Left rail: subtitle actions.
-        AnimatedVisibility(
-            visible = controlsVisible && !locked,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 16.dp)
-        ) {
-            Column(
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OptionChip(
-                    icon = R.drawable.ic_player_cc,
-                    label = activeSubtitle?.take(14) ?: "CC",
-                    active = activeSubtitle != null
-                ) {
-                    pauseForSheet()
-                    showSubtitleSheet = true
-                    bumpControls()
-                }
-                OptionChip(
-                    icon = R.drawable.ic_player_sync,
-                    label = if (subOffset == 0L) s.subtitleSync else subtitleOffsetText(subOffset),
-                    active = subOffset != 0L || showSyncSheet
-                ) {
-                    showSyncSheet = !showSyncSheet
-                    bumpControls()
-                }
-                OptionChip(
-                    icon = R.drawable.ic_player_subtitle_style,
-                    label = s.subtitleStyle,
-                    active = false
-                ) {
-                    pauseForSheet()
-                    showSubtitleStyleSheet = true
-                    bumpControls()
-                }
-            }
-        }
-
-        // Right rail: source / playback actions.
+        // Right rail: secondary actions.
         AnimatedVisibility(
             visible = controlsVisible && !locked && !showSyncSheet,
             enter = fadeIn(),
@@ -1446,36 +1463,13 @@ fun PlayerScreen(
                         bumpControls()
                     }
                 }
-                if (apiName != null && !currentData.isNullOrBlank()) {
-                    OptionChip(
-                        icon = R.drawable.ic_player_sources,
-                        label = s.source,
-                        active = false
-                    ) {
-                        pauseForSheet()
-                        loadSources(reload = false)
-                        showSourceSheet = true
-                        bumpControls()
-                    }
-                }
-                if (videoHeights.size > 1) {
-                    OptionChip(
-                        icon = R.drawable.ic_player_quality,
-                        label = if (maxHeight > 0) "${maxHeight}p" else s.auto,
-                        active = maxHeight > 0
-                    ) {
-                        pauseForSheet()
-                        showQualitySheet = true
-                        bumpControls()
-                    }
-                }
                 OptionChip(
-                    icon = R.drawable.ic_player_speed,
-                    label = speedLabel(SPEEDS[speedIndex]),
-                    active = SPEEDS[speedIndex] != 1.0f
+                    icon = R.drawable.ic_player_subtitle_style,
+                    label = s.subtitleStyle,
+                    active = false
                 ) {
                     pauseForSheet()
-                    showSpeedSheet = true
+                    showSubtitleStyleSheet = true
                     bumpControls()
                 }
                 OptionChip(
@@ -1505,7 +1499,7 @@ fun PlayerScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(end = 16.dp, bottom = 96.dp)
+                .padding(end = 16.dp, bottom = 132.dp)
         ) {
             OptionChip(
                 icon = R.drawable.ic_player_skip_intro,
