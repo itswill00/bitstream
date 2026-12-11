@@ -53,7 +53,6 @@ import com.bitstream.app.ui.screens.settings.OnlineSubtitlesScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
 import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
-import com.bitstream.app.ui.screens.settings.SubtitleSyncScreen
 import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
@@ -132,7 +131,6 @@ class MainActivity : ComponentActivity() {
                                         onOpenProviders = { nav.push(Route.Providers) },
                                         onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
                                         onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
-                                        onOpenSubtitleSync = { nav.push(Route.SubtitleSync) },
                                         onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
                                         onOpenAbout = { nav.push(Route.About) },
                                         onOpenLogs = { nav.push(Route.Logs) },
@@ -149,7 +147,6 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
                                     Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
-                                    Route.SubtitleSync -> SubtitleSyncScreen(onBack = { nav.back() })
                                     Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
                                     Route.About -> AboutScreen(onBack = { nav.back() })
                                     Route.Logs -> LogsScreen(onBack = { nav.back() })
