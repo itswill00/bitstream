@@ -1,17 +1,5 @@
 package com.bitstream.app.ui.screens.update
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,24 +8,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.data.UpdatePrefs
-import com.bitstream.app.engine.Updater
 import com.bitstream.app.engine.UpdateBus
+import com.bitstream.app.engine.Updater
 import com.bitstream.app.ui.i18n.LocalStrings
-import com.bitstream.app.ui.theme.BitCyan
-import com.bitstream.app.ui.theme.CloudMuted
 import kotlinx.coroutines.launch
 
-private const val AUTO_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L // 12 hours
+/** Re-check at most this often, so opening the app always probes for updates. */
+private const val AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000L // 15 minutes
 
 /**
- * Hosts the in-app updater. Auto-checks at most every 12 hours on launch, and
- * exposes a manual trigger through [UpdateBus] (Settings → Check for updates).
+ * Hosts the in-app updater.
+ *
+ * Checks for a newer build automatically every time the app is opened (at most
+ * once per [AUTO_CHECK_INTERVAL_MS]) and surfaces it as a popup the user can act
+ * on without leaving the current screen. A manual trigger is exposed through
+ * [UpdateBus] (Settings → Check for updates).
  */
 @Composable
 fun UpdateHost() {
@@ -91,7 +79,7 @@ fun UpdateHost() {
         }
     }
 
-    // Auto-check on first composition, throttled.
+    // Auto-check on launch, throttled so rapid reopens do not spam the host.
     LaunchedEffect(Unit) {
         if (UpdatePrefs.autoCheck(context) &&
             System.currentTimeMillis() - UpdatePrefs.lastCheck(context) > AUTO_CHECK_INTERVAL_MS
@@ -106,100 +94,29 @@ fun UpdateHost() {
     }
 
     available?.let { info ->
-        AlertDialog(
-            onDismissRequest = { if (progress == null) available = null },
-            title = {
-                Column {
-                    Text(s.updateAvailable)
-                    Text(
-                        text = "v${info.version}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = BitCyan
-                    )
+        UpdateDialog(
+            info = info,
+            progress = progress,
+            permissionNeeded = permissionNeeded,
+            onUpdate = {
+                if (permissionNeeded) {
+                    Updater.openInstallPermission(context)
+                    permissionNeeded = false
+                } else {
+                    startUpdate(info)
                 }
             },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 340.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    if (info.notes.isNotBlank()) {
-                        Text(
-                            text = s.whatsNew,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = info.notes.trim(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = CloudMuted
-                        )
-                    }
-                    if (info.apkSize > 0) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = info.sizeLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CloudMuted
-                        )
-                    }
-                    if (progress != null) {
-                        Spacer(Modifier.height(14.dp))
-                        LinearProgressIndicator(
-                            progress = { progress ?: 0f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = BitCyan
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "${s.downloadingUpdate} ${((progress ?: 0f) * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CloudMuted
-                        )
-                    }
-                    if (permissionNeeded) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = s.installPermission,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = BitCyan
-                        )
-                    }
-                }
+            onSkip = {
+                UpdatePrefs.setSkippedVersion(context, info.version)
+                available = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (permissionNeeded) {
-                            Updater.openInstallPermission(context)
-                            permissionNeeded = false
-                        } else {
-                            startUpdate(info)
-                        }
-                    },
-                    enabled = progress == null
-                ) {
-                    Text(if (permissionNeeded) s.updateNow else if (progress == null) s.updateNow else s.downloadingUpdate)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        UpdatePrefs.setSkippedVersion(context, info.version)
-                        available = null
-                    },
-                    enabled = progress == null
-                ) {
-                    Text(s.updateSkip)
-                }
-            }
+            // Dismissed without skipping: it can surface again on a later launch.
+            onLater = { available = null }
         )
     }
 
     if (upToDate) {
-        MessageDialog(
+        UpdateNoticeDialog(
             title = s.checkUpdates,
             message = s.upToDate,
             action = s.close,
@@ -208,21 +125,11 @@ fun UpdateHost() {
     }
 
     error?.let { message ->
-        MessageDialog(
+        UpdateNoticeDialog(
             title = s.updateFailed,
             message = message,
             action = s.close,
             onDismiss = { error = null }
         )
     }
-}
-
-@Composable
-private fun MessageDialog(title: String, message: String, action: String, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(action) } }
-    )
 }
