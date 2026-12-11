@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-1033
+
+### Fixed
+- **Switching source no longer freezes the video.** The player keeps a single
+  ExoPlayer and swaps the media item (like CloudStream) instead of rebuilding the
+  player, which had left the video surface bound to a released player (audio kept
+  playing while the picture froze).
+- **Crash when a provider resolves links from several threads at once**
+  (`ConcurrentModificationException`): results are collected in thread-safe maps.
+- **Subtitle selected but not showing**: the choice is tracked by a stable key and
+  re-applied whenever the media is rebuilt.
+
+### Added: player
+- **Picture-in-picture**, **skip intro**, **next episode** and a dedicated
+  **speed sheet** (0.5x to 2x, remembered).
+- Subtitle **sync** is now its own editor and side panel (large readout,
+  commit-on-release slider, quick nudges), separate from the subtitle style.
+- On error: **retry** and **try another source**, with automatic source fallback.
+- Layout: primary actions centered under the seek bar, secondary actions on the
+  side rails; playback position is kept across source switches.
+
+### Added: detail page
+- **Cast** section (provider data, enriched from TMDB when missing), placed above
+  the episode list.
+- **Episode thumbnails** (16:9 with an episode-number badge), from the provider's
+  poster or bundled **TMDB** metadata.
+
 ## 2026.12.11-0930
 
 ### Added: richer player controls & settings
