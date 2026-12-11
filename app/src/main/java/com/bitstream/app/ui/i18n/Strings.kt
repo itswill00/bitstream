@@ -766,5 +766,6 @@ fun stringsFor(lang: String): BitStrings = when (lang) {
     "fa" -> PersianStrings
     "bn" -> BengaliStrings
     "ro" -> RomanianStrings
+    "hu" -> HungarianStrings
     else -> EnglishStrings
 }
