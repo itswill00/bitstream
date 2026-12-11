@@ -473,6 +473,7 @@ fun PlayerScreen(
     // or reset to 0 for a new episode.
     LaunchedEffect(mediaItem) {
         if (exo.currentMediaItem?.mediaId != mediaItem.mediaId) {
+            AppLog.d("Subtitles", "media item swap, subtitles=${mediaItem.localConfiguration?.subtitleConfigurations?.size}")
             val wasPlaying = exo.playWhenReady
             val target = pendingSeekMs ?: exo.currentPosition.coerceAtLeast(0L)
             pendingSeekMs = null
