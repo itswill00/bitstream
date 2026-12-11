@@ -327,6 +327,7 @@ fun PlayerScreen(
     // The user's subtitle choice, remembered so it survives source rebuilds.
     var selectedSubtitleKey by remember { mutableStateOf<String?>(null) }
     var selectedSubtitleLabel by remember { mutableStateOf<String?>(null) }
+    var selectedSubtitleLang by remember { mutableStateOf<String?>(null) }
     var subtitlesOff by remember { mutableStateOf(false) }
     // The subtitle line currently on screen, shown in the sync panel so the user
     // can hear the audio and line it up (like CloudStream).
@@ -884,20 +885,40 @@ fun PlayerScreen(
         ?: selectedSubtitleLabel?.takeIf { !subtitlesOff && selectedSubtitleKey != null }
 
     // Select by a stable key (not by list index), so a re-prepare that rebuilds
-    // the track groups can't point the override at the wrong/old track.
-    fun applySubtitleOverride(key: String): Boolean {
-        for (group in textGroups) {
-            for (i in 0 until group.length) {
-                if (trackKey(group.getTrackFormat(i)) != key) continue
-                if (group.isSelected && group.isTrackSelected(i)) return true
-                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
-                    .build()
-                return true
+    // the track groups can't point the override at the wrong/old track. Signed
+    // provider subtitle URLs change on every re-prepare, so if the exact key is
+    // gone we fall back to the label, then the language.
+    fun applySubtitleOverride(key: String, label: String?, lang: String?): Boolean {
+        var found: Tracks.Group? = null
+        var foundIndex = -1
+        fun scan(pred: (Format) -> Boolean) {
+            if (found != null) return
+            for (group in textGroups) {
+                for (i in 0 until group.length) {
+                    if (pred(group.getTrackFormat(i))) {
+                        found = group
+                        foundIndex = i
+                        return
+                    }
+                }
             }
         }
-        return false
+
+        scan { trackKey(it) == key }
+        if (label != null) scan { (it.label ?: "").trim().equals(label.trim(), ignoreCase = true) }
+        if (lang != null) scan { it.language != null && it.language.equals(lang, true) }
+
+        val group = found ?: return false
+        val i = foundIndex
+        // Keep the stored key in sync so the next apply matches directly.
+        val newKey = trackKey(group.getTrackFormat(i))
+        if (newKey != key) selectedSubtitleKey = newKey
+        if (group.isSelected && group.isTrackSelected(i)) return true
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+            .build()
+        return true
     }
 
     fun applySubtitleDisabled() {
@@ -907,11 +928,12 @@ fun PlayerScreen(
             .build()
     }
 
-    fun chooseSubtitle(key: String, label: String) {
+    fun chooseSubtitle(key: String, label: String, lang: String? = null) {
         subtitlesOff = false
         selectedSubtitleKey = key
         selectedSubtitleLabel = label
-        val applied = applySubtitleOverride(key)
+        selectedSubtitleLang = lang
+        val applied = applySubtitleOverride(key, label, lang)
         AppLog.i("Subtitles", "Selected '$label' key=$key (${if (applied) "applied" else "pending"})")
     }
 
@@ -919,6 +941,7 @@ fun PlayerScreen(
         subtitlesOff = true
         selectedSubtitleKey = null
         selectedSubtitleLabel = null
+        selectedSubtitleLang = null
         applySubtitleDisabled()
     }
 
@@ -926,12 +949,12 @@ fun PlayerScreen(
     // change, source switch, download, re-prepare). This is what stops the
     // "subtitle selected but not showing" case: the override is re-applied
     // instead of silently pointing at a discarded track group.
-    LaunchedEffect(trackInfo, selectedSubtitleKey, subtitlesOff) {
+    LaunchedEffect(trackInfo, selectedSubtitleKey, selectedSubtitleLabel, selectedSubtitleLang, subtitlesOff) {
         when {
             subtitlesOff -> applySubtitleDisabled()
             selectedSubtitleKey != null -> {
                 val key = selectedSubtitleKey!!
-                if (!applySubtitleOverride(key)) {
+                if (!applySubtitleOverride(key, selectedSubtitleLabel, selectedSubtitleLang)) {
                     AppLog.w("Subtitles", "Track for key=$key not present yet; waiting for re-prepare")
                 }
             }
@@ -984,7 +1007,7 @@ fun PlayerScreen(
             lang.equals(deviceLang, true) || lang.startsWith("$deviceLang-", true)
         } ?: return@LaunchedEffect
         autoSubtitleAppliedFor = mediaId
-        chooseSubtitle(match.key, match.label)
+        chooseSubtitle(match.key, match.label, match.lang)
     }
 
     // Distinct video heights exposed by the stream (adaptive manifests expose many).
@@ -1782,7 +1805,7 @@ fun PlayerScreen(
                         selected = entry.selected ||
                             (!subtitlesOff && selectedSubtitleKey == entry.key)
                     ) {
-                        chooseSubtitle(entry.key, entry.label)
+                        chooseSubtitle(entry.key, entry.label, entry.lang)
                         showSubtitleSheet = false
                         resumeAfterSheetIfNeeded()
                     }
@@ -1857,7 +1880,7 @@ fun PlayerScreen(
                 AppLog.i("Subtitles", "Downloaded subtitle ($lang) -> ${file.name}")
                 downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
                 // The downloaded track's media id is its URL; select it by key.
-                chooseSubtitle(url, lang.ifBlank { s.subtitles })
+                chooseSubtitle(url, lang.ifBlank { s.subtitles }, lang.ifBlank { null })
                 showDownloadSheet = false
                 Toast.makeText(context, s.done, Toast.LENGTH_SHORT).show()
                 resumeAfterSheetIfNeeded()
