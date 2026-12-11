@@ -35,6 +35,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -588,8 +589,6 @@ fun PlayerScreen(
 
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(0L) }
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var speedIndex by remember {
@@ -624,19 +623,6 @@ fun PlayerScreen(
         skipStamps = SkipStamps.load(id, isTv, currentSubSeason, currentSubEpisode)
     }
 
-    // Which skip button (if any) to show right now: real timestamps first, then
-    // the manual "skip intro" seconds as a fallback.
-    val activeSkip = skipStamps.firstOrNull { position >= it.startMs && position < it.endMs }
-    val skipLabel: String? = when {
-        activeSkip != null -> when (activeSkip.kind) {
-            SkipStamps.Kind.Intro -> s.skipIntroButton
-            SkipStamps.Kind.Recap -> s.extra.skipRecapButton
-            SkipStamps.Kind.Credits -> s.extra.skipCreditsButton
-            SkipStamps.Kind.Preview -> s.extra.skipPreviewButton
-        }
-        skipIntroSeconds > 0 && position in 1L..(skipIntroSeconds * 1000L) -> s.skipIntroButton
-        else -> null
-    }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourceJob by remember { mutableStateOf<Job?>(null) }
@@ -1006,8 +992,6 @@ fun PlayerScreen(
     LaunchedEffect(exo) {
         while (true) {
             isPlaying = exo.isPlaying
-            position = exo.currentPosition.coerceAtLeast(0)
-            duration = exo.duration.coerceAtLeast(0)
             delay(400)
         }
     }
@@ -1547,58 +1531,18 @@ fun PlayerScreen(
             }
         }
 
-        // Gesture HUD: speed boost / brightness / volume.
-        when {
-            speedBoost -> {
-                GestureHud(
-                    icon = R.drawable.ic_player_speed,
-                    label = "2× ▶▶",
-                    level = null,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 100.dp)
-                )
-            }
-            hudBrightness >= 0f -> {
-                GestureHud(
-                    icon = R.drawable.ic_player_brightness,
-                    label = "${(hudBrightness * 100).roundToInt()}%",
-                    level = hudBrightness,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-            hudVolume >= 0f -> {
-                GestureHud(
-                    icon = R.drawable.ic_player_volume,
-                    label = "${(hudVolume * 100).roundToInt()}%",
-                    level = hudVolume,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-        }
+        // Gesture HUD: speed boost / brightness / volume. The values are read
+        // through lambdas inside the layer, so a volume or brightness slide only
+        // recomposes the HUD, not the whole overlay.
+        GestureHudLayer(
+            speedBoost = { speedBoost },
+            brightness = { hudBrightness },
+            volume = { hudVolume }
+        )
 
-        // Seek preview while dragging.
-        seekPreviewMs?.let { target ->
-            val deltaMs = target - exo.currentPosition
-            val deltaLabel = if (abs(deltaMs) < 1000L) {
-                ""
-            } else {
-                "  ${if (deltaMs > 0) "+" else "−"}${abs(deltaMs) / 1000}s"
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 100.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xCC000000))
-                    .padding(horizontal = 22.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    text = formatTime(target) + deltaLabel,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
+        // Seek preview while dragging (its own scope, so it redraws per drag
+        // frame without recomposing the rest of the overlay).
+        SeekPreviewLayer(previewMs = { seekPreviewMs }, player = exo)
 
         // Seek feedback pill (±10s), placed on the tapped side.
         AnimatedVisibility(
@@ -1771,45 +1715,21 @@ fun PlayerScreen(
                     .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 // Contextual skip button lives in the bottom bar so it never
-                // overlaps the seek bar or the other chips.
-                val skip = skipLabel
-                if (skip != null && duration > 0) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        OptionChip(
-                            icon = R.drawable.ic_player_skip_intro,
-                            label = skip,
-                            active = false
-                        ) {
-                            val stamp = activeSkip
-                            if (stamp != null) {
-                                val end = stamp.endMs.coerceAtMost(exo.duration.coerceAtLeast(0L))
-                                exo.seekTo(if (end > 0) end else stamp.endMs)
-                            } else {
-                                seekBy(skipIntroSeconds * 1000L)
-                            }
-                            bumpControls()
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
-                PlayerSeekBar(
-                    positionMs = position,
-                    durationMs = duration,
+                // overlaps the seek bar or the other chips. It ticks the position
+                // itself, so the rest of the bar does not recompose with it.
+                SkipButton(
+                    exo = exo,
+                    stamps = skipStamps,
+                    fallbackSeconds = skipIntroSeconds,
+                    onInteraction = { bumpControls() }
+                )
+                PlayerProgressRow(
+                    exo = exo,
                     onSeek = {
                         exo.seekTo(it)
                         controlsEpoch++
                     }
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.bodySmall)
-                    Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
-                }
                 Spacer(Modifier.height(8.dp))
                 // Primary actions, centered under the seek bar.
                 Row(
@@ -2890,6 +2810,72 @@ private fun ErrorButton(label: String, onClick: () -> Unit) {
 }
 
 
+/**
+ * The gesture HUD (speed boost / brightness / volume). The three values are read
+ * through lambdas inside this layer, so during a slide only this layer recomposes
+ * instead of the whole player overlay.
+ */
+@Composable
+private fun BoxScope.GestureHudLayer(
+    speedBoost: () -> Boolean,
+    brightness: () -> Float,
+    volume: () -> Float
+) {
+    when {
+        speedBoost() -> GestureHud(
+            icon = R.drawable.ic_player_speed,
+            label = "2× ▶▶",
+            level = null,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 100.dp)
+        )
+        brightness() >= 0f -> {
+            val level = brightness()
+            GestureHud(
+                icon = R.drawable.ic_player_brightness,
+                label = "${(level * 100).roundToInt()}%",
+                level = level,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        volume() >= 0f -> {
+            val level = volume()
+            GestureHud(
+                icon = R.drawable.ic_player_volume,
+                label = "${(level * 100).roundToInt()}%",
+                level = level,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+    }
+}
+
+/** The scrub preview pill; its own scope so it redraws per drag frame. */
+@Composable
+private fun BoxScope.SeekPreviewLayer(previewMs: () -> Long?, player: Player) {
+    val target = previewMs() ?: return
+    val deltaMs = target - player.currentPosition
+    val deltaLabel = if (abs(deltaMs) < 1000L) {
+        ""
+    } else {
+        "  ${if (deltaMs > 0) "+" else "−"}${abs(deltaMs) / 1000}s"
+    }
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 100.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xCC000000))
+            .padding(horizontal = 22.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = formatTime(target) + deltaLabel,
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
 @Composable
 private fun GestureHud(
     icon: Int,
@@ -3163,6 +3149,86 @@ private fun DownloadField(value: String, placeholder: String, onChange: (String)
  * baked into the stream (which media3 never re-parses). The ticker lives here so
  * a moving subtitle does not recompose the whole player.
  */
+/**
+ * The seek bar plus its position/duration labels. It ticks itself so the
+ * frequently changing position never recomposes the player controls.
+ */
+@Composable
+private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(exo) {
+        while (true) {
+            position = exo.currentPosition.coerceAtLeast(0L)
+            duration = exo.duration.coerceAtLeast(0L)
+            delay(200)
+        }
+    }
+    PlayerSeekBar(positionMs = position, durationMs = duration, onSeek = onSeek)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.bodySmall)
+        Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * The contextual skip chip ("Skip intro" / recap / credits). It runs its own
+ * position ticker so the refresh only recomposes this small row. Real
+ * TheIntroDB stamps win; the manual seconds setting is the fallback.
+ */
+@Composable
+private fun SkipButton(
+    exo: Player,
+    stamps: List<SkipStamps.Stamp>,
+    fallbackSeconds: Int,
+    onInteraction: () -> Unit
+) {
+    val s = LocalStrings.current
+    var pos by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(exo, stamps) {
+        while (true) {
+            pos = exo.currentPosition.coerceAtLeast(0L)
+            delay(300)
+        }
+    }
+    val stamp = stamps.firstOrNull { pos >= it.startMs && pos < it.endMs }
+    val label = when {
+        stamp != null -> when (stamp.kind) {
+            SkipStamps.Kind.Intro -> s.skipIntroButton
+            SkipStamps.Kind.Recap -> s.extra.skipRecapButton
+            SkipStamps.Kind.Credits -> s.extra.skipCreditsButton
+            SkipStamps.Kind.Preview -> s.extra.skipPreviewButton
+        }
+        fallbackSeconds > 0 && pos in 1L..(fallbackSeconds * 1000L) -> s.skipIntroButton
+        else -> null
+    }
+    if (label != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            OptionChip(
+                icon = R.drawable.ic_player_skip_intro,
+                label = label,
+                active = false
+            ) {
+                if (stamp != null) {
+                    val end = stamp.endMs.coerceAtMost(exo.duration.coerceAtLeast(0L))
+                    exo.seekTo(if (end > 0) end else stamp.endMs)
+                } else {
+                    val end = exo.duration.coerceAtLeast(0L)
+                    exo.seekTo((exo.currentPosition + fallbackSeconds * 1000L).coerceIn(0L, end))
+                }
+                onInteraction()
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
 @Composable
 private fun PlayerSubtitleOverlay(
     exo: Player,
