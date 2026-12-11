@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,9 +62,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +82,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -88,14 +92,17 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.SubtitleAccountPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.OpenSubtitles
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.SubtitleParserFactoryImpl
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
+import com.bitstream.app.engine.SubtitleTrack
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
@@ -124,6 +131,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -248,6 +257,8 @@ fun PlayerScreen(
     var extraSubtitles by remember { mutableStateOf<String?>(null) }
     val effectiveSubtitles = subtitles?.takeIf { it.isNotBlank() } ?: extraSubtitles
     val effectiveTracks = remember(effectiveSubtitles) { decodeSubtitles(effectiveSubtitles) }
+    var downloadedSubs by remember { mutableStateOf<List<SubtitleFile>>(emptyList()) }
+    var pendingSubtitleId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(apiName, resolveData) {
         val api = apiName ?: return@LaunchedEffect
@@ -260,8 +271,10 @@ fun PlayerScreen(
                 .takeWhile { it !is PlaybackEvent.Done }
                 .collect { event ->
                     if (needSubs && event is PlaybackEvent.Subtitle) {
-                        collected.add(event.file)
-                        extraSubtitles = encodeSubtitles(collected)
+                        if (collected.none { it.url == event.file.url }) {
+                            collected.add(event.file)
+                            extraSubtitles = encodeSubtitles(collected)
+                        }
                     }
                 }
         }
@@ -306,7 +319,7 @@ fun PlayerScreen(
 
         OkHttpDataSource.Factory(client).setUserAgent(userAgent).apply {
             if (props.isNotEmpty()) setDefaultRequestProperties(props)
-        }
+        }.let { DefaultDataSource.Factory(context, it) }
     }
 
     val subStyleState = remember { mutableStateOf(SubtitlePrefs.style(context)) }
@@ -319,11 +332,16 @@ fun PlayerScreen(
         )
     }
 
-    val mediaItem = remember(variant, effectiveSubtitles, subOffsetState.longValue, subStyleState.value.uppercase) {
-        val subs = effectiveTracks.mapIndexedNotNull { index, track ->
+    val allSubtitleTracks = effectiveTracks + downloadedSubs.map {
+        SubtitleTrack(it.url, it.lang, it.langTag)
+    }
+
+    val mediaItem = remember(variant, effectiveSubtitles, downloadedSubs, subOffsetState.longValue, subStyleState.value.uppercase) {
+        val subs = allSubtitleTracks.mapIndexedNotNull { index, track ->
             runCatching {
                 val fixed = fixedSubtitleUrl(track.url)
                 MediaItem.SubtitleConfiguration.Builder(Uri.parse(fixed))
+                    .setId(track.url)
                     .setMimeType(mimeForSubtitle(fixed))
                     .setLanguage(track.langTag ?: track.lang.takeIf { it.isNotBlank() })
                     .setLabel(subtitleDisplayLabel(track, index))
@@ -336,8 +354,8 @@ fun PlayerScreen(
             // Revision in the id so a sync/uppercase/subtitle change re-creates the
             // source and the subtitle parser runs again with the new settings.
             .setMediaId(
-                "${variant.url}|${subOffsetState.longValue}|" +
-                    "${subStyleState.value.uppercase}|${effectiveSubtitles.orEmpty().hashCode()}"
+                "${variant.url}|${subOffsetState.longValue}|${subStyleState.value.uppercase}|" +
+                    "${effectiveSubtitles.orEmpty().hashCode()}|${downloadedSubs.hashCode()}"
             )
             .setSubtitleConfigurations(subs)
             .build()
@@ -389,6 +407,7 @@ fun PlayerScreen(
     var showSourceSheet by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
+    var showDownloadSheet by remember { mutableStateOf(false) }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourceJob by remember { mutableStateOf<Job?>(null) }
@@ -538,7 +557,7 @@ fun PlayerScreen(
         sourcesLoading = true
         val session = if (reload) PlaybackResolver.reload(apiName, data)
         else PlaybackResolver.session(apiName, data)
-        sourceLinks = session.links.toList()
+        sourceLinks = session.links.distinctBy { it.url }
         sourceJob?.cancel()
         sourceJob = scope.launch {
             session.flow
@@ -642,7 +661,8 @@ fun PlayerScreen(
         trackInfo = exo.currentTracks
     }
 
-    // Subtitle tracks exposed by the current media (side-loaded + embedded).
+    // Subtitle tracks exposed by the current media (side-loaded + embedded),
+    // deduped by their visible label like CloudStream does.
     val textGroups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_TEXT } ?: emptyList()
     val subtitleEntries = buildList {
         textGroups.forEachIndexed { groupIndex, group ->
@@ -659,7 +679,7 @@ fun PlayerScreen(
                 )
             }
         }
-    }
+    }.distinctBy { it.label.trim().lowercase() }
     val activeSubtitle = subtitleEntries.firstOrNull { it.selected }?.label
 
     fun selectSubtitle(entry: SubtitleEntry) {
@@ -675,6 +695,24 @@ fun PlayerScreen(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .build()
+    }
+
+    // Select a freshly downloaded subtitle track once it appears.
+    LaunchedEffect(trackInfo, pendingSubtitleId) {
+        val id = pendingSubtitleId ?: return@LaunchedEffect
+        val groups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_TEXT } ?: return@LaunchedEffect
+        for (group in groups) {
+            for (i in 0 until group.length) {
+                if (group.getTrackFormat(i).id?.contains(id) == true) {
+                    exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                        .build()
+                    pendingSubtitleId = null
+                    return@LaunchedEffect
+                }
+            }
+        }
     }
 
     // Distinct video heights exposed by the stream (adaptive manifests expose many).
@@ -1262,9 +1300,51 @@ fun PlayerScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                Pressable(
+                    onClick = {
+                        showSubtitleSheet = false
+                        showDownloadSheet = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(InkSurfaceVariant.copy(alpha = 0.5f))
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = s.downloadSubtitles,
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
                 Spacer(Modifier.height(20.dp))
             }
         }
+    }
+
+    if (showDownloadSheet) {
+        SubtitleDownloadSheet(
+            title = title,
+            onDismiss = {
+                showDownloadSheet = false
+                resumeAfterSheetIfNeeded()
+            },
+            onPicked = { file, lang ->
+                val url = Uri.fromFile(file).toString()
+                downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
+                pendingSubtitleId = url
+                showDownloadSheet = false
+                resumeAfterSheetIfNeeded()
+            }
+        )
     }
 
     if (showSubtitleStyleSheet) {
@@ -1706,5 +1786,156 @@ private fun GestureHud(
                 )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubtitleDownloadSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    onPicked: (File, String) -> Unit
+) {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf(title) }
+    var language by remember { mutableStateOf(Locale.getDefault().language) }
+    var busy by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<OpenSubtitles.Result>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = InkSurface) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = s.downloadSubtitles,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(s.osHint, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+
+            Spacer(Modifier.height(12.dp))
+            DownloadField(query, s.search) { query = it }
+            Spacer(Modifier.height(8.dp))
+            DownloadField(language, "en") { language = it }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                GhostPill(s.search) {
+                    if (!busy) {
+                        busy = true
+                        error = null
+                        scope.launch {
+                            results = OpenSubtitles.search(
+                                query.trim(),
+                                language.trim().ifBlank { null }
+                            )
+                            busy = false
+                            if (results.isEmpty()) error = s.noResults(query.trim())
+                        }
+                    }
+                }
+                if (busy) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            error?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = CloudMuted, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Spacer(Modifier.height(12.dp))
+            results.forEach { result ->
+                Pressable(
+                    onClick = {
+                        val token = SubtitleAccountPrefs.token(context)
+                        if (token == null) {
+                            error = s.osHint
+                        } else if (!busy) {
+                            busy = true
+                            error = null
+                            scope.launch {
+                                val file = OpenSubtitles.download(
+                                    context,
+                                    result.fileId,
+                                    token,
+                                    result.language
+                                )
+                                busy = false
+                                if (file == null) error = s.updateFailed else onPicked(file, result.language)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(InkSurfaceVariant.copy(alpha = 0.5f))
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = result.name.ifBlank { "Subtitle" },
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = listOfNotNull(
+                                    result.language.takeIf { it.isNotBlank() },
+                                    result.downloads.takeIf { it > 0 }?.let { "⬇ $it" }
+                                ).joinToString(" • "),
+                                color = CloudMuted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Text("⬇", color = BitCyan)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun DownloadField(value: String, placeholder: String, onChange: (String) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(InkSurfaceVariant)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        if (value.isEmpty()) {
+            Text(placeholder, color = CloudFaint, style = MaterialTheme.typography.bodyLarge)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = TextStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = MaterialTheme.typography.bodyLarge.fontSize
+            ),
+            cursorBrush = SolidColor(BitCyan),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

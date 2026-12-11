@@ -46,6 +46,7 @@ import com.bitstream.app.ui.screens.player.PlayerScreen
 import com.bitstream.app.ui.screens.providers.ProvidersScreen
 import com.bitstream.app.ui.screens.search.SearchScreen
 import com.bitstream.app.ui.screens.settings.AboutScreen
+import com.bitstream.app.ui.screens.settings.OnlineSubtitlesScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
 import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
@@ -124,6 +125,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenProviders = { nav.push(Route.Providers) },
                                         onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
                                         onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
+                                        onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
                                         onOpenAbout = { nav.push(Route.About) },
                                         onReplayOnboarding = {
                                             OnboardingPrefs.setDone(context, false)
@@ -137,6 +139,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
                                     Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
+                                    Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
                                     Route.About -> AboutScreen(onBack = { nav.back() })
 
                                     is Route.LiveDetail -> LiveDetailScreen(

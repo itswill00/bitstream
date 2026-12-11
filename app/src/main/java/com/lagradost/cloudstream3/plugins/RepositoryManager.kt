@@ -50,8 +50,7 @@ object RepositoryManager {
     }
 
     /** Rewrites raw GitHub URLs through jsDelivr (works where raw is blocked). */
-    fun convertRawGitUrl(url: String): String {
-        val match = GH_REGEX.find(url) ?: return url
+    fun convertRawGitUrl(url: String): String {        val match = GH_REGEX.find(url) ?: return url
         val (user, repo, branch, path) = match.destructured
         return "https://cdn.jsdelivr.net/gh/$user/$repo@$branch/$path"
     }
@@ -67,8 +66,29 @@ object RepositoryManager {
         return null
     }
 
-    private fun prefs() = context!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /**
+     * Normalizes pasted repository input to a raw `repo.json` URL, accepting a
+     * plain URL, a GitHub repo link, or a GitHub blob/tree link.
+     */
+    fun normalizeRepoUrl(input: String): String {
+        val url = input.trim()
+        if (url.isBlank()) return url
+        Regex("^https?://github\\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$").find(url)?.let {
+            val (u, r, b, p) = it.destructured
+            return "https://raw.githubusercontent.com/$u/$r/$b/$p"
+        }
+        Regex("^https?://github\\.com/([^/]+)/([^/]+)/tree/([^/]+)/?.*$").find(url)?.let {
+            val (u, r, b) = it.destructured
+            return "https://raw.githubusercontent.com/$u/$r/$b/repo.json"
+        }
+        Regex("^https?://github\\.com/([^/]+)/([^/?#]+)/?$").find(url)?.let {
+            val (u, r) = it.destructured
+            return "https://raw.githubusercontent.com/$u/$r/builds/repo.json"
+        }
+        return url
+    }
 
+    private fun prefs() = context!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun readStored(): List<RepositoryData> {
         val raw = prefs().getString(KEY_REPOS, null) ?: return emptyList()
         return runCatching {

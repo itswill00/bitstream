@@ -84,8 +84,19 @@ object PlaybackResolver {
                     api.loadLinks(
                         data,
                         false,
-                        { subs.add(it); flow.tryEmit(PlaybackEvent.Subtitle(it)) },
-                        { links.add(it); flow.tryEmit(PlaybackEvent.Link(it)) }
+                        // Dedupe like CloudStream: one entry per unique subtitle/link.
+                        { subtitle ->
+                            if (subs.none { it.url == subtitle.url }) {
+                                subs.add(subtitle)
+                                flow.tryEmit(PlaybackEvent.Subtitle(subtitle))
+                            }
+                        },
+                        { link ->
+                            if (links.none { it.url == link.url }) {
+                                links.add(link)
+                                flow.tryEmit(PlaybackEvent.Link(link))
+                            }
+                        }
                     )
                 }
             } catch (e: CancellationException) {
@@ -109,9 +120,9 @@ object PlaybackResolver {
         session(apiName, data)
     }
 
-    /** Snapshot of the links resolved so far for a session. */
+    /** Snapshot of the links resolved so far for a session (deduped by URL). */
     fun currentLinks(apiName: String, data: String): List<ExtractorLink> =
-        session(apiName, data).links.toList()
+        session(apiName, data).links.distinctBy { it.url }
 
     /** Discards the cached session and starts resolving again from scratch. */
     fun reload(apiName: String, data: String): Session {

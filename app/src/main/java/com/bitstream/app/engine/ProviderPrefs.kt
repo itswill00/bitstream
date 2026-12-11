@@ -34,5 +34,7 @@ object ProviderPrefs {
     }
 
     fun enabledApis(ctx: Context? = null): List<MainAPI> =
-        APIHolder.apis.toList().filter { isEnabled(it.name, ctx) }
+        APIHolder.apis.toList()
+            .filter { isEnabled(it.name, ctx) }
+            .distinctBy { it.name }
 }

@@ -18,11 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +57,8 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.plugins.PluginManager
+import com.lagradost.cloudstream3.plugins.RepositoryManager
+import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
 import kotlinx.coroutines.launch
 
 @Composable
@@ -70,6 +74,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var installing by remember { mutableStateOf<String?>(null) }
+    var showAddRepo by remember { mutableStateOf(false) }
 
     LaunchedEffect(tab, version) {
         if (tab == 1) {
@@ -126,6 +131,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TabChip(s.installed, tab == 0) { tab = 0 }
                 TabChip(s.available, tab == 1) { tab = 1 }
+                TabChip(s.addRepository, false) { showAddRepo = true }
                 TabChip(s.reloadPlugins, false) {
                     HomeFeedCache.clear(context)
                     Engine.resync(context)
@@ -233,6 +239,113 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 }
             }
         }
+    }
+
+    if (showAddRepo) {
+        AddRepositoryDialog(
+            onDismiss = { showAddRepo = false },
+            onAdded = {
+                showAddRepo = false
+                version++
+                HomeFeedCache.clear(context)
+                Engine.resync(context)
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
+    val s = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(s.addRepository) },
+        text = {
+            Column {
+                RepoField(value = url, placeholder = s.repoUrl) { url = it }
+                Spacer(Modifier.height(10.dp))
+                RepoField(value = name, placeholder = s.repoName) { name = it }
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = error!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && url.isNotBlank(), onClick = {
+                busy = true
+                error = null
+                scope.launch {
+                    val normalized = RepositoryManager.normalizeRepoUrl(url)
+                    val repo = runCatching {
+                        RepositoryManager.parseRepository(normalized)
+                    }.getOrNull()
+                    busy = false
+                    if (repo == null) {
+                        error = s.invalidRepo
+                    } else {
+                        RepositoryManager.addRepository(
+                            RepositoryData(
+                                iconUrl = repo.iconUrl,
+                                name = name.ifBlank { repo.name.ifBlank { normalized } },
+                                url = normalized,
+                                description = repo.description
+                            )
+                        )
+                        onAdded()
+                    }
+                }
+            }) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp)
+                    )
+                } else {
+                    Text(s.add)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) { Text(s.close) }
+        }
+    )
+}
+
+@Composable
+private fun RepoField(value: String, placeholder: String, onChange: (String) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(InkSurfaceVariant)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        if (value.isEmpty()) {
+            Text(placeholder, color = CloudFaint, style = MaterialTheme.typography.bodyLarge)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = TextStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = MaterialTheme.typography.bodyLarge.fontSize
+            ),
+            cursorBrush = SolidColor(BitCyan),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

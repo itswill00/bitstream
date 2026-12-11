@@ -7,6 +7,22 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## Unreleased
 
+### Added — import repository & online subtitles
+- **Add repository from URL** (Sources → Add repository): paste a `repo.json`,
+  GitHub repo or blob/tree link (auto-normalized), it is validated and added.
+- **Online subtitles** via **OpenSubtitles**: a "Download subtitles" action in
+  the player's subtitle sheet searches by title/language, downloads (unzipping
+  when needed) and attaches the track, selecting it automatically. Sign in with a
+  free OpenSubtitles account under Settings → Online subtitles.
+- The player can now load **local subtitle files** (composite data source).
+
+### Fixed — duplicate subtitle/language options
+- The resolver now **dedupes links and subtitles by URL** (mirroring CloudStream's
+  unique-track handling), so the Sources and Subtitle lists no longer repeat
+  entries.
+- The subtitle picker collapses tracks that share the same visible label, and
+  providers are deduped by name in the Sources tab.
+
 ### Fixed — sources & subtitles when resuming from Continue watching
 - The player now **self-heals subtitles**: if a resumed stream has none attached
   (e.g. an entry saved before subtitles were stored), it resolves them from the
