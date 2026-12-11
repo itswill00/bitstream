@@ -1498,6 +1498,23 @@ fun PlayerScreen(
                     showSubtitleStyleSheet = true
                     bumpControls()
                 }
+            }
+        }
+
+        // Left rail: aspect ratio and picture-in-picture.
+        AnimatedVisibility(
+            visible = controlsVisible && !locked,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = 16.dp)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OptionChip(
                     icon = R.drawable.ic_player_aspect,
                     label = ASPECT_LABELS[aspectIndex],
