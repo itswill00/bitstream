@@ -3,6 +3,30 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-1525
+
+### Fixed: subtitle sync
+- **The subtitle delay now actually applies.** It used to be baked into the
+  subtitle parser and re-applied by toggling the text track, which media3 never
+  re-parses, so the value silently did nothing. The delay is now applied when
+  choosing the line to draw, so it updates live with no stream reload.
+- **Subtitles no longer vanish in Zoom.** The caption view lived inside the
+  aspect-ratio frame, which grows past the screen when zoomed and dragged the
+  captions below the bottom edge. It is now a direct child of the player view.
+- The sync button only shows for the active side-loaded track; embedded tracks
+  cannot be offset.
+
+### Fixed: player
+- **Tap to seek** on the progress bar (only dragging worked before).
+- **Fullscreen cutout.** The player now uses the display cutout area and keeps
+  every centred element (subtitles, transport, chips) centred even when the
+  cutout is only on one side, instead of drifting to the other side.
+- Captions are lifted above the controls and kept clear of the system bars.
+
+### Changed: performance
+- Showing and hiding the controls is smooth again: the caption position no longer
+  recomposes the whole screen while the system bars animate.
+
 ## 2026.12.11-1412
 
 ### Changed: subtitle sync (CloudStream-style)
