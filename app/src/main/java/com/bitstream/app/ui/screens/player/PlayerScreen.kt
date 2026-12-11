@@ -586,6 +586,7 @@ fun PlayerScreen(
     var showAudioSheet by remember { mutableStateOf(false) }
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
+    var showEpisodeSheet by remember { mutableStateOf(false) }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourceJob by remember { mutableStateOf<Job?>(null) }
@@ -791,11 +792,11 @@ fun PlayerScreen(
         }
     }
 
-    /** Auto-advance to the next episode in the queued list. */
-    fun playNextEpisode() {
+    /** Switch to the episode at [index] in the queued list (next, or a pick). */
+    fun playEpisode(index: Int) {
         val api = apiName ?: return
-        val next = episodeList.getOrNull(episodeIdx + 1) ?: return
-        episodeIdx += 1
+        val next = episodeList.getOrNull(index) ?: return
+        episodeIdx = index
         playingTitle = next.title
         currentData = next.data
         currentSubtitles = null
@@ -829,6 +830,9 @@ fun PlayerScreen(
             }
         }
     }
+
+    /** Auto-advance to the next episode in the queued list. */
+    fun playNextEpisode() = playEpisode(episodeIdx + 1)
 
     // Auto-rotate to landscape while playing, like CloudStream.
     DisposableEffect(activity) {
@@ -1202,9 +1206,9 @@ fun PlayerScreen(
     }
 
     // Auto-hide the controls while playing (0 = never; keep open while syncing).
-    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError, controlsTimeoutSec, showSyncSheet) {
+    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError, controlsTimeoutSec, showSyncSheet, showEpisodeSheet) {
         if (controlsVisible && isPlaying && playbackError == null && controlsTimeoutSec > 0 &&
-            !showSyncSheet
+            !showSyncSheet && !showEpisodeSheet
         ) {
             delay(controlsTimeoutSec * 1000L)
             controlsVisible = false
@@ -1833,6 +1837,17 @@ fun PlayerScreen(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (episodeList.isNotEmpty()) {
+                    OptionChip(
+                        icon = R.drawable.ic_player_episodes,
+                        label = s.episodes,
+                        active = showEpisodeSheet
+                    ) {
+                        pauseForSheet()
+                        showEpisodeSheet = true
+                        bumpControls()
+                    }
+                }
                 if (hasNextEpisode) {
                     OptionChip(
                         icon = R.drawable.ic_player_next,
@@ -2180,6 +2195,51 @@ fun PlayerScreen(
                     Spacer(Modifier.height(8.dp))
                 }
                 Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
+    if (showEpisodeSheet) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                showEpisodeSheet = false
+                resumeAfterSheetIfNeeded()
+            },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                PickerHeader(title = s.episodes, subtitle = playingTitle)
+                Spacer(Modifier.height(14.dp))
+                episodeList.forEachIndexed { index, ep ->
+                    val isCurrent = index == episodeIdx
+                    val epSeason = ep.season
+                    val epNumber = ep.episode
+                    PickerOption(
+                        title = ep.title.ifBlank { "Episode ${index + 1}" },
+                        subtitle = if (epSeason != null && epNumber != null) {
+                            s.extra.episodeLabel(epSeason, epNumber)
+                        } else {
+                            null
+                        },
+                        selected = isCurrent,
+                        leading = {
+                            PickerBadge(
+                                text = (epNumber ?: (index + 1)).toString(),
+                                accent = isCurrent
+                            )
+                        }
+                    ) {
+                        showEpisodeSheet = false
+                        resumeAfterSheetIfNeeded()
+                        if (!isCurrent) playEpisode(index)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
