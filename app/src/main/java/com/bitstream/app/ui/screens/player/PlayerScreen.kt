@@ -88,6 +88,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -240,6 +241,17 @@ private data class StreamVariant(
     val type: String?
 )
 
+/**
+ * A [DataSource.Factory] whose delegate can be swapped at runtime. The ExoPlayer
+ * is created once and reuses this factory, so every new source still gets its own
+ * headers/referer/interceptor without rebuilding the player.
+ */
+private class MutableDataSourceFactory(initial: DataSource.Factory) : DataSource.Factory {
+    @Volatile
+    var delegate: DataSource.Factory = initial
+    override fun createDataSource(): DataSource = delegate.createDataSource()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -370,6 +382,14 @@ fun PlayerScreen(
         }.let { DefaultDataSource.Factory(context, it) }
     }
 
+    // The player is created once and kept alive; each new source is applied as a
+    // new media item (like CloudStream). Recreating the ExoPlayer per source left
+    // the PlayerView bound to a released player, which showed as "audio plays but
+    // the video is frozen". The factory below still swaps in the current source's
+    // headers/referer/interceptor on every (re)load.
+    val liveDataSourceFactory = remember { MutableDataSourceFactory(dataSourceFactory) }
+    liveDataSourceFactory.delegate = dataSourceFactory
+
     val subStyleState = remember { mutableStateOf(SubtitlePrefs.style(context)) }
     val subOffsetState = remember { mutableLongStateOf(SubtitlePrefs.offsetMs(context)) }
 
@@ -409,10 +429,10 @@ fun PlayerScreen(
             .build()
     }
 
-    val exo = remember(variant.url) {
+    val exo = remember {
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(dataSourceFactory)
+                DefaultMediaSourceFactory(liveDataSourceFactory)
                     .setSubtitleParserFactory(subtitleParserFactory)
             )
             .setLoadControl(
@@ -432,12 +452,15 @@ fun PlayerScreen(
             }
     }
 
-    // Re-prepare (keeping the current position) when the subtitle settings change.
+    // Swap the media item on the same player: source switch, next episode, or a
+    // subtitle/sync/uppercase change. The position is preserved (`pendingSeekMs`)
+    // or reset to 0 for a new episode.
     LaunchedEffect(mediaItem) {
         if (exo.currentMediaItem?.mediaId != mediaItem.mediaId) {
             val wasPlaying = exo.playWhenReady
-            val resume = exo.currentPosition.coerceAtLeast(0L)
-            exo.setMediaItem(mediaItem, resume)
+            val target = pendingSeekMs ?: exo.currentPosition.coerceAtLeast(0L)
+            pendingSeekMs = null
+            exo.setMediaItem(mediaItem, target)
             exo.prepare()
             exo.playWhenReady = wasPlaying
         }
@@ -1019,6 +1042,9 @@ fun PlayerScreen(
                 }
             },
             update = { view ->
+                // Keep the view bound to the (single) player at all times.
+                if (view.player !== exo) view.player = exo
+                view.keepScreenOn = keepScreenOnPref
                 view.resizeMode = ASPECT_MODES[aspectIndex]
             },
             modifier = Modifier.fillMaxSize()
