@@ -27,7 +27,6 @@ import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurfaceVariant
-import kotlin.math.abs
 
 private val SUBTITLE_COLORS = listOf(
     0xFFFFFFFF.toInt(), // white
@@ -38,50 +37,13 @@ private val SUBTITLE_COLORS = listOf(
     0xFFFFB74D.toInt()  // orange
 )
 
-
-/** Shared subtitle appearance + sync editor, used by the player and Settings. */
+/** Subtitle appearance editor (size, position, color, emphasis), no sync. */
 @Composable
 fun SubtitleStyleEditor(
     style: SubtitleStyle,
-    offsetMs: Long,
-    onStyleChange: (SubtitleStyle) -> Unit,
-    onOffsetChange: (Long) -> Unit
+    onStyleChange: (SubtitleStyle) -> Unit
 ) {
     val s = LocalStrings.current
-
-    // Sync: same concept as CloudStream: shift cue times, shown as
-    // "earlier / later", stepped by 100ms and 1000ms.
-    val offsetLabel = when {
-        offsetMs > 0 -> s.subtitleEarlier(abs(offsetMs))
-        offsetMs < 0 -> s.subtitleLater(abs(offsetMs))
-        else -> s.subtitleInSync
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = s.sync,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Text(
-            text = offsetLabel,
-            color = if (offsetMs == 0L) CloudMuted else BitCyan,
-            style = MaterialTheme.typography.labelLarge
-        )
-    }
-    Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SyncStep("−1s") { onOffsetChange(offsetMs - 1000) }
-        SyncStep("−0.1s") { onOffsetChange(offsetMs - 100) }
-        SyncStep(s.reset) { onOffsetChange(0) }
-        SyncStep("+0.1s") { onOffsetChange(offsetMs + 100) }
-        SyncStep("+1s") { onOffsetChange(offsetMs + 1000) }
-    }
 
     SliderRow(
         label = s.textSize,
@@ -217,24 +179,6 @@ private fun ResetPill(label: String, onClick: () -> Unit) {
                 text = label,
                 color = CloudMuted,
                 style = MaterialTheme.typography.labelLarge
-            )
-        }
-    }
-}
-
-@Composable
-private fun SyncStep(label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(InkSurfaceVariant)
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-        ) {
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelMedium
             )
         }
     }

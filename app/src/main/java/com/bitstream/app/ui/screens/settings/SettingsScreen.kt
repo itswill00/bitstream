@@ -63,6 +63,7 @@ fun SettingsScreen(
     onOpenProviders: () -> Unit,
     onOpenPlayerSettings: () -> Unit,
     onOpenSubtitleSettings: () -> Unit,
+    onOpenSubtitleSync: () -> Unit,
     onOpenOnlineSubtitles: () -> Unit,
     onOpenAbout: () -> Unit,
     onReplayOnboarding: () -> Unit
@@ -130,6 +131,7 @@ fun SettingsScreen(
         SettingItem(s.sourceProvider, s.sourceProviderDesc, onClick = onOpenProviders)
         SettingItem(s.player, s.playerDesc, onClick = onOpenPlayerSettings)
         SettingItem(s.subtitleSettings, s.subtitleSettingsDesc, onClick = onOpenSubtitleSettings)
+        SettingItem(s.subtitleSync, s.subtitleSyncDesc, onClick = onOpenSubtitleSync)
         SettingItem(s.onlineSubtitles, s.onlineSubtitlesDesc, onClick = onOpenOnlineSubtitles)
 
         Spacer(Modifier.height(22.dp))

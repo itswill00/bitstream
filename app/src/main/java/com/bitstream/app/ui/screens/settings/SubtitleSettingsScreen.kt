@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,7 +38,6 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     var style by remember { mutableStateOf(SubtitlePrefs.style(context)) }
-    var offset by remember { mutableLongStateOf(SubtitlePrefs.offsetMs(context)) }
 
     Column(
         modifier = Modifier
@@ -81,15 +79,9 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
 
         SubtitleStyleEditor(
             style = style,
-            offsetMs = offset,
             onStyleChange = {
                 style = it
                 SubtitlePrefs.saveStyle(context, it)
-            },
-            onOffsetChange = {
-                val clamped = it.coerceIn(-30_000L, 30_000L)
-                offset = clamped
-                SubtitlePrefs.saveOffset(context, clamped)
             }
         )
 

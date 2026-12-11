@@ -23,7 +23,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -118,6 +118,8 @@ import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
+import com.bitstream.app.ui.components.SubtitleSyncEditor
+import com.bitstream.app.ui.components.subtitleOffsetText
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
@@ -458,6 +460,7 @@ fun PlayerScreen(
     var showSourceSheet by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
+    var showSyncSheet by remember { mutableStateOf(false) }
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
@@ -897,9 +900,11 @@ fun PlayerScreen(
         }
     }
 
-    // Auto-hide the controls while playing (0 = never).
-    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError, controlsTimeoutSec) {
-        if (controlsVisible && isPlaying && playbackError == null && controlsTimeoutSec > 0) {
+    // Auto-hide the controls while playing (0 = never; keep open while syncing).
+    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError, controlsTimeoutSec, showSyncSheet) {
+        if (controlsVisible && isPlaying && playbackError == null && controlsTimeoutSec > 0 &&
+            !showSyncSheet
+        ) {
             delay(controlsTimeoutSec * 1000L)
             controlsVisible = false
         }
@@ -977,6 +982,7 @@ fun PlayerScreen(
     // Back: unlock first, then reveal the controls, then leave the player.
     BackHandler(enabled = true) {
         when {
+            showSyncSheet -> showSyncSheet = false
             locked -> locked = false
             !controlsVisible -> bumpControls()
             else -> onBack()
@@ -1316,9 +1322,9 @@ fun PlayerScreen(
             }
         }
 
-        // Center transport controls.
+        // Center transport controls (hidden while the sync panel is open).
         AnimatedVisibility(
-            visible = controlsVisible && !locked,
+            visible = controlsVisible && !locked && !showSyncSheet,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.Center)
@@ -1336,7 +1342,7 @@ fun PlayerScreen(
             }
         }
 
-        // Bottom bar: seek + options.
+        // Bottom bar: seek only. Actions live on the side rails below.
         AnimatedVisibility(
             visible = controlsVisible && !locked,
             enter = fadeIn(),
@@ -1367,100 +1373,197 @@ fun PlayerScreen(
                     Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.bodySmall)
                     Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            }
+        }
+
+        // Left rail: subtitle actions.
+        AnimatedVisibility(
+            visible = controlsVisible && !locked,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = 16.dp)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OptionChip(
+                    icon = R.drawable.ic_player_cc,
+                    label = activeSubtitle?.take(14) ?: "CC",
+                    active = activeSubtitle != null
                 ) {
-                    if (hasNextEpisode) {
-                        OptionChip(
-                            icon = R.drawable.ic_player_next,
-                            label = s.nextEpisode,
-                            active = false
-                        ) {
-                            playNextEpisode()
-                            bumpControls()
-                        }
-                    }
-                    if (apiName != null && !currentData.isNullOrBlank()) {
-                        OptionChip(
-                            icon = R.drawable.ic_player_sources,
-                            label = s.source,
-                            active = false
-                        ) {
-                            pauseForSheet()
-                            loadSources(reload = false)
-                            showSourceSheet = true
-                            bumpControls()
-                        }
-                    }
-                    if (videoHeights.size > 1) {
-                        OptionChip(
-                            icon = R.drawable.ic_player_quality,
-                            label = if (maxHeight > 0) "${maxHeight}p" else s.auto,
-                            active = maxHeight > 0
-                        ) {
-                            pauseForSheet()
-                            showQualitySheet = true
-                            bumpControls()
-                        }
-                    }
+                    pauseForSheet()
+                    showSubtitleSheet = true
+                    bumpControls()
+                }
+                OptionChip(
+                    icon = R.drawable.ic_player_sync,
+                    label = if (subOffset == 0L) s.subtitleSync else subtitleOffsetText(subOffset),
+                    active = subOffset != 0L || showSyncSheet
+                ) {
+                    showSyncSheet = !showSyncSheet
+                    bumpControls()
+                }
+                OptionChip(
+                    icon = R.drawable.ic_player_subtitle_style,
+                    label = s.subtitleStyle,
+                    active = false
+                ) {
+                    pauseForSheet()
+                    showSubtitleStyleSheet = true
+                    bumpControls()
+                }
+            }
+        }
+
+        // Right rail: source / playback actions.
+        AnimatedVisibility(
+            visible = controlsVisible && !locked && !showSyncSheet,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(end = 16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 340.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (hasNextEpisode) {
                     OptionChip(
-                        icon = R.drawable.ic_player_cc,
-                        label = activeSubtitle?.take(12) ?: "CC",
-                        active = activeSubtitle != null
+                        icon = R.drawable.ic_player_next,
+                        label = s.nextEpisode,
+                        active = false
                     ) {
-                        pauseForSheet()
-                        showSubtitleSheet = true
+                        playNextEpisode()
                         bumpControls()
                     }
+                }
+                if (apiName != null && !currentData.isNullOrBlank()) {
                     OptionChip(
-                        icon = R.drawable.ic_player_subtitle_style,
-                        label = s.subtitleStyle,
+                        icon = R.drawable.ic_player_sources,
+                        label = s.source,
                         active = false
                     ) {
                         pauseForSheet()
-                        showSubtitleStyleSheet = true
+                        loadSources(reload = false)
+                        showSourceSheet = true
                         bumpControls()
-                    }
-                    OptionChip(
-                        icon = R.drawable.ic_player_speed,
-                        label = speedLabel(SPEEDS[speedIndex]),
-                        active = SPEEDS[speedIndex] != 1.0f
-                    ) {
-                        pauseForSheet()
-                        showSpeedSheet = true
-                        bumpControls()
-                    }
-                    OptionChip(
-                        icon = R.drawable.ic_player_aspect,
-                        label = ASPECT_LABELS[aspectIndex],
-                        active = aspectIndex != 0
-                    ) {
-                        aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
-                        bumpControls()
-                    }
-                    if (skipIntroSeconds > 0 && duration > 0 && position in 1L..180_000L) {
-                        OptionChip(
-                            icon = R.drawable.ic_player_skip_intro,
-                            label = s.skipIntroButton,
-                            active = false
-                        ) {
-                            seekBy(skipIntroSeconds * 1000L)
-                            bumpControls()
-                        }
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        OptionChip(
-                            icon = R.drawable.ic_player_pip,
-                            label = "PiP",
-                            active = false
-                        ) { enterPip() }
                     }
                 }
+                if (videoHeights.size > 1) {
+                    OptionChip(
+                        icon = R.drawable.ic_player_quality,
+                        label = if (maxHeight > 0) "${maxHeight}p" else s.auto,
+                        active = maxHeight > 0
+                    ) {
+                        pauseForSheet()
+                        showQualitySheet = true
+                        bumpControls()
+                    }
+                }
+                OptionChip(
+                    icon = R.drawable.ic_player_speed,
+                    label = speedLabel(SPEEDS[speedIndex]),
+                    active = SPEEDS[speedIndex] != 1.0f
+                ) {
+                    pauseForSheet()
+                    showSpeedSheet = true
+                    bumpControls()
+                }
+                OptionChip(
+                    icon = R.drawable.ic_player_aspect,
+                    label = ASPECT_LABELS[aspectIndex],
+                    active = aspectIndex != 0
+                ) {
+                    aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
+                    bumpControls()
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    OptionChip(
+                        icon = R.drawable.ic_player_pip,
+                        label = "PiP",
+                        active = false
+                    ) { enterPip() }
+                }
+            }
+        }
+
+        // Floating "Skip intro", bottom-right above the seek bar.
+        AnimatedVisibility(
+            visible = controlsVisible && !locked && skipIntroSeconds > 0 && duration > 0 &&
+                position in 1L..180_000L,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(end = 16.dp, bottom = 96.dp)
+        ) {
+            OptionChip(
+                icon = R.drawable.ic_player_skip_intro,
+                label = s.skipIntroButton,
+                active = false
+            ) {
+                seekBy(skipIntroSeconds * 1000L)
+                bumpControls()
+            }
+        }
+
+        // Subtitle sync panel: a compact side card so the video (and the cues)
+        // stay visible while adjusting, instead of a full-width bottom sheet.
+        AnimatedVisibility(
+            visible = showSyncSheet && controlsVisible && !locked,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(end = 16.dp)
+                .width(320.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(InkSurface.copy(alpha = 0.97f))
+                    // Swallow taps so they don't fall through and hide the panel.
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = s.subtitleSync,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Pressable(onClick = { showSyncSheet = false }) {
+                        Text(
+                            text = "\u2715",
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = s.subtitleSyncHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted
+                )
+                Spacer(Modifier.height(12.dp))
+                SubtitleSyncEditor(
+                    offsetMs = subOffset,
+                    onOffsetChange = { updateOffset(it) }
+                )
             }
         }
     }
@@ -1598,9 +1701,7 @@ fun PlayerScreen(
 
                 SubtitleStyleEditor(
                     style = subStyle,
-                    offsetMs = subOffset,
-                    onStyleChange = { updateStyle(it) },
-                    onOffsetChange = { updateOffset(it) }
+                    onStyleChange = { updateStyle(it) }
                 )
 
                 Spacer(Modifier.height(20.dp))
