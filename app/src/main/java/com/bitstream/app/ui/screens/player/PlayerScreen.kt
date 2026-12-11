@@ -153,6 +153,7 @@ import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
+import com.bitstream.app.ui.i18n.languageCodeLabel
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
@@ -2032,8 +2033,7 @@ fun PlayerScreen(
                     leading = {
                         PickerBadge(
                             text = flagForLanguage(entry.lang)
-                                ?: entry.lang?.take(2)?.uppercase()
-                                ?: entry.label.take(2).uppercase(),
+                                ?: languageCodeLabel(entry.lang).ifBlank { entry.label.take(2).uppercase() },
                             accent = selected
                         )
                     }
