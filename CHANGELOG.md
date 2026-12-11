@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-1629
+
+### Changed: titles
+- **Long titles are no longer cut off.** Cards rendered the name on a single
+  line with an ellipsis, so anything long became "The Lord of the Rings: The
+  Fellow...". Titles now shrink their font automatically and take up to two
+  lines, so the full name shows while cards stay aligned. Applied to the home
+  shelves, continue watching, the search and category grids, the library list,
+  the episode and similar rows, the home hero and the player title.
+
+### Changed: icon
+- The **launcher icon** now uses the same four separated bars as the mark inside
+  the app and the README, instead of the older touching-bar version.
+
 ## 2026.12.11-1525
 
 ### Fixed: subtitle sync
