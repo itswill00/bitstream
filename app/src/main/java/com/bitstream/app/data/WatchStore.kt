@@ -20,7 +20,9 @@ data class WatchEntry(
     val type: String? = null,
     val subtitles: String? = null,
     val resolveData: String? = null,
-    val detailUrl: String? = null
+    val detailUrl: String? = null,
+    val episodes: String? = null,
+    val episodeIndex: Int = 0
 ) {
     val progress: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -48,7 +50,9 @@ data class WatchEntry(
         source = source,
         type = type,
         resolveData = resolveData,
-        detailUrl = detailUrl
+        detailUrl = detailUrl,
+        episodes = episodes,
+        episodeIndex = episodeIndex
     )
 }
 
@@ -134,6 +138,8 @@ object WatchStore {
         put("subtitles", subtitles ?: "")
         put("resolveData", resolveData ?: "")
         put("detailUrl", detailUrl ?: "")
+        put("episodes", episodes ?: "")
+        put("episodeIndex", episodeIndex)
     }
 
     private fun JSONObject.toEntry(): WatchEntry = WatchEntry(
@@ -151,6 +157,8 @@ object WatchStore {
         type = optString("type").ifBlank { null },
         subtitles = optString("subtitles").ifBlank { null },
         resolveData = optString("resolveData").ifBlank { null },
-        detailUrl = optString("detailUrl").ifBlank { null }
+        detailUrl = optString("detailUrl").ifBlank { null },
+        episodes = optString("episodes").ifBlank { null },
+        episodeIndex = optInt("episodeIndex")
     )
 }

@@ -22,8 +22,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +54,9 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun SettingsScreen(
@@ -62,6 +70,13 @@ fun SettingsScreen(
     val s = LocalStrings.current
     val context = LocalContext.current
     val state by Engine.state.collectAsState()
+
+    var cacheLabel by remember { mutableStateOf("") }
+    var cacheRev by remember { mutableIntStateOf(0) }
+    LaunchedEffect(cacheRev) {
+        val bytes = withContext(Dispatchers.IO) { dirSize(context.cacheDir) }
+        cacheLabel = formatBytes(bytes)
+    }
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -106,7 +121,7 @@ fun SettingsScreen(
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, log)
                 }
-                context.startActivity(Intent.createChooser(intent, "Engine log"))
+                context.startActivity(Intent.createChooser(intent, s.engineLog))
             }
         )
 
@@ -132,10 +147,11 @@ fun SettingsScreen(
             RecentSearches.clear(context)
             toast(s.done)
         }
-        SettingItem(s.clearCache, s.clearCacheDesc) {
+        SettingItem(s.clearCache, if (cacheLabel.isBlank()) s.clearCacheDesc else "${s.clearCacheDesc} · ${s.cacheUsage(cacheLabel)}") {
             HomeFeedCache.clear(context)
             PlaybackResolver.clear()
             toast(s.done)
+            cacheRev++
         }
         SettingItem(s.clearMyList, s.clearMyListDesc) {
             WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
@@ -252,7 +268,7 @@ private fun EngineCard(
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(text = if (syncing) s.syncing else s.syncNow) { onResync() }
-            PillButton(text = "Share log") { onShareLog() }
+            PillButton(text = s.shareLog) { onShareLog() }
         }
     }
 }
@@ -280,4 +296,21 @@ private fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
             Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
         }
     }
+}
+
+/** Total size of a directory tree, used for the "cache" figure in Data & storage. */
+private fun dirSize(dir: File?): Long {
+    if (dir == null || !dir.exists()) return 0L
+    return runCatching {
+        dir.walkTopDown().filter { it.isFile }.map { it.length() }.sum()
+    }.getOrDefault(0L)
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) return "%.0f KB".format(kb)
+    val mb = kb / 1024.0
+    if (mb < 1024) return "%.1f MB".format(mb)
+    return "%.2f GB".format(mb / 1024.0)
 }

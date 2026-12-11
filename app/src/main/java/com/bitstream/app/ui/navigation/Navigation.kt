@@ -33,7 +33,9 @@ sealed interface Route {
         val source: String? = null,
         val type: String? = null,
         val resolveData: String? = null,
-        val detailUrl: String? = null
+        val detailUrl: String? = null,
+        val episodes: String? = null,
+        val episodeIndex: Int = 0
     ) : Route
 }
 

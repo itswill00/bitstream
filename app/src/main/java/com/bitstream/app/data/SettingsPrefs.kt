@@ -2,10 +2,40 @@ package com.bitstream.app.data
 
 import android.content.Context
 
+/**
+ * Player + app preferences, backed by SharedPreferences.
+ *
+ * Defaults are chosen to match a "media center" that works out of the box, then
+ * the user can tune playback, controls and gestures from Settings → Player.
+ */
 object SettingsPrefs {
     private const val PREFS = "bitstream_settings"
+
+    // Playback
     private const val KEY_RESUME = "resume_playback"
     private const val KEY_AUTOPLAY = "autoplay_first_link"
+    private const val KEY_AUTOPLAY_NEXT_SOURCE = "autoplay_next_source"
+    private const val KEY_AUTO_NEXT_EPISODE = "auto_next_episode"
+    private const val KEY_DEFAULT_QUALITY = "default_quality_height"
+    private const val KEY_SKIP_INTRO = "skip_intro_seconds"
+
+    // Controls
+    private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_LONG_PRESS_SPEED = "long_press_speed"
+    private const val KEY_DOUBLE_TAP_SEEK = "double_tap_seek_ms"
+    private const val KEY_CONTROLS_TIMEOUT = "controls_timeout_sec"
+    private const val KEY_PLAYBACK_SPEED = "playback_speed"
+
+    // Gestures
+    private const val KEY_GESTURE_SEEK = "gesture_seek"
+    private const val KEY_GESTURE_BRIGHTNESS = "gesture_brightness"
+    private const val KEY_GESTURE_VOLUME = "gesture_volume"
+
+    /** Options offered in Settings → Player. */
+    val SEEK_OPTIONS_MS = listOf(5_000, 10_000, 15_000, 30_000)
+    val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
+    val TIMEOUT_OPTIONS_S = listOf(2, 3, 4, 6, 0) // 0 = Never
+    val SKIP_INTRO_OPTIONS_S = listOf(0, 30, 60, 85, 120)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -19,5 +49,80 @@ object SettingsPrefs {
 
     fun setAutoPlay(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_AUTOPLAY, value).apply()
+    }
+
+    fun autoPlayNextSource(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_AUTOPLAY_NEXT_SOURCE, true)
+
+    fun setAutoPlayNextSource(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTOPLAY_NEXT_SOURCE, value).apply()
+    }
+
+    fun autoNextEpisode(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_AUTO_NEXT_EPISODE, true)
+
+    fun setAutoNextEpisode(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_NEXT_EPISODE, value).apply()
+    }
+
+    fun defaultQualityHeight(ctx: Context): Int = prefs(ctx).getInt(KEY_DEFAULT_QUALITY, 0)
+
+    fun setDefaultQualityHeight(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_DEFAULT_QUALITY, value).apply()
+    }
+
+    fun skipIntroSeconds(ctx: Context): Int = prefs(ctx).getInt(KEY_SKIP_INTRO, 0)
+
+    fun setSkipIntroSeconds(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_SKIP_INTRO, value).apply()
+    }
+
+    fun keepScreenOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_SCREEN_ON, true)
+
+    fun setKeepScreenOn(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+    }
+
+    fun longPressSpeed(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_LONG_PRESS_SPEED, true)
+
+    fun setLongPressSpeed(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_LONG_PRESS_SPEED, value).apply()
+    }
+
+    fun doubleTapSeekMs(ctx: Context): Int = prefs(ctx).getInt(KEY_DOUBLE_TAP_SEEK, 10_000)
+
+    fun setDoubleTapSeekMs(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_DOUBLE_TAP_SEEK, value).apply()
+    }
+
+    fun controlsTimeoutSec(ctx: Context): Int = prefs(ctx).getInt(KEY_CONTROLS_TIMEOUT, 4)
+
+    fun setControlsTimeoutSec(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_CONTROLS_TIMEOUT, value).apply()
+    }
+
+    fun playbackSpeed(ctx: Context): Float = prefs(ctx).getFloat(KEY_PLAYBACK_SPEED, 1f)
+
+    fun setPlaybackSpeed(ctx: Context, value: Float) {
+        prefs(ctx).edit().putFloat(KEY_PLAYBACK_SPEED, value).apply()
+    }
+
+    fun gestureSeek(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_GESTURE_SEEK, true)
+
+    fun setGestureSeek(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_GESTURE_SEEK, value).apply()
+    }
+
+    fun gestureBrightness(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_GESTURE_BRIGHTNESS, true)
+
+    fun setGestureBrightness(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_GESTURE_BRIGHTNESS, value).apply()
+    }
+
+    fun gestureVolume(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_GESTURE_VOLUME, true)
+
+    fun setGestureVolume(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_GESTURE_VOLUME, value).apply()
     }
 }

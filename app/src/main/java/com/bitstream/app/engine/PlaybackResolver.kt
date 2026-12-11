@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -123,6 +124,21 @@ object PlaybackResolver {
     /** Snapshot of the links resolved so far for a session (deduped by URL). */
     fun currentLinks(apiName: String, data: String): List<ExtractorLink> =
         session(apiName, data).links.distinctBy { it.url }
+
+    /** Suspends until the first playable link is available (or resolution ends). */
+    suspend fun firstLink(
+        apiName: String,
+        data: String,
+        timeoutMs: Long = 30_000L
+    ): ExtractorLink? = withTimeoutOrNull(timeoutMs) {
+        var found: ExtractorLink? = null
+        session(apiName, data).flow
+            .takeWhile { found == null && it !is PlaybackEvent.Done }
+            .collect { event ->
+                if (event is PlaybackEvent.Link) found = event.link
+            }
+        found
+    }
 
     /** Discards the cached session and starts resolving again from scratch. */
     fun reload(apiName: String, data: String): Session {
