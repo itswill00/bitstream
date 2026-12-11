@@ -1757,7 +1757,7 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2000000))))
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 // Contextual skip button lives in the bottom bar so it never
                 // overlaps the seek bar or the other chips.
@@ -1782,7 +1782,7 @@ fun PlayerScreen(
                             bumpControls()
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                 }
                 PlayerSeekBar(
                     positionMs = position,
@@ -1799,7 +1799,7 @@ fun PlayerScreen(
                     Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.bodySmall)
                     Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 // Primary actions, centered under the seek bar.
                 Row(
                     modifier = Modifier
