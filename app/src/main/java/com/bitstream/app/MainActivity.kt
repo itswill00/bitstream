@@ -162,6 +162,8 @@ class MainActivity : ComponentActivity() {
                                         type = route.type,
                                         resolveData = route.resolveData,
                                         detailUrl = route.detailUrl,
+                                        episodes = route.episodes,
+                                        episodeIndex = route.episodeIndex,
                                         onBack = { nav.back() }
                                     )
                                 }
@@ -208,5 +210,7 @@ private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     source = source,
     type = type,
     resolveData = resolveData,
-    detailUrl = detailUrl
+    detailUrl = detailUrl,
+    episodes = episodes,
+    episodeIndex = episodeIndex
 )

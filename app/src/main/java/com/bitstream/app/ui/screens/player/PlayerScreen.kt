@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.player
 
 import android.app.Activity
+import android.app.PictureInPictureParams
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,7 +11,10 @@ import android.content.pm.ActivityInfo
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
+import android.util.Rational
 import android.util.TypedValue
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -95,6 +99,7 @@ import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.SubtitleAccountPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
+import com.bitstream.app.data.decodeEpisodes
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.OpenSubtitles
 import com.bitstream.app.engine.PlaybackEvent
@@ -136,7 +141,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val SPEEDS = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+private val SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 private val ASPECT_LABELS = listOf("Fit", "Zoom", "Fill")
 private val ASPECT_MODES = listOf(
     AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -207,6 +212,9 @@ private fun formatTime(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
 
+private fun speedLabel(speed: Float): String =
+    if (speed == speed.toInt().toFloat()) "${speed.toInt()}x" else "${speed}x"
+
 private fun Context.findActivity(): Activity? {
     var ctx: Context = this
     while (ctx is ContextWrapper) {
@@ -239,6 +247,8 @@ fun PlayerScreen(
     type: String?,
     resolveData: String? = null,
     detailUrl: String? = null,
+    episodes: String? = null,
+    episodeIndex: Int = 0,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -247,23 +257,48 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val watchKeyValue = key ?: watchKey(apiName, title)
 
-    // The currently playing stream; swapping a source replaces this.
+    // Player preferences (read once; settings aren't reachable from the player).
+    val doubleTapMs = remember { SettingsPrefs.doubleTapSeekMs(context) }
+    val keepScreenOnPref = remember { SettingsPrefs.keepScreenOn(context) }
+    val longPressEnabled = remember { SettingsPrefs.longPressSpeed(context) }
+    val controlsTimeoutSec = remember { SettingsPrefs.controlsTimeoutSec(context) }
+    val gestureSeekEnabled = remember { SettingsPrefs.gestureSeek(context) }
+    val gestureBrightnessEnabled = remember { SettingsPrefs.gestureBrightness(context) }
+    val gestureVolumeEnabled = remember { SettingsPrefs.gestureVolume(context) }
+    val autoNextSource = remember { SettingsPrefs.autoPlayNextSource(context) }
+    val autoNextEpisode = remember { SettingsPrefs.autoNextEpisode(context) }
+    val skipIntroSeconds = remember { SettingsPrefs.skipIntroSeconds(context) }
+    val defaultQuality = remember { SettingsPrefs.defaultQualityHeight(context) }
+
+    // The currently playing stream; swapping a source / episode replaces this.
     var variant by remember {
         mutableStateOf(StreamVariant(url, referer, headers, source, type))
     }
+    var playingTitle by remember { mutableStateOf(title) }
+    // Resolve-data + subtitles for the current episode (change when auto-advancing).
+    var currentData by remember { mutableStateOf(resolveData) }
+    var currentSubtitles by remember { mutableStateOf(subtitles) }
+    val episodeList = remember { decodeEpisodes(episodes) }
+    var episodeIdx by remember { mutableIntStateOf(episodeIndex.coerceAtLeast(0)) }
+    // Links that already failed, so "next source" doesn't loop.
+    var failedUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var appliedDefaultQuality by remember { mutableStateOf(false) }
+    // Position to restore after the player is recreated (source switch), if any.
+    var pendingSeekMs by remember { mutableStateOf<Long?>(null) }
+
     // Self-heal subtitles: when a stream was resumed without any attached
     // subtitles (e.g. Continue watching), resolve them from the provider and
     // attach them so the subtitle picker is populated.
     var extraSubtitles by remember { mutableStateOf<String?>(null) }
-    val effectiveSubtitles = subtitles?.takeIf { it.isNotBlank() } ?: extraSubtitles
+    val effectiveSubtitles = currentSubtitles?.takeIf { it.isNotBlank() } ?: extraSubtitles
     val effectiveTracks = remember(effectiveSubtitles) { decodeSubtitles(effectiveSubtitles) }
     var downloadedSubs by remember { mutableStateOf<List<SubtitleFile>>(emptyList()) }
     var pendingSubtitleId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(apiName, resolveData) {
+    LaunchedEffect(apiName, currentData) {
         val api = apiName ?: return@LaunchedEffect
-        val data = resolveData?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        val needSubs = subtitles.isNullOrBlank()
+        val data = currentData?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val needSubs = currentSubtitles.isNullOrBlank()
         val collected = mutableListOf<SubtitleFile>()
         // Subscribing also warms the session so the Sources list opens instantly.
         withTimeoutOrNull(if (needSubs) 20_000 else 6_000) {
@@ -279,6 +314,8 @@ fun PlayerScreen(
                 }
         }
     }
+
+    val hasNextEpisode = episodeList.size > 1 && episodeIdx < episodeList.size - 1
 
     // Mirror CloudStream: app OkHttp client (+provider interceptor), real UA.
     val dataSourceFactory = remember(variant) {
@@ -378,6 +415,7 @@ fun PlayerScreen(
             .build()
             .apply {
                 setMediaItem(mediaItem)
+                setPlaybackSpeed(SettingsPrefs.playbackSpeed(context))
                 prepare()
                 playWhenReady = true
             }
@@ -400,12 +438,18 @@ fun PlayerScreen(
     var duration by remember { mutableLongStateOf(0L) }
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
-    var speedIndex by remember { mutableIntStateOf(0) }
+    var speedIndex by remember {
+        mutableIntStateOf(
+            SPEEDS.indexOfFirst { it == SettingsPrefs.playbackSpeed(context) }
+                .takeIf { it >= 0 } ?: SPEEDS.indexOf(1.0f)
+        )
+    }
     var aspectIndex by remember { mutableIntStateOf(0) }
     var trackInfo by remember { mutableStateOf<Tracks?>(null) }
     var showSubtitleSheet by remember { mutableStateOf(false) }
     var showSourceSheet by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
+    var showSpeedSheet by remember { mutableStateOf(false) }
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
@@ -500,18 +544,19 @@ fun PlayerScreen(
         if (now - lastTapMs.longValue < 260L) {
             lastTapMs.longValue = 0L
             val fraction = x / width.coerceAtLeast(1)
+            val secs = doubleTapMs / 1000
             when {
                 fraction < 0.35f -> {
-                    val target = (exo.currentPosition - 10_000).coerceAtLeast(0)
+                    val target = (exo.currentPosition - doubleTapMs).coerceAtLeast(0)
                     exo.seekTo(target)
-                    seekFlash = "−10s"
+                    seekFlash = "−${secs}s"
                     rippleSide = -1
                 }
                 fraction > 0.65f -> {
-                    val target = (exo.currentPosition + 10_000)
+                    val target = (exo.currentPosition + doubleTapMs)
                         .coerceAtMost(exo.duration.coerceAtLeast(0))
                     exo.seekTo(target)
-                    seekFlash = "+10s"
+                    seekFlash = "+${secs}s"
                     rippleSide = 1
                 }
                 else -> if (exo.isPlaying) exo.pause() else exo.play()
@@ -534,6 +579,8 @@ fun PlayerScreen(
         buffering = true
         showSourceSheet = false
         resumeAfterSheet = false
+        failedUrls = failedUrls + variant.url
+        pendingSeekMs = exo.currentPosition
         variant = StreamVariant(
             url = link.url,
             referer = link.referer?.takeIf { it.isNotBlank() },
@@ -548,7 +595,7 @@ fun PlayerScreen(
     }
 
     fun loadSources(reload: Boolean) {
-        val data = resolveData
+        val data = currentData
         if (apiName == null || data.isNullOrBlank()) {
             sourceLinks = emptyList()
             sourcesLoading = false
@@ -568,6 +615,74 @@ fun PlayerScreen(
                     }
                 }
             sourcesLoading = false
+        }
+    }
+
+    fun nextUntriedSource(): ExtractorLink? {
+        val tried = failedUrls + variant.url
+        return sourceLinks.firstOrNull { it.url !in tried }
+    }
+
+    /** Retry the current stream from the same URL (e.g. a transient network error). */
+    fun retryPlayback() {
+        playbackError = null
+        buffering = true
+        runCatching {
+            val at = exo.currentPosition
+            exo.prepare()
+            if (at > 0) exo.seekTo(at)
+        }
+    }
+
+    /** Move to another resolved source, or open the picker when none is known yet. */
+    fun tryAnotherSource() {
+        playbackError = null
+        val known = nextUntriedSource()
+        if (known != null) {
+            switchVariant(known)
+            return
+        }
+        if (apiName != null && !currentData.isNullOrBlank()) {
+            loadSources(reload = true)
+            showSourceSheet = true
+        }
+    }
+
+    /** Auto-advance to the next episode in the queued list. */
+    fun playNextEpisode() {
+        val api = apiName ?: return
+        val next = episodeList.getOrNull(episodeIdx + 1) ?: return
+        episodeIdx += 1
+        playingTitle = next.title
+        currentData = next.data
+        currentSubtitles = null
+        extraSubtitles = null
+        downloadedSubs = emptyList()
+        failedUrls = emptySet()
+        appliedDefaultQuality = false
+        pendingSeekMs = 0L
+        maxHeight = 0
+        playbackError = null
+        buffering = true
+        resumeAfterSheet = false
+        scope.launch {
+            val link = PlaybackResolver.firstLink(api, next.data)
+            if (link == null) {
+                playbackError = s.noPlayableLink
+                buffering = false
+            } else {
+                variant = StreamVariant(
+                    url = link.url,
+                    referer = link.referer?.takeIf { it.isNotBlank() },
+                    headers = encodeHeaders(link.getAllHeaders()),
+                    source = link.source.takeIf { it.isNotBlank() },
+                    type = when {
+                        link.isM3u8 -> "M3U8"
+                        link.isDash -> "DASH"
+                        else -> "VIDEO"
+                    }
+                )
+            }
         }
     }
 
@@ -619,12 +734,21 @@ fun PlayerScreen(
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                playbackError = "${error.errorCodeName}: ${error.message}"
                 Engine.note("Player error: ${error.errorCodeName} ${error.message} @ $url")
+                val next = if (autoNextSource) nextUntriedSource() else null
+                if (next != null) {
+                    buffering = true
+                    switchVariant(next)
+                } else {
+                    playbackError = "${error.errorCodeName}: ${error.message}"
+                }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_ENDED && autoNextEpisode && hasNextEpisode) {
+                    playNextEpisode()
+                }
             }
 
             override fun onVideoSizeChanged(size: VideoSize) {
@@ -640,7 +764,11 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(exo) {
-        if (SettingsPrefs.resume(context)) {
+        val pending = pendingSeekMs
+        if (pending != null) {
+            pendingSeekMs = null
+            if (pending > 0) exo.seekTo(pending)
+        } else if (SettingsPrefs.resume(context)) {
             val saved = WatchStore.get(context, watchKeyValue)
             if (saved != null && !saved.isFinished && saved.positionMs > 5_000) {
                 exo.seekTo(saved.positionMs)
@@ -733,10 +861,22 @@ fun PlayerScreen(
         resumeAfterSheetIfNeeded()
     }
 
-    // Auto-hide the controls while playing.
-    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError) {
-        if (controlsVisible && isPlaying && playbackError == null) {
-            delay(4_000)
+    // Apply the preferred default quality once, as soon as qualities are known.
+    LaunchedEffect(videoHeights, defaultQuality) {
+        if (!appliedDefaultQuality && defaultQuality > 0 && videoHeights.isNotEmpty()) {
+            appliedDefaultQuality = true
+            val target = videoHeights.firstOrNull { it <= defaultQuality } ?: videoHeights.last()
+            maxHeight = target
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setMaxVideoSize(Int.MAX_VALUE, target)
+                .build()
+        }
+    }
+
+    // Auto-hide the controls while playing (0 = never).
+    LaunchedEffect(controlsVisible, controlsEpoch, isPlaying, playbackError, controlsTimeoutSec) {
+        if (controlsVisible && isPlaying && playbackError == null && controlsTimeoutSec > 0) {
+            delay(controlsTimeoutSec * 1000L)
             controlsVisible = false
         }
     }
@@ -763,7 +903,7 @@ fun PlayerScreen(
                 context,
                 WatchEntry(
                     key = watchKeyValue,
-                    title = title,
+                    title = playingTitle,
                     url = variant.url,
                     referer = variant.referer,
                     headers = variant.headers,
@@ -775,8 +915,10 @@ fun PlayerScreen(
                     source = variant.source,
                     type = variant.type,
                     subtitles = effectiveSubtitles,
-                    resolveData = resolveData,
-                    detailUrl = detailUrl
+                    resolveData = currentData,
+                    detailUrl = detailUrl,
+                    episodes = episodes,
+                    episodeIndex = episodeIdx
                 )
             )
         }
@@ -808,12 +950,37 @@ fun PlayerScreen(
         playerView?.let { applySubtitleStyle(it, subStyle) }
     }
 
+    // Back: unlock first, then reveal the controls, then leave the player.
+    BackHandler(enabled = true) {
+        when {
+            locked -> locked = false
+            !controlsVisible -> bumpControls()
+            else -> onBack()
+        }
+    }
+
+    fun enterPip() {
+        val act = activity ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                act.enterPictureInPictureMode(
+                    PictureInPictureParams.Builder()
+                        .setAspectRatio(Rational(16, 9))
+                        .build()
+                )
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { act.enterPictureInPictureMode() }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
-                    keepScreenOn = true
+                    keepScreenOn = keepScreenOnPref
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     applySubtitleStyle(this, subStyle)
                     playerView = this
@@ -849,7 +1016,7 @@ fun PlayerScreen(
                         while (true) {
                             val event = withTimeoutOrNull(45L) { awaitPointerEvent() }
                             if (event == null) {
-                                if (!longPress && mode == 0 && exo.isPlaying &&
+                                if (!longPress && mode == 0 && exo.isPlaying && longPressEnabled &&
                                     System.currentTimeMillis() - startTime >= 450L
                                 ) {
                                     longPress = true
@@ -867,14 +1034,17 @@ fun PlayerScreen(
 
                             val total = change.position - startPos
                             if (!longPress && mode == 0) {
-                                if (abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
+                                if (gestureSeekEnabled && abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
                                     mode = 1
                                     startPositionMs = exo.currentPosition
                                     controlsVisible = false
                                 } else if (abs(total.y) > slop && abs(total.y) > abs(total.x)) {
-                                    mode = if (startPos.x > size.width / 2f) 2 else 3
-                                    if (mode == 2) volumeLevel = currentVolumeFraction()
-                                    controlsVisible = false
+                                    val right = startPos.x > size.width / 2f
+                                    if ((right && gestureVolumeEnabled) || (!right && gestureBrightnessEnabled)) {
+                                        mode = if (right) 2 else 3
+                                        if (mode == 2) volumeLevel = currentVolumeFraction()
+                                        controlsVisible = false
+                                    }
                                 }
                             }
                             when (mode) {
@@ -1020,6 +1190,9 @@ fun PlayerScreen(
             PlayerError(
                 message = message,
                 url = url,
+                canNextSource = apiName != null && !currentData.isNullOrBlank(),
+                onRetry = { retryPlayback() },
+                onNextSource = { tryAnotherSource() },
                 onCopy = {
                     runCatching {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -1060,7 +1233,7 @@ fun PlayerScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Unlock",
+                        text = s.unlock,
                         color = Color.White,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -1087,7 +1260,7 @@ fun PlayerScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = title,
+                        text = playingTitle,
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -1178,7 +1351,17 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (apiName != null && !resolveData.isNullOrBlank()) {
+                    if (hasNextEpisode) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_next,
+                            label = s.nextEpisode,
+                            active = false
+                        ) {
+                            playNextEpisode()
+                            bumpControls()
+                        }
+                    }
+                    if (apiName != null && !currentData.isNullOrBlank()) {
                         OptionChip(
                             icon = R.drawable.ic_player_sources,
                             label = s.source,
@@ -1193,7 +1376,7 @@ fun PlayerScreen(
                     if (videoHeights.size > 1) {
                         OptionChip(
                             icon = R.drawable.ic_player_quality,
-                            label = if (maxHeight > 0) "${maxHeight}p" else "Auto",
+                            label = if (maxHeight > 0) "${maxHeight}p" else s.auto,
                             active = maxHeight > 0
                         ) {
                             pauseForSheet()
@@ -1221,11 +1404,11 @@ fun PlayerScreen(
                     }
                     OptionChip(
                         icon = R.drawable.ic_player_speed,
-                        label = if (SPEEDS[speedIndex] == 1.0f) "1x" else "${SPEEDS[speedIndex]}x",
+                        label = speedLabel(SPEEDS[speedIndex]),
                         active = SPEEDS[speedIndex] != 1.0f
                     ) {
-                        speedIndex = (speedIndex + 1) % SPEEDS.size
-                        exo.setPlaybackSpeed(SPEEDS[speedIndex])
+                        pauseForSheet()
+                        showSpeedSheet = true
                         bumpControls()
                     }
                     OptionChip(
@@ -1235,6 +1418,23 @@ fun PlayerScreen(
                     ) {
                         aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
                         bumpControls()
+                    }
+                    if (skipIntroSeconds > 0 && duration > 0 && position in 1L..180_000L) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_skip_intro,
+                            label = s.skipIntroButton,
+                            active = false
+                        ) {
+                            seekBy(skipIntroSeconds * 1000L)
+                            bumpControls()
+                        }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_pip,
+                            label = "PiP",
+                            active = false
+                        ) { enterPip() }
                     }
                 }
             }
@@ -1374,6 +1574,43 @@ fun PlayerScreen(
                     onOffsetChange = { updateOffset(it) }
                 )
 
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
+    if (showSpeedSheet) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                showSpeedSheet = false
+                resumeAfterSheetIfNeeded()
+            },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = s.speed,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
+                SPEEDS.forEach { speed ->
+                    SubtitleRow(
+                        label = speedLabel(speed),
+                        selected = SPEEDS[speedIndex] == speed
+                    ) {
+                        speedIndex = SPEEDS.indexOf(speed)
+                        exo.setPlaybackSpeed(speed)
+                        SettingsPrefs.setPlaybackSpeed(context, speed)
+                        showSpeedSheet = false
+                        resumeAfterSheetIfNeeded()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 Spacer(Modifier.height(20.dp))
             }
         }
@@ -1686,9 +1923,13 @@ private fun OptionChip(
 private fun PlayerError(
     message: String,
     url: String,
+    canNextSource: Boolean,
+    onRetry: () -> Unit,
+    onNextSource: () -> Unit,
     onCopy: () -> Unit,
     onOpen: () -> Unit
 ) {
+    val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1698,7 +1939,7 @@ private fun PlayerError(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Playback error",
+            text = s.playbackErrorTitle,
             color = Color.White,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
@@ -1715,8 +1956,13 @@ private fun PlayerError(
         )
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ErrorButton("Copy link") { onCopy() }
-            ErrorButton("Open in browser") { onOpen() }
+            ErrorButton(s.retry) { onRetry() }
+            if (canNextSource) ErrorButton(s.tryAnotherSource) { onNextSource() }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ErrorButton(s.copyLink) { onCopy() }
+            ErrorButton(s.openInBrowser) { onOpen() }
         }
     }
 }

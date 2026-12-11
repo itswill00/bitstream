@@ -48,10 +48,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bitstream.app.R
+import com.bitstream.app.data.EpisodeRef
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
+import com.bitstream.app.data.encodeEpisodes
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.encodeHeaders
@@ -167,6 +169,8 @@ fun LiveDetailScreen(
         ?: emptyList()
 
     fun playLink(link: ExtractorLink, title: String, subs: List<SubtitleFile>, data: String) {
+        val epIndex = episodes.indexOfFirst { it.data == data }
+        val epList = episodes.map { e -> EpisodeRef(e.name ?: "Episode ${e.episode ?: 0}", e.data) }
         onPlay(
             PlayRequest(
                 title = title,
@@ -184,7 +188,9 @@ fun LiveDetailScreen(
                     else -> "VIDEO"
                 },
                 resolveData = data,
-                detailUrl = response.url
+                detailUrl = response.url,
+                episodes = encodeEpisodes(epList),
+                episodeIndex = if (epIndex >= 0) epIndex else 0
             )
         )
     }
