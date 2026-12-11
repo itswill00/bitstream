@@ -770,5 +770,6 @@ fun stringsFor(lang: String): BitStrings = when (lang) {
     "he" -> HebrewStrings
     "ms" -> MalayStrings
     "sr" -> SerbianStrings
+    "hr" -> CroatianStrings
     else -> EnglishStrings
 }
