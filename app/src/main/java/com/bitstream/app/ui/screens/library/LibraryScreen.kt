@@ -47,6 +47,7 @@ import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
@@ -227,12 +228,10 @@ private fun ContinueRow(
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                FitTitle(
                     text = entry.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
                 if (!entry.apiName.isNullOrBlank()) {
                     Text(

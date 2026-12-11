@@ -132,6 +132,7 @@ import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
+import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
@@ -1616,13 +1617,13 @@ fun PlayerScreen(
                 CircleButton(R.drawable.ic_player_back) { onBack() }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    FitTitle(
                         text = playingTitle,
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        minFontSize = 12.sp
                     )
                     if (resolutionLabel != null || !source.isNullOrBlank()) {
                         Text(

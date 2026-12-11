@@ -69,6 +69,7 @@ import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerDetail
@@ -720,12 +721,10 @@ private fun EpisodeRow(
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(
+                FitTitle(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
                 if (duration.isNotBlank()) {
                     Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)

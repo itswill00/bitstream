@@ -38,8 +38,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.loadSectionPage
+import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -127,13 +129,13 @@ fun CategoryScreen(
                 }
             }
             Spacer(Modifier.width(14.dp))
-            Text(
+            FitTitle(
                 text = title,
                 color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                minFontSize = 13.sp,
                 modifier = Modifier.weight(1f)
             )
             Text(

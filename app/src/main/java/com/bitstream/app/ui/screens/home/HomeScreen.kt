@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.bitstream.app.R
 import com.bitstream.app.data.PlayRequest
@@ -59,6 +60,7 @@ import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.homeProviders
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.ui.components.BitstreamMark
+import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -424,13 +426,13 @@ private fun HeroSlide(item: LiveResult, onOpenLive: (String, String) -> Unit) {
                 item.type?.takeIf { it.isNotBlank() }?.let { GlassChip(it) }
             }
             Spacer(Modifier.height(12.dp))
-            Text(
+            FitTitle(
                 text = item.name,
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                minFontSize = 16.sp
             )
             Spacer(Modifier.height(16.dp))
             Row(

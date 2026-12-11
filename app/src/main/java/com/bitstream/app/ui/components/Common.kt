@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,11 +24,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitMagenta
@@ -154,6 +159,40 @@ fun SectionHeader(
 }
 
 /** Simple divider-ish spacer element kept here to avoid repetition. */
+/**
+ * A title that shows its full text when it fits and shrinks the font (down to
+ * [minFontSize]) instead of truncating when it does not. It always reserves
+ * [maxLines] lines, so cards in a row or grid stay aligned.
+ */
+@Composable
+fun FitTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = 2,
+    maxFontSize: TextUnit = 15.sp,
+    minFontSize: TextUnit = 11.sp
+) {
+    val maxSize = if (style.fontSize.isSpecified) style.fontSize else maxFontSize
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        style = style,
+        fontWeight = fontWeight,
+        maxLines = maxLines,
+        minLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = minFontSize,
+            maxFontSize = maxSize,
+            stepSize = 0.5.sp
+        )
+    )
+}
+
 /** Poster card that loads a remote image (provider result), with a gradient fallback. */
 @Composable
 fun RemotePosterCard(
@@ -214,13 +253,11 @@ fun RemotePosterCard(
                 }
             }
         }
-        Text(
+        FitTitle(
             text = title,
             modifier = Modifier.padding(top = 8.dp),
-            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 2
         )
         Text(
             text = subtitle,
