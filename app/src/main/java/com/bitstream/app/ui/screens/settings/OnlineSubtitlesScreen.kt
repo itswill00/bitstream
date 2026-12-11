@@ -51,6 +51,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
 
     var username by remember { mutableStateOf(SubtitleAccountPrefs.username(context)) }
     var password by remember { mutableStateOf(SubtitleAccountPrefs.password(context)) }
+    var apiKey by remember { mutableStateOf(SubtitleAccountPrefs.apiKey(context)) }
     var signedIn by remember { mutableStateOf(SubtitleAccountPrefs.token(context) != null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -103,6 +104,13 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(14.dp))
+            AccountField(apiKey, s.osApiKey) {
+                apiKey = it
+                SubtitleAccountPrefs.saveApiKey(context, it)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(s.osApiKeyHint, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+            Spacer(Modifier.height(12.dp))
             AccountField(username, s.osUsername) { username = it }
             Spacer(Modifier.height(10.dp))
             AccountField(password, s.osPassword) { password = it }
@@ -126,7 +134,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
                         busy = true
                         error = null
                         scope.launch {
-                            val token = OpenSubtitles.login(username.trim(), password)
+                            val token = OpenSubtitles.login(apiKey.trim(), username.trim(), password)
                             busy = false
                             if (token == null) {
                                 error = s.osLoginFailed

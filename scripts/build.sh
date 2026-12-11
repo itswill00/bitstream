@@ -29,7 +29,8 @@ CONFIG_CACHE=0
 DIST="$PROJECT_DIR/dist"
 KEYSTORE="${BITSTREAM_KEYSTORE:-$HOME/.bitstream-keys/bitstream-release.jks}"
 KS_ALIAS="${BITSTREAM_KEY_ALIAS:-bitstream}"
-KS_PASS="${BITSTREAM_KEY_PASS:-REDACTED}"
+# Never hardcode the password: export BITSTREAM_KEY_PASS to sign release builds.
+KS_PASS="${BITSTREAM_KEY_PASS:-}"
 
 usage() {
   sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -109,8 +110,12 @@ if [ "$TYPE" = "release" ]; then
     echo "APK release tidak ditemukan." >&2; exit 1
   fi
 
-  # Auto-sign when a keystore exists, unless explicitly disabled.
-  if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ]; then
+  # Auto-sign only when a keystore and password are available.
+  if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -z "$KS_PASS" ]; then
+    echo "⚠️  Keystore found but BITSTREAM_KEY_PASS is not set — building unsigned."
+  fi
+
+  if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -n "$KS_PASS" ]; then
     BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)"
     APKSIGNER="$BUILD_TOOLS/apksigner"
     if [ -x "$APKSIGNER" ] && [ "$INPUT" = "$UNSIGNED" ]; then

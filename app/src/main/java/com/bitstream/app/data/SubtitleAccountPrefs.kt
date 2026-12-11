@@ -8,8 +8,15 @@ object SubtitleAccountPrefs {
     private const val KEY_USER = "username"
     private const val KEY_PASS = "password"
     private const val KEY_TOKEN = "token"
+    private const val KEY_API = "api_key"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun apiKey(ctx: Context): String = prefs(ctx).getString(KEY_API, "") ?: ""
+
+    fun saveApiKey(ctx: Context, value: String) {
+        prefs(ctx).edit().putString(KEY_API, value.trim()).apply()
+    }
 
     fun username(ctx: Context): String = prefs(ctx).getString(KEY_USER, "") ?: ""
 

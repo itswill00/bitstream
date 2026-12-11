@@ -1829,16 +1829,21 @@ private fun SubtitleDownloadSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 GhostPill(s.search) {
-                    if (!busy) {
-                        busy = true
-                        error = null
-                        scope.launch {
-                            results = OpenSubtitles.search(
-                                query.trim(),
-                                language.trim().ifBlank { null }
-                            )
-                            busy = false
-                            if (results.isEmpty()) error = s.noResults(query.trim())
+                    val key = SubtitleAccountPrefs.apiKey(context)
+                    when {
+                        key.isBlank() -> error = s.osApiKeyHint
+                        !busy -> {
+                            busy = true
+                            error = null
+                            scope.launch {
+                                results = OpenSubtitles.search(
+                                    key,
+                                    query.trim(),
+                                    language.trim().ifBlank { null }
+                                )
+                                busy = false
+                                if (results.isEmpty()) error = s.noResults(query.trim())
+                            }
                         }
                     }
                 }
@@ -1860,20 +1865,24 @@ private fun SubtitleDownloadSheet(
                 Pressable(
                     onClick = {
                         val token = SubtitleAccountPrefs.token(context)
-                        if (token == null) {
-                            error = s.osHint
-                        } else if (!busy) {
-                            busy = true
-                            error = null
-                            scope.launch {
-                                val file = OpenSubtitles.download(
-                                    context,
-                                    result.fileId,
-                                    token,
-                                    result.language
-                                )
-                                busy = false
-                                if (file == null) error = s.updateFailed else onPicked(file, result.language)
+                        val key = SubtitleAccountPrefs.apiKey(context)
+                        when {
+                            key.isBlank() -> error = s.osApiKeyHint
+                            token == null -> error = s.osHint
+                            !busy -> {
+                                busy = true
+                                error = null
+                                scope.launch {
+                                    val file = OpenSubtitles.download(
+                                        key,
+                                        context,
+                                        result.fileId,
+                                        token,
+                                        result.language
+                                    )
+                                    busy = false
+                                    if (file == null) error = s.updateFailed else onPicked(file, result.language)
+                                }
                             }
                         }
                     },

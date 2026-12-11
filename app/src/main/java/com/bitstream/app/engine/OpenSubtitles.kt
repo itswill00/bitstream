@@ -12,17 +12,17 @@ import java.util.zip.ZipInputStream
 /**
  * Minimal OpenSubtitles client (same API shape CloudStream uses).
  *
- * Search needs only the public API key; downloading a file requires a free
- * OpenSubtitles account (username + password → bearer token).
+ * Requires an **API key** supplied by the user (free at opensubtitles.com) —
+ * it is stored locally and never bundled. Downloading a file additionally
+ * requires a free account (username + password → bearer token).
  */
 object OpenSubtitles {
     private const val HOST = "https://api.opensubtitles.com/api/v1"
-    private const val API_KEY = "REDACTED_API_KEY"
     private const val USER_AGENT = "Bitstream v1.0"
 
-    private val baseHeaders = mapOf(
+    private fun headers(apiKey: String) = mapOf(
         "user-agent" to USER_AGENT,
-        "Api-Key" to API_KEY,
+        "Api-Key" to apiKey,
         "Content-Type" to "application/json",
         "Accept" to "application/json"
     )
@@ -35,13 +35,14 @@ object OpenSubtitles {
     )
 
     suspend fun search(
+        apiKey: String,
         query: String,
         language: String? = null,
         season: Int? = null,
         episode: Int? = null
     ): List<Result> = withContext(Dispatchers.IO) {
         runCatching {
-            if (query.isBlank()) return@runCatching emptyList()
+            if (apiKey.isBlank() || query.isBlank()) return@runCatching emptyList()
             val encoded = URLEncoder.encode(query, "UTF-8")
             val url = buildString {
                 append("$HOST/subtitles?query=$encoded")
@@ -49,7 +50,7 @@ object OpenSubtitles {
                 season?.takeIf { it > 0 }?.let { append("&season_number=$it") }
                 episode?.takeIf { it > 0 }?.let { append("&episode_number=$it") }
             }
-            val text = app.get(url, headers = baseHeaders).text
+            val text = app.get(url, headers = headers(apiKey)).text
             val data = JSONObject(text).optJSONArray("data") ?: return@runCatching emptyList()
             val out = mutableListOf<Result>()
             for (i in 0 until data.length()) {
@@ -73,28 +74,32 @@ object OpenSubtitles {
     }
 
     /** Returns a bearer token, or null when the credentials are rejected. */
-    suspend fun login(username: String, password: String): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val response = app.post(
-                url = "$HOST/login",
-                headers = baseHeaders,
-                json = mapOf("username" to username, "password" to password)
-            )
-            JSONObject(response.text).optString("token").takeIf { it.isNotBlank() }
-        }.getOrNull()
-    }
+    suspend fun login(apiKey: String, username: String, password: String): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (apiKey.isBlank()) return@runCatching null
+                val response = app.post(
+                    url = "$HOST/login",
+                    headers = headers(apiKey),
+                    json = mapOf("username" to username, "password" to password)
+                )
+                JSONObject(response.text).optString("token").takeIf { it.isNotBlank() }
+            }.getOrNull()
+        }
 
     /** Downloads and extracts a subtitle file into the app cache. */
     suspend fun download(
+        apiKey: String,
         context: Context,
         fileId: Int,
         token: String,
         language: String
     ): File? = withContext(Dispatchers.IO) {
         runCatching {
+            if (apiKey.isBlank()) return@runCatching null
             val response = app.post(
                 url = "$HOST/download",
-                headers = baseHeaders + ("Authorization" to "Bearer $token"),
+                headers = headers(apiKey) + ("Authorization" to "Bearer $token"),
                 json = mapOf("file_id" to fileId.toString())
             )
             val link = JSONObject(response.text).optString("link")
