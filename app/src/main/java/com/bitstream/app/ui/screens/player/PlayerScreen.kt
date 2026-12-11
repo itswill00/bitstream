@@ -1199,6 +1199,20 @@ fun PlayerScreen(
                     useController = false
                     keepScreenOn = keepScreenOnPref
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    // Keep the caption view out of the aspect-ratio frame. In Zoom
+                    // mode that frame grows past the screen, which pushed the
+                    // captions below the bottom edge. As a direct child it always
+                    // spans the screen instead.
+                    subtitleView?.let { captions ->
+                        (captions.parent as? ViewGroup)?.removeView(captions)
+                        addView(
+                            captions,
+                            FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                    }
                     applySubtitleStyle(this, subStyle)
                     playerView = this
                     player = exo
