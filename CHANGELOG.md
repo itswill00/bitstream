@@ -3,6 +3,43 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-1340
+
+### Fixed: subtitles
+- **Downloading a subtitle did nothing.** Local files were handed to the player
+  with a track id that media3 prefixes with the list index (`287:content://…`),
+  which no longer matched the URL used to select them. Side-loaded ids are now
+  compared without the index prefix, so downloaded **and** provider subtitles
+  apply.
+- **Provider subtitles dropped after a re-prepare.** Signed provider URLs rotate
+  on every reload; when the exact URL is gone the selection now falls back to the
+  track label and then the language instead of being lost.
+- **OpenSubtitles sign-in.** The sign-in button no longer renders a squashed
+  spinner, blocks double taps, and shows the real reason a login was rejected
+  (also logged).
+- **Clear download feedback.** A spinner on the tapped result and a proper
+  failure message instead of the update error.
+- **Crash on odd provider data.** Link and subtitle callbacks are guarded, so a
+  provider exception can no longer take down the app.
+
+### Added: subtitle sync comfort
+- The sync panel now shows the **live subtitle line** on screen, with play,
+  pause, 5s replay and 5s forward, so the timing can be nudged against the audio.
+- **Sync no longer re-buffers the video**: the offset re-parses only the text
+  track instead of rebuilding the media item.
+
+### Added: in-app update
+- Checks for a newer build **automatically on launch** and shows a **themed
+  popup** (update or skip this version). The manual check stays in Settings.
+
+### Changed: settings
+- Removed items that were not settings (subtitle sync, the engine card and the
+  share-device-info row) and moved "Show intro again" into About.
+
+### Added: languages
+- **32 new UI languages** (34 in total with English and Indonesian), following
+  the system language.
+
 ## 2026.12.11-1119
 
 ### Added: bigger catalog on Home
