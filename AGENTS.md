@@ -75,8 +75,11 @@ app/                         Android application (com.bitstream.app)
     syncproviders/ utils/ network/ ui/settings/   compatibility stubs
   src/main/assets/plugins/   bundled default extensions (.cs3)
 assets/                      repository assets (logo)
+docs/                        guides (telegram-release.md)
 library/                     vendored CloudStream extension API (GPL-3.0)
 scripts/build.sh             the only supported build entry point
+scripts/make-release-banner.py  Telegram release banner generator
+scripts/telegram-release.sh  sends (and pins) the Telegram release post
 gradle/libs.versions.toml    version catalog (SDK levels, dependencies)
 ```
 
@@ -145,6 +148,19 @@ Only when the maintainer explicitly asks.
   (default `bitstream`), password `$BITSTREAM_KEY_PASS`.
 - The password is supplied via the environment. **Never hardcode or commit it.**
   `*.jks`, `*.keystore`, `*.apk`, and `dist/` are gitignored.
+
+### Announcing (Telegram)
+The public channel is **@bitstreamapp**. Release announcements are English only.
+See `docs/telegram-release.md` for the full workflow. Two scripts cover it:
+
+- `scripts/make-release-banner.py` renders the landscape banner (Pillow; numpy
+  optional) from `--version`, `--tagline` and `--chips`.
+- `scripts/telegram-release.sh -c <caption.html> -p <banner.png> [--pin]` sends
+  the photo plus caption and optionally pins it. Credentials come from
+  `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (env only, never committed).
+
+Photo captions are capped at **1024 characters**, so keep the caption short and
+link to the release for the full notes.
 
 ## 5. Architecture
 
