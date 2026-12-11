@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-1048
+
+### Fixed
+- **Adding a CloudStream repository** failed with "couldn't read that repository"
+  because CloudStream moved its official `repo.json` to the `master` branch at the
+  root (it was on `builds`). Pasted GitHub repo links now try the common default
+  branches (`master`, `main`, `builds`) and fall back to the branch GitHub reports
+  as default.
+
 ## 2026.12.11-1033
 
 ### Fixed
