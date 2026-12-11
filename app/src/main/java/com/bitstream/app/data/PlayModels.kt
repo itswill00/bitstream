@@ -4,13 +4,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** A single episode, kept so the player can auto-advance to the next one. */
-data class EpisodeRef(val title: String, val data: String)
+data class EpisodeRef(
+    val title: String,
+    val data: String,
+    val season: Int? = null,
+    val episode: Int? = null
+)
 
 /** Serializes the episode list for transport through the navigation route. */
 fun encodeEpisodes(list: List<EpisodeRef>): String? {
     if (list.isEmpty()) return null
     val arr = JSONArray()
-    list.forEach { arr.put(JSONObject().put("t", it.title).put("d", it.data)) }
+    list.forEach {
+        arr.put(
+            JSONObject()
+                .put("t", it.title)
+                .put("d", it.data)
+                .put("s", it.season ?: -1)
+                .put("e", it.episode ?: -1)
+        )
+    }
     return arr.toString()
 }
 
@@ -21,7 +34,12 @@ fun decodeEpisodes(raw: String?): List<EpisodeRef> {
         (0 until arr.length()).mapNotNull { i ->
             val obj = arr.optJSONObject(i) ?: return@mapNotNull null
             val data = obj.optString("d")
-            if (data.isBlank()) null else EpisodeRef(obj.optString("t"), data)
+            if (data.isBlank()) null else EpisodeRef(
+                title = obj.optString("t"),
+                data = data,
+                season = obj.optInt("s", -1).takeIf { it > 0 },
+                episode = obj.optInt("e", -1).takeIf { it > 0 }
+            )
         }
     }.getOrDefault(emptyList())
 }
@@ -45,5 +63,10 @@ data class PlayRequest(
     /** Encoded episode list (see [encodeEpisodes]) for auto-play next episode. */
     val episodes: String? = null,
     /** Index of the currently playing episode within [episodes]. */
-    val episodeIndex: Int = 0
+    val episodeIndex: Int = 0,
+    /** Season / episode of the current stream, for accurate subtitle search. */
+    val season: Int? = null,
+    val episode: Int? = null,
+    /** Release year, for accurate subtitle search. */
+    val year: Int? = null
 )

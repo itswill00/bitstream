@@ -159,6 +159,9 @@ class MainActivity : ComponentActivity() {
                                         apiName = route.apiName,
                                         url = route.url,
                                         onBack = { nav.back() },
+                                        onOpenDetail = { api, detailUrl ->
+                                            nav.push(Route.LiveDetail(api, detailUrl))
+                                        },
                                         onPlay = { request -> nav.push(request.toRoute()) }
                                     )
 
@@ -186,6 +189,9 @@ class MainActivity : ComponentActivity() {
                                         detailUrl = route.detailUrl,
                                         episodes = route.episodes,
                                         episodeIndex = route.episodeIndex,
+                                        season = route.season,
+                                        episode = route.episode,
+                                        year = route.year,
                                         onBack = { nav.back() }
                                     )
                                 }
@@ -234,5 +240,8 @@ private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     resolveData = resolveData,
     detailUrl = detailUrl,
     episodes = episodes,
-    episodeIndex = episodeIndex
+    episodeIndex = episodeIndex,
+    season = season,
+    episode = episode,
+    year = year
 )

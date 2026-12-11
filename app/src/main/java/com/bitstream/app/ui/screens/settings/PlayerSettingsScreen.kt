@@ -60,6 +60,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var gestureSeek by remember { mutableStateOf(SettingsPrefs.gestureSeek(context)) }
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
+    var autoSubtitle by remember { mutableStateOf(SettingsPrefs.autoSubtitle(context)) }
 
     Column(
         modifier = Modifier
@@ -120,6 +121,10 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ToggleCard(s.longPressSpeed, s.longPressSpeedDesc, longPressSpeed) {
             longPressSpeed = it
             SettingsPrefs.setLongPressSpeed(context, it)
+        }
+        ToggleCard(s.autoSubtitle, s.autoSubtitleDesc, autoSubtitle) {
+            autoSubtitle = it
+            SettingsPrefs.setAutoSubtitle(context, it)
         }
         SegmentedCard(
             title = s.doubleTapSeek,

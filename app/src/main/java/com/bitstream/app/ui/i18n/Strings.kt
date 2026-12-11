@@ -250,7 +250,10 @@ data class BitStrings(
     val bugReportPlaceholder: String,
     val bugReportIncludeLogs: String,
     val bugReportPreview: String,
-    val openGithub: String
+    val openGithub: String,
+    val audio: String,
+    val autoSubtitle: String,
+    val autoSubtitleDesc: String
 )
 
 val EnglishStrings = BitStrings(
@@ -501,7 +504,10 @@ val EnglishStrings = BitStrings(
     bugReportPlaceholder = "What went wrong? Steps to reproduce help a lot.",
     bugReportIncludeLogs = "Include logs",
     bugReportPreview = "Preview",
-    openGithub = "Open on GitHub"
+    openGithub = "Open on GitHub",
+    audio = "Audio",
+    autoSubtitle = "Auto-select subtitles",
+    autoSubtitleDesc = "Pick the track matching the device language"
 )
 
 val IndonesianStrings = BitStrings(
@@ -752,7 +758,10 @@ val IndonesianStrings = BitStrings(
     bugReportPlaceholder = "Apa yang salah? Langkah reproduksi sangat membantu.",
     bugReportIncludeLogs = "Sertakan log",
     bugReportPreview = "Pratinjau",
-    openGithub = "Buka di GitHub"
+    openGithub = "Buka di GitHub",
+    audio = "Audio",
+    autoSubtitle = "Pilih subtitle otomatis",
+    autoSubtitleDesc = "Pilih track yang sesuai bahasa perangkat"
 )
 
 val LocalStrings = staticCompositionLocalOf { EnglishStrings }

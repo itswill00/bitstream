@@ -31,25 +31,39 @@ object OpenSubtitles {
         val fileId: Int,
         val language: String,
         val name: String,
-        val downloads: Int
+        val downloads: Int,
+        val release: String? = null
     )
 
     suspend fun search(
         apiKey: String,
         query: String,
         language: String? = null,
+        imdbId: Int? = null,
+        year: Int? = null,
         season: Int? = null,
-        episode: Int? = null
+        episode: Int? = null,
+        type: String? = null
     ): List<Result> = withContext(Dispatchers.IO) {
         runCatching {
-            if (apiKey.isBlank() || query.isBlank()) return@runCatching emptyList()
-            val encoded = URLEncoder.encode(query, "UTF-8")
-            val url = buildString {
-                append("$HOST/subtitles?query=$encoded")
-                if (!language.isNullOrBlank()) append("&languages=$language")
-                season?.takeIf { it > 0 }?.let { append("&season_number=$it") }
-                episode?.takeIf { it > 0 }?.let { append("&episode_number=$it") }
+            if (apiKey.isBlank()) return@runCatching emptyList()
+            val useImdb = (imdbId ?: 0) > 0
+            if (!useImdb && query.isBlank()) return@runCatching emptyList()
+
+            // Mirror CloudStream: search by imdb_id when we have it (exact), else by
+            // text, and always narrow by language/year/season/episode.
+            val params = buildList {
+                if (useImdb) add("imdb_id" to imdbId.toString()) else add("query" to query)
+                language?.takeIf { it.isNotBlank() }?.let { add("languages" to it) }
+                year?.takeIf { it > 0 }?.let { add("year" to "$it") }
+                season?.takeIf { it > 0 }?.let { add("season_number" to "$it") }
+                episode?.takeIf { it > 0 }?.let { add("episode_number" to "$it") }
+                type?.takeIf { it.isNotBlank() }?.let { add("type" to it) }
             }
+            val url = "$HOST/subtitles?" + params.joinToString("&") {
+                "${it.first}=${URLEncoder.encode(it.second, "UTF-8")}"
+            }
+
             val text = app.get(url, headers = headers(apiKey)).text
             val data = JSONObject(text).optJSONArray("data") ?: return@runCatching emptyList()
             val out = mutableListOf<Result>()
@@ -58,19 +72,36 @@ object OpenSubtitles {
                 val file = attributes.optJSONArray("files")?.optJSONObject(0) ?: continue
                 val id = file.optInt("file_id")
                 if (id == 0) continue
+
+                val feature = attributes.optJSONObject("feature_details")
+                val featureTitle = feature?.optString("title")?.takeIf { it.isNotBlank() }
+                    ?: feature?.optString("movie_name")?.takeIf { it.isNotBlank() }
+                val release = attributes.optString("release").takeIf { it.isNotBlank() }
+                val fileName = file.optString("file_name").takeIf { it.isNotBlank() }
+
                 out.add(
                     Result(
                         fileId = id,
                         language = attributes.optString("language"),
-                        name = file.optString("file_name")
-                            .ifBlank { attributes.optString("release") },
-                        downloads = attributes.optInt("download_count")
+                        name = featureTitle ?: fileName ?: release ?: "Subtitle",
+                        downloads = attributes.optInt("download_count"),
+                        release = release ?: fileName
                     )
                 )
                 if (out.size >= 40) break
             }
             out.distinctBy { it.fileId }
         }.getOrDefault(emptyList())
+            .let { if (imdbId != null && imdbId > 0) it else it.filter { r -> isRelevant(r, query) } }
+    }
+
+    /** Drops results that share no meaningful word with the query. */
+    private fun isRelevant(result: Result, query: String): Boolean {
+        val words = query.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length > 2 }
+        if (words.isEmpty()) return true
+        val haystack = "${result.name} ${result.release.orEmpty()}".lowercase()
+        val hits = words.count { haystack.contains(it) }
+        return hits >= maxOf(1, words.size / 2)
     }
 
     /** Returns a bearer token, or null when the credentials are rejected. */

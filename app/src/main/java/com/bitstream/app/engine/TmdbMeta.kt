@@ -34,6 +34,7 @@ object TmdbMeta {
     )
 
     private val cache = ConcurrentHashMap<String, Enrichment>()
+    private val imdbCache = ConcurrentHashMap<String, String>()
 
     /**
      * Resolves [title] on TMDB and returns the episode stills and cast. Safe to
@@ -63,6 +64,29 @@ object TmdbMeta {
 
         Enrichment(stills, actors).also { cache[cacheKey] = it }
     }
+
+    /** IMDb id for a title, resolved through TMDB (used for exact subtitle search). */
+    suspend fun imdbId(title: String, year: Int?, isTv: Boolean): String? =
+        withContext(Dispatchers.IO) {
+            val clean = title.trim()
+            if (clean.isBlank()) return@withContext null
+            val cacheKey = "$clean|$year|$isTv"
+            imdbCache[cacheKey]?.let { return@withContext it.ifBlank { null } }
+
+            val match = runCatching { findBestMatch(clean, isTv, year) }.getOrNull()
+                ?: return@withContext null
+            val (id, tv) = match
+            val kind = if (tv) "tv" else "movie"
+            val imdb = runCatching {
+                val body = app.get(
+                    "$HOST/$kind/$id/external_ids",
+                    params = mapOf("api_key" to KEY)
+                ).text
+                JSONObject(body).optString("imdb_id").takeIf { it.isNotBlank() }
+            }.getOrNull()
+            imdbCache[cacheKey] = imdb ?: ""
+            imdb
+        }
 
     private suspend fun findBestMatch(
         title: String,

@@ -111,6 +111,7 @@ import com.bitstream.app.engine.SubtitleParserFactoryImpl
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.engine.SubtitleTrack
+import com.bitstream.app.engine.TmdbMeta
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
@@ -269,6 +270,9 @@ fun PlayerScreen(
     detailUrl: String? = null,
     episodes: String? = null,
     episodeIndex: Int = 0,
+    season: Int? = null,
+    episode: Int? = null,
+    year: Int? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -300,6 +304,9 @@ fun PlayerScreen(
     var currentSubtitles by remember { mutableStateOf(subtitles) }
     val episodeList = remember { decodeEpisodes(episodes) }
     var episodeIdx by remember { mutableIntStateOf(episodeIndex.coerceAtLeast(0)) }
+    // Season/episode of the current stream, for accurate subtitle search.
+    val currentSubSeason = episodeList.getOrNull(episodeIdx)?.season ?: season
+    val currentSubEpisode = episodeList.getOrNull(episodeIdx)?.episode ?: episode
     // Links that already failed, so "next source" doesn't loop.
     var failedUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
     var appliedDefaultQuality by remember { mutableStateOf(false) }
@@ -485,6 +492,7 @@ fun PlayerScreen(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSyncSheet by remember { mutableStateOf(false) }
+    var showAudioSheet by remember { mutableStateOf(false) }
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
@@ -836,6 +844,7 @@ fun PlayerScreen(
                     SubtitleEntry(
                         key = trackKey(format),
                         label = label,
+                        lang = format.language,
                         selected = group.isSelected && group.isTrackSelected(trackIndex)
                     )
                 )
@@ -892,6 +901,55 @@ fun PlayerScreen(
             subtitlesOff -> applySubtitleDisabled()
             selectedSubtitleKey != null -> applySubtitleOverride(selectedSubtitleKey!!)
         }
+    }
+
+    // ---- Audio tracks ----
+    val audioGroups = trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_AUDIO } ?: emptyList()
+    val audioEntries = buildList {
+        audioGroups.forEach { group ->
+            for (i in 0 until group.length) {
+                val format = group.getTrackFormat(i)
+                val label = format.label ?: format.language ?: "Audio ${size + 1}"
+                add(
+                    AudioEntry(
+                        key = trackKey(format),
+                        label = label,
+                        selected = group.isSelected && group.isTrackSelected(i)
+                    )
+                )
+            }
+        }
+    }.distinctBy { it.label.trim().lowercase() }
+    val activeAudio = audioEntries.firstOrNull { it.selected }?.label
+
+    fun selectAudio(key: String) {
+        for (group in audioGroups) {
+            for (i in 0 until group.length) {
+                if (trackKey(group.getTrackFormat(i)) != key) continue
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                    .build()
+                return
+            }
+        }
+    }
+
+    // Auto-select a subtitle matching the device language, once per stream, when
+    // enabled and the user has not chosen one.
+    val autoSubtitle = remember { SettingsPrefs.autoSubtitle(context) }
+    var autoSubtitleAppliedFor by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(trackInfo, autoSubtitle) {
+        if (!autoSubtitle || subtitlesOff || selectedSubtitleKey != null) return@LaunchedEffect
+        val mediaId = exo.currentMediaItem?.mediaId ?: return@LaunchedEffect
+        if (autoSubtitleAppliedFor == mediaId) return@LaunchedEffect
+        val deviceLang = Locale.getDefault().language
+        val match = subtitleEntries.firstOrNull { entry ->
+            val lang = entry.lang ?: return@firstOrNull false
+            lang.equals(deviceLang, true) || lang.startsWith("$deviceLang-", true)
+        } ?: return@LaunchedEffect
+        autoSubtitleAppliedFor = mediaId
+        chooseSubtitle(match.key, match.label)
     }
 
     // Distinct video heights exposed by the stream (adaptive manifests expose many).
@@ -1418,6 +1476,16 @@ fun PlayerScreen(
                         showSubtitleSheet = true
                         bumpControls()
                     }
+                    if (audioEntries.size > 1) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_audio,
+                            label = activeAudio?.take(12) ?: s.audio,
+                            active = false
+                        ) {
+                            showAudioSheet = true
+                            bumpControls()
+                        }
+                    }
                     OptionChip(
                         icon = R.drawable.ic_player_sync,
                         label = if (subOffset == 0L) s.subtitleSync else subtitleOffsetText(subOffset),
@@ -1701,6 +1769,9 @@ fun PlayerScreen(
     if (showDownloadSheet) {
         SubtitleDownloadSheet(
             title = playingTitle,
+            season = currentSubSeason,
+            episode = currentSubEpisode,
+            year = year,
             onDismiss = {
                 showDownloadSheet = false
                 resumeAfterSheetIfNeeded()
@@ -1775,6 +1846,34 @@ fun PlayerScreen(
                         SettingsPrefs.setPlaybackSpeed(context, speed)
                         showSpeedSheet = false
                         resumeAfterSheetIfNeeded()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
+    if (showAudioSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAudioSheet = false },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = s.audio,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
+                audioEntries.forEach { entry ->
+                    SubtitleRow(label = entry.label, selected = entry.selected) {
+                        selectAudio(entry.key)
+                        showAudioSheet = false
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -1944,6 +2043,13 @@ private fun GhostPill(label: String, onClick: () -> Unit) {
 }
 
 private data class SubtitleEntry(
+    val key: String,
+    val label: String,
+    val lang: String? = null,
+    val selected: Boolean
+)
+
+private data class AudioEntry(
     val key: String,
     val label: String,
     val selected: Boolean
@@ -2205,14 +2311,20 @@ private fun GestureHud(
 @Composable
 private fun SubtitleDownloadSheet(
     title: String,
+    season: Int?,
+    episode: Int?,
+    year: Int?,
     onDismiss: () -> Unit,
     onPicked: (File, String) -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isTv = (season ?: 0) > 0
     var query by remember { mutableStateOf(title) }
-    var language by remember { mutableStateOf(Locale.getDefault().language) }
+    var language by remember {
+        mutableStateOf(Locale.getDefault().language.let { if (it == "in") "id" else it })
+    }
     var busy by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<OpenSubtitles.Result>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -2230,6 +2342,14 @@ private fun SubtitleDownloadSheet(
             )
             Spacer(Modifier.height(6.dp))
             Text(s.osHint, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+            if (isTv) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "S${season}E${episode ?: 0}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BitCyan
+                )
+            }
 
             Spacer(Modifier.height(12.dp))
             DownloadField(query, s.search) { query = it }
@@ -2248,10 +2368,18 @@ private fun SubtitleDownloadSheet(
                             busy = true
                             error = null
                             scope.launch {
+                                val imdb = runCatching {
+                                    TmdbMeta.imdbId(query.trim(), year, isTv)
+                                }.getOrNull()
                                 results = OpenSubtitles.search(
-                                    key,
-                                    query.trim(),
-                                    language.trim().ifBlank { null }
+                                    apiKey = key,
+                                    query = query.trim(),
+                                    language = language.trim().ifBlank { null },
+                                    imdbId = imdb?.removePrefix("tt")?.toIntOrNull(),
+                                    year = year,
+                                    season = season?.takeIf { it > 0 },
+                                    episode = episode?.takeIf { it > 0 },
+                                    type = if (isTv) "episode" else "movie"
                                 )
                                 busy = false
                                 if (results.isEmpty()) error = s.noResults(query.trim())
@@ -2318,11 +2446,14 @@ private fun SubtitleDownloadSheet(
                             )
                             Text(
                                 text = listOfNotNull(
+                                    result.release?.takeIf { it.isNotBlank() && it != result.name },
                                     result.language.takeIf { it.isNotBlank() },
                                     result.downloads.takeIf { it > 0 }?.let { "⬇ $it" }
                                 ).joinToString(" • "),
                                 color = CloudMuted,
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text("⬇", color = BitCyan)

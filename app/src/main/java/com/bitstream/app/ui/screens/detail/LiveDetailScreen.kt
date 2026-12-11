@@ -69,6 +69,7 @@ import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerDetail
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -99,6 +100,7 @@ fun LiveDetailScreen(
     apiName: String,
     url: String,
     onBack: () -> Unit,
+    onOpenDetail: (String, String) -> Unit,
     onPlay: (PlayRequest) -> Unit
 ) {
     val s = LocalStrings.current
@@ -189,7 +191,10 @@ fun LiveDetailScreen(
 
     fun playLink(link: ExtractorLink, title: String, subs: List<SubtitleFile>, data: String) {
         val epIndex = episodes.indexOfFirst { it.data == data }
-        val epList = episodes.map { e -> EpisodeRef(e.name ?: "Episode ${e.episode ?: 0}", e.data) }
+        val current = episodes.getOrNull(epIndex)
+        val epList = episodes.map { e ->
+            EpisodeRef(e.name ?: "Episode ${e.episode ?: 0}", e.data, e.season, e.episode)
+        }
         onPlay(
             PlayRequest(
                 title = title,
@@ -209,7 +214,10 @@ fun LiveDetailScreen(
                 resolveData = data,
                 detailUrl = response.url,
                 episodes = encodeEpisodes(epList),
-                episodeIndex = if (epIndex >= 0) epIndex else 0
+                episodeIndex = if (epIndex >= 0) epIndex else 0,
+                season = current?.season,
+                episode = current?.episode,
+                year = response.year
             )
         )
     }
@@ -456,6 +464,33 @@ fun LiveDetailScreen(
                             ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
                         onClick = { resolve(episode.data, response.name) }
                     )
+                }
+            }
+            val similarItems = response.recommendations.orEmpty()
+                .filter { it.url.isNotBlank() && it.name.isNotBlank() }
+                .distinctBy { it.apiName + "|" + it.url }
+                .take(20)
+            if (similarItems.isNotEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                SectionHeader(title = s.similar)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    similarItems.forEachIndexed { i, item ->
+                        Pressable(onClick = { onOpenDetail(item.apiName, item.url) }) {
+                            RemotePosterCard(
+                                title = item.name,
+                                subtitle = item.apiName,
+                                posterUrl = item.posterUrl,
+                                index = i,
+                                width = 132.dp
+                            )
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(32.dp))

@@ -31,6 +31,9 @@ object SettingsPrefs {
     private const val KEY_GESTURE_BRIGHTNESS = "gesture_brightness"
     private const val KEY_GESTURE_VOLUME = "gesture_volume"
 
+    // Subtitles
+    private const val KEY_AUTO_SUBTITLE = "auto_subtitle"
+
     /** Options offered in Settings → Player. */
     val SEEK_OPTIONS_MS = listOf(5_000, 10_000, 15_000, 30_000)
     val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
@@ -124,5 +127,11 @@ object SettingsPrefs {
 
     fun setGestureVolume(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_GESTURE_VOLUME, value).apply()
+    }
+
+    fun autoSubtitle(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_SUBTITLE, false)
+
+    fun setAutoSubtitle(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_SUBTITLE, value).apply()
     }
 }
