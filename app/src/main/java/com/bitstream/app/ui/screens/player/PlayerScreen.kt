@@ -153,6 +153,7 @@ import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -1546,7 +1547,10 @@ fun PlayerScreen(
                 }
         )
 
-        if (buffering && playbackError == null) {
+        // Fallback spinner while the controls are hidden or locked (the button
+        // itself is off screen then); with the controls up the buffering shows on
+        // the play/pause button instead, so it never reads as a second element.
+        if (buffering && playbackError == null && (!controlsVisible || locked)) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -1724,7 +1728,7 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircleButton(R.drawable.ic_player_replay, size = 56) { seekBy(-10_000) }
-                PlayPauseButton(isPlaying = isPlaying) {
+                PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
                     if (exo.isPlaying) exo.pause() else exo.play()
                     bumpControls()
                 }
@@ -2426,8 +2430,7 @@ private fun PickerOption(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(bg)
+                .glassSurface(RoundedCornerShape(16.dp), tint = bg)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -2518,8 +2521,7 @@ private fun PlayerPickerDialog(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(InkSurfaceVariant),
+                                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -2593,8 +2595,7 @@ private fun LangChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(bg)
+                .glassSurface(RoundedCornerShape(50), tint = bg)
                 .padding(horizontal = 14.dp, vertical = 7.dp)
         ) {
             Text(
@@ -2676,7 +2677,7 @@ private fun CircleButton(icon: Int, size: Int = 42, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
+private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () -> Unit) {
     Pressable(
         onClick = onClick,
         modifier = Modifier
@@ -2685,15 +2686,27 @@ private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
             .background(Brush.linearGradient(listOf(BitBlue, BitCyan)))
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Crossfade(targetState = isPlaying, animationSpec = tween(160), label = "playPause") { playing ->
-                Icon(
-                    painter = painterResource(
-                        if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play
-                    ),
-                    contentDescription = if (playing) "Pause" else "Play",
-                    tint = Ink,
-                    modifier = Modifier.size(34.dp)
-                )
+            // Buffering shows on the button itself (like CloudStream) so the
+            // control reads as one element instead of a separate floating spinner.
+            Crossfade(targetState = buffering, animationSpec = tween(160), label = "bufferState") { busy ->
+                if (busy) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = Ink,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(34.dp)
+                    )
+                } else {
+                    Crossfade(targetState = isPlaying, animationSpec = tween(160), label = "playPause") { playing ->
+                        Icon(
+                            painter = painterResource(
+                                if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play
+                            ),
+                            contentDescription = if (playing) "Pause" else "Play",
+                            tint = Ink,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -2754,8 +2767,7 @@ private fun OptionChip(
     Pressable(
         onClick = onClick,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
+            .glassSurface(RoundedCornerShape(50), tint = bg)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -3104,8 +3116,7 @@ private fun SubtitleDownloadSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(InkSurfaceVariant.copy(alpha = 0.5f))
+                            .glassSurface(RoundedCornerShape(14.dp), tint = InkSurfaceVariant.copy(alpha = 0.5f))
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
