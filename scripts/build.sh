@@ -85,7 +85,7 @@ GRADLE_ARGS=(
 [ "$CONFIG_CACHE" = 1 ] && GRADLE_ARGS+=("--configuration-cache")
 
 if [ "$DO_CLEAN" = 1 ]; then
-  echo "⚠️  Clean build diminta — ini membuang cache dan lebih lambat."
+  echo "⚠️  Clean build diminta: ini membuang cache dan lebih lambat."
   ./gradlew :app:clean --console=plain
 else
   echo "⚡ Dirty / incremental build (cache dipakai)."
@@ -112,7 +112,7 @@ if [ "$TYPE" = "release" ]; then
 
   # Auto-sign only when a keystore and password are available.
   if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -z "$KS_PASS" ]; then
-    echo "⚠️  Keystore found but BITSTREAM_KEY_PASS is not set — building unsigned."
+    echo "⚠️  Keystore found but BITSTREAM_KEY_PASS is not set; building unsigned."
   fi
 
   if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -n "$KS_PASS" ]; then

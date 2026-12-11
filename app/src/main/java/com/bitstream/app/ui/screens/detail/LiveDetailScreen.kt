@@ -359,7 +359,7 @@ fun LiveDetailScreen(
                 CircleIconButton(icon = R.drawable.ic_share) {
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, "${response.name} — on Bitstream")
+                        putExtra(android.content.Intent.EXTRA_TEXT, "${response.name} · on Bitstream")
                     }
                     context.startActivity(android.content.Intent.createChooser(intent, s.btnShare))
                 }

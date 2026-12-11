@@ -3,11 +3,33 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
-## 2026.12.11-0203 — First public release
+## 2026.12.11-0930
+
+### Added: richer player controls & settings
+- Player settings are grouped into **Playback / Controls / Gestures**: default
+  quality, double-tap seek duration, controls auto-hide delay, keep-screen-on,
+  long-press 2x, skip-intro length and per-gesture toggles.
+- New in-player menu entries: a **Speed sheet** (0.5x to 2x, remembered),
+  **Picture-in-picture**, **Skip intro** and **Next episode**.
+
+### Added: auto-play next episode
+- Starting an episode from the detail page queues the episode list, so the player
+  auto-advances when a stream ends (also after resuming from Continue watching).
+
+### Fixed: subtitles not showing after selection
+- The chosen subtitle is tracked by a stable key and re-applied whenever the media
+  is rebuilt (sync/uppercase change, source switch, download), so a selected track
+  no longer silently drops out, and it no longer targets the wrong track when the
+  list is rebuilt between opening the picker and tapping an entry.
+
+### Changed
+- Replaced em dashes with standard punctuation across the UI text and docs.
+
+## 2026.12.11-0203: First public release
 
 ## Unreleased
 
-### Added — import repository & online subtitles
+### Added: import repository & online subtitles
 - **Add repository from URL** (Sources → Add repository): paste a `repo.json`,
   GitHub repo or blob/tree link (auto-normalized), it is validated and added.
 - **Online subtitles** via **OpenSubtitles**: a "Download subtitles" action in
@@ -16,14 +38,14 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   free OpenSubtitles account under Settings → Online subtitles.
 - The player can now load **local subtitle files** (composite data source).
 
-### Fixed — duplicate subtitle/language options
+### Fixed: duplicate subtitle/language options
 - The resolver now **dedupes links and subtitles by URL** (mirroring CloudStream's
   unique-track handling), so the Sources and Subtitle lists no longer repeat
   entries.
 - The subtitle picker collapses tracks that share the same visible label, and
   providers are deduped by name in the Sources tab.
 
-### Fixed — sources & subtitles when resuming from Continue watching
+### Fixed: sources & subtitles when resuming from Continue watching
 - The player now **self-heals subtitles**: if a resumed stream has none attached
   (e.g. an entry saved before subtitles were stored), it resolves them from the
   provider and attaches them so the subtitle picker is populated. Subscribing
@@ -32,13 +54,14 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   entries without resolve-data **reopen the detail page** instead of a player
   that could not list sources.
 
-### Added — in-app updater- **Self-updating from GitHub Releases**: checks `releases/latest` (stable only),
+### Added: in-app updater
+- **Self-updating from GitHub Releases**: checks `releases/latest` (stable only),
   compares the date-time version stamp, and shows the changelog with the download
   size. Downloads with progress and installs through the system package installer
   (with the unknown-sources permission flow). Auto-checks at most every 12 hours,
   supports **skip this version**, and can be triggered from Settings.
 
-### Fixed — episode runtime, loading states and misc bugs
+### Fixed: episode runtime, loading states and misc bugs
 - **Episode duration** now shows correctly (providers give minutes, not seconds);
   it is hidden instead of showing "0 menit", and long ones read "1h 24m".
 - **Loading animations** wherever data comes from the network: source resolution
@@ -52,7 +75,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - Search queries providers **in parallel** (much faster); the Sources button is
   hidden when a stream has no resolve-data.
 
-### Fixed — continue watching
+### Fixed: continue watching
 - **Finished titles no longer linger**: an entry is dropped once playback passes
   ~95%, and near-start entries (<10 s) are ignored.
 - Continue watching now **dedupes by title** (one card even if a title was
@@ -62,7 +85,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   longer reopens a stale stream after switching sources, and it never resumes
   near the end.
 
-### Changed — settings polish, subtitle controls, system language
+### Changed: settings polish, subtitle controls, system language
 - **Language now follows the system** (English / Indonesian auto-selected); the
   in-app language picker was removed.
 - **About app is now the first card in Settings** and opens a dedicated
@@ -71,14 +94,14 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - New **Data & storage** section: clear watch history / searches / home cache /
   my list, plus **Check for updates** (GitHub releases).
 - **Subtitle style is its own player button** (no longer nested in the subtitle
-  picker), and the style now actually applies — it is driven by an effect
+  picker), and the style now actually applies; it is driven by an effect
   instead of AndroidView's update block.
 - **Pickers auto-pause** playback (sources, quality, subtitles, subtitle style)
   and resume when closed.
 - **Subtitle sync matches CloudStream**: millisecond offset applied by shifting
   cue times, shown as "earlier / later", stepped by ±100 ms and ±1000 ms.
 
-### Added — CloudStream-style player gestures & lock
+### Added: CloudStream-style player gestures & lock
 - **Full gesture model**: single tap toggles the UI, **double-tap left/right**
   seeks ±10s (with side feedback) and **double-tap center** toggles play/pause,
   **horizontal swipe** seeks with a live time preview, **vertical swipe** adjusts
@@ -88,7 +111,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   them (handy to avoid accidental taps).
 - Gestures back off automatically when a control (slider/button) is being used.
 
-### Added — redesigned Settings with About & credits
+### Added: redesigned Settings with About & credits
 - **Settings overhaul**: grouped sections (Playback / App / About) with a proper
   engine status card, language switcher, and one-tap entries.
 - **About app**: app logo, version, tagline, *Open repository* / *Share app*, a
@@ -98,7 +121,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - **Subtitle style screen** in Settings, reusing the same editor as the player
   (shared `SubtitleStyleEditor`).
 
-### Added — subtitle style & sync, in-player source/quality switching
+### Added: subtitle style & sync, in-player source/quality switching
 - **Subtitle appearance controls** (in the player, via CC → Subtitle style):
   text size, text color, outline, background, bold, and vertical position; all
   applied live and persisted.
@@ -115,7 +138,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   screens.
 - **Subtitle picker in the player**: the CC control opens a sheet listing every
   available text track (side-loaded and embedded) plus Off, with the active
-  track highlighted — mirroring CloudStream's track selection. Autoplay now
+  track highlighted, mirroring CloudStream's track selection. Autoplay now
   waits briefly so subtitles are attached to the stream it starts.
 - **Episodes grouped by season**: multi-season shows now show a season selector
   (with episode counts) and only list the selected season's episodes, sorted by
@@ -131,7 +154,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   provider/type chips, title and Watch/Save actions.
 - **Continue watching now sits below the hero** (layout reordered).
 
-### Changed — onboarding, navigation & player refresh
+### Changed: onboarding, navigation & player refresh
 - **Onboarding no longer reappears.** Completion is persisted in
   `SharedPreferences`, which survives app updates; it only shows on a fresh
   install (or when replayed from Settings).
@@ -188,10 +211,10 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - Read `manifest.json` directly from the `.cs3` zip instead of relying on
   class-loader resource lookup.
 - Parse the manifest with `org.json` instead of Jackson.
-- Mark the dex file **read-only** before `PathClassLoader` — Android 14+ refuses
+- Mark the dex file **read-only** before `PathClassLoader`; Android 14+ refuses
   to load writable dex files (this was aborting every plugin load).
 - Remove a plugin from the registry when its `load()` throws.
-- Add `Plugin.openSettings` compatibility — extensions call the inherited
+- Add `Plugin.openSettings` compatibility; extensions call the inherited
   `setOpenSettings(Function1)` (this was the last failure for StreamPlay).
 
 ### Player & discovery (latest)
@@ -215,7 +238,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 - **Actionable settings**: Sources, Player settings and About are now clickable
   (Player settings has resume + auto-play toggles; About shows a dialog).
 - **Fix**: poster cards swallowed taps (inner `clickable`), so opening a title
-  did nothing — removed; tapping a poster now opens detail.
+  did nothing; removed; tapping a poster now opens detail.
 - **Fix**: detail now shows an error/retry state instead of spinning forever
   when a provider fails to load.
 
@@ -264,7 +287,7 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
   results** for providers that only implement paginated search (e.g. StreamPlay).
 - Provider search errors are written to the engine log for diagnostics.
 
-## 2026.12.10-2152 — Initial public build
+## 2026.12.10-2152: Initial public build
 
 ### Added
 - Bitstream app (Kotlin + Jetpack Compose, Material 3, dark-first).

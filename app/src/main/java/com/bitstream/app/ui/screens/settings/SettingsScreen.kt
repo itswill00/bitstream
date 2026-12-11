@@ -98,7 +98,7 @@ fun SettingsScreen(
             fontWeight = FontWeight.Bold
         )
 
-        // About app — first thing on the page, with its own screen.
+        // About app, first thing on the page, with its own screen.
         Spacer(Modifier.height(16.dp))
         AboutCard(onOpenAbout)
 

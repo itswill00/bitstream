@@ -49,7 +49,7 @@ fun SubtitleStyleEditor(
 ) {
     val s = LocalStrings.current
 
-    // Sync: same concept as CloudStream — shift cue times, shown as
+    // Sync: same concept as CloudStream: shift cue times, shown as
     // "earlier / later", stepped by 100ms and 1000ms.
     val offsetLabel = when {
         offsetMs > 0 -> s.subtitleEarlier(abs(offsetMs))

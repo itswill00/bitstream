@@ -109,7 +109,7 @@ fun AboutScreen(onBack: () -> Unit) {
             PillButton(s.shareApp) {
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "Bitstream — ${AppInfo.GITHUB_REPO_URL}")
+                    putExtra(Intent.EXTRA_TEXT, "Bitstream · ${AppInfo.GITHUB_REPO_URL}")
                 }
                 context.startActivity(Intent.createChooser(intent, s.shareApp))
             }

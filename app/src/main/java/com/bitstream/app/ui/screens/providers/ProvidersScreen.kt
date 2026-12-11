@@ -152,7 +152,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                     }
                 }
             } else if (filtered.isEmpty()) {
-                item { Text("—", color = CloudMuted) }
+                item { Text("-", color = CloudMuted) }
             } else {
                 items(filtered, key = { it.internalName }) { provider ->
                     AvailableRow(

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A modern, extension-based Android media center that works out of the box.</strong><br>
-  Install the APK, pick the providers you want, and start watching — no repository setup, no manual plugin hunting.
+  Install the APK, pick the providers you want, and start watching. No repository setup, no manual plugin hunting.
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ when Android asks.
 
 **Zero setup**
 - A community **megarepo** is planted and a broad set of providers is installed on
-  first sync. You only choose **which providers to use** (toggle on/off) — the rest
+  first sync. You only choose **which providers to use** (toggle on/off); the rest
   stay available in the catalog.
 - Existing **CloudStream `.cs3` extensions** keep working through a vendored
   extension API and a host-compatibility layer.
@@ -101,7 +101,7 @@ Output: `dist/bitstream-<version>-<type>.apk`.
 
 Signing is read from `$BITSTREAM_KEYSTORE` / `$BITSTREAM_KEY_ALIAS` /
 `$BITSTREAM_KEY_PASS` (or `~/.bitstream-keys/bitstream-release.jks`), and is never
-committed — add your own keystore to build release APKs.
+committed. Add your own keystore to build release APKs.
 
 ### Versioning
 
@@ -135,12 +135,12 @@ scripts/build.sh               smart build script
 
 ## Credits
 
-- **[CloudStream](https://github.com/recloudstream/cloudstream)** — extension API
+- **[CloudStream](https://github.com/recloudstream/cloudstream)**: extension API
   and compatible extensions (GPL-3.0).
-- **[Kyant0/backdrop](https://github.com/Kyant0/backdrop)** — liquid-glass engine
+- **[Kyant0/backdrop](https://github.com/Kyant0/backdrop)**: liquid-glass engine
   (Apache-2.0), vendored under `com.bitstream.app.ui.glass`.
-- **Community repositories** — the video providers themselves.
-- **[AndroidX Media3](https://github.com/androidx/media)** — ExoPlayer.
+- **Community repositories**: the video providers themselves.
+- **[AndroidX Media3](https://github.com/androidx/media)**: ExoPlayer.
 
 See [`NOTICE.md`](NOTICE.md) for details.
 
@@ -149,7 +149,7 @@ See [`NOTICE.md`](NOTICE.md) for details.
 Bitstream ships **no media sources**. Video content comes from third-party
 extensions installed at runtime; their code and content are the responsibility of
 their authors. Bitstream is not affiliated with CloudStream or any extension
-author. Distribute via sideload / your own release APKs — not the Play Store.
+author. Distribute via sideload / your own release APKs, not the Play Store.
 
 ## License
 

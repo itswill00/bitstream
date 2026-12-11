@@ -12,7 +12,7 @@ import java.util.zip.ZipInputStream
 /**
  * Minimal OpenSubtitles client (same API shape CloudStream uses).
  *
- * Requires an **API key** supplied by the user (free at opensubtitles.com) —
+ * Requires an **API key** supplied by the user (free at opensubtitles.com):
  * it is stored locally and never bundled. Downloading a file additionally
  * requires a free account (username + password → bearer token).
  */
