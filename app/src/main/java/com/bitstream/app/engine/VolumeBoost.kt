@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.tanh
@@ -123,7 +124,9 @@ internal class VolumeBoostProcessor : AudioProcessor {
 
     private fun replaceOutputBuffer(size: Int): ByteBuffer {
         if (outputBuffer.capacity() < size) {
-            outputBuffer = ByteBuffer.allocateDirect(size)
+            // Native order matters: the sink reads little-endian on Android, so a
+            // big-endian buffer here produced garbled audio.
+            outputBuffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
         } else {
             outputBuffer.clear()
         }
