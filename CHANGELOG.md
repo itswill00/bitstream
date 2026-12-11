@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-1412
+
+### Changed: subtitle sync (CloudStream-style)
+- The sync screen now lists **every subtitle line**, highlights the active one
+  with a progress bar and dims upcoming lines. **Tapping a line aligns it** to
+  the current playback position.
+- Delay is edited in **milliseconds** with -1s/-0.1s/+0.1s/+1s nudges and
+  Apply/Reset/Cancel; playback keeps running so the timing can be judged by ear.
+- The sync button only shows for side-loaded subtitles (embedded can't be
+  offset). Fixed the direction wording: **positive = subtitles appear earlier**.
+
+### Changed: player
+- **Slimmer seek bar** (3dp track, thumb only while scrubbing) so it no longer
+  covers the picture.
+
 ## 2026.12.11-1340
 
 ### Fixed: subtitles
