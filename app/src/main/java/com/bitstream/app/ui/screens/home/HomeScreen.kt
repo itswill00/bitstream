@@ -202,7 +202,19 @@ private fun FeedContent(
                 ) {
                     itemsIndexed(continueEntries) { i, entry ->
                         val remainingMin = ((entry.remainingMs + 59_999L) / 60_000L).toInt()
-                        Pressable(onClick = { onResumePlay(entry.toPlayRequest()) }) {
+                        Pressable(onClick = {
+                            val api = entry.apiName
+                            val detail = entry.detailUrl
+                            // Legacy/partial entries can't list sources: reopen the
+                            // detail page so links and subtitles resolve fresh.
+                            if (entry.resolveData.isNullOrBlank() &&
+                                !api.isNullOrBlank() && !detail.isNullOrBlank()
+                            ) {
+                                onOpenLive(api, detail)
+                            } else {
+                                onResumePlay(entry.toPlayRequest())
+                            }
+                        }) {
                             RemotePosterCard(
                                 title = entry.title,
                                 subtitle = if (entry.durationMs > 0) {

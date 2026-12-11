@@ -13,5 +13,7 @@ data class PlayRequest(
     val source: String? = null,
     val type: String? = null,
     /** The provider's resolve-data URL, so the player can reload/switch sources. */
-    val resolveData: String? = null
+    val resolveData: String? = null,
+    /** The provider's detail-page URL, so continue watching can re-resolve. */
+    val detailUrl: String? = null
 )

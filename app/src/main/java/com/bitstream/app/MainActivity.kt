@@ -158,6 +158,7 @@ class MainActivity : ComponentActivity() {
                                         source = route.source,
                                         type = route.type,
                                         resolveData = route.resolveData,
+                                        detailUrl = route.detailUrl,
                                         onBack = { nav.back() }
                                     )
                                 }
@@ -203,5 +204,6 @@ private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     apiName = apiName,
     source = source,
     type = type,
-    resolveData = resolveData
+    resolveData = resolveData,
+    detailUrl = detailUrl
 )

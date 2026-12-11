@@ -183,7 +183,8 @@ fun LiveDetailScreen(
                     link.isDash -> "DASH"
                     else -> "VIDEO"
                 },
-                resolveData = data
+                resolveData = data,
+                detailUrl = response.url
             )
         )
     }

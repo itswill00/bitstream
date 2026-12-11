@@ -100,6 +100,7 @@ import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
 import com.bitstream.app.engine.encodeHeaders
+import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Pressable
@@ -113,6 +114,7 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.lagradost.cloudstream3.APIHolder
+import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -227,6 +229,7 @@ fun PlayerScreen(
     source: String?,
     type: String?,
     resolveData: String? = null,
+    detailUrl: String? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -239,7 +242,30 @@ fun PlayerScreen(
     var variant by remember {
         mutableStateOf(StreamVariant(url, referer, headers, source, type))
     }
-    val subtitleTracks = remember(subtitles) { decodeSubtitles(subtitles) }
+    // Self-heal subtitles: when a stream was resumed without any attached
+    // subtitles (e.g. Continue watching), resolve them from the provider and
+    // attach them so the subtitle picker is populated.
+    var extraSubtitles by remember { mutableStateOf<String?>(null) }
+    val effectiveSubtitles = subtitles?.takeIf { it.isNotBlank() } ?: extraSubtitles
+    val effectiveTracks = remember(effectiveSubtitles) { decodeSubtitles(effectiveSubtitles) }
+
+    LaunchedEffect(apiName, resolveData) {
+        val api = apiName ?: return@LaunchedEffect
+        val data = resolveData?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val needSubs = subtitles.isNullOrBlank()
+        val collected = mutableListOf<SubtitleFile>()
+        // Subscribing also warms the session so the Sources list opens instantly.
+        withTimeoutOrNull(if (needSubs) 20_000 else 6_000) {
+            PlaybackResolver.session(api, data).flow
+                .takeWhile { it !is PlaybackEvent.Done }
+                .collect { event ->
+                    if (needSubs && event is PlaybackEvent.Subtitle) {
+                        collected.add(event.file)
+                        extraSubtitles = encodeSubtitles(collected)
+                    }
+                }
+        }
+    }
 
     // Mirror CloudStream: app OkHttp client (+provider interceptor), real UA.
     val dataSourceFactory = remember(variant) {
@@ -293,8 +319,8 @@ fun PlayerScreen(
         )
     }
 
-    val mediaItem = remember(variant, subtitles, subOffsetState.longValue, subStyleState.value.uppercase) {
-        val subs = subtitleTracks.mapIndexedNotNull { index, track ->
+    val mediaItem = remember(variant, effectiveSubtitles, subOffsetState.longValue, subStyleState.value.uppercase) {
+        val subs = effectiveTracks.mapIndexedNotNull { index, track ->
             runCatching {
                 val fixed = fixedSubtitleUrl(track.url)
                 MediaItem.SubtitleConfiguration.Builder(Uri.parse(fixed))
@@ -307,9 +333,12 @@ fun PlayerScreen(
         MediaItem.Builder()
             .setUri(variant.url)
             .apply { mimeForType(variant.type)?.let { setMimeType(it) } }
-            // Revision in the id so a sync/uppercase change re-creates the source
-            // and the subtitle parser runs again with the new settings.
-            .setMediaId("${variant.url}|${subOffsetState.longValue}|${subStyleState.value.uppercase}")
+            // Revision in the id so a sync/uppercase/subtitle change re-creates the
+            // source and the subtitle parser runs again with the new settings.
+            .setMediaId(
+                "${variant.url}|${subOffsetState.longValue}|" +
+                    "${subStyleState.value.uppercase}|${effectiveSubtitles.orEmpty().hashCode()}"
+            )
             .setSubtitleConfigurations(subs)
             .build()
     }
@@ -707,8 +736,9 @@ fun PlayerScreen(
                     updatedAt = System.currentTimeMillis(),
                     source = variant.source,
                     type = variant.type,
-                    subtitles = subtitles,
-                    resolveData = resolveData
+                    subtitles = effectiveSubtitles,
+                    resolveData = resolveData,
+                    detailUrl = detailUrl
                 )
             )
         }

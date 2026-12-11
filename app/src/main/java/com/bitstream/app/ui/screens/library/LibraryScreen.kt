@@ -108,7 +108,17 @@ fun LibraryScreen(
                             entry = entry,
                             index = i,
                             removeLabel = s.libraryRemove,
-                            onResume = { onResumePlay(entry.toPlayRequest()) },
+                            onResume = {
+                                val api = entry.apiName
+                                val detail = entry.detailUrl
+                                if (entry.resolveData.isNullOrBlank() &&
+                                    !api.isNullOrBlank() && !detail.isNullOrBlank()
+                                ) {
+                                    onOpenLive(api, detail)
+                                } else {
+                                    onResumePlay(entry.toPlayRequest())
+                                }
+                            },
                             onRemove = { WatchStore.remove(context, entry.key) }
                         )
                     }

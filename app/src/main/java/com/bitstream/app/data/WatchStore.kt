@@ -19,7 +19,8 @@ data class WatchEntry(
     val source: String? = null,
     val type: String? = null,
     val subtitles: String? = null,
-    val resolveData: String? = null
+    val resolveData: String? = null,
+    val detailUrl: String? = null
 ) {
     val progress: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -30,6 +31,10 @@ data class WatchEntry(
 
     val remainingMs: Long
         get() = (durationMs - positionMs).coerceAtLeast(0L)
+
+    /** True when the player can still list/switch sources for this entry. */
+    val canReResolve: Boolean
+        get() = !resolveData.isNullOrBlank() || !detailUrl.isNullOrBlank()
 
     fun toPlayRequest(): PlayRequest = PlayRequest(
         title = title,
@@ -42,7 +47,8 @@ data class WatchEntry(
         apiName = apiName,
         source = source,
         type = type,
-        resolveData = resolveData
+        resolveData = resolveData,
+        detailUrl = detailUrl
     )
 }
 
@@ -127,6 +133,7 @@ object WatchStore {
         put("type", type ?: "")
         put("subtitles", subtitles ?: "")
         put("resolveData", resolveData ?: "")
+        put("detailUrl", detailUrl ?: "")
     }
 
     private fun JSONObject.toEntry(): WatchEntry = WatchEntry(
@@ -143,6 +150,7 @@ object WatchStore {
         source = optString("source").ifBlank { null },
         type = optString("type").ifBlank { null },
         subtitles = optString("subtitles").ifBlank { null },
-        resolveData = optString("resolveData").ifBlank { null }
+        resolveData = optString("resolveData").ifBlank { null },
+        detailUrl = optString("detailUrl").ifBlank { null }
     )
 }

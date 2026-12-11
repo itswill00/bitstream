@@ -5,8 +5,18 @@ Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
 ## 2026.12.11-0203 — First public release
 
-### Added — in-app updater
-- **Self-updating from GitHub Releases**: checks `releases/latest` (stable only),
+## Unreleased
+
+### Fixed — sources & subtitles when resuming from Continue watching
+- The player now **self-heals subtitles**: if a resumed stream has none attached
+  (e.g. an entry saved before subtitles were stored), it resolves them from the
+  provider and attaches them so the subtitle picker is populated. Subscribing
+  also **warms the source list** so it opens instantly.
+- Continue watching entries now also store the **detail-page URL**, and legacy
+  entries without resolve-data **reopen the detail page** instead of a player
+  that could not list sources.
+
+### Added — in-app updater- **Self-updating from GitHub Releases**: checks `releases/latest` (stable only),
   compares the date-time version stamp, and shows the changelog with the download
   size. Downloads with progress and installs through the system package installer
   (with the unknown-sources permission flow). Auto-checks at most every 12 hours,
