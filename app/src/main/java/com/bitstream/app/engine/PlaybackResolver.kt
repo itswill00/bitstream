@@ -103,13 +103,19 @@ object PlaybackResolver {
                         // Dedupe like CloudStream: one entry per unique subtitle/link.
                         // putIfAbsent is atomic, so parallel extractors can't corrupt it.
                         { subtitle ->
-                            if (subsMap.putIfAbsent(subtitle.url, subtitle) == null) {
-                                flow.tryEmit(PlaybackEvent.Subtitle(subtitle))
+                            // Providers may call this from their own threads with
+                            // odd data; never let that crash the resolver.
+                            runCatching {
+                                if (subsMap.putIfAbsent(subtitle.url, subtitle) == null) {
+                                    flow.tryEmit(PlaybackEvent.Subtitle(subtitle))
+                                }
                             }
                         },
                         { link ->
-                            if (linksMap.putIfAbsent(link.url, link) == null) {
-                                flow.tryEmit(PlaybackEvent.Link(link))
+                            runCatching {
+                                if (linksMap.putIfAbsent(link.url, link) == null) {
+                                    flow.tryEmit(PlaybackEvent.Link(link))
+                                }
                             }
                         }
                     )
