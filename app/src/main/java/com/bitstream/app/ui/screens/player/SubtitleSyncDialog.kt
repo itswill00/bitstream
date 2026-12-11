@@ -1,0 +1,432 @@
+package com.bitstream.app.ui.screens.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.bitstream.app.R
+import com.bitstream.app.engine.SubtitleCue
+import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.InkSurfaceVariant
+
+/**
+ * CloudStream-style subtitle sync screen.
+ *
+ * Left: every subtitle line, with the active one highlighted and a progress bar,
+ * and tapping a line aligns it to the current playback position. Right: the
+ * delay in milliseconds with -1s/-0.1s/+0.1s/+1s nudges and Apply/Reset/Cancel.
+ * Playback keeps running underneath so the timing can be judged by ear.
+ */
+@Composable
+fun SubtitleSyncDialog(
+    cues: List<SubtitleCue>,
+    loading: Boolean,
+    positionMs: Long,
+    offsetMs: Long,
+    isPlaying: Boolean,
+    onOffsetChange: (Long) -> Unit,
+    onAlignCue: (SubtitleCue) -> Unit,
+    onTogglePlay: () -> Unit,
+    onSeekBy: (Long) -> Unit,
+    onApply: () -> Unit,
+    onReset: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val effectivePosition = positionMs + offsetMs
+    val activeIndex = cues.indexOfLast { it.startMs <= effectivePosition }
+
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Ink)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val wide = maxWidth >= 640.dp
+                if (wide) {
+                    Row(Modifier.fillMaxSize()) {
+                        CueList(
+                            cues = cues,
+                            loading = loading,
+                            effectivePosition = effectivePosition,
+                            activeIndex = activeIndex,
+                            onAlignCue = onAlignCue,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Controls(
+                            offsetMs = offsetMs,
+                            isPlaying = isPlaying,
+                            onOffsetChange = onOffsetChange,
+                            onTogglePlay = onTogglePlay,
+                            onSeekBy = onSeekBy,
+                            onApply = onApply,
+                            onReset = onReset,
+                            onCancel = onCancel,
+                            modifier = Modifier.width(360.dp).fillMaxSize()
+                        )
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        Controls(
+                            offsetMs = offsetMs,
+                            isPlaying = isPlaying,
+                            onOffsetChange = onOffsetChange,
+                            onTogglePlay = onTogglePlay,
+                            onSeekBy = onSeekBy,
+                            onApply = onApply,
+                            onReset = onReset,
+                            onCancel = onCancel,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(InkSurfaceVariant)
+                        )
+                        CueList(
+                            cues = cues,
+                            loading = loading,
+                            effectivePosition = effectivePosition,
+                            activeIndex = activeIndex,
+                            onAlignCue = onAlignCue,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CueList(
+    cues: List<SubtitleCue>,
+    loading: Boolean,
+    effectivePosition: Long,
+    activeIndex: Int,
+    onAlignCue: (SubtitleCue) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val s = LocalStrings.current
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(activeIndex, cues.size) {
+        if (activeIndex in cues.indices) {
+            listState.animateScrollToItem(activeIndex)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        when {
+            loading -> CircularProgressIndicator(
+                color = BitCyan,
+                modifier = Modifier.align(Alignment.Center)
+            )
+            cues.isEmpty() -> Text(
+                text = s.noSubtitlesLoaded,
+                color = CloudMuted,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.align(Alignment.Center)
+            )
+            else -> LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp)
+            ) {
+                itemsIndexed(cues) { index, cue ->
+                    val started = effectivePosition >= cue.startMs
+                    val active = index == activeIndex
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onAlignCue(cue) }
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = cue.text,
+                            color = Color.White.copy(alpha = if (started) 1f else 0.5f),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (active) {
+                            Spacer(Modifier.height(4.dp))
+                            val fraction = if (cue.durationMs > 0) {
+                                ((effectivePosition - cue.startMs).toFloat() / cue.durationMs)
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                color = BitCyan,
+                                trackColor = Color(0x33FFFFFF),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Controls(
+    offsetMs: Long,
+    isPlaying: Boolean,
+    onOffsetChange: (Long) -> Unit,
+    onTogglePlay: () -> Unit,
+    onSeekBy: (Long) -> Unit,
+    onApply: () -> Unit,
+    onReset: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val s = LocalStrings.current
+    val hint = when {
+        offsetMs > 0 -> s.subtitleDelayTooLate(offsetMs)
+        offsetMs < 0 -> s.subtitleDelayTooEarly(-offsetMs)
+        else -> s.subtitleDelayNone
+    }
+
+    Column(
+        modifier = modifier.padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = s.subtitleDelayTitle,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = CloudMuted,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SyncPill("\u22121s") { onOffsetChange(offsetMs - 1000) }
+            Spacer(Modifier.width(8.dp))
+            SyncPill("\u22120.1s") { onOffsetChange(offsetMs - 100) }
+            Spacer(Modifier.width(8.dp))
+            OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            SyncPill("+0.1s") { onOffsetChange(offsetMs + 100) }
+            Spacer(Modifier.width(8.dp))
+            SyncPill("+1s") { onOffsetChange(offsetMs + 1000) }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SyncCircleButton(R.drawable.ic_player_replay) { onSeekBy(-5_000) }
+            SyncPlayPause(isPlaying = isPlaying) { onTogglePlay() }
+            SyncCircleButton(R.drawable.ic_player_forward) { onSeekBy(5_000) }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton(s.applyBtn, onClick = onApply)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton(s.reset, onClick = onReset)
+            GhostButton(s.cancel, onClick = onCancel)
+        }
+    }
+}
+
+@Composable
+private fun OffsetField(
+    offsetMs: Long,
+    onOffsetChange: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val s = LocalStrings.current
+    var text by remember(offsetMs) { mutableStateOf(offsetMs.toString()) }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(InkSurfaceVariant)
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        if (text.isEmpty()) {
+            Text(s.subtitleOffsetMsHint, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
+        }
+        BasicTextField(
+            value = text,
+            onValueChange = { raw ->
+                text = raw.filter { it.isDigit() || it == '-' }.take(8)
+                text.toLongOrNull()?.let(onOffsetChange)
+            },
+            singleLine = true,
+            textStyle = TextStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                textAlign = TextAlign.Center
+            ),
+            cursorBrush = SolidColor(BitCyan),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun SyncCircleButton(icon: Int, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(50))
+                .background(InkSurfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SyncPlayPause(isPlaying: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(RoundedCornerShape(50))
+                .background(BitCyan),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play
+                ),
+                contentDescription = null,
+                tint = Ink,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SyncPill(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(InkSurfaceVariant)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrimaryButton(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(BitCyan)
+                .padding(vertical = 13.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                color = Ink,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun GhostButton(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(InkSurface)
+                .padding(horizontal = 20.dp, vertical = 11.dp)
+        ) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}

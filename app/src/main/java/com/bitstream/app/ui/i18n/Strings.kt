@@ -248,7 +248,16 @@ data class BitStrings(
     val autoSubtitleDesc: String,
 
     // Newer strings carry a default so existing translations fall back to English.
-    val subtitleDownloadFailed: String = "Couldn't download the subtitle."
+    val subtitleDownloadFailed: String = "Couldn't download the subtitle.",
+
+    // Subtitle sync screen (CloudStream-style).
+    val subtitleDelayTitle: String = "Subtitle delay",
+    val subtitleDelayTooLate: (Long) -> String = { ms -> "Use this if subtitles are shown $ms ms too late" },
+    val subtitleDelayTooEarly: (Long) -> String = { ms -> "Use this if subtitles are shown $ms ms too early" },
+    val subtitleDelayNone: String = "No subtitle delay",
+    val noSubtitlesLoaded: String = "No subtitles loaded yet",
+    val subtitleOffsetMsHint: String = "1000 ms",
+    val applyBtn: String = "Apply"
 )
 
 val EnglishStrings = BitStrings(
@@ -407,7 +416,7 @@ val EnglishStrings = BitStrings(
     subtitleSettings = "Subtitle style",
     subtitleSettingsDesc = "Size, color and more",
     subtitleSync = "Subtitle sync",
-    subtitleSyncHint = "Drag to shift the timing. Positive values make subtitles appear later.",
+    subtitleSyncHint = "Positive values make subtitles appear earlier.",
     subtitleEarlier = { ms -> "$ms ms earlier" },
     subtitleLater = { ms -> "$ms ms later" },
     subtitleInSync = "In sync",
@@ -654,7 +663,7 @@ val IndonesianStrings = BitStrings(
     subtitleSettings = "Gaya subtitle",
     subtitleSettingsDesc = "Ukuran, warna, dll",
     subtitleSync = "Sinkron subtitle",
-    subtitleSyncHint = "Geser untuk mengubah waktu. Nilai positif membuat subtitle muncul lebih lambat.",
+    subtitleSyncHint = "Nilai positif membuat subtitle muncul lebih awal.",
     subtitleEarlier = { ms -> "$ms ms lebih awal" },
     subtitleLater = { ms -> "$ms ms lebih lambat" },
     subtitleInSync = "Sudah sinkron",

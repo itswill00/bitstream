@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +73,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -91,7 +89,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
-import androidx.media3.common.text.CueGroup
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -112,6 +109,8 @@ import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.OpenSubtitles
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
+import com.bitstream.app.engine.SubtitleCue
+import com.bitstream.app.engine.SubtitleCues
 import com.bitstream.app.engine.SubtitleParserFactoryImpl
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
@@ -126,7 +125,6 @@ import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
-import com.bitstream.app.ui.components.SubtitleSyncEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
@@ -226,13 +224,12 @@ private fun formatTime(ms: Long): String {
 private fun speedLabel(speed: Float): String =
     if (speed == speed.toInt().toFloat()) "${speed.toInt()}x" else "${speed}x"
 
+/** media3 prefixes side-loaded subtitle ids with their index ("287:…"); strip it. */
+private fun stripSubtitleIndex(id: String): String = id.replaceFirst(Regex("^\\d+:"), "")
+
 /** Stable identity for a text track, independent of the track list order. */
 private fun trackKey(format: Format): String =
-    (format.id ?: "${format.language.orEmpty()}|${format.label.orEmpty()}")
-        // media3 prefixes side-loaded subtitle ids with their list index
-        // ("287:content://…"), and that index changes on every re-prepare. Strip
-        // it so the key stays stable and selections survive a rebuild.
-        .replaceFirst(Regex("^\\d+:"), "")
+    stripSubtitleIndex(format.id ?: "${format.language.orEmpty()}|${format.label.orEmpty()}")
 
 private fun Context.findActivity(): Activity? {
     var ctx: Context = this
@@ -334,9 +331,11 @@ fun PlayerScreen(
     var selectedSubtitleLabel by remember { mutableStateOf<String?>(null) }
     var selectedSubtitleLang by remember { mutableStateOf<String?>(null) }
     var subtitlesOff by remember { mutableStateOf(false) }
-    // The subtitle line currently on screen, shown in the sync panel so the user
-    // can hear the audio and line it up (like CloudStream).
-    var currentCue by remember { mutableStateOf("") }
+    // Subtitle sync screen state (CloudStream-style cue list + offset editor).
+    var syncEditMs by remember { mutableStateOf(0L) }
+    var syncCues by remember { mutableStateOf<List<SubtitleCue>>(emptyList()) }
+    var syncLoading by remember { mutableStateOf(false) }
+    var syncPosition by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(apiName, currentData) {
         val api = apiName ?: return@LaunchedEffect
@@ -831,12 +830,6 @@ fun PlayerScreen(
             override fun onTracksChanged(tracks: Tracks) {
                 trackInfo = tracks
             }
-
-            override fun onCues(cueGroup: CueGroup) {
-                currentCue = cueGroup.cues
-                    .joinToString("\n") { it.text?.toString().orEmpty() }
-                    .trim()
-            }
         }
         exo.addListener(listener)
         onDispose { exo.removeListener(listener) }
@@ -967,6 +960,40 @@ fun PlayerScreen(
                     )
                 }
             }
+        }
+    }
+
+    // URL of the currently selected side-loaded subtitle (null for embedded ones,
+    // which have no file to list). Drives the sync screen's cue list.
+    val selectedSideSubtitleUrl = selectedSubtitleKey?.let { key ->
+        allSubtitleTracks.firstOrNull {
+            stripSubtitleIndex(it.url) == stripSubtitleIndex(key)
+        }?.url
+    }
+
+    LaunchedEffect(showSyncSheet, selectedSideSubtitleUrl) {
+        if (!showSyncSheet) return@LaunchedEffect
+        if (selectedSideSubtitleUrl == null) {
+            syncCues = emptyList()
+            syncLoading = false
+            return@LaunchedEffect
+        }
+        syncLoading = true
+        val headers = buildMap {
+            putAll(decodeHeaders(variant.headers))
+            variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
+                if (keys.none { it.equals("referer", true) }) put("referer", ref)
+            }
+        }
+        syncCues = SubtitleCues.load(context, selectedSideSubtitleUrl, headers)
+        syncLoading = false
+    }
+
+    // Fast position ticker while the sync screen is open, for the cue highlight.
+    LaunchedEffect(showSyncSheet) {
+        while (showSyncSheet) {
+            syncPosition = exo.currentPosition.coerceAtLeast(0)
+            delay(120)
         }
     }
 
@@ -1554,13 +1581,21 @@ fun PlayerScreen(
                             bumpControls()
                         }
                     }
-                    OptionChip(
-                        icon = R.drawable.ic_player_sync,
-                        label = if (subOffset == 0L) s.subtitleSync else subtitleOffsetText(subOffset),
-                        active = subOffset != 0L || showSyncSheet
-                    ) {
-                        showSyncSheet = !showSyncSheet
-                        bumpControls()
+                    // Offset only applies to side-loaded subtitles (like CloudStream).
+                    if (allSubtitleTracks.isNotEmpty()) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_sync,
+                            label = if (subOffset == 0L) s.subtitleSync else subtitleOffsetText(subOffset),
+                            active = subOffset != 0L || showSyncSheet
+                        ) {
+                            if (showSyncSheet) {
+                                showSyncSheet = false
+                            } else {
+                                syncEditMs = subOffset
+                                showSyncSheet = true
+                                bumpControls()
+                            }
+                        }
                     }
                     if (apiName != null && !currentData.isNullOrBlank()) {
                         OptionChip(
@@ -1689,95 +1724,36 @@ fun PlayerScreen(
                 bumpControls()
             }
         }
+    }
 
-        // Subtitle sync panel: a side card so the video (and the live cue) stay
-        // visible while adjusting. It stays open until closed, so it survives the
-        // controls auto-hiding while the user pauses to listen.
-        AnimatedVisibility(
-            visible = showSyncSheet && !locked,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(end = 16.dp)
-                .width(330.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(InkSurface.copy(alpha = 0.97f))
-                    // Swallow taps so they don't fall through and hide the panel.
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .padding(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = s.subtitleSync,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Pressable(onClick = { showSyncSheet = false }) {
-                        Text(
-                            text = "\u2715",
-                            color = CloudMuted,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                // The line on screen right now, so the user can listen to the audio
-                // and line it up.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 64.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Ink)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = currentCue.ifBlank { "\u2014" },
-                        color = if (currentCue.isBlank()) CloudMuted else Color.White,
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircleButton(R.drawable.ic_player_replay, size = 48) {
-                        exo.seekTo((exo.currentPosition - 5_000).coerceAtLeast(0))
-                    }
-                    Spacer(Modifier.width(20.dp))
-                    PlayPauseButton(isPlaying = isPlaying) {
-                        if (exo.isPlaying) exo.pause() else exo.play()
-                    }
-                    Spacer(Modifier.width(20.dp))
-                    CircleButton(R.drawable.ic_player_forward, size = 48) {
-                        val end = exo.duration.coerceAtLeast(0)
-                        exo.seekTo((exo.currentPosition + 5_000).coerceAtMost(end))
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = s.subtitleSyncHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CloudMuted
-                )
-                Spacer(Modifier.height(10.dp))
-                SubtitleSyncEditor(
-                    offsetMs = subOffset,
-                    onOffsetChange = { updateOffset(it) }
-                )
-            }
-        }
+    if (showSyncSheet) {
+        SubtitleSyncDialog(
+            cues = syncCues,
+            loading = syncLoading,
+            positionMs = syncPosition,
+            offsetMs = syncEditMs,
+            isPlaying = isPlaying,
+            onOffsetChange = { syncEditMs = it.coerceIn(-30_000L, 30_000L) },
+            onAlignCue = { cue ->
+                val p = exo.currentPosition.coerceAtLeast(0L)
+                syncEditMs = (cue.startMs - p).coerceIn(-30_000L, 30_000L)
+            },
+            onTogglePlay = { if (exo.isPlaying) exo.pause() else exo.play() },
+            onSeekBy = { delta ->
+                val end = exo.duration.coerceAtLeast(0L)
+                exo.seekTo((exo.currentPosition + delta).coerceIn(0L, end))
+            },
+            onApply = {
+                updateOffset(syncEditMs)
+                showSyncSheet = false
+            },
+            onReset = {
+                syncEditMs = 0L
+                updateOffset(0L)
+                showSyncSheet = false
+            },
+            onCancel = { showSyncSheet = false }
+        )
     }
 
     if (showSubtitleSheet) {
