@@ -50,12 +50,18 @@ fun Pressable(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
         label = "pressScale"
     )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = tween(90),
+        label = "pressAlpha"
+    )
 
     Box(
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = pressAlpha
             }
             .clickable(
                 interactionSource = interaction,

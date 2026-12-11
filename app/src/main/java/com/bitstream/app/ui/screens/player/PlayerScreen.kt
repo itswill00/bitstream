@@ -21,7 +21,11 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -74,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -2410,17 +2415,27 @@ private fun PickerSectionLabel(text: String) {
 @Composable
 private fun PickerBadge(text: String?, accent: Boolean) {
     val has = !text.isNullOrBlank()
+    val bg by animateColorAsState(
+        targetValue = if (accent && has) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant,
+        animationSpec = tween(180),
+        label = "badgeBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (accent && has) BitCyan else CloudMuted,
+        animationSpec = tween(180),
+        label = "badgeFg"
+    )
     Box(
         modifier = Modifier
             .width(52.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(if (accent && has) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant)
+            .background(bg)
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text ?: "—",
-            color = if (accent && has) BitCyan else CloudMuted,
+            color = fg,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -2438,14 +2453,22 @@ private fun PickerOption(
     leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0.45f),
+        animationSpec = tween(180),
+        label = "optionBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) BitCyan else Color.White,
+        animationSpec = tween(180),
+        label = "optionFg"
+    )
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(
-                    if (selected) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0.45f)
-                )
+                .background(bg)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -2457,7 +2480,7 @@ private fun PickerOption(
                 FitTitle(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (selected) BitCyan else Color.White,
+                    color = fg,
                     maxLines = 1,
                     minFontSize = 12.sp
                 )
@@ -2503,6 +2526,18 @@ private fun PlayerPickerDialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
+        val appearAlpha by animateFloatAsState(
+            targetValue = if (shown) 1f else 0f,
+            animationSpec = tween(180),
+            label = "overlayAlpha"
+        )
+        val appearOffset by animateFloatAsState(
+            targetValue = if (shown) 0f else 44f,
+            animationSpec = tween(260),
+            label = "overlayOffset"
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2512,6 +2547,10 @@ private fun PlayerPickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = appearAlpha
+                        translationY = appearOffset
+                    }
                     .padding(horizontal = 20.dp)
             ) {
                 Spacer(Modifier.height(12.dp))
@@ -2582,16 +2621,26 @@ private fun GhostPill(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun LangChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) BitCyan else InkSurfaceVariant,
+        animationSpec = tween(180),
+        label = "langChipBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) Ink else Color.White,
+        animationSpec = tween(180),
+        label = "langChipFg"
+    )
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) BitCyan else InkSurfaceVariant)
+                .background(bg)
                 .padding(horizontal = 14.dp, vertical = 7.dp)
         ) {
             Text(
                 text = label,
-                color = if (selected) Ink else Color.White,
+                color = fg,
                 style = MaterialTheme.typography.labelLarge
             )
         }
@@ -2613,18 +2662,28 @@ private data class AudioEntry(
 
 @Composable
 private fun SubtitleRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant.copy(alpha = 0.5f),
+        animationSpec = tween(180),
+        label = "rowBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) BitCyan else Color.White,
+        animationSpec = tween(180),
+        label = "rowFg"
+    )
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (selected) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant.copy(alpha = 0.5f))
+                .background(bg)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
-                color = if (selected) BitCyan else Color.White,
+                color = fg,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2667,14 +2726,16 @@ private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
             .background(Brush.linearGradient(listOf(BitBlue, BitCyan)))
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                painter = painterResource(
-                    if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play
-                ),
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                tint = Ink,
-                modifier = Modifier.size(34.dp)
-            )
+            Crossfade(targetState = isPlaying, animationSpec = tween(160), label = "playPause") { playing ->
+                Icon(
+                    painter = painterResource(
+                        if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play
+                    ),
+                    contentDescription = if (playing) "Pause" else "Play",
+                    tint = Ink,
+                    modifier = Modifier.size(34.dp)
+                )
+            }
         }
     }
 }
@@ -2721,11 +2782,21 @@ private fun OptionChip(
     active: Boolean,
     onClick: () -> Unit
 ) {
+    val bg by animateColorAsState(
+        targetValue = if (active) BitCyan.copy(alpha = 0.22f) else Color(0x40000000),
+        animationSpec = tween(180),
+        label = "chipBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (active) BitCyan else Color.White,
+        animationSpec = tween(180),
+        label = "chipFg"
+    )
     Pressable(
         onClick = onClick,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (active) BitCyan.copy(alpha = 0.22f) else Color(0x40000000))
+            .background(bg)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -2734,13 +2805,13 @@ private fun OptionChip(
             Icon(
                 painter = painterResource(icon),
                 contentDescription = null,
-                tint = if (active) BitCyan else Color.White,
+                tint = fg,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(7.dp))
             Text(
                 text = label,
-                color = if (active) BitCyan else Color.White,
+                color = fg,
                 style = MaterialTheme.typography.labelLarge
             )
         }
