@@ -27,6 +27,10 @@ import java.util.concurrent.ConcurrentHashMap
  * The flow keeps a replay buffer, which also lets us **prefetch** a resolution
  * when a detail page is opened: by the time the user taps Watch, the first links
  * are already available and playback starts instantly.
+ *
+ * Note: providers may invoke the link/subtitle callbacks from **multiple threads**
+ * at once (parallel extractors), so results are kept in concurrent maps and
+ * deduped with `putIfAbsent` instead of a plain `ArrayList`.
  */
 object PlaybackResolver {
     private const val TTL_MS = 10 * 60 * 1000L
@@ -36,12 +40,18 @@ object PlaybackResolver {
     private val sessions = ConcurrentHashMap<String, Session>()
 
     class Session internal constructor(
-        val links: List<ExtractorLink>,
-        val subs: List<SubtitleFile>,
+        private val linksMap: ConcurrentHashMap<String, ExtractorLink>,
+        private val subsMap: ConcurrentHashMap<String, SubtitleFile>,
         val flow: SharedFlow<PlaybackEvent>,
         internal val job: Job,
         internal val at: Long
-    )
+    ) {
+        /** Snapshot of the links resolved so far (unique per URL, order not guaranteed). */
+        val links: List<ExtractorLink> get() = linksMap.values.toList()
+
+        /** Snapshot of the subtitles resolved so far (unique per URL). */
+        val subs: List<SubtitleFile> get() = subsMap.values.toList()
+    }
 
     private fun key(apiName: String, data: String) = "$apiName\u0000$data"
 
@@ -64,18 +74,23 @@ object PlaybackResolver {
             replay = 128,
             extraBufferCapacity = 64
         )
+        val linksMap = ConcurrentHashMap<String, ExtractorLink>()
+        val subsMap = ConcurrentHashMap<String, SubtitleFile>()
 
         if (cached != null) {
-            cached.links.forEach { flow.tryEmit(PlaybackEvent.Link(it)) }
-            cached.subs.forEach { flow.tryEmit(PlaybackEvent.Subtitle(it)) }
+            cached.links.forEach {
+                linksMap[it.url] = it
+                flow.tryEmit(PlaybackEvent.Link(it))
+            }
+            cached.subs.forEach {
+                subsMap[it.url] = it
+                flow.tryEmit(PlaybackEvent.Subtitle(it))
+            }
             flow.tryEmit(PlaybackEvent.Done)
-            val session = Session(cached.links, cached.subs, flow, Job().apply { complete() }, now)
+            val session = Session(linksMap, subsMap, flow, Job().apply { complete() }, now)
             sessions[key] = session
             return session
         }
-
-        val links = mutableListOf<ExtractorLink>()
-        val subs = mutableListOf<SubtitleFile>()
 
         val job = scope.launch {
             try {
@@ -86,15 +101,14 @@ object PlaybackResolver {
                         data,
                         false,
                         // Dedupe like CloudStream: one entry per unique subtitle/link.
+                        // putIfAbsent is atomic, so parallel extractors can't corrupt it.
                         { subtitle ->
-                            if (subs.none { it.url == subtitle.url }) {
-                                subs.add(subtitle)
+                            if (subsMap.putIfAbsent(subtitle.url, subtitle) == null) {
                                 flow.tryEmit(PlaybackEvent.Subtitle(subtitle))
                             }
                         },
                         { link ->
-                            if (links.none { it.url == link.url }) {
-                                links.add(link)
+                            if (linksMap.putIfAbsent(link.url, link) == null) {
                                 flow.tryEmit(PlaybackEvent.Link(link))
                             }
                         }
@@ -105,12 +119,14 @@ object PlaybackResolver {
             } catch (_: Throwable) {
                 // Ignored: an empty result surfaces as "no playable link" in the UI.
             } finally {
-                if (links.isNotEmpty()) LinkCache.put(apiName, data, links, subs)
+                if (linksMap.isNotEmpty()) {
+                    LinkCache.put(apiName, data, linksMap.values.toList(), subsMap.values.toList())
+                }
                 flow.tryEmit(PlaybackEvent.Done)
             }
         }
 
-        val session = Session(links, subs, flow, job, now)
+        val session = Session(linksMap, subsMap, flow, job, now)
         sessions[key] = session
         return session
     }
