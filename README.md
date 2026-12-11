@@ -1,10 +1,15 @@
-# Bitstream
+<p align="center">
+  <img src="assets/logo.png" alt="Bitstream logo" width="128">
+</p>
 
-**A modern, extension-based Android media center that works out of the box.**
-Install the APK, pick the providers you want, and start watching — no repository
-setup, no manual plugin hunting.
+<h1 align="center">Bitstream</h1>
 
-<p align="left">
+<p align="center">
+  <strong>A modern, extension-based Android media center that works out of the box.</strong><br>
+  Install the APK, pick the providers you want, and start watching — no repository setup, no manual plugin hunting.
+</p>
+
+<p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android-22D3EE" />
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-5B8CFF" />
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-A78BFA" />
