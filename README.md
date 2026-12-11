@@ -117,6 +117,12 @@ committed. Add your own keystore to build release APKs.
 Default format **`YYYY.MM.DD-HHMM`** (full date + time), generated at build time;
 override with `-v`. The in-app updater compares these stamps.
 
+### Release notes
+
+GitHub already prints the release **title** above the body, so the notes body
+must **not** repeat it. Start the body directly with the summary sentence, with
+no `## Bitstream <version>` heading, or the title shows up twice on the page.
+
 ## Project structure
 
 ```
