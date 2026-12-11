@@ -416,7 +416,7 @@ fun PlayerScreen(
         SubtitleTrack(it.url, it.lang, it.langTag)
     }
 
-    val mediaItem = remember(variant, effectiveSubtitles, downloadedSubs, subOffsetState.longValue, subStyleState.value.uppercase) {
+    val mediaItem = remember(variant, effectiveSubtitles, downloadedSubs) {
         val subs = allSubtitleTracks.mapIndexedNotNull { index, track ->
             runCatching {
                 val fixed = fixedSubtitleUrl(track.url)
@@ -431,11 +431,11 @@ fun PlayerScreen(
         MediaItem.Builder()
             .setUri(variant.url)
             .apply { mimeForType(variant.type)?.let { setMimeType(it) } }
-            // Revision in the id so a sync/uppercase/subtitle change re-creates the
-            // source and the subtitle parser runs again with the new settings.
+            // The media id only tracks things that change the source itself
+            // (stream, subtitle list, downloads). Timing/style changes are applied
+            // by re-parsing the text track, so they never reload the video.
             .setMediaId(
-                "${variant.url}|${subOffsetState.longValue}|${subStyleState.value.uppercase}|" +
-                    "${effectiveSubtitles.orEmpty().hashCode()}|${downloadedSubs.hashCode()}"
+                "${variant.url}|${effectiveSubtitles.orEmpty().hashCode()}|${downloadedSubs.hashCode()}"
             )
             .setSubtitleConfigurations(subs)
             .build()
@@ -516,15 +516,31 @@ fun PlayerScreen(
     val subStyle = subStyleState.value
     val subOffset = subOffsetState.longValue
 
+    // Re-run the subtitle parser with the current offset/uppercase without
+    // reloading the stream: toggling the text track off and on makes media3
+    // re-read and re-parse the cues.
+    fun reparseSubtitles() {
+        if (subtitlesOff) return
+        val params = exo.trackSelectionParameters
+        if (params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return
+        exo.trackSelectionParameters = params.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
+        exo.trackSelectionParameters = params
+    }
+
     fun updateStyle(style: SubtitleStyle) {
+        val uppercaseChanged = style.uppercase != subStyleState.value.uppercase
         subStyleState.value = style
         SubtitlePrefs.saveStyle(context, style)
+        if (uppercaseChanged) reparseSubtitles()
     }
 
     fun updateOffset(ms: Long) {
         val clamped = ms.coerceIn(-30_000L, 30_000L)
         subOffsetState.longValue = clamped
         SubtitlePrefs.saveOffset(context, clamped)
+        reparseSubtitles()
     }
 
     // Pause while a picker/settings sheet is open, then resume when it closes.
