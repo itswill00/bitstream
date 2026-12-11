@@ -47,8 +47,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -123,6 +121,7 @@ import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
+import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
@@ -1536,15 +1535,13 @@ fun PlayerScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
-                Slider(
-                    value = if (duration > 0) position.toFloat() else 0f,
-                    onValueChange = { exo.seekTo(it.toLong()); controlsEpoch++ },
-                    valueRange = 0f..(if (duration > 0) duration.toFloat() else 1f),
-                    colors = SliderDefaults.colors(
-                        thumbColor = BitCyan,
-                        activeTrackColor = BitCyan,
-                        inactiveTrackColor = Color(0x55FFFFFF)
-                    )
+                PlayerSeekBar(
+                    positionMs = position,
+                    durationMs = duration,
+                    onSeek = {
+                        exo.seekTo(it)
+                        controlsEpoch++
+                    }
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
