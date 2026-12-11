@@ -2540,8 +2540,14 @@ private fun SubtitleDownloadSheet(
                         val token = SubtitleAccountPrefs.token(context)
                         val key = SubtitleAccountPrefs.apiKey(context)
                         when {
-                            key.isBlank() -> error = s.osApiKeyHint
-                            token == null -> error = s.osHint
+                            key.isBlank() -> {
+                                AppLog.w("Subtitles", "Download blocked: no OpenSubtitles API key")
+                                error = s.osApiKeyHint
+                            }
+                            token == null -> {
+                                AppLog.w("Subtitles", "Download blocked: not signed in to OpenSubtitles")
+                                error = s.osHint
+                            }
                             !busy -> {
                                 busy = true
                                 downloadingId = result.fileId
