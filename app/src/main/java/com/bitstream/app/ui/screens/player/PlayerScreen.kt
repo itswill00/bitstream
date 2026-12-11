@@ -183,7 +183,7 @@ private fun fixedSubtitleUrl(url: String): String =
     if (url.startsWith("//")) "https:$url" else url
 
 /** Applies the user's subtitle appearance to a [PlayerView]'s subtitle view. */
-private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
+private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle, raised: Boolean = false) {
     val subtitleView = view.subtitleView ?: return
     val edgeType = if (style.outline) {
         CaptionStyleCompat.EDGE_TYPE_OUTLINE
@@ -212,9 +212,12 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
     subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSizeSp)
     subtitleView.setBottomPaddingFraction(0f)
     // Raise the captions off the bottom with a translation (CloudStream does the
-    // same); padding does nothing for bottom-anchored cues.
-    val elevationPx = style.elevationDp * view.resources.displayMetrics.density
-    subtitleView.translationY = -elevationPx
+    // same); padding does nothing for bottom-anchored cues. When the controls are
+    // up they are lifted further, so the seek bar never covers them.
+    val density = view.resources.displayMetrics.density
+    val elevationPx = style.elevationDp * density
+    val controlsPx = if (raised) 84 * density else 0f
+    subtitleView.translationY = -(elevationPx + controlsPx)
 }
 
 private fun formatTime(ms: Long): String {
@@ -1155,8 +1158,8 @@ fun PlayerScreen(
 
     // Subtitle appearance is driven by an effect: AndroidView's update block is
     // not reliably re-run for style-only changes, which is why it "did nothing".
-    LaunchedEffect(subStyle, playerView) {
-        playerView?.let { applySubtitleStyle(it, subStyle) }
+    LaunchedEffect(subStyle, playerView, controlsVisible) {
+        playerView?.let { applySubtitleStyle(it, subStyle, controlsVisible) }
     }
 
     // When we draw a side-loaded track ourselves, hide media3's caption view so
@@ -1213,7 +1216,7 @@ fun PlayerScreen(
                             )
                         )
                     }
-                    applySubtitleStyle(this, subStyle)
+                    applySubtitleStyle(this, subStyle, controlsVisible)
                     playerView = this
                     player = exo
                 }
