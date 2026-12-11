@@ -21,6 +21,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -73,8 +74,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +86,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.ViewCompat
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -186,12 +186,7 @@ private fun fixedSubtitleUrl(url: String): String =
     if (url.startsWith("//")) "https:$url" else url
 
 /** Applies the user's subtitle appearance to a [PlayerView]'s subtitle view. */
-private fun applySubtitleStyle(
-    view: PlayerView,
-    style: SubtitleStyle,
-    raised: Boolean = false,
-    bottomInsetPx: Int = 0
-) {
+private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
     val subtitleView = view.subtitleView ?: return
     val edgeType = if (style.outline) {
         CaptionStyleCompat.EDGE_TYPE_OUTLINE
@@ -219,13 +214,45 @@ private fun applySubtitleStyle(
     subtitleView.setApplyEmbeddedFontSizes(false)
     subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSizeSp)
     subtitleView.setBottomPaddingFraction(0f)
-    // Raise the captions off the bottom with a translation (CloudStream does the
-    // same); padding does nothing for bottom-anchored cues. When the controls are
-    // up they are lifted further, so the seek bar never covers them.
+}
+
+/**
+ * Live caption position, kept outside Compose state on purpose. Reading window
+ * insets in the composable body made the whole screen recompose while the system
+ * bars animate, which is what made showing/hiding the controls stutter.
+ */
+private class SubtitleLayout {
+    var elevationDp: Int = 20
+    var raised: Boolean = false
+}
+
+/**
+ * Places the caption view: lift it off the bottom (raising further while the
+ * controls are up) and inset it from the display cutout, using the View insets
+ * instead of Compose. The lift is animated so it glides instead of jumping.
+ */
+private fun applySubtitleLayout(view: PlayerView, layout: SubtitleLayout) {
+    val subtitleView = view.subtitleView ?: return
+    val insets = ViewCompat.getRootWindowInsets(view)
+    val cutout = insets?.getInsets(WindowInsetsCompat.Type.displayCutout())
+    val bars = insets?.getInsets(WindowInsetsCompat.Type.systemBars())
     val density = view.resources.displayMetrics.density
-    val elevationPx = style.elevationDp * density
-    val controlsPx = if (raised) 84 * density else 0f
-    subtitleView.translationY = -(elevationPx + controlsPx + bottomInsetPx)
+    val lift = layout.elevationDp * density +
+        (if (layout.raised) 84 * density else 0f) +
+        (bars?.bottom ?: 0)
+    val target = -lift
+    if (subtitleView.translationY != target) {
+        subtitleView.animate().translationY(target).setDuration(180L).start()
+    }
+    val left = cutout?.left ?: 0
+    val right = cutout?.right ?: 0
+    (subtitleView.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+        if (lp.leftMargin != left || lp.rightMargin != right) {
+            lp.leftMargin = left
+            lp.rightMargin = right
+            subtitleView.layoutParams = lp
+        }
+    }
 }
 
 private fun formatTime(ms: Long): String {
@@ -1185,32 +1212,21 @@ fun PlayerScreen(
         ?.let { "${it.width}×${it.height}" }
 
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val safeInsets = WindowInsets.safeDrawing
-    val safeLeftPx = safeInsets.getLeft(density, layoutDirection)
-    val safeRightPx = safeInsets.getRight(density, layoutDirection)
-    val safeBottomPx = safeInsets.getBottom(density)
+    // Caption position lives in a plain holder so moving it never recomposes the
+    // player (see SubtitleLayout).
+    val subtitleLayout = remember { SubtitleLayout() }
 
     // Subtitle appearance is driven by an effect: AndroidView's update block is
     // not reliably re-run for style-only changes, which is why it "did nothing".
-    // It also keeps the embedded caption view clear of the system bars and the
-    // display cutout: margins on the sides, a lift at the bottom.
-    LaunchedEffect(
-        subStyle, playerView, controlsVisible, safeLeftPx, safeRightPx, safeBottomPx
-    ) {
-        playerView?.let { pv ->
-            applySubtitleStyle(pv, subStyle, controlsVisible, safeBottomPx)
-            pv.subtitleView?.let { sv ->
-                (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                    if (lp.leftMargin != safeLeftPx || lp.rightMargin != safeRightPx) {
-                        lp.leftMargin = safeLeftPx
-                        lp.rightMargin = safeRightPx
-                        sv.layoutParams = lp
-                    }
-                }
-            }
-        }
+    LaunchedEffect(subStyle, playerView) {
+        playerView?.let { applySubtitleStyle(it, subStyle) }
+    }
+    // Position and cutout insets are applied without a Compose style rebuild, and
+    // the lift is animated, so showing/hiding the controls stays smooth.
+    LaunchedEffect(subStyle, controlsVisible, playerView) {
+        subtitleLayout.elevationDp = subStyle.elevationDp
+        subtitleLayout.raised = controlsVisible
+        playerView?.let { applySubtitleLayout(it, subtitleLayout) }
     }
 
     // When we draw a side-loaded track ourselves, hide media3's caption view so
@@ -1267,7 +1283,16 @@ fun PlayerScreen(
                             )
                         )
                     }
-                    applySubtitleStyle(this, subStyle, controlsVisible, safeBottomPx)
+                    applySubtitleStyle(this, subStyle)
+                    // Keep the caption clear of the cutout and lift it when the
+                    // controls are up, driven by the View insets so it does not
+                    // recompose the screen while the system bars animate.
+                    ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+                        applySubtitleLayout(v as PlayerView, subtitleLayout)
+                        insets
+                    }
+                    ViewCompat.requestApplyInsets(this)
+                    applySubtitleLayout(this, subtitleLayout)
                     playerView = this
                     player = exo
                 }
@@ -2765,12 +2790,16 @@ private fun PlayerSubtitleOverlay(
     }
 
     if (line != null) {
+        val bottomPad by animateDpAsState(
+            targetValue = style.elevationDp.dp + if (controlsVisible) 84.dp else 0.dp,
+            label = "subtitleBottomPad"
+        )
         Box(
             modifier = modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 24.dp)
-                .padding(bottom = style.elevationDp.dp + if (controlsVisible) 84.dp else 0.dp),
+                .padding(bottom = bottomPad),
             contentAlignment = Alignment.Center
         ) {
             Box(
