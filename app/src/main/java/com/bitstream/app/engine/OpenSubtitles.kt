@@ -142,18 +142,39 @@ object OpenSubtitles {
         return search(apiKey, query, language, null, null, null, null, type)
     }
 
-    /** Returns a bearer token, or null when the credentials are rejected. */
-    suspend fun login(apiKey: String, username: String, password: String): String? =
+    /** Result of a sign-in attempt: a token, or the reason it was rejected. */
+    data class LoginResult(val token: String?, val error: String?)
+
+    /** Returns a bearer token, or the API's message when the login is rejected. */
+    suspend fun login(apiKey: String, username: String, password: String): LoginResult =
         withContext(Dispatchers.IO) {
+            if (apiKey.isBlank()) return@withContext LoginResult(null, "Missing API key")
             runCatching {
-                if (apiKey.isBlank()) return@runCatching null
                 val response = app.post(
                     url = "$HOST/login",
                     headers = headers(apiKey),
                     json = mapOf("username" to username, "password" to password)
                 )
-                JSONObject(response.text).optString("token").takeIf { it.isNotBlank() }
-            }.getOrNull()
+                val body = response.text
+                AppLog.d("OpenSubtitles", "login HTTP ${response.code}: ${body.take(300)}")
+                val json = runCatching { JSONObject(body) }.getOrNull()
+                val token = json?.optString("token")?.takeIf { it.isNotBlank() }
+                if (token != null) {
+                    LoginResult(token, null)
+                } else {
+                    val message = json?.optString("message")?.takeIf { it.isNotBlank() }
+                        ?: json?.optJSONArray("errors")?.let { arr ->
+                            (0 until arr.length()).mapNotNull { i ->
+                                arr.optJSONObject(i)?.optString("title")?.takeIf { it.isNotBlank() }
+                            }.joinToString("; ").takeIf { it.isNotBlank() }
+                        }
+                        ?: "HTTP ${response.code}"
+                    LoginResult(null, message)
+                }
+            }.getOrElse { e ->
+                AppLog.w("OpenSubtitles", "login failed: ${e.javaClass.simpleName} ${e.message}")
+                LoginResult(null, e.message ?: "Network error")
+            }
         }
 
     /** Downloads and extracts a subtitle file into the app cache. */
