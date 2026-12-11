@@ -615,14 +615,21 @@ fun PlayerScreen(
     }
 
     // Pause while a picker/settings sheet is open, then resume when it closes.
+    // [sheetPauseHeld] keeps the pause across chained sheets (subtitle -> style,
+    // subtitle -> sync) so the original play state is restored only when the last
+    // one closes.
     var resumeAfterSheet by remember { mutableStateOf(false) }
+    var sheetPauseHeld by remember { mutableStateOf(false) }
 
     fun pauseForSheet() {
+        if (sheetPauseHeld) return
+        sheetPauseHeld = true
         resumeAfterSheet = exo.isPlaying
         if (resumeAfterSheet) runCatching { exo.pause() }
     }
 
     fun resumeAfterSheetIfNeeded() {
+        sheetPauseHeld = false
         if (resumeAfterSheet) runCatching { exo.play() }
         resumeAfterSheet = false
     }
@@ -714,6 +721,7 @@ fun PlayerScreen(
         buffering = true
         showSourceSheet = false
         resumeAfterSheet = false
+        sheetPauseHeld = false
         failedUrls = failedUrls + variant.url
         pendingSeekMs = exo.currentPosition
         variant = StreamVariant(
@@ -800,6 +808,7 @@ fun PlayerScreen(
         playbackError = null
         buffering = true
         resumeAfterSheet = false
+        sheetPauseHeld = false
         scope.launch {
             val link = PlaybackResolver.firstLink(api, next.data)
             if (link == null) {
@@ -927,7 +936,14 @@ fun PlayerScreen(
             if (pending > 0) exo.seekTo(pending)
         } else if (SettingsPrefs.resume(context)) {
             val saved = WatchStore.get(context, watchKeyValue)
-            if (saved != null && !saved.isFinished && saved.positionMs > 5_000) {
+            // Only restore when the saved entry is for the same episode, otherwise
+            // picking another episode would jump to the previous one's position.
+            val sameEpisode = saved != null && if (saved.episode != null || currentSubEpisode != null) {
+                saved.season == currentSubSeason && saved.episode == currentSubEpisode
+            } else {
+                saved.episodeIndex == episodeIdx
+            }
+            if (saved != null && sameEpisode && !saved.isFinished && saved.positionMs > 5_000) {
                 exo.seekTo(saved.positionMs)
             }
         }
@@ -965,6 +981,20 @@ fun PlayerScreen(
             }
         }
     }.distinctBy { it.label.trim().lowercase() }
+
+    // Which text tracks are side-loaded (ours) versus embedded in the stream, so
+    // the picker can label them clearly.
+    val sideLoadedKeys = allSubtitleTracks.map { stripSubtitleIndex(it.url) }.toSet()
+    val downloadedKeys = downloadedSubs.map { stripSubtitleIndex(it.url) }.toSet()
+    fun subtitleKind(key: String): String {
+        val k = stripSubtitleIndex(key)
+        return when {
+            k in downloadedKeys -> s.extra.subtitleKindDownloaded
+            k in sideLoadedKeys -> s.extra.subtitleKindExternal
+            else -> s.extra.subtitleKindEmbedded
+        }
+    }
+
     val activeSubtitle = subtitleEntries.firstOrNull { it.selected }?.label
         ?: selectedSubtitleLabel?.takeIf { !subtitlesOff && selectedSubtitleKey != null }
 
@@ -1219,7 +1249,9 @@ fun PlayerScreen(
                     resolveData = currentData,
                     detailUrl = detailUrl,
                     episodes = episodes,
-                    episodeIndex = episodeIdx
+                    episodeIndex = episodeIdx,
+                    season = currentSubSeason,
+                    episode = currentSubEpisode
                 )
             )
         }
@@ -1737,7 +1769,11 @@ fun PlayerScreen(
                         ) {
                             if (showSyncSheet) {
                                 showSyncSheet = false
+                                resumeAfterSheetIfNeeded()
                             } else {
+                                // Pause while syncing, like CloudStream: the cues
+                                // cannot track playback cleanly while it runs.
+                                pauseForSheet()
                                 syncEditMs = subOffset
                                 showSyncSheet = true
                                 bumpControls()
@@ -1893,13 +1929,18 @@ fun PlayerScreen(
             onApply = {
                 updateOffset(syncEditMs)
                 showSyncSheet = false
+                resumeAfterSheetIfNeeded()
             },
             onReset = {
                 syncEditMs = 0L
                 updateOffset(0L)
                 showSyncSheet = false
+                resumeAfterSheetIfNeeded()
             },
-            onCancel = { showSyncSheet = false }
+            onCancel = {
+                showSyncSheet = false
+                resumeAfterSheetIfNeeded()
+            }
         )
     }
 
@@ -1916,14 +1957,40 @@ fun PlayerScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(
-                    text = s.subtitles,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                PickerHeader(
+                    title = s.subtitles,
+                    subtitle = if (activeSubtitle != null) {
+                        activeSubtitle
+                    } else if (subtitlesOff) {
+                        s.subtitlesOff
+                    } else {
+                        null
+                    }
                 )
-                Spacer(Modifier.height(12.dp))
-                SubtitleRow(
-                    label = s.subtitlesOff,
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GhostPill(s.subtitleStyle) {
+                        showSubtitleSheet = false
+                        pauseForSheet()
+                        showSubtitleStyleSheet = true
+                    }
+                    if (selectedSideSubtitleUrl != null) {
+                        GhostPill(s.subtitleSync) {
+                            showSubtitleSheet = false
+                            pauseForSheet()
+                            syncEditMs = subOffset
+                            showSyncSheet = true
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                PickerSectionLabel(s.extra.pickerTracks)
+                Spacer(Modifier.height(8.dp))
+                PickerOption(
+                    title = s.subtitlesOff,
                     selected = activeSubtitle == null
                 ) {
                     disableSubtitles()
@@ -1932,10 +1999,19 @@ fun PlayerScreen(
                 }
                 subtitleEntries.forEach { entry ->
                     Spacer(Modifier.height(8.dp))
-                    SubtitleRow(
-                        label = entry.label,
-                        selected = entry.selected ||
-                            (!subtitlesOff && selectedSubtitleKey == entry.key)
+                    val selected = entry.selected ||
+                        (!subtitlesOff && selectedSubtitleKey == entry.key)
+                    PickerOption(
+                        title = entry.label,
+                        subtitle = subtitleKind(entry.key),
+                        selected = selected,
+                        leading = {
+                            PickerBadge(
+                                text = entry.lang?.take(2)?.uppercase()
+                                    ?: entry.label.take(2).uppercase(),
+                                accent = selected
+                            )
+                        }
                     ) {
                         chooseSubtitle(entry.key, entry.label, entry.lang)
                         showSubtitleSheet = false
@@ -1943,7 +2019,7 @@ fun PlayerScreen(
                     }
                 }
                 if (subtitleEntries.isEmpty()) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     if (trackInfo == null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.CircularProgressIndicator(
@@ -1966,32 +2042,17 @@ fun PlayerScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Pressable(
-                    onClick = {
-                        showSubtitleSheet = false
-                        showDownloadSheet = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                Spacer(Modifier.height(18.dp))
+                PickerSectionLabel(s.extra.pickerOnline)
+                Spacer(Modifier.height(8.dp))
+                PickerOption(
+                    title = s.downloadSubtitles,
+                    showChevron = true
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(InkSurfaceVariant.copy(alpha = 0.5f))
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = s.downloadSubtitles,
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleMedium)
-                    }
+                    showSubtitleSheet = false
+                    showDownloadSheet = true
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -2136,13 +2197,24 @@ fun PlayerScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = s.source,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
+                val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
+                    ?.let { it.name.ifBlank { it.source } }
+                    ?.takeIf { it.isNotBlank() }
+                PickerHeader(
+                    title = s.source,
+                    subtitle = currentSourceName?.let { "${s.extra.sourcesNowPlaying}: $it" }
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GhostPill(s.quality) {
+                        showSourceSheet = false
+                        pauseForSheet()
+                        showQualitySheet = true
+                    }
                     if (sourcesLoading) {
                         androidx.compose.material3.CircularProgressIndicator(
                             color = BitCyan,
@@ -2151,16 +2223,17 @@ fun PlayerScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                sourceLinks.forEach { link ->
+                Spacer(Modifier.height(16.dp))
+                // Best resolution first, so the list is easy to scan.
+                sourceLinks.sortedByDescending { linkHeight(it) }.forEach { link ->
                     val isCurrent = link.url == variant.url
-                    SourceRow(
-                        name = link.name.ifBlank { link.source.ifBlank { "Source" } },
-                        quality = declaredQualityLabel(link),
-                        subtitle = link.source,
+                    val name = link.name.ifBlank { link.source.ifBlank { "Source" } }
+                    PickerOption(
+                        title = name,
+                        subtitle = link.source.takeIf { it.isNotBlank() && !name.equals(it, true) },
                         selected = isCurrent,
-                        onClick = { if (!isCurrent) switchVariant(link) }
-                    )
+                        leading = { PickerBadge(declaredQualityLabel(link), accent = isCurrent) }
+                    ) { if (!isCurrent) switchVariant(link) }
                     Spacer(Modifier.height(8.dp))
                 }
                 if (sourceLinks.isEmpty() && !sourcesLoading) {
@@ -2170,9 +2243,9 @@ fun PlayerScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 GhostPill(s.reloadSources) { loadSources(reload = true) }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -2210,32 +2283,103 @@ fun PlayerScreen(
     }
 }
 
+/** Sort key for the source list: higher resolution first. */
+private fun linkHeight(link: ExtractorLink): Int {
+    if (link.quality > 0) return link.quality
+    val label = declaredQualityLabel(link) ?: return 0
+    if (label.equals("4K", ignoreCase = true)) return 2160
+    return Regex("(\\d{3,4})").find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+}
+
 @Composable
-private fun SourceRow(
-    name: String,
-    quality: String?,
-    subtitle: String,
-    selected: Boolean,
+private fun PickerHeader(title: String, subtitle: String? = null) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = CloudMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PickerSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = CloudMuted
+    )
+}
+
+/** Fixed-width badge used as a leading glyph (resolution or language). */
+@Composable
+private fun PickerBadge(text: String?, accent: Boolean) {
+    val has = !text.isNullOrBlank()
+    Box(
+        modifier = Modifier
+            .width(52.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(if (accent && has) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text ?: "—",
+            color = if (accent && has) BitCyan else CloudMuted,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+/** One row in the source / subtitle pickers. */
+@Composable
+private fun PickerOption(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean = false,
+    showChevron: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (selected) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant.copy(alpha = 0.5f))
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (selected) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0.45f)
+                )
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = name,
-                    color = if (selected) BitCyan else Color.White,
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                FitTitle(
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
+                    color = if (selected) BitCyan else Color.White,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    minFontSize = 12.sp
                 )
-                if (subtitle.isNotBlank()) {
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         color = CloudMuted,
@@ -2245,24 +2389,17 @@ private fun SourceRow(
                     )
                 }
             }
-            if (!quality.isNullOrBlank()) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(BitCyan.copy(alpha = 0.16f))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = quality,
-                        color = BitCyan,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-            }
             if (selected) {
-                Text(text = "✓", color = BitCyan, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "✓",
+                    color = BitCyan,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            } else if (showChevron) {
+                Spacer(Modifier.width(10.dp))
+                Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleLarge)
             }
         }
     }
@@ -2707,7 +2844,7 @@ private fun SubtitleDownloadSheet(
                                             "Subtitles",
                                             "Download failed for fileId=${result.fileId} (${result.language})"
                                         )
-                                        error = s.subtitleDownloadFailed
+                                        error = s.extra.subtitleDownloadFailed
                                     } else {
                                         onPicked(file, result.language)
                                     }

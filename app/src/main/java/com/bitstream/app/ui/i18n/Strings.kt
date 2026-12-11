@@ -247,17 +247,38 @@ data class BitStrings(
     val autoSubtitle: String,
     val autoSubtitleDesc: String,
 
-    // Newer strings carry a default so existing translations fall back to English.
-    val subtitleDownloadFailed: String = "Couldn't download the subtitle.",
+    // Optional / newer strings live in [extra] so the main constructor stays well
+    // under the Dex 255 argument limit (see BitStringsExtra).
+    val extra: BitStringsExtra = BitStringsExtra()
+)
 
-    // Subtitle sync screen (CloudStream-style).
+/**
+ * Optional strings that used to be default parameters of [BitStrings].
+ *
+ * Once that class passed roughly 245 parameters, the Kotlin generated `$default`
+ * constructor (every parameter plus the default-value mask) exceeded the 255 word
+ * limit of a single Dex `invoke`, so D8 emitted an invalid call and the app
+ * crashed on launch with a `VerifyError` in the `StringsKt` static initializer.
+ * Keeping the optional strings in this small nested class keeps that synthetic
+ * small, so [BitStrings] can keep growing.
+ */
+data class BitStringsExtra(
+    val subtitleDownloadFailed: String = "Couldn't download the subtitle.",
     val subtitleDelayTitle: String = "Subtitle delay",
     val subtitleDelayTooLate: (Long) -> String = { ms -> "Use this if subtitles are shown $ms ms too late" },
     val subtitleDelayTooEarly: (Long) -> String = { ms -> "Use this if subtitles are shown $ms ms too early" },
     val subtitleDelayNone: String = "No subtitle delay",
     val noSubtitlesLoaded: String = "No subtitles loaded yet",
     val subtitleOffsetMsHint: String = "1000 ms",
-    val applyBtn: String = "Apply"
+    val applyBtn: String = "Apply",
+    val pickerTracks: String = "Tracks",
+    val pickerOnline: String = "Online",
+    val subtitleKindEmbedded: String = "Embedded",
+    val subtitleKindDownloaded: String = "Downloaded",
+    val subtitleKindExternal: String = "External",
+    val sourcesNowPlaying: String = "Now playing",
+    val resumeBtn: String = "Continue",
+    val episodeLabel: (Int, Int) -> String = { season, episode -> "S$season E$episode" }
 )
 
 val EnglishStrings = BitStrings(
@@ -503,8 +524,7 @@ val EnglishStrings = BitStrings(
     openGithub = "Open on GitHub",
     audio = "Audio",
     autoSubtitle = "Auto-select subtitles",
-    autoSubtitleDesc = "Pick the track matching the device language",
-    subtitleDownloadFailed = "Couldn't download the subtitle."
+    autoSubtitleDesc = "Pick the track matching the device language"
 )
 
 val IndonesianStrings = BitStrings(
@@ -751,7 +771,7 @@ val IndonesianStrings = BitStrings(
     audio = "Audio",
     autoSubtitle = "Pilih subtitle otomatis",
     autoSubtitleDesc = "Pilih track yang sesuai bahasa perangkat",
-    subtitleDownloadFailed = "Gagal mengunduh subtitle."
+    extra = BitStringsExtra(subtitleDownloadFailed = "Gagal mengunduh subtitle.")
 )
 
 val LocalStrings = staticCompositionLocalOf { EnglishStrings }

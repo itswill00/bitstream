@@ -53,6 +53,7 @@ import com.bitstream.app.R
 import com.bitstream.app.data.EpisodeRef
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.data.encodeEpisodes
@@ -162,6 +163,27 @@ fun LiveDetailScreen(
     }
     val movieData = (response as? MovieLoadResponse)?.dataUrl
 
+    // Global "continue watching": the detail page is history-aware, so a title
+    // you already started resumes here instead of only from Home.
+    val watchKeyValue = watchKey(apiName, response.name)
+    val watchRevision = WatchStore.revision
+    val savedWatch = remember(watchRevision, watchKeyValue) {
+        WatchStore.get(context, watchKeyValue)
+    }
+    val resumeEntry = savedWatch?.takeIf { it.positionMs >= 10_000 && !it.isFinished }
+    val resumeEpisode = resumeEntry?.let { entry ->
+        if (episodes.isEmpty()) null
+        else episodes.getOrNull(entry.episodeIndex)
+            ?: episodes.firstOrNull { e ->
+                entry.episode != null && e.season == entry.season && e.episode == entry.episode
+            }
+    }
+    val resumeData: String? = when {
+        resumeEntry == null -> null
+        episodes.isEmpty() -> movieData ?: response.url
+        else -> resumeEpisode?.data
+    }
+
     // Enrich with TMDB (episode stills + cast) when the provider omits them,
     // like CloudStream does with its bundled meta provider.
     var enrichment by remember(response.url) { mutableStateOf(TmdbMeta.Enrichment()) }
@@ -184,7 +206,7 @@ fun LiveDetailScreen(
             .map { (season, list) -> season to list.sortedBy { it.episode ?: Int.MAX_VALUE } }
     }
     var selectedSeason by remember(response.url) {
-        mutableIntStateOf(seasonGroups.firstOrNull()?.first ?: 1)
+        mutableIntStateOf(resumeEpisode?.season ?: seasonGroups.firstOrNull()?.first ?: 1)
     }
     val currentEpisodes = seasonGroups.firstOrNull { it.first == selectedSeason }?.second
         ?: seasonGroups.firstOrNull()?.second
@@ -363,8 +385,14 @@ fun LiveDetailScreen(
 
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradientButton(text = "▶  ${s.btnWatch}", modifier = Modifier.weight(1f)) {
-                    val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
+                GradientButton(
+                    text = "▶  " + if (resumeData != null) s.extra.resumeBtn else s.btnWatch,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    val data = resumeData
+                        ?: movieData
+                        ?: episodes.firstOrNull()?.data
+                        ?: response.url
                     resolve(data, response.name)
                 }
                 CircleIconButton(
@@ -391,6 +419,23 @@ fun LiveDetailScreen(
                     }
                     context.startActivity(android.content.Intent.createChooser(intent, s.btnShare))
                 }
+            }
+            if (resumeEntry != null) {
+                Spacer(Modifier.height(10.dp))
+                val remainingMin = ((resumeEntry.remainingMs + 59_999L) / 60_000L).toInt()
+                val resumeSeason = resumeEpisode?.season
+                val resumeNumber = resumeEpisode?.episode
+                val hint = if (resumeSeason != null && resumeNumber != null) {
+                    "${s.extra.episodeLabel(resumeSeason, resumeNumber)} · " +
+                        s.resumeLeft(remainingMin)
+                } else {
+                    s.resumeLeft(remainingMin)
+                }
+                Text(
+                    text = hint,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
             if (resolving || status.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
@@ -457,12 +502,14 @@ fun LiveDetailScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 currentEpisodes.forEachIndexed { i, episode ->
+                    val isResumeEpisode = resumeEpisode != null && episode.data == resumeEpisode.data
                     EpisodeRow(
                         number = episode.episode ?: (i + 1),
                         name = episode.name ?: "Episode ${i + 1}",
                         duration = formatRuntime(episode.runTime),
                         posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
                             ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
+                        progress = if (isResumeEpisode) resumeEntry?.progress else null,
                         onClick = { resolve(episode.data, response.name) }
                     )
                 }
@@ -668,8 +715,10 @@ private fun EpisodeRow(
     name: String,
     duration: String,
     posterUrl: String?,
+    progress: Float? = null,
     onClick: () -> Unit
 ) {
+    val watching = progress != null
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Row(
             modifier = Modifier
@@ -726,11 +775,29 @@ private fun EpisodeRow(
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2
                 )
+                if (watching) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color(0x33FFFFFF))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress!!.coerceIn(0f, 1f))
+                                .height(3.dp)
+                                .background(BitCyan)
+                        )
+                    }
+                }
                 if (duration.isNotBlank()) {
+                    if (watching) Spacer(Modifier.height(6.dp))
                     Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
                 }
             }
-            Text(text = "▶", color = CloudMuted)
+            Text(text = "▶", color = if (watching) BitCyan else CloudMuted)
         }
     }
 }
