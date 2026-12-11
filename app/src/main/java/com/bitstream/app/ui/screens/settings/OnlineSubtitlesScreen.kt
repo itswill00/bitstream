@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -24,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.SubtitleAccountPrefs
+import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.OpenSubtitles
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -134,13 +138,14 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
                         busy = true
                         error = null
                         scope.launch {
-                            val token = OpenSubtitles.login(apiKey.trim(), username.trim(), password)
+                            val result = OpenSubtitles.login(apiKey.trim(), username.trim(), password)
                             busy = false
-                            if (token == null) {
-                                error = s.osLoginFailed
+                            if (result.token == null) {
+                                AppLog.w("OpenSubtitles", "sign-in rejected: ${result.error}")
+                                error = result.error?.takeIf { it.isNotBlank() } ?: s.osLoginFailed
                             } else {
                                 SubtitleAccountPrefs.saveCredentials(context, username.trim(), password)
-                                SubtitleAccountPrefs.saveToken(context, token)
+                                SubtitleAccountPrefs.saveToken(context, result.token)
                                 signedIn = true
                             }
                         }
@@ -181,18 +186,20 @@ private fun AccountField(value: String, placeholder: String, onChange: (String) 
 
 @Composable
 private fun AccountButton(label: String, busy: Boolean = false, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+    Pressable(onClick = { if (!busy) onClick() }) {
         Box(
             modifier = Modifier
+                .widthIn(min = 120.dp)
                 .clip(RoundedCornerShape(50))
                 .background(BitCyan)
-                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
             if (busy) {
                 CircularProgressIndicator(
                     color = Ink,
                     strokeWidth = 2.dp,
-                    modifier = Modifier.height(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             } else {
                 Text(
