@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.components
 
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +40,12 @@ fun PlayerSeekBar(
         modifier = modifier
             .fillMaxWidth()
             .height(26.dp)
+            .pointerInput(duration) {
+                // A plain tap seeks too, like the Material slider it replaced.
+                detectTapGestures { offset ->
+                    onSeek(((offset.x / size.width).coerceIn(0f, 1f) * duration).toLong())
+                }
+            }
             .pointerInput(duration) {
                 detectDragGestures(
                     onDragStart = { offset ->
