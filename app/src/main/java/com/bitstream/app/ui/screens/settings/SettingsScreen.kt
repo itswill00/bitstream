@@ -42,6 +42,7 @@ import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -193,8 +194,7 @@ private fun AboutCard(onOpenAbout: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(InkSurface)
+                .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -231,8 +231,7 @@ private fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(InkSurface)
+                .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween

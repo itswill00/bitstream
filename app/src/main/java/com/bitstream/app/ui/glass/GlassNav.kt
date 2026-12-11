@@ -53,8 +53,7 @@ fun rememberAppBackdrop(): LayerBackdrop = rememberLayerBackdrop()
 fun Modifier.appBackdrop(backdrop: LayerBackdrop): Modifier =
     if (isRenderEffectSupported()) layerBackdrop(backdrop) else this
 
-/** The glass tint: dark, translucent, theme-consistent. */
-private val GlassTint = Color(0xFF0B0D12).copy(alpha = 0.42f)
+/** The glass tint is shared with every other glass surface (see GlassSurface.kt). */
 private val GlassIndicator = Color.White.copy(alpha = 0.16f)
 private val GlassSolidFallback = Color(0xF212141A)
 
