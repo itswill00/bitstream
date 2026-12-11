@@ -19,6 +19,7 @@ object SettingsPrefs {
     private const val KEY_DEFAULT_QUALITY = "default_quality_height"
     private const val KEY_SKIP_INTRO = "skip_intro_seconds"
     private const val KEY_SKIP_STAMPS = "skip_stamps_enabled"
+    private const val KEY_VOLUME_BOOST = "volume_boost_db"
 
     // Controls
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -86,6 +87,13 @@ object SettingsPrefs {
 
     fun setSkipStamps(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_SKIP_STAMPS, value).apply()
+    }
+
+    /** Volume boost (dB) applied to the decoded audio; 0 = off. */
+    fun volumeBoostDb(ctx: Context): Int = prefs(ctx).getInt(KEY_VOLUME_BOOST, 0)
+
+    fun setVolumeBoostDb(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_VOLUME_BOOST, value).apply()
     }
 
     fun keepScreenOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_SCREEN_ON, true)

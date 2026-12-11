@@ -52,6 +52,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -116,6 +118,7 @@ import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.decodeEpisodes
 import com.bitstream.app.engine.AppLog
+import com.bitstream.app.engine.BoostRenderersFactory
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.OpenSubtitles
 import com.bitstream.app.engine.PlaybackEvent
@@ -127,6 +130,7 @@ import com.bitstream.app.engine.SubtitleParserFactoryImpl
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.engine.TmdbMeta
+import com.bitstream.app.engine.VolumeBoost
 import com.bitstream.app.engine.SubtitleTrack
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
@@ -377,6 +381,8 @@ fun PlayerScreen(
     val autoNextEpisode = remember { SettingsPrefs.autoNextEpisode(context) }
     val skipIntroSeconds = remember { SettingsPrefs.skipIntroSeconds(context) }
     val skipStampsEnabled = remember { SettingsPrefs.skipStamps(context) }
+    var volumeBoostDb by remember { mutableIntStateOf(SettingsPrefs.volumeBoostDb(context)) }
+    LaunchedEffect(volumeBoostDb) { VolumeBoost.setGainDb(volumeBoostDb.toFloat()) }
     val defaultQuality = remember { SettingsPrefs.defaultQualityHeight(context) }
 
     // The currently playing stream; swapping a source / episode replaces this.
@@ -532,6 +538,7 @@ fun PlayerScreen(
 
     val exo = remember {
         ExoPlayer.Builder(context)
+            .setRenderersFactory(BoostRenderersFactory(context))
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(liveDataSourceFactory)
                     .setSubtitleParserFactory(subtitleParserFactory)
@@ -593,6 +600,7 @@ fun PlayerScreen(
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showEpisodeSheet by remember { mutableStateOf(false) }
+    var showBoostSheet by remember { mutableStateOf(false) }
 
     // Load TheIntroDB timestamps for the current title/episode (best effort).
     LaunchedEffect(skipStampsEnabled, title, currentSubSeason, currentSubEpisode) {
@@ -1881,6 +1889,15 @@ fun PlayerScreen(
                         showSubtitleStyleSheet = true
                         bumpControls()
                     }
+                    OptionChip(
+                        icon = R.drawable.ic_player_volume,
+                        label = s.extra.volumeBoostDb(volumeBoostDb),
+                        active = volumeBoostDb > 0
+                    ) {
+                        pauseForSheet()
+                        showBoostSheet = true
+                        bumpControls()
+                    }
                 }
             }
         }
@@ -2218,6 +2235,55 @@ fun PlayerScreen(
                     if (!isCurrent) playEpisode(index)
                 }
                 Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+
+    if (showBoostSheet) {
+        PlayerPickerDialog(
+            title = s.extra.volumeBoost,
+            subtitle = s.extra.volumeBoostDesc,
+            onClose = {
+                showBoostSheet = false
+                resumeAfterSheetIfNeeded()
+            }
+        ) {
+            Text(
+                text = s.extra.volumeBoostDb(volumeBoostDb),
+                style = MaterialTheme.typography.displaySmall,
+                color = if (volumeBoostDb > 0) BitCyan else Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(14.dp))
+            Slider(
+                value = volumeBoostDb.toFloat(),
+                onValueChange = {
+                    val v = it.roundToInt().coerceIn(0, VolumeBoost.MAX_DB.toInt())
+                    if (v != volumeBoostDb) {
+                        volumeBoostDb = v
+                        SettingsPrefs.setVolumeBoostDb(context, v)
+                        VolumeBoost.setGainDb(v.toFloat())
+                    }
+                },
+                valueRange = 0f..VolumeBoost.MAX_DB,
+                steps = VolumeBoost.MAX_DB.toInt() - 1,
+                colors = SliderDefaults.colors(
+                    thumbColor = BitCyan,
+                    activeTrackColor = BitCyan
+                )
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(0, 6, 12, 18, 24, 30).forEach { db ->
+                    GhostPill(s.extra.volumeBoostDb(db)) {
+                        volumeBoostDb = db
+                        SettingsPrefs.setVolumeBoostDb(context, db)
+                        VolumeBoost.setGainDb(db.toFloat())
+                    }
+                }
             }
         }
     }

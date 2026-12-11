@@ -283,7 +283,10 @@ data class BitStringsExtra(
     val skipCreditsButton: String = "Skip credits",
     val skipPreviewButton: String = "Skip outro",
     val skipStamps: String = "Skip intro and credits",
-    val skipStampsDesc: String = "Use community timestamps to skip intros, recaps and endings"
+    val skipStampsDesc: String = "Use community timestamps to skip intros, recaps and endings",
+    val volumeBoost: String = "Volume boost",
+    val volumeBoostDesc: String = "Boosts quiet audio. High values can distort very loud scenes.",
+    val volumeBoostDb: (Int) -> String = { db -> if (db <= 0) "Off" else "+$db dB" }
 )
 
 val EnglishStrings = BitStrings(
