@@ -245,7 +245,10 @@ data class BitStrings(
     val openGithub: String,
     val audio: String,
     val autoSubtitle: String,
-    val autoSubtitleDesc: String
+    val autoSubtitleDesc: String,
+
+    // Newer strings carry a default so existing translations fall back to English.
+    val subtitleDownloadFailed: String = "Couldn't download the subtitle."
 )
 
 val EnglishStrings = BitStrings(
@@ -491,7 +494,8 @@ val EnglishStrings = BitStrings(
     openGithub = "Open on GitHub",
     audio = "Audio",
     autoSubtitle = "Auto-select subtitles",
-    autoSubtitleDesc = "Pick the track matching the device language"
+    autoSubtitleDesc = "Pick the track matching the device language",
+    subtitleDownloadFailed = "Couldn't download the subtitle."
 )
 
 val IndonesianStrings = BitStrings(
@@ -737,7 +741,8 @@ val IndonesianStrings = BitStrings(
     openGithub = "Buka di GitHub",
     audio = "Audio",
     autoSubtitle = "Pilih subtitle otomatis",
-    autoSubtitleDesc = "Pilih track yang sesuai bahasa perangkat"
+    autoSubtitleDesc = "Pilih track yang sesuai bahasa perangkat",
+    subtitleDownloadFailed = "Gagal mengunduh subtitle."
 )
 
 val LocalStrings = staticCompositionLocalOf { EnglishStrings }

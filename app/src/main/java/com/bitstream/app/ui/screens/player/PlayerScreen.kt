@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Rational
 import android.util.TypedValue
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -105,6 +106,7 @@ import com.bitstream.app.data.SubtitleAccountPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.decodeEpisodes
+import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.OpenSubtitles
 import com.bitstream.app.engine.PlaybackEvent
@@ -909,7 +911,8 @@ fun PlayerScreen(
         subtitlesOff = false
         selectedSubtitleKey = key
         selectedSubtitleLabel = label
-        applySubtitleOverride(key)
+        val applied = applySubtitleOverride(key)
+        AppLog.i("Subtitles", "Selected '$label' key=$key (${if (applied) "applied" else "pending"})")
     }
 
     fun disableSubtitles() {
@@ -926,7 +929,12 @@ fun PlayerScreen(
     LaunchedEffect(trackInfo, selectedSubtitleKey, subtitlesOff) {
         when {
             subtitlesOff -> applySubtitleDisabled()
-            selectedSubtitleKey != null -> applySubtitleOverride(selectedSubtitleKey!!)
+            selectedSubtitleKey != null -> {
+                val key = selectedSubtitleKey!!
+                if (!applySubtitleOverride(key)) {
+                    AppLog.w("Subtitles", "Track for key=$key not present yet; waiting for re-prepare")
+                }
+            }
         }
     }
 
@@ -1846,10 +1854,12 @@ fun PlayerScreen(
             },
             onPicked = { file, lang ->
                 val url = Uri.fromFile(file).toString()
+                AppLog.i("Subtitles", "Downloaded subtitle ($lang) -> ${file.name}")
                 downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
                 // The downloaded track's media id is its URL; select it by key.
                 chooseSubtitle(url, lang.ifBlank { s.subtitles })
                 showDownloadSheet = false
+                Toast.makeText(context, s.done, Toast.LENGTH_SHORT).show()
                 resumeAfterSheetIfNeeded()
             }
         )
@@ -2412,6 +2422,7 @@ private fun SubtitleDownloadSheet(
         mutableStateOf(Locale.getDefault().language.let { if (it == "in") "id" else it })
     }
     var busy by remember { mutableStateOf(false) }
+    var downloadingId by remember { mutableStateOf<Int?>(null) }
     var results by remember { mutableStateOf<List<OpenSubtitles.Result>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -2510,6 +2521,7 @@ private fun SubtitleDownloadSheet(
                             token == null -> error = s.osHint
                             !busy -> {
                                 busy = true
+                                downloadingId = result.fileId
                                 error = null
                                 scope.launch {
                                     val file = OpenSubtitles.download(
@@ -2520,7 +2532,16 @@ private fun SubtitleDownloadSheet(
                                         result.language
                                     )
                                     busy = false
-                                    if (file == null) error = s.updateFailed else onPicked(file, result.language)
+                                    downloadingId = null
+                                    if (file == null) {
+                                        AppLog.w(
+                                            "Subtitles",
+                                            "Download failed for fileId=${result.fileId} (${result.language})"
+                                        )
+                                        error = s.subtitleDownloadFailed
+                                    } else {
+                                        onPicked(file, result.language)
+                                    }
                                 }
                             }
                         }
@@ -2556,7 +2577,15 @@ private fun SubtitleDownloadSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Text("⬇", color = BitCyan)
+                        if (downloadingId == result.fileId) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                color = BitCyan,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Text("⬇", color = BitCyan)
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
