@@ -3,6 +3,54 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.11-2214
+
+### Added: player
+- **Continue watching everywhere.** Resuming now works from any screen, not
+  only Home. The detail page shows a Continue button with the saved episode,
+  progress and remaining time, and the player restores the exact position only
+  when the season and episode match.
+- **In-player episode list.** Jump to any episode of the current series without
+  leaving the player.
+- **Skip intro, recap and credits.** Uses community timestamps (TheIntroDB) when
+  available, with a manual fallback, behind a setting.
+- **Volume booster** that lifts quiet audio without clipping.
+- **Buffering profiles** in Settings: low latency, balanced, smooth or max
+  stability, so slow networks can buffer more ahead.
+- **Language flags** in the subtitle picker and the online subtitle sheet,
+  instead of bare codes like EN and ID.
+
+### Changed: player
+- **Fullscreen pickers.** Source, subtitle, episode, quality, audio, speed,
+  subtitle style and download open as full-page overlays instead of bottom
+  sheets, and the controls are laid out so nothing overlaps.
+- **Live subtitle preview** in Settings shows the current style while editing.
+- **Micro-animations**: press feedback, animated chip and row colours, a
+  play/pause crossfade, overlay fade and slide, and an animated glass nav label.
+- A slimmer seek bar and a tighter bottom bar.
+
+### Changed: performance
+- **The player no longer recomposes on every tick.** The live position updates
+  only the progress row and the skip button, the gesture HUD and the scrub
+  preview have their own scopes, and the track lists and gradients are memoized.
+- **Showing the controls is smooth.** The system bars no longer animate with
+  them (the player stays immersive), and the player body is no longer recomposed
+  on each tap.
+- **The glass backdrop layer is skipped while an overlay is open** (the player,
+  detail, settings), so the player does not pay for a full-screen offscreen pass
+  on every frame.
+
+### Fixed
+- **Volume boost no longer garbles the audio.** The processed PCM was written
+  big-endian while the sink reads little-endian.
+- A launch crash from a stale string-table constructor signature (the earlier
+  `VerifyError`) is gone; optional strings now live in the nested table.
+
+### Project
+- Added a landing page at https://itswill00.github.io/bitstream with robots,
+  sitemap, `llms.txt` and Search Console verification, plus repository topics,
+  for search indexing.
+
 ## 2026.12.11-1629
 
 ### Changed: titles
