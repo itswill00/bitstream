@@ -1619,8 +1619,9 @@ fun PlayerScreen(
                             bumpControls()
                         }
                     }
-                    // Offset only applies to side-loaded subtitles (like CloudStream).
-                    if (allSubtitleTracks.isNotEmpty()) {
+                    // Delay only applies to the side-loaded track that is active
+                    // (embedded tracks can't be offset), like CloudStream.
+                    if (selectedSideSubtitleUrl != null) {
                         OptionChip(
                             icon = R.drawable.ic_player_sync,
                             label = if (subOffset == 0L) s.subtitleSync else subtitleOffsetText(subOffset),
