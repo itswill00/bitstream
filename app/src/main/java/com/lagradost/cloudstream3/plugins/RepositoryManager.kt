@@ -67,25 +67,63 @@ object RepositoryManager {
     }
 
     /**
-     * Normalizes pasted repository input to a raw `repo.json` URL, accepting a
-     * plain URL, a GitHub repo link, or a GitHub blob/tree link.
+     * Candidate raw `repo.json` URLs for pasted input (plain URL, GitHub repo link,
+     * or GitHub blob/tree link). A bare repo link is ambiguous: `repo.json` can live
+     * on `master`, `main` or `builds` (CloudStream's own repo uses `master`), so we
+     * try the common branches in order.
      */
-    fun normalizeRepoUrl(input: String): String {
+    private fun repoUrlCandidates(input: String): List<String> {
         val url = input.trim()
-        if (url.isBlank()) return url
+        if (url.isBlank()) return emptyList()
+
         Regex("^https?://github\\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$").find(url)?.let {
             val (u, r, b, p) = it.destructured
-            return "https://raw.githubusercontent.com/$u/$r/$b/$p"
+            return listOf("https://raw.githubusercontent.com/$u/$r/$b/$p")
         }
-        Regex("^https?://github\\.com/([^/]+)/([^/]+)/tree/([^/]+)/?.*$").find(url)?.let {
+        if (url.contains("raw.githubusercontent.com") || !url.contains("github.com")) {
+            return listOf(url)
+        }
+        Regex("^https?://github\\.com/([^/]+)/([^/?#]+)/tree/([^/]+)/?.*$").find(url)?.let {
             val (u, r, b) = it.destructured
-            return "https://raw.githubusercontent.com/$u/$r/$b/repo.json"
+            return listOf("https://raw.githubusercontent.com/$u/$r/$b/repo.json")
         }
-        Regex("^https?://github\\.com/([^/]+)/([^/?#]+)/?$").find(url)?.let {
+        Regex("^https?://github\\.com/([^/]+)/([^/?#]+?)(?:\\.git)?/?$").find(url)?.let {
             val (u, r) = it.destructured
-            return "https://raw.githubusercontent.com/$u/$r/builds/repo.json"
+            return listOf(
+                "https://raw.githubusercontent.com/$u/$r/master/repo.json",
+                "https://raw.githubusercontent.com/$u/$r/main/repo.json",
+                "https://raw.githubusercontent.com/$u/$r/builds/repo.json"
+            )
         }
-        return url
+        return listOf(url)
+    }
+
+    /** First candidate for pasted input (backwards-compatible helper). */
+    fun normalizeRepoUrl(input: String): String =
+        repoUrlCandidates(input).firstOrNull() ?: input.trim()
+
+    /**
+     * Resolves pasted input to a working `(url, repository)` pair, trying each
+     * candidate (and finally the repo's default branch) until one parses.
+     */
+    suspend fun resolveRepository(input: String): Pair<String, Repository>? {
+        for (candidate in repoUrlCandidates(input)) {
+            parseRepository(candidate)?.let { return candidate to it }
+        }
+        // Last resort for a bare repo link: ask GitHub for its default branch.
+        val url = input.trim()
+        Regex("^https?://github\\.com/([^/]+)/([^/?#]+?)(?:\\.git)?/?$").find(url)?.let { m ->
+            val (u, r) = m.destructured
+            val branch = runCatching {
+                val body = app.get("https://api.github.com/repos/$u/$r").text
+                Regex("\"default_branch\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+            }.getOrNull()
+            if (!branch.isNullOrBlank()) {
+                val candidate = "https://raw.githubusercontent.com/$u/$r/$branch/repo.json"
+                parseRepository(candidate)?.let { return candidate to it }
+            }
+        }
+        return null
     }
 
     private fun prefs() = context!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

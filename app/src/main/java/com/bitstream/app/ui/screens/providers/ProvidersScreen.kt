@@ -286,14 +286,14 @@ private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
                 busy = true
                 error = null
                 scope.launch {
-                    val normalized = RepositoryManager.normalizeRepoUrl(url)
-                    val repo = runCatching {
-                        RepositoryManager.parseRepository(normalized)
+                    val resolved = runCatching {
+                        RepositoryManager.resolveRepository(url)
                     }.getOrNull()
                     busy = false
-                    if (repo == null) {
+                    if (resolved == null) {
                         error = s.invalidRepo
                     } else {
+                        val (normalized, repo) = resolved
                         RepositoryManager.addRepository(
                             RepositoryData(
                                 iconUrl = repo.iconUrl,
