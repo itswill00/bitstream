@@ -83,6 +83,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
@@ -1749,6 +1751,31 @@ fun PlayerScreen(
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
+                // Contextual skip button lives in the bottom bar so it never
+                // overlaps the seek bar or the other chips.
+                val skip = skipLabel
+                if (skip != null && duration > 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        OptionChip(
+                            icon = R.drawable.ic_player_skip_intro,
+                            label = skip,
+                            active = false
+                        ) {
+                            val stamp = activeSkip
+                            if (stamp != null) {
+                                val end = stamp.endMs.coerceAtMost(exo.duration.coerceAtLeast(0L))
+                                exo.seekTo(if (end > 0) end else stamp.endMs)
+                            } else {
+                                seekBy(skipIntroSeconds * 1000L)
+                            }
+                            bumpControls()
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 PlayerSeekBar(
                     positionMs = position,
                     durationMs = duration,
@@ -1845,6 +1872,15 @@ fun PlayerScreen(
                         showSpeedSheet = true
                         bumpControls()
                     }
+                    OptionChip(
+                        icon = R.drawable.ic_player_subtitle_style,
+                        label = s.subtitleStyle,
+                        active = showSubtitleStyleSheet
+                    ) {
+                        pauseForSheet()
+                        showSubtitleStyleSheet = true
+                        bumpControls()
+                    }
                 }
             }
         }
@@ -1887,15 +1923,6 @@ fun PlayerScreen(
                         bumpControls()
                     }
                 }
-                OptionChip(
-                    icon = R.drawable.ic_player_subtitle_style,
-                    label = s.subtitleStyle,
-                    active = false
-                ) {
-                    pauseForSheet()
-                    showSubtitleStyleSheet = true
-                    bumpControls()
-                }
             }
         }
 
@@ -1931,31 +1958,6 @@ fun PlayerScreen(
             }
         }
 
-        // Floating "Skip intro / recap / credits", bottom-right above the seek bar.
-        AnimatedVisibility(
-            visible = controlsVisible && !locked && skipLabel != null && duration > 0,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                .padding(end = 16.dp, bottom = 132.dp)
-        ) {
-            OptionChip(
-                icon = R.drawable.ic_player_skip_intro,
-                label = skipLabel ?: s.skipIntroButton,
-                active = false
-            ) {
-                val stamp = activeSkip
-                if (stamp != null) {
-                    val end = stamp.endMs.coerceAtMost(exo.duration.coerceAtLeast(0L))
-                    exo.seekTo(if (end > 0) end else stamp.endMs)
-                } else {
-                    seekBy(skipIntroSeconds * 1000L)
-                }
-                bumpControls()
-            }
-        }
     }
 
     if (showSyncSheet) {
@@ -1994,114 +1996,101 @@ fun PlayerScreen(
     }
 
     if (showSubtitleSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        PlayerPickerDialog(
+            title = s.subtitles,
+            subtitle = when {
+                activeSubtitle != null -> activeSubtitle
+                subtitlesOff -> s.subtitlesOff
+                else -> null
+            },
+            onClose = {
                 showSubtitleSheet = false
                 resumeAfterSheetIfNeeded()
-            },
-            containerColor = InkSurface
+            }
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                PickerHeader(
-                    title = s.subtitles,
-                    subtitle = if (activeSubtitle != null) {
-                        activeSubtitle
-                    } else if (subtitlesOff) {
-                        s.subtitlesOff
-                    } else {
-                        null
-                    }
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    GhostPill(s.subtitleStyle) {
+                GhostPill(s.subtitleStyle) {
+                    showSubtitleSheet = false
+                    pauseForSheet()
+                    showSubtitleStyleSheet = true
+                }
+                if (selectedSideSubtitleUrl != null) {
+                    GhostPill(s.subtitleSync) {
                         showSubtitleSheet = false
                         pauseForSheet()
-                        showSubtitleStyleSheet = true
-                    }
-                    if (selectedSideSubtitleUrl != null) {
-                        GhostPill(s.subtitleSync) {
-                            showSubtitleSheet = false
-                            pauseForSheet()
-                            syncEditMs = subOffset
-                            showSyncSheet = true
-                        }
+                        syncEditMs = subOffset
+                        showSyncSheet = true
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                PickerSectionLabel(s.extra.pickerTracks)
+            }
+            Spacer(Modifier.height(16.dp))
+            PickerSectionLabel(s.extra.pickerTracks)
+            Spacer(Modifier.height(8.dp))
+            PickerOption(
+                title = s.subtitlesOff,
+                selected = activeSubtitle == null
+            ) {
+                disableSubtitles()
+                showSubtitleSheet = false
+                resumeAfterSheetIfNeeded()
+            }
+            subtitleEntries.forEach { entry ->
                 Spacer(Modifier.height(8.dp))
+                val selected = entry.selected ||
+                    (!subtitlesOff && selectedSubtitleKey == entry.key)
                 PickerOption(
-                    title = s.subtitlesOff,
-                    selected = activeSubtitle == null
+                    title = entry.label,
+                    subtitle = subtitleKind(entry.key),
+                    selected = selected,
+                    leading = {
+                        PickerBadge(
+                            text = entry.lang?.take(2)?.uppercase()
+                                ?: entry.label.take(2).uppercase(),
+                            accent = selected
+                        )
+                    }
                 ) {
-                    disableSubtitles()
+                    chooseSubtitle(entry.key, entry.label, entry.lang)
                     showSubtitleSheet = false
                     resumeAfterSheetIfNeeded()
                 }
-                subtitleEntries.forEach { entry ->
-                    Spacer(Modifier.height(8.dp))
-                    val selected = entry.selected ||
-                        (!subtitlesOff && selectedSubtitleKey == entry.key)
-                    PickerOption(
-                        title = entry.label,
-                        subtitle = subtitleKind(entry.key),
-                        selected = selected,
-                        leading = {
-                            PickerBadge(
-                                text = entry.lang?.take(2)?.uppercase()
-                                    ?: entry.label.take(2).uppercase(),
-                                accent = selected
-                            )
-                        }
-                    ) {
-                        chooseSubtitle(entry.key, entry.label, entry.lang)
-                        showSubtitleSheet = false
-                        resumeAfterSheetIfNeeded()
-                    }
-                }
-                if (subtitleEntries.isEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    if (trackInfo == null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                color = BitCyan,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = s.loading,
-                                color = CloudMuted,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    } else {
+            }
+            if (subtitleEntries.isEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                if (trackInfo == null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            color = BitCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            text = s.noSubtitles,
+                            text = s.loading,
                             color = CloudMuted,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
+                } else {
+                    Text(
+                        text = s.noSubtitles,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
-                Spacer(Modifier.height(18.dp))
-                PickerSectionLabel(s.extra.pickerOnline)
-                Spacer(Modifier.height(8.dp))
-                PickerOption(
-                    title = s.downloadSubtitles,
-                    showChevron = true
-                ) {
-                    showSubtitleSheet = false
-                    showDownloadSheet = true
-                }
-                Spacer(Modifier.height(24.dp))
+            }
+            Spacer(Modifier.height(18.dp))
+            PickerSectionLabel(s.extra.pickerOnline)
+            Spacer(Modifier.height(8.dp))
+            PickerOption(
+                title = s.downloadSubtitles,
+                showChevron = true
+            ) {
+                showSubtitleSheet = false
+                showDownloadSheet = true
             }
         }
     }
@@ -2139,239 +2128,173 @@ fun PlayerScreen(
     }
 
     if (showSubtitleStyleSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        PlayerPickerDialog(
+            title = s.subtitleStyle,
+            onClose = {
                 showSubtitleStyleSheet = false
                 resumeAfterSheetIfNeeded()
-            },
-            containerColor = InkSurface
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = s.subtitleStyle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(10.dp))
-
-                SubtitleStyleEditor(
-                    style = subStyle,
-                    onStyleChange = { updateStyle(it) }
-                )
-
-                Spacer(Modifier.height(20.dp))
             }
+        ) {
+            SubtitleStyleEditor(
+                style = subStyle,
+                onStyleChange = { updateStyle(it) }
+            )
         }
     }
 
     if (showSpeedSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        PlayerPickerDialog(
+            title = s.speed,
+            onClose = {
                 showSpeedSheet = false
                 resumeAfterSheetIfNeeded()
-            },
-            containerColor = InkSurface
+            }
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = s.speed,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(12.dp))
-                SPEEDS.forEach { speed ->
-                    SubtitleRow(
-                        label = speedLabel(speed),
-                        selected = SPEEDS[speedIndex] == speed
-                    ) {
-                        speedIndex = SPEEDS.indexOf(speed)
-                        exo.setPlaybackSpeed(speed)
-                        SettingsPrefs.setPlaybackSpeed(context, speed)
-                        showSpeedSheet = false
-                        resumeAfterSheetIfNeeded()
-                    }
-                    Spacer(Modifier.height(8.dp))
+            SPEEDS.forEach { speed ->
+                PickerOption(
+                    title = speedLabel(speed),
+                    selected = SPEEDS[speedIndex] == speed
+                ) {
+                    speedIndex = SPEEDS.indexOf(speed)
+                    exo.setPlaybackSpeed(speed)
+                    SettingsPrefs.setPlaybackSpeed(context, speed)
+                    showSpeedSheet = false
+                    resumeAfterSheetIfNeeded()
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
 
     if (showAudioSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showAudioSheet = false },
-            containerColor = InkSurface
+        PlayerPickerDialog(
+            title = s.audio,
+            subtitle = activeAudio,
+            onClose = { showAudioSheet = false }
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = s.audio,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(12.dp))
-                audioEntries.forEach { entry ->
-                    SubtitleRow(label = entry.label, selected = entry.selected) {
-                        selectAudio(entry.key)
-                        showAudioSheet = false
-                    }
-                    Spacer(Modifier.height(8.dp))
+            audioEntries.forEach { entry ->
+                PickerOption(
+                    title = entry.label,
+                    selected = entry.selected
+                ) {
+                    selectAudio(entry.key)
+                    showAudioSheet = false
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
 
     if (showEpisodeSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        PlayerPickerDialog(
+            title = s.episodes,
+            subtitle = playingTitle,
+            onClose = {
                 showEpisodeSheet = false
                 resumeAfterSheetIfNeeded()
-            },
-            containerColor = InkSurface
+            }
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                PickerHeader(title = s.episodes, subtitle = playingTitle)
-                Spacer(Modifier.height(14.dp))
-                episodeList.forEachIndexed { index, ep ->
-                    val isCurrent = index == episodeIdx
-                    val epSeason = ep.season
-                    val epNumber = ep.episode
-                    PickerOption(
-                        title = ep.title.ifBlank { "Episode ${index + 1}" },
-                        subtitle = if (epSeason != null && epNumber != null) {
-                            s.extra.episodeLabel(epSeason, epNumber)
-                        } else {
-                            null
-                        },
-                        selected = isCurrent,
-                        leading = {
-                            PickerBadge(
-                                text = (epNumber ?: (index + 1)).toString(),
-                                accent = isCurrent
-                            )
-                        }
-                    ) {
-                        showEpisodeSheet = false
-                        resumeAfterSheetIfNeeded()
-                        if (!isCurrent) playEpisode(index)
+            episodeList.forEachIndexed { index, ep ->
+                val isCurrent = index == episodeIdx
+                val epSeason = ep.season
+                val epNumber = ep.episode
+                PickerOption(
+                    title = ep.title.ifBlank { "Episode ${index + 1}" },
+                    subtitle = if (epSeason != null && epNumber != null) {
+                        s.extra.episodeLabel(epSeason, epNumber)
+                    } else {
+                        null
+                    },
+                    selected = isCurrent,
+                    leading = {
+                        PickerBadge(
+                            text = (epNumber ?: (index + 1)).toString(),
+                            accent = isCurrent
+                        )
                     }
-                    Spacer(Modifier.height(8.dp))
+                ) {
+                    showEpisodeSheet = false
+                    resumeAfterSheetIfNeeded()
+                    if (!isCurrent) playEpisode(index)
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
 
     if (showSourceSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
+            ?.let { it.name.ifBlank { it.source } }
+            ?.takeIf { it.isNotBlank() }
+        PlayerPickerDialog(
+            title = s.source,
+            subtitle = currentSourceName?.let { "${s.extra.sourcesNowPlaying}: $it" },
+            onClose = {
                 showSourceSheet = false
                 resumeAfterSheetIfNeeded()
-            },
-            containerColor = InkSurface
+            }
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
-                    ?.let { it.name.ifBlank { it.source } }
-                    ?.takeIf { it.isNotBlank() }
-                PickerHeader(
-                    title = s.source,
-                    subtitle = currentSourceName?.let { "${s.extra.sourcesNowPlaying}: $it" }
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GhostPill(s.quality) {
-                        showSourceSheet = false
-                        pauseForSheet()
-                        showQualitySheet = true
-                    }
-                    if (sourcesLoading) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            color = BitCyan,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                GhostPill(s.quality) {
+                    showSourceSheet = false
+                    pauseForSheet()
+                    showQualitySheet = true
                 }
-                Spacer(Modifier.height(16.dp))
-                // Best resolution first, so the list is easy to scan.
-                sourceLinks.sortedByDescending { linkHeight(it) }.forEach { link ->
-                    val isCurrent = link.url == variant.url
-                    val name = link.name.ifBlank { link.source.ifBlank { "Source" } }
-                    PickerOption(
-                        title = name,
-                        subtitle = link.source.takeIf { it.isNotBlank() && !name.equals(it, true) },
-                        selected = isCurrent,
-                        leading = { PickerBadge(declaredQualityLabel(link), accent = isCurrent) }
-                    ) { if (!isCurrent) switchVariant(link) }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (sourceLinks.isEmpty() && !sourcesLoading) {
-                    Text(
-                        text = s.noPlayableLink,
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodyMedium
+                if (sourcesLoading) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-                Spacer(Modifier.height(14.dp))
-                GhostPill(s.reloadSources) { loadSources(reload = true) }
-                Spacer(Modifier.height(24.dp))
             }
+            Spacer(Modifier.height(16.dp))
+            // Best resolution first, so the list is easy to scan.
+            sourceLinks.sortedByDescending { linkHeight(it) }.forEach { link ->
+                val isCurrent = link.url == variant.url
+                val name = link.name.ifBlank { link.source.ifBlank { "Source" } }
+                PickerOption(
+                    title = name,
+                    subtitle = link.source.takeIf { it.isNotBlank() && !name.equals(it, true) },
+                    selected = isCurrent,
+                    leading = { PickerBadge(declaredQualityLabel(link), accent = isCurrent) }
+                ) { if (!isCurrent) switchVariant(link) }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (sourceLinks.isEmpty() && !sourcesLoading) {
+                Text(
+                    text = s.noPlayableLink,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            GhostPill(s.reloadSources) { loadSources(reload = true) }
         }
     }
 
     if (showQualitySheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        PlayerPickerDialog(
+            title = s.quality,
+            onClose = {
                 showQualitySheet = false
                 resumeAfterSheetIfNeeded()
-            },
-            containerColor = InkSurface
+            }
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = s.quality,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(12.dp))
-                SubtitleRow(label = "Auto", selected = maxHeight == 0) { applyMaxHeight(0) }
-                videoHeights.forEach { height ->
-                    Spacer(Modifier.height(8.dp))
-                    SubtitleRow(
-                        label = if (height >= 2160) "4K" else "${height}p",
-                        selected = maxHeight == height
-                    ) { applyMaxHeight(height) }
-                }
-                Spacer(Modifier.height(20.dp))
+            PickerOption(
+                title = "Auto",
+                selected = maxHeight == 0
+            ) { applyMaxHeight(0) }
+            videoHeights.forEach { height ->
+                Spacer(Modifier.height(8.dp))
+                PickerOption(
+                    title = if (height >= 2160) "4K" else "${height}p",
+                    selected = maxHeight == height
+                ) { applyMaxHeight(height) }
             }
         }
     }
@@ -2494,6 +2417,83 @@ private fun PickerOption(
             } else if (showChevron) {
                 Spacer(Modifier.width(10.dp))
                 Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    }
+}
+
+/**
+ * Fullscreen picker overlay (CloudStream style), used instead of a bottom sheet
+ * for the source / subtitle / episode / quality / audio / speed / style pickers.
+ */
+@Composable
+private fun PlayerPickerDialog(
+    title: String,
+    subtitle: String? = null,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Ink)
+                .windowInsetsPadding(rememberSymmetricSafeDrawing())
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp)
+            ) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Pressable(onClick = onClose) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(InkSurfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "‹",
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CloudMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    content()
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     }
@@ -2820,19 +2820,12 @@ private fun SubtitleDownloadSheet(
     var results by remember { mutableStateOf<List<OpenSubtitles.Result>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = InkSurface) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = s.downloadSubtitles,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(s.osHint, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+    PlayerPickerDialog(
+        title = s.downloadSubtitles,
+        subtitle = s.osHint,
+        onClose = onDismiss
+    ) {
+        Column {
             if (isTv && (season ?: 0) > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(
