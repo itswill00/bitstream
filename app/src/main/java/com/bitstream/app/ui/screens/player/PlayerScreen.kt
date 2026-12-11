@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -88,6 +89,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -324,6 +326,9 @@ fun PlayerScreen(
     var selectedSubtitleKey by remember { mutableStateOf<String?>(null) }
     var selectedSubtitleLabel by remember { mutableStateOf<String?>(null) }
     var subtitlesOff by remember { mutableStateOf(false) }
+    // The subtitle line currently on screen, shown in the sync panel so the user
+    // can hear the audio and line it up (like CloudStream).
+    var currentCue by remember { mutableStateOf("") }
 
     LaunchedEffect(apiName, currentData) {
         val api = apiName ?: return@LaunchedEffect
@@ -800,6 +805,12 @@ fun PlayerScreen(
 
             override fun onTracksChanged(tracks: Tracks) {
                 trackInfo = tracks
+            }
+
+            override fun onCues(cueGroup: CueGroup) {
+                currentCue = cueGroup.cues
+                    .joinToString("\n") { it.text?.toString().orEmpty() }
+                    .trim()
             }
         }
         exo.addListener(listener)
@@ -1623,17 +1634,18 @@ fun PlayerScreen(
             }
         }
 
-        // Subtitle sync panel: a compact side card so the video (and the cues)
-        // stay visible while adjusting, instead of a full-width bottom sheet.
+        // Subtitle sync panel: a side card so the video (and the live cue) stay
+        // visible while adjusting. It stays open until closed, so it survives the
+        // controls auto-hiding while the user pauses to listen.
         AnimatedVisibility(
-            visible = showSyncSheet && controlsVisible && !locked,
+            visible = showSyncSheet && !locked,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(end = 16.dp)
-                .width(320.dp)
+                .width(330.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -1659,13 +1671,51 @@ fun PlayerScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(10.dp))
+                // The line on screen right now, so the user can listen to the audio
+                // and line it up.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Ink)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = currentCue.ifBlank { "\u2014" },
+                        color = if (currentCue.isBlank()) CloudMuted else Color.White,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircleButton(R.drawable.ic_player_replay, size = 48) {
+                        exo.seekTo((exo.currentPosition - 5_000).coerceAtLeast(0))
+                    }
+                    Spacer(Modifier.width(20.dp))
+                    PlayPauseButton(isPlaying = isPlaying) {
+                        if (exo.isPlaying) exo.pause() else exo.play()
+                    }
+                    Spacer(Modifier.width(20.dp))
+                    CircleButton(R.drawable.ic_player_forward, size = 48) {
+                        val end = exo.duration.coerceAtLeast(0)
+                        exo.seekTo((exo.currentPosition + 5_000).coerceAtMost(end))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = s.subtitleSyncHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 SubtitleSyncEditor(
                     offsetMs = subOffset,
                     onOffsetChange = { updateOffset(it) }
