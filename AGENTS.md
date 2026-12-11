@@ -1,0 +1,278 @@
+# AGENTS.md
+
+Operating guide for any AI agent (or new contributor) working on **Bitstream**.
+Read this before changing anything. It is specific about this repository's
+conventions, build and release process, and the subsystems that are easy to
+break.
+
+## 1. What Bitstream is
+
+- An Android media center. Package `com.bitstream.app`, repo `itswill00/bitstream`,
+  license **GPL-3.0**.
+- **Extension-based**: it runs real CloudStream `.cs3` extensions through a
+  vendored extension API plus a host-compatibility layer. It ships **no media
+  sources**.
+- It must **work out of the box**: a community megarepo is planted and a default
+  provider set auto-installs on first sync; the user only toggles providers
+  on/off.
+- The UI is built from scratch in **Compose**; the app language follows the
+  system locale (no in-app language picker).
+- Goal: match or exceed CloudStream's player and polish. When unsure, read the
+  upstream **CloudStream** source as a reference.
+
+## 2. Hard rules (do not break)
+
+### Builds
+- **Always do dirty / incremental builds.** Never run `clean`, and never delete
+  `build/`, `.gradle/`, caches, `dist/`, etc. `scripts/build.sh --clean` exists
+  but is opt-in and only for a real reason. Ask the maintainer first if a clean
+  build seems necessary.
+- Build only what you need (e.g. `:app:compileDebugKotlin`), not the whole
+  workspace, unless it is actually required.
+
+### Git
+- **Commits are small and atomic: one logical change per commit.** Never batch
+  unrelated work.
+- Use **Conventional Commits**: `<type>(<scope>): <subject>` where type is one of
+  `feat`, `fix`, `refactor`, `chore`, `test`, `docs`, `build`, `ci`, `perf`,
+  `style`. Subject is lowercase, imperative, at most ~72 chars, no trailing
+  period.
+- **Never `git add .`** blindly. Stage explicit files (`git add <file>` or
+  `git add -p`).
+- **Never commit secrets**: keys, tokens, passwords, `.env`, keystores. They are
+  gitignored; keep it that way.
+- **Do not push or open a pull request unless asked.** Never force-push `main`.
+- Verify the build (and tests/lint when present) before committing. Never commit
+  code that does not build.
+
+### Content
+- **All repository artifacts are in English**: code, comments, commit messages,
+  docs, changelog, release notes.
+- **Chat replies to the maintainer are in Indonesian.**
+- **Never use an em dash (U+2014, the long dash) in authored text.** Use a
+  hyphen, a colon, or restructure the sentence.
+- **Do not bundle third-party API keys** in app code. Secrets are single-sourced
+  and supplied by the user (see OpenSubtitles below).
+
+## 3. Repository map
+
+```
+app/                         Android application (com.bitstream.app)
+  src/main/java/com/bitstream/app/
+    BitstreamApp.kt          Application: starts the engine
+    MainActivity.kt          root Compose, navigation, locale, updater host
+    data/                    models + local stores (watch, list, prefs, info)
+    engine/                  sync, search, link resolution, subtitles, updater
+    ui/glass/                vendored liquid-glass engine (Kyant0/backdrop)
+    ui/components/           design system, skeletons, PlayerSeekBar
+    ui/i18n/                 34 languages (English + 33), stringsFor(lang)
+    ui/navigation/           tab + overlay navigator
+    ui/screens/              onboarding, home, search, detail, player, library,
+                             providers, settings, update
+    ui/theme/                color, type, shape
+  src/main/java/com/lagradost/cloudstream3/   CloudStream compatibility layer
+    plugins/                 extension loader + registry (host compatibility)
+    syncproviders/ utils/ network/ ui/settings/   compatibility stubs
+  src/main/assets/plugins/   bundled default extensions (.cs3)
+assets/                      repository assets (logo)
+library/                     vendored CloudStream extension API (GPL-3.0)
+scripts/build.sh             the only supported build entry point
+gradle/libs.versions.toml    version catalog (SDK levels, dependencies)
+```
+
+Gradle modules (`settings.gradle.kts`): `:app`, `:library`.
+
+## 4. Build, test, release
+
+### Requirements
+- JDK 17 toolchain; `jvmTarget` 11.
+- Android SDK: `compileSdk 37`, `minSdk 23` (Android 6.0), `targetSdk 36`.
+- `ANDROID_HOME` must point at the SDK (on the maintainer's machine:
+  `/opt/android-sdk`).
+- Toolchain: Kotlin 2.4.0, AGP 9.1.1, Media3 1.9.3, Compose Multiplatform 1.12.0
+  artifacts (`org.jetbrains.compose.*`).
+
+### Build
+Always go through the script:
+
+```bash
+scripts/build.sh                         # incremental debug
+scripts/build.sh -t release -s           # incremental release + auto-sign
+scripts/build.sh -t release -v 2026.12.10-2230 -s
+scripts/build.sh -i                      # incremental debug, then install via adb
+```
+
+Fast compile check while iterating (cheaper than a full APK):
+
+```bash
+cd /root/bitstream && ANDROID_HOME=/opt/android-sdk ./gradlew :app:compileDebugKotlin --console=plain
+```
+
+### Versioning
+Format `YYYY.MM.DD-HHMM`, generated at build time, overridable with `-v`. The
+in-app updater compares the numeric stamp.
+
+### Testing builds
+- Release builds emit **ABI variants**: `-arm64-v8a`, `-armeabi-v7a`, and a
+  universal `-release.apk`.
+- For hands-on testing, **upload the test APK to gofile** and share the link(s).
+  Do not create a GitHub release for a test build.
+- Upload pattern:
+  ```bash
+  SERVER=$(curl -s https://api.gofile.io/servers | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['servers'][0]['name'])")
+  curl -s -F "file=@dist/bitstream-<ver>-arm64-v8a-release.apk" "https://$SERVER.gofile.io/uploadFile"
+  ```
+
+### Releasing (GitHub)
+Only when the maintainer explicitly asks.
+
+1. Add a `CHANGELOG.md` entry (newest first, one entry per release, heading
+   `## YYYY.MM.DD-HHMM`).
+2. Commit it (`docs(changelog): add <version>`) and push `main`.
+3. Create the release with all three APKs:
+   ```bash
+   gh release create v<version> dist/bitstream-<version>-*.apk \
+     --title "Bitstream <version>" --target main --notes-file <notes.md>
+   ```
+4. **The release notes must NOT repeat the title.** GitHub already prints the
+   release title above the body, so the body must start directly with the summary
+   sentence, with no `## Bitstream <version>` heading (otherwise the title shows
+   up twice on the page).
+
+### Signing
+- Keystore path: `$BITSTREAM_KEYSTORE` (default
+  `~/.bitstream-keys/bitstream-release.jks`), alias `$BITSTREAM_KEY_ALIAS`
+  (default `bitstream`), password `$BITSTREAM_KEY_PASS`.
+- The password is supplied via the environment. **Never hardcode or commit it.**
+  `*.jks`, `*.keystore`, `*.apk`, and `dist/` are gitignored.
+
+## 5. Architecture
+
+### App module (`:app`)
+- `BitstreamApp` starts `Engine`. `MainActivity` hosts the Compose tree, resolves
+  the system locale, and hosts the updater.
+- Navigation: five tabs (Home, Search, Library, Sources, Settings) plus an
+  overlay navigator for pushed routes.
+
+### Engine (`engine/`)
+- `Engine` orchestrates extension loading: bundled and installed plugins load
+  from disk on every launch (fast, local, so providers are available
+  immediately), and the network repo sync is throttled to once per 24h or on
+  explicit "Resync".
+- `ProviderCatalog` fetches the full provider list from every configured repo;
+  `ProviderPrefs` stores which are enabled.
+- `PlaybackResolver`, `LinkCache`, `LinkUtils`, `QualityProbe` resolve and cache
+  stream links.
+- `HomeFeed` (+ `HomeFeedCache`), `LiveSearch`, `TmdbMeta` (metadata),
+  `OpenSubtitles` (subtitles), `Updater` (self-update).
+- `AppLog` is the app logger.
+
+### CloudStream compatibility (`com.lagradost.cloudstream3.*`)
+- A host-compatibility layer so real `.cs3` CloudStream extensions load and run
+  unchanged. The extension loader/registry lives in
+  `com.lagradost.cloudstream3.plugins`.
+- Two extensions are bundled as assets: `MegaProvider.cs3` (prebuilt repo) and
+  `StreamPlay.cs3` (fallback repo).
+- The default provider set that is auto-installed then togglable is the
+  `Engine.DEFAULT_PROVIDERS` list.
+
+### `:library`
+- The vendored CloudStream extension API (GPL-3.0), multi-platform (common,
+  android, jvm, web, plus tests). Treat it as upstream-derived: keep the upstream
+  notices and do not strip the GPL headers.
+
+### UI
+- `ui/glass/` is the vendored Kyant0/backdrop liquid-glass engine. Treat it as
+  third-party vendored code; avoid editing it unless the task is explicitly about
+  the glass effect.
+- `ui/components/` holds the design system, skeletons, and `PlayerSeekBar`.
+- `ui/theme/` holds color, type, and shape.
+
+## 6. Subsystem notes and gotchas
+
+### Player and subtitles (`ui/screens/player/`)
+The most delicate area. Key facts:
+
+- A **single ExoPlayer**. Switching source or quality swaps the `MediaItem`; it
+  does not rebuild the player, so the position is preserved.
+- **Subtitle delay is applied at render time, not baked into the parser.** media3
+  does not re-parse cues when you toggle the text track, so an offset passed to
+  the parser silently does nothing. Side-loaded subtitles are drawn by the
+  Compose `PlayerSubtitleOverlay`, which adds the delay when choosing the line;
+  embedded tracks render through media3's `SubtitleView`. Positive delay means
+  subtitles appear earlier. `SubtitleParserFactoryImpl` is passed `{ 0L }` and
+  only performs the uppercase transform.
+- The `SubtitleView` is **reparented out of the `AspectRatioFrameLayout`** into
+  the `PlayerView`, so Zoom mode cannot grow the frame and drag captions
+  off-screen.
+- While the player is open it sets
+  `layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` and
+  restores the previous value on dispose.
+- `SymmetricHorizontalInsets` mirrors the **larger** horizontal inset to both
+  sides, so centered content stays centered when the cutout is only on one side
+  (landscape). Use `rememberSymmetricSafeDrawing()` instead of raw
+  `WindowInsets.safeDrawing`.
+- `SubtitleLayout` plus `ViewCompat.setOnApplyWindowInsetsListener` and an
+  animated `translationY` position the captions. **Never read WindowInsets values
+  (`.getLeft` / `.getRight` / `.getBottom`) inside a composable body**: the insets
+  change every frame while the system bars animate, which recomposes the whole
+  screen (jank). Use insets modifiers or a View insets listener instead.
+- Side-loaded subtitle ids are matched after stripping media3's index prefix
+  (`^\d+:`). Do not compare raw ids.
+- `SubtitleSyncDialog.kt` is the CloudStream-style sync screen (cue list,
+  millisecond nudges).
+- Only OpenSubtitles is implemented, and its **download requires a logged-in
+  account plus a user-provided API key** (never bundled). A login-free subtitle
+  provider and import-from-URL are known gaps.
+
+### Internationalization (`ui/i18n/`)
+- `BitStrings` is one large data class; `EnglishStrings` (in `Strings.kt`) is the
+  default; `stringsFor(lang)` maps locale codes; `LocalStrings` is the
+  `CompositionLocal`.
+- 34 languages total (English plus 33).
+- **When adding a new UI string, add it to `BitStrings` with an English default
+  value**, placed at the end, so the other 33 language files keep compiling
+  without edits. Do not hand-edit every language file for a new key.
+
+### Updater (`engine/Updater.kt`)
+- Reads GitHub `releases/latest` (stable only), compares numeric version stamps,
+  and picks the APK matching `Build.SUPPORTED_ABIS`, falling back to the
+  universal APK. Keep asset naming compatible
+  (`bitstream-<version>[-<abi>]-release.apk`).
+
+## 7. Conventions
+
+- Kotlin, Compose, and coroutines; use `Dispatchers.IO` for I/O.
+- Match the surrounding code's structure, naming, and style. Prefer focused,
+  minimal diffs over broad rewrites.
+- Keep user-facing strings in `BitStrings`; never hardcode user-facing text in
+  composables.
+- Comments explain "why", not "what".
+- Docs and commits in English; chat in Indonesian; no em dashes.
+
+## 8. Sensitive / do not touch
+- `ui/glass/` (vendored backdrop) and `library/` (vendored CloudStream API),
+  unless the task is explicitly about them.
+- Signing material, and anything under gitignored paths (`dist/`, `build/`,
+  `local.properties`, `*.jks`, `*.apk`).
+- Do not add bundled API keys.
+
+## 9. Task recipes
+
+**Add a UI string**: add the field plus an English default to `BitStrings`, then
+use it via `LocalStrings.current`.
+
+**Quick check after an edit**:
+```bash
+cd /root/bitstream && ANDROID_HOME=/opt/android-sdk ./gradlew :app:compileDebugKotlin --console=plain
+```
+
+**Ship a test build**:
+```bash
+BITSTREAM_KEY_PASS=<pass> scripts/build.sh -t release -s
+```
+then upload the ABI APKs to gofile.
+
+**Ship a release (only when asked)**: add a changelog entry, commit, push, then
+`gh release create` with the title once and a body that does not repeat the
+heading.
