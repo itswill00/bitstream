@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.player
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,12 +84,12 @@ fun SubtitleSyncDialog(
 ) {
     val effectivePosition = positionMs + offsetMs
     val activeIndex = cues.indexOfLast { it.startMs <= effectivePosition }
-    // The line that would be on screen with the pending delay, so the offset can
-    // be judged without leaving this screen.
-    val currentLine = (cues.lastOrNull { effectivePosition >= it.startMs && effectivePosition < it.endMs }
-        ?: cues.lastOrNull { effectivePosition >= it.startMs && it.durationMs <= 0L })?.text
 
-    val wide = LocalConfiguration.current.screenWidthDp >= 640
+    // CloudStream's concept: in landscape the cue list is on the left and the
+    // delay controls on the right; in portrait the list goes on top. Decided by
+    // orientation, like CloudStream, not by an arbitrary width threshold.
+    val landscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Box(
         modifier = Modifier
@@ -96,7 +97,7 @@ fun SubtitleSyncDialog(
             .background(Ink)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        if (wide) {
+        if (landscape) {
             Row(Modifier.fillMaxSize()) {
                 CueList(
                     cues = cues,
@@ -110,7 +111,6 @@ fun SubtitleSyncDialog(
                 Controls(
                     offsetMs = offsetMs,
                     isPlaying = isPlaying,
-                    currentLine = currentLine,
                     onOffsetChange = onOffsetChange,
                     onTogglePlay = onTogglePlay,
                     onSeekBy = onSeekBy,
@@ -146,7 +146,6 @@ fun SubtitleSyncDialog(
                 Controls(
                     offsetMs = offsetMs,
                     isPlaying = isPlaying,
-                    currentLine = currentLine,
                     onOffsetChange = onOffsetChange,
                     onTogglePlay = onTogglePlay,
                     onSeekBy = onSeekBy,
@@ -245,7 +244,6 @@ private fun CueList(
 private fun Controls(
     offsetMs: Long,
     isPlaying: Boolean,
-    currentLine: String?,
     onOffsetChange: (Long) -> Unit,
     onTogglePlay: () -> Unit,
     onSeekBy: (Long) -> Unit,
@@ -265,25 +263,6 @@ private fun Controls(
         modifier = modifier.padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Live preview: the line the current delay would put on screen, so the
-        // timing can be judged here instead of behind the overlay.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(InkSurfaceVariant)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = currentLine?.takeIf { it.isNotBlank() } ?: s.extra.noSubtitlesLoaded,
-                color = if (currentLine.isNullOrBlank()) CloudMuted else Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-        }
-        Spacer(Modifier.height(14.dp))
         Text(
             text = s.extra.subtitleDelayTitle,
             style = MaterialTheme.typography.titleLarge,
