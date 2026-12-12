@@ -56,6 +56,7 @@ import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.PosterGridMinWidth
 import kotlinx.coroutines.delay
 
 @Composable
@@ -194,7 +195,7 @@ private fun BlankState(
 @Composable
 private fun ResultGrid(items: List<LiveResult>, onOpenLive: (String, String) -> Unit) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
+        columns = GridCells.Adaptive(minSize = PosterGridMinWidth),
         contentPadding = PaddingValues(bottom = 120.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
