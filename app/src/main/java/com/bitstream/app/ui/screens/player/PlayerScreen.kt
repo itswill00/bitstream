@@ -175,7 +175,11 @@ import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
@@ -393,6 +397,13 @@ fun PlayerScreen(
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     val watchKeyValue = key ?: watchKey(apiName, title)
+
+    // Outlives the composition, so the last progress write still lands when the
+    // player is closed (a composition-scoped job would be cancelled mid-write).
+    val progressScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    DisposableEffect(progressScope) {
+        onDispose { progressScope.cancel() }
+    }
 
     // Player preferences (read once; settings aren't reachable from the player).
     val doubleTapMs = remember { SettingsPrefs.doubleTapSeekMs(context) }
@@ -1412,37 +1423,52 @@ fun PlayerScreen(
         seekFlash = if (deltaMs < 0) "−10s" else "+10s"
     }
 
+    fun currentWatchEntry(positionMs: Long, durationMs: Long) = WatchEntry(
+        key = watchKeyValue,
+        // Keep the series/movie title (stable), not the episode name.
+        title = title,
+        url = variant.url,
+        referer = variant.referer,
+        headers = variant.headers,
+        posterUrl = posterUrl,
+        apiName = apiName,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        updatedAt = System.currentTimeMillis(),
+        source = variant.source,
+        type = variant.type,
+        subtitles = effectiveSubtitles,
+        resolveData = currentData,
+        detailUrl = detailUrl,
+        episodes = episodes,
+        episodeIndex = episodeIdx,
+        season = currentSubSeason,
+        episode = currentSubEpisode
+    )
+
     fun persistProgress() {
         val d = exo.duration
         val p = exo.currentPosition
         if (d > 0 && p > 0) {
-            WatchStore.save(
-                context,
-                WatchEntry(
-                    key = watchKeyValue,
-                    // Keep the series/movie title (stable), not the episode name.
-                    title = title,
-                    url = variant.url,
-                    referer = variant.referer,
-                    headers = variant.headers,
-                    posterUrl = posterUrl,
-                    apiName = apiName,
-                    positionMs = p,
-                    durationMs = d,
-                    updatedAt = System.currentTimeMillis(),
-                    source = variant.source,
-                    type = variant.type,
-                    subtitles = effectiveSubtitles,
-                    resolveData = currentData,
-                    detailUrl = detailUrl,
-                    episodes = episodes,
-                    episodeIndex = episodeIdx,
-                    season = currentSubSeason,
-                    episode = currentSubEpisode
-                )
-            )
-            // Also record the episode individually so the detail page can mark it
-            // as watched even after the series-level entry is replaced or cleared.
+            val entry = currentWatchEntry(p, d)
+            val episodeKey = EpisodeProgressStore.key(watchKeyValue, currentData)
+            // Both stores rewrite a JSON blob in SharedPreferences. Doing that on the
+            // main thread every few seconds was a visible periodic hitch, so the write
+            // is handed to the IO dispatcher; the snapshot is taken here, on the main
+            // thread, while the player values are still consistent.
+            progressScope.launch {
+                WatchStore.save(context, entry)
+                EpisodeProgressStore.save(context, episodeKey, p, d)
+            }
+        }
+    }
+
+    /** Final write when the player closes; the scope is about to be cancelled. */
+    fun persistProgressNow() {
+        val d = exo.duration
+        val p = exo.currentPosition
+        if (d > 0 && p > 0) {
+            WatchStore.save(context, currentWatchEntry(p, d))
             EpisodeProgressStore.save(
                 context,
                 EpisodeProgressStore.key(watchKeyValue, currentData),
@@ -1461,7 +1487,7 @@ fun PlayerScreen(
 
     DisposableEffect(exo) {
         onDispose {
-            persistProgress()
+            persistProgressNow()
             exo.release()
         }
     }

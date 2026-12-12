@@ -36,6 +36,9 @@ object PlaybackResolver {
     private const val TTL_MS = 10 * 60 * 1000L
     private const val RESOLVE_TIMEOUT_MS = 60_000L
 
+    /** Upper bound on cached sessions, so browsing does not accumulate links. */
+    private const val MAX_SESSIONS = 24
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessions = ConcurrentHashMap<String, Session>()
 
@@ -59,6 +62,7 @@ object PlaybackResolver {
     fun session(apiName: String, data: String): Session {
         val key = key(apiName, data)
         val now = System.currentTimeMillis()
+        prune(now)
 
         sessions[key]?.let { existing ->
             val fresh = now - existing.at < TTL_MS
@@ -167,6 +171,27 @@ object PlaybackResolver {
         sessions.remove(key(apiName, data))?.job?.cancel()
         LinkCache.invalidate(apiName, data)
         return session(apiName, data)
+    }
+
+    /**
+     * Drops finished sessions past their TTL, and caps the map so browsing many
+     * titles cannot keep every resolved link alive for the whole process.
+     *
+     * Each session holds a replay buffer and every [ExtractorLink] the provider
+     * returned, so without this the map only ever grew.
+     */
+    private fun prune(now: Long) {
+        sessions.entries.removeAll { (_, session) ->
+            session.job.isCompleted && now - session.at >= TTL_MS
+        }
+        if (sessions.size <= MAX_SESSIONS) return
+        // Still too many (for example many live sessions): drop the oldest finished
+        // ones first. A live session is never cancelled here, because a collector
+        // may still be playing from it; dropping it from the map is enough.
+        sessions.entries
+            .sortedWith(compareBy({ it.value.job.isCompleted.not() }, { it.value.at }))
+            .take(sessions.size - MAX_SESSIONS)
+            .forEach { (k, _) -> sessions.remove(k) }
     }
 
     fun clear() {
