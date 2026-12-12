@@ -44,6 +44,12 @@ internal fun extraFor(lang: String): BitStringsExtra = when (lang) {
 }
 
 private val EXTRA_ID = BitStringsExtra(
+    download = "Unduh",
+    downloaded = "Terunduh",
+    downloadsTitle = "Unduhan",
+    downloadsEmpty = "Belum ada unduhan. Pakai chip unduh di pemutar.",
+    downloadsRemove = "Hapus",
+    downloadsProgress = { pct -> "${pct} persen" },
     episodeNotifications = "Notifikasi episode baru",
     episodeNotificationsDesc = "Memberi tahu saat seri di daftarmu tayang episode baru.",
     setupStep = { current, total -> "Langkah " + current + " dari " + total + "" },
@@ -176,6 +182,12 @@ private val EXTRA_ID = BitStringsExtra(
 )
 
 private val EXTRA_ES = BitStringsExtra(
+    download = "Descargar",
+    downloaded = "Descargado",
+    downloadsTitle = "Descargas",
+    downloadsEmpty = "Aún no hay descargas. Usa el chip de descarga en el reproductor.",
+    downloadsRemove = "Eliminar",
+    downloadsProgress = { pct -> "${pct} por ciento" },
     episodeNotifications = "Notificaciones de nuevos episodios",
     episodeNotificationsDesc = "Avisa cuando una serie de tu lista estrena un episodio.",
     setupStep = { current, total -> "Paso " + current + " de " + total + "" },
@@ -308,6 +320,12 @@ private val EXTRA_ES = BitStringsExtra(
 )
 
 private val EXTRA_PT = BitStringsExtra(
+    download = "Baixar",
+    downloaded = "Descarregado",
+    downloadsTitle = "Transferências",
+    downloadsEmpty = "Ainda não há transferências. Use o chip de transferência no leitor.",
+    downloadsRemove = "Remover",
+    downloadsProgress = { pct -> "${pct} por cento" },
     episodeNotifications = "Notificações de novos episódios",
     episodeNotificationsDesc = "Avisa quando uma série da sua lista estreia um episódio.",
     setupStep = { current, total -> "Passo " + current + " de " + total + "" },
@@ -440,6 +458,12 @@ private val EXTRA_PT = BitStringsExtra(
 )
 
 private val EXTRA_FR = BitStringsExtra(
+    download = "Télécharger",
+    downloaded = "Téléchargé",
+    downloadsTitle = "Téléchargements",
+    downloadsEmpty = "Aucun téléchargement pour l'instant. Utilisez le bouton dans le lecteur.",
+    downloadsRemove = "Supprimer",
+    downloadsProgress = { pct -> "${pct} pour cent" },
     episodeNotifications = "Notifications de nouveaux épisodes",
     episodeNotificationsDesc = "Prévient quand une série de votre liste diffuse un nouvel épisode.",
     setupStep = { current, total -> "Étape " + current + " sur " + total + "" },
@@ -572,6 +596,12 @@ private val EXTRA_FR = BitStringsExtra(
 )
 
 private val EXTRA_DE = BitStringsExtra(
+    download = "Herunterladen",
+    downloaded = "Heruntergeladen",
+    downloadsTitle = "Downloads",
+    downloadsEmpty = "Noch keine Downloads. Nutze den Download-Button im Player.",
+    downloadsRemove = "Entfernen",
+    downloadsProgress = { pct -> "${pct} Prozent" },
     episodeNotifications = "Benachrichtigung neuer Folgen",
     episodeNotificationsDesc = "Meldet, wenn eine Serie in deiner Liste eine neue Folge ausstrahlt.",
     setupStep = { current, total -> "Schritt " + current + " von " + total + "" },
@@ -704,6 +734,12 @@ private val EXTRA_DE = BitStringsExtra(
 )
 
 private val EXTRA_RU = BitStringsExtra(
+    download = "Скачать",
+    downloaded = "Скачано",
+    downloadsTitle = "Загрузки",
+    downloadsEmpty = "Пока нет загрузок. Используйте кнопку загрузки в плеере.",
+    downloadsRemove = "Удалить",
+    downloadsProgress = { pct -> "${pct} процентов" },
     episodeNotifications = "Уведомления о новых сериях",
     episodeNotificationsDesc = "Сообщает, когда в вашем списке выходит новая серия.",
     setupStep = { current, total -> "Шаг " + current + " из " + total + "" },
@@ -836,6 +872,12 @@ private val EXTRA_RU = BitStringsExtra(
 )
 
 private val EXTRA_IT = BitStringsExtra(
+    download = "Scarica",
+    downloaded = "Scaricato",
+    downloadsTitle = "Download",
+    downloadsEmpty = "Nessun download per ora. Usa il pulsante di download nel player.",
+    downloadsRemove = "Rimuovi",
+    downloadsProgress = { pct -> "${pct} per cento" },
     episodeNotifications = "Notifiche nuovi episodi",
     episodeNotificationsDesc = "Avvisa quando una serie della tua lista pubblica un nuovo episodio.",
     setupStep = { current, total -> "Passo " + current + " di " + total + "" },
@@ -968,6 +1010,12 @@ private val EXTRA_IT = BitStringsExtra(
 )
 
 private val EXTRA_NL = BitStringsExtra(
+    download = "Downloaden",
+    downloaded = "Gedownload",
+    downloadsTitle = "Downloads",
+    downloadsEmpty = "Nog geen downloads. Gebruik de downloadknop in de speler.",
+    downloadsRemove = "Verwijderen",
+    downloadsProgress = { pct -> "${pct} procent" },
     episodeNotifications = "Melding nieuwe afleveringen",
     episodeNotificationsDesc = "Meldt wanneer een serie in jouw lijst een nieuwe aflevering uitzendt.",
     setupStep = { current, total -> "Stap " + current + " van " + total + "" },
@@ -1100,6 +1148,12 @@ private val EXTRA_NL = BitStringsExtra(
 )
 
 private val EXTRA_PL = BitStringsExtra(
+    download = "Pobierz",
+    downloaded = "Pobrano",
+    downloadsTitle = "Pobrane",
+    downloadsEmpty = "Brak pobrań. Użyj przycisku pobierania w odtwarzaczu.",
+    downloadsRemove = "Usuń",
+    downloadsProgress = { pct -> "${pct} procent" },
     episodeNotifications = "Powiadomienia o nowych odcinkach",
     episodeNotificationsDesc = "Powiadamia, gdy serial z twojej listy ma nowy odcinek.",
     setupStep = { current, total -> "Krok " + current + " z " + total + "" },
@@ -1232,6 +1286,12 @@ private val EXTRA_PL = BitStringsExtra(
 )
 
 private val EXTRA_TR = BitStringsExtra(
+    download = "İndir",
+    downloaded = "İndirildi",
+    downloadsTitle = "İndirilenler",
+    downloadsEmpty = "Henüz indirme yok. Oynatıcıdaki indirme düğmesini kullanın.",
+    downloadsRemove = "Kaldır",
+    downloadsProgress = { pct -> "${pct} yüzde" },
     episodeNotifications = "Yeni bölüm bildirimleri",
     episodeNotificationsDesc = "Listenizdeki bir dizi yeni bölüm yayınladığında haber verir.",
     setupStep = { current, total -> "Adım " + current + " / " + total + "" },
@@ -1364,6 +1424,12 @@ private val EXTRA_TR = BitStringsExtra(
 )
 
 private val EXTRA_AR = BitStringsExtra(
+    download = "تحميل",
+    downloaded = "تم التنزيل",
+    downloadsTitle = "التنزيلات",
+    downloadsEmpty = "لا توجد تنزيلات بعد. استخدم زر التنزيل في المشغل.",
+    downloadsRemove = "إزالة",
+    downloadsProgress = { pct -> "${pct} بالمئة" },
     episodeNotifications = "إشعارات الحلقات الجديدة",
     episodeNotificationsDesc = "يخبرك عندما تعرض سلسلة في قائمتك حلقة جديدة.",
     setupStep = { current, total -> "الخطوة " + current + " من " + total + "" },
@@ -1496,6 +1562,12 @@ private val EXTRA_AR = BitStringsExtra(
 )
 
 private val EXTRA_FA = BitStringsExtra(
+    download = "دانلود",
+    downloaded = "دانلود شد",
+    downloadsTitle = "دانلودها",
+    downloadsEmpty = "هنوز دانلودی نیست. از دکمه دانلود در پخش‌کننده استفاده کنید.",
+    downloadsRemove = "حذف",
+    downloadsProgress = { pct -> "${pct} درصد" },
     episodeNotifications = "اعلان قسمت جدید",
     episodeNotificationsDesc = "وقتی سریالی در فهرست شما قسمت جدید پخش می‌کند اطلاع می‌دهد.",
     setupStep = { current, total -> "مرحله " + current + " از " + total + "" },
@@ -1628,6 +1700,12 @@ private val EXTRA_FA = BitStringsExtra(
 )
 
 private val EXTRA_HI = BitStringsExtra(
+    download = "डाउनलोड",
+    downloaded = "डाउनलोड हो गया",
+    downloadsTitle = "डाउनलोड",
+    downloadsEmpty = "अभी कोई डाउनलोड नहीं। प्लेयर में डाउनलोड बटन का उपयोग करें।",
+    downloadsRemove = "हटाएं",
+    downloadsProgress = { pct -> "${pct} प्रतिशत" },
     episodeNotifications = "नए एपिसोड सूचनाएं",
     episodeNotificationsDesc = "आपकी सूची की सीरीज़ जब नया एपिसोड दिखाए तो सूचित करता है।",
     setupStep = { current, total -> "चरण " + current + " / " + total + "" },
@@ -1760,6 +1838,12 @@ private val EXTRA_HI = BitStringsExtra(
 )
 
 private val EXTRA_ZH = BitStringsExtra(
+    download = "下载",
+    downloaded = "已下载",
+    downloadsTitle = "下载",
+    downloadsEmpty = "暂无下载。请在播放器中使用下载按钮。",
+    downloadsRemove = "移除",
+    downloadsProgress = { pct -> "${pct} 百分比" },
     episodeNotifications = "新剧集通知",
     episodeNotificationsDesc = "当您列表中的剧集播出新集时提醒。",
     setupStep = { current, total -> "第 " + current + " 步，共 " + total + " 步" },
@@ -1892,6 +1976,12 @@ private val EXTRA_ZH = BitStringsExtra(
 )
 
 private val EXTRA_JA = BitStringsExtra(
+    download = "ダウンロード",
+    downloaded = "ダウンロード済み",
+    downloadsTitle = "ダウンロード",
+    downloadsEmpty = "まだダウンロードはありません。プレイヤーのダウンロードボタンを使います。",
+    downloadsRemove = "削除",
+    downloadsProgress = { pct -> "${pct} パーセント" },
     episodeNotifications = "新エピソード通知",
     episodeNotificationsDesc = "リストのシリーズが新しいエピソードを放送したら通知します。",
     setupStep = { current, total -> "" + current + " / " + total + " ステップ" },
@@ -2024,6 +2114,12 @@ private val EXTRA_JA = BitStringsExtra(
 )
 
 private val EXTRA_KO = BitStringsExtra(
+    download = "다운로드",
+    downloaded = "다운로드됨",
+    downloadsTitle = "다운로드",
+    downloadsEmpty = "아직 다운로드가 없습니다. 플레이어의 다운로드 버튼을 사용하세요.",
+    downloadsRemove = "제거",
+    downloadsProgress = { pct -> "${pct} 퍼센트" },
     episodeNotifications = "새 에피소드 알림",
     episodeNotificationsDesc = "목록의 시리즈가 새 에피소드를 방영하면 알려줍니다.",
     setupStep = { current, total -> "단계 " + current + " / " + total + "" },
@@ -2156,6 +2252,12 @@ private val EXTRA_KO = BitStringsExtra(
 )
 
 private val EXTRA_VI = BitStringsExtra(
+    download = "Tải xuống",
+    downloaded = "Đã tải",
+    downloadsTitle = "Tải xuống",
+    downloadsEmpty = "Chưa có tải xuống. Dùng nút tải trong trình phát.",
+    downloadsRemove = "Xóa",
+    downloadsProgress = { pct -> "${pct} phần trăm" },
     episodeNotifications = "Thông báo tập mới",
     episodeNotificationsDesc = "Báo khi series trong danh sách của bạn phát tập mới.",
     setupStep = { current, total -> "Bước " + current + " / " + total + "" },
@@ -2288,6 +2390,12 @@ private val EXTRA_VI = BitStringsExtra(
 )
 
 private val EXTRA_TH = BitStringsExtra(
+    download = "ดาวน์โหลด",
+    downloaded = "ดาวน์โหลดแล้ว",
+    downloadsTitle = "ดาวน์โหลด",
+    downloadsEmpty = "ยังไม่มีดาวน์โหลด ใช้ปุ่มดาวน์โหลดในเครื่องเล่น",
+    downloadsRemove = "นำออก",
+    downloadsProgress = { pct -> "${pct} เปอร์เซ็นต์" },
     episodeNotifications = "แจ้งเตือนตอนใหม่",
     episodeNotificationsDesc = "แจ้งเมื่อซีรีส์ในรายการของคุณออกตอนใหม่",
     setupStep = { current, total -> "ขั้นตอนที่ " + current + " จาก " + total + "" },
@@ -2420,6 +2528,12 @@ private val EXTRA_TH = BitStringsExtra(
 )
 
 private val EXTRA_MS = BitStringsExtra(
+    download = "Muat turun",
+    downloaded = "Dimuat turun",
+    downloadsTitle = "Muat turun",
+    downloadsEmpty = "Belum ada muat turun. Guna butang muat turun dalam pemain.",
+    downloadsRemove = "Alih keluar",
+    downloadsProgress = { pct -> "${pct} peratus" },
     episodeNotifications = "Pemberitahuan episod baharu",
     episodeNotificationsDesc = "Beritahu apabila siri dalam senarai anda menyiarkan episod baharu.",
     setupStep = { current, total -> "Langkah " + current + " daripada " + total + "" },
@@ -2552,6 +2666,12 @@ private val EXTRA_MS = BitStringsExtra(
 )
 
 private val EXTRA_RO = BitStringsExtra(
+    download = "Descarcă",
+    downloaded = "Descărcat",
+    downloadsTitle = "Descărcări",
+    downloadsEmpty = "Nicio descărcare încă. Folosiți butonul de descărcare din player.",
+    downloadsRemove = "Elimină",
+    downloadsProgress = { pct -> "${pct} la sută" },
     episodeNotifications = "Notificări episoade noi",
     episodeNotificationsDesc = "Anunță când un serial din lista ta difuzează un episod nou.",
     setupStep = { current, total -> "Pasul " + current + " din " + total + "" },
@@ -2684,6 +2804,12 @@ private val EXTRA_RO = BitStringsExtra(
 )
 
 private val EXTRA_HU = BitStringsExtra(
+    download = "Letöltés",
+    downloaded = "Letöltve",
+    downloadsTitle = "Letöltések",
+    downloadsEmpty = "Még nincs letöltés. Használja a letöltés gombot a lejátszóban.",
+    downloadsRemove = "Eltávolítás",
+    downloadsProgress = { pct -> "${pct} százalék" },
     episodeNotifications = "Új epizód értesítések",
     episodeNotificationsDesc = "Szól, ha a listádban lévő sorozat új epizódot ad ki.",
     setupStep = { current, total -> "Lépés " + current + " / " + total + "" },
@@ -2816,6 +2942,12 @@ private val EXTRA_HU = BitStringsExtra(
 )
 
 private val EXTRA_CS = BitStringsExtra(
+    download = "Stáhnout",
+    downloaded = "Staženo",
+    downloadsTitle = "Stažené",
+    downloadsEmpty = "Zatím žádné stažené soubory. Použijte tlačítko stažení v přehrávači.",
+    downloadsRemove = "Odebrat",
+    downloadsProgress = { pct -> "${pct} procent" },
     episodeNotifications = "Upozornění na nové díly",
     episodeNotificationsDesc = "Upozorní, když seriál ve vašem seznamu vysílá nový díl.",
     setupStep = { current, total -> "Krok " + current + " z " + total + "" },
@@ -2948,6 +3080,12 @@ private val EXTRA_CS = BitStringsExtra(
 )
 
 private val EXTRA_SK = BitStringsExtra(
+    download = "Stiahnuť",
+    downloaded = "Stiahnuté",
+    downloadsTitle = "Stiahnuté",
+    downloadsEmpty = "Zatiaľ žiadne stiahnuté súbory. Použite tlačidlo stiahnutia v prehrávači.",
+    downloadsRemove = "Odobrať",
+    downloadsProgress = { pct -> "${pct} percent" },
     episodeNotifications = "Upozornenia na nové časti",
     episodeNotificationsDesc = "Upozorní, keď seriál vo vašom zozname vysiela novú časť.",
     setupStep = { current, total -> "Krok " + current + " z " + total + "" },
@@ -3080,6 +3218,12 @@ private val EXTRA_SK = BitStringsExtra(
 )
 
 private val EXTRA_HR = BitStringsExtra(
+    download = "Preuzmi",
+    downloaded = "Preuzeto",
+    downloadsTitle = "Preuzimanja",
+    downloadsEmpty = "Još nema preuzimanja. Koristite gumb za preuzimanje u playeru.",
+    downloadsRemove = "Ukloni",
+    downloadsProgress = { pct -> "${pct} posto" },
     episodeNotifications = "Obavijesti o novim epizodama",
     episodeNotificationsDesc = "Obavještava kad serija na vašem popisu emitira novu epizodu.",
     setupStep = { current, total -> "Korak " + current + " od " + total + "" },
@@ -3212,6 +3356,12 @@ private val EXTRA_HR = BitStringsExtra(
 )
 
 private val EXTRA_SR = BitStringsExtra(
+    download = "Преузми",
+    downloaded = "Преузето",
+    downloadsTitle = "Преузимања",
+    downloadsEmpty = "Још нема преузимања. Користите дугме за преузимање у плејеру.",
+    downloadsRemove = "Уклони",
+    downloadsProgress = { pct -> "${pct} посто" },
     episodeNotifications = "Обавештења о новим епизодама",
     episodeNotificationsDesc = "Обавештава када серија у вашој листи емитује нову епизоду.",
     setupStep = { current, total -> "Корак " + current + " од " + total + "" },
@@ -3344,6 +3494,12 @@ private val EXTRA_SR = BitStringsExtra(
 )
 
 private val EXTRA_EL = BitStringsExtra(
+    download = "Λήψη",
+    downloaded = "Λήφθηκε",
+    downloadsTitle = "Λήψεις",
+    downloadsEmpty = "Δεν υπάρχουν ακόμη λήψεις. Χρησιμοποιήστε το κουμπί λήψης στο player.",
+    downloadsRemove = "Αφαίρεση",
+    downloadsProgress = { pct -> "${pct} τοις εκατό" },
     episodeNotifications = "Ειδοποιήσεις νέων επεισοδίων",
     episodeNotificationsDesc = "Ειδοποιεί όταν μια σειρά στη λίστα σας προβάλλει νέο επεισόδιο.",
     setupStep = { current, total -> "Βήμα " + current + " από " + total + "" },
@@ -3476,6 +3632,12 @@ private val EXTRA_EL = BitStringsExtra(
 )
 
 private val EXTRA_HE = BitStringsExtra(
+    download = "הורדה",
+    downloaded = "הורד",
+    downloadsTitle = "הורדות",
+    downloadsEmpty = "אין עדיין הורדות. השתמשו בכפתור ההורדה בנגן.",
+    downloadsRemove = "הסרה",
+    downloadsProgress = { pct -> "${pct} אחוז" },
     episodeNotifications = "התראות פרקים חדשים",
     episodeNotificationsDesc = "מודיע כשסדרה ברשימה שלכם משדרת פרק חדש.",
     setupStep = { current, total -> "שלב " + current + " מתוך " + total + "" },
@@ -3608,6 +3770,12 @@ private val EXTRA_HE = BitStringsExtra(
 )
 
 private val EXTRA_SV = BitStringsExtra(
+    download = "Ladda ner",
+    downloaded = "Nedladdad",
+    downloadsTitle = "Nedladdningar",
+    downloadsEmpty = "Inga nedladdningar ännu. Använd nedladdningsknappen i spelaren.",
+    downloadsRemove = "Ta bort",
+    downloadsProgress = { pct -> "${pct} procent" },
     episodeNotifications = "Aviseringar om nya avsnitt",
     episodeNotificationsDesc = "Meddelar när en serie i din lista sänder ett nytt avsnitt.",
     setupStep = { current, total -> "Steg " + current + " av " + total + "" },
@@ -3740,6 +3908,12 @@ private val EXTRA_SV = BitStringsExtra(
 )
 
 private val EXTRA_DA = BitStringsExtra(
+    download = "Download",
+    downloaded = "Downloadet",
+    downloadsTitle = "Downloads",
+    downloadsEmpty = "Ingen downloads endnu. Brug download-knappen i afspilleren.",
+    downloadsRemove = "Fjern",
+    downloadsProgress = { pct -> "${pct} procent" },
     episodeNotifications = "Underretninger om nye afsnit",
     episodeNotificationsDesc = "Giver besked, når en serie på din liste sender et nyt afsnit.",
     setupStep = { current, total -> "Trin " + current + " af " + total + "" },
@@ -3872,6 +4046,12 @@ private val EXTRA_DA = BitStringsExtra(
 )
 
 private val EXTRA_FI = BitStringsExtra(
+    download = "Lataa",
+    downloaded = "Ladattu",
+    downloadsTitle = "Lataukset",
+    downloadsEmpty = "Ei vielä latauksia. Käytä latauspainiketta soittimessa.",
+    downloadsRemove = "Poista",
+    downloadsProgress = { pct -> "${pct} prosenttia" },
     episodeNotifications = "Uusien jaksojen ilmoitukset",
     episodeNotificationsDesc = "Ilmoittaa, kun listasi sarja esittää uuden jakson.",
     setupStep = { current, total -> "Vaihe " + current + "/" + total + "" },
@@ -4004,6 +4184,12 @@ private val EXTRA_FI = BitStringsExtra(
 )
 
 private val EXTRA_NO = BitStringsExtra(
+    download = "Last ned",
+    downloaded = "Nedlastet",
+    downloadsTitle = "Nedlastinger",
+    downloadsEmpty = "Ingen nedlastinger ennå. Bruk nedlastingsknappen i spilleren.",
+    downloadsRemove = "Fjern",
+    downloadsProgress = { pct -> "${pct} prosent" },
     episodeNotifications = "Varsler om nye episoder",
     episodeNotificationsDesc = "Gir beskjed når en serie på listen din sender en ny episode.",
     setupStep = { current, total -> "Steg " + current + " av " + total + "" },
@@ -4136,6 +4322,12 @@ private val EXTRA_NO = BitStringsExtra(
 )
 
 private val EXTRA_UK = BitStringsExtra(
+    download = "Завантажити",
+    downloaded = "Завантажено",
+    downloadsTitle = "Завантаження",
+    downloadsEmpty = "Поки немає завантажень. Використовуйте кнопку завантаження в плеєрі.",
+    downloadsRemove = "Видалити",
+    downloadsProgress = { pct -> "${pct} відсотків" },
     episodeNotifications = "Сповіщення про нові серії",
     episodeNotificationsDesc = "Повідомляє, коли серіал у вашому списку випускає нову серію.",
     setupStep = { current, total -> "Крок " + current + " з " + total + "" },
@@ -4268,6 +4460,12 @@ private val EXTRA_UK = BitStringsExtra(
 )
 
 private val EXTRA_BN = BitStringsExtra(
+    download = "ডাউনলোড",
+    downloaded = "ডাউনলোড হয়েছে",
+    downloadsTitle = "ডাউনলোড",
+    downloadsEmpty = "এখনও ডাউনলোড নেই। প্লেয়ারে ডাউনলোড বাটন ব্যবহার করুন।",
+    downloadsRemove = "অপসারণ",
+    downloadsProgress = { pct -> "${pct} শতাংশ" },
     episodeNotifications = "নতুন পর্বের বিজ্ঞপ্তি",
     episodeNotificationsDesc = "আপনার তালিকার সিরিজ নতুন পর্ব প্রচার করলে জানায়।",
     setupStep = { current, total -> "ধাপ " + current + " / " + total + "" },

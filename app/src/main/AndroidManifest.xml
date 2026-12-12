@@ -10,6 +10,8 @@
     <!-- Playback continues from a foreground notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Downloads run in a foreground data-sync service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".BitstreamApp"
@@ -60,6 +62,13 @@
             android:name=".ui.screens.player.PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Runs media3 downloads in the foreground so they survive the app
+             leaving the screen. -->
+        <service
+            android:name=".engine.OfflineDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 
 </manifest>

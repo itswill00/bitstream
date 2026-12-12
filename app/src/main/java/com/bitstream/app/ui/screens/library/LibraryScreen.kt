@@ -20,12 +20,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -46,6 +49,7 @@ import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
+import com.bitstream.app.engine.OfflineStore
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -57,6 +61,8 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
+import androidx.media3.exoplayer.offline.Download
+import kotlinx.coroutines.delay
 
 @Composable
 fun LibraryScreen(
@@ -72,6 +78,17 @@ fun LibraryScreen(
 
     val listRevision = WatchlistStore.revision
     val listEntries = remember(listRevision) { WatchlistStore.all(context) }
+
+    // Downloads refresh whenever the tab is shown so in-flight progress updates.
+    var downloads by remember { mutableStateOf(OfflineStore.listDownloads(context)) }
+    LaunchedEffect(tab) {
+        if (tab == 2) {
+            while (true) {
+                downloads = OfflineStore.listDownloads(context)
+                delay(1_000)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -93,6 +110,7 @@ fun LibraryScreen(
         ) {
             SegmentTab(s.libraryContinue, tab == 0) { tab = 0 }
             SegmentTab(s.libraryList, tab == 1) { tab = 1 }
+            SegmentTab(s.extra.downloadsTitle, tab == 2) { tab = 2 }
         }
         Spacer(Modifier.height(14.dp))
 
@@ -126,7 +144,7 @@ fun LibraryScreen(
                     }
                 }
             }
-        } else {
+        } else if (tab == 1) {
             if (listEntries.isEmpty()) {
                 EmptyState(s.libraryEmptyList)
             } else {
@@ -143,6 +161,30 @@ fun LibraryScreen(
                             index = i,
                             onOpen = { entry.apiName?.let { onOpenLive(it, entry.url) } },
                             onRemove = { WatchlistStore.remove(context, entry.key) }
+                        )
+                    }
+                }
+            }
+        } else {
+            if (downloads.isEmpty()) {
+                EmptyState(s.extra.downloadsEmpty)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(downloads.size, key = { downloads[it].url }) { i ->
+                        val row = downloads[i]
+                        DownloadRow(
+                            title = row.title,
+                            percent = row.percent,
+                            done = row.state == Download.STATE_COMPLETED,
+                            removeLabel = s.extra.downloadsRemove,
+                            onRemove = {
+                                OfflineStore.remove(context, row.url)
+                                downloads = OfflineStore.listDownloads(context)
+                            }
                         )
                     }
                 }
@@ -187,6 +229,65 @@ private fun EmptyState(message: String) {
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(horizontal = 40.dp)
         )
+    }
+}
+
+/** One row in the Downloads tab: title, progress bar or "done", remove. */
+@Composable
+private fun DownloadRow(
+    title: String,
+    percent: Int,
+    done: Boolean,
+    removeLabel: String,
+    onRemove: () -> Unit
+) {
+    val s = LocalStrings.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(InkSurface)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(6.dp))
+            if (done) {
+                Text(
+                    text = "✓",
+                    color = BitCyan,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                ProgressTrack(progress = percent / 100f)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = s.extra.downloadsProgress(percent),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CloudMuted
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Pressable(onClick = onRemove) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(InkSurfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "✕", color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 

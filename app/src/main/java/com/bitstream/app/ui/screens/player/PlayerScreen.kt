@@ -131,6 +131,7 @@ import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.BoostRenderersFactory
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.OpenSubtitles
+import com.bitstream.app.engine.OfflineStore
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.SkipStamps
@@ -529,9 +530,10 @@ fun PlayerScreen(
     // new media item (like CloudStream). Recreating the ExoPlayer per source left
     // the PlayerView bound to a released player, which showed as "audio plays but
     // the video is frozen". The factory below still swaps in the current source's
-    // headers/referer/interceptor on every (re)load.
+    // headers/referer/interceptor on every (re)load, and the whole chain runs
+    // through the offline cache so a downloaded URL plays from disk.
     val liveDataSourceFactory = remember { MutableDataSourceFactory(dataSourceFactory) }
-    liveDataSourceFactory.delegate = dataSourceFactory
+    liveDataSourceFactory.delegate = OfflineStore.readThroughFactory(context, dataSourceFactory)
 
     val subStyleState = remember { mutableStateOf(SubtitlePrefs.style(context)) }
     val subOffsetState = remember(watchKeyValue) {
@@ -683,6 +685,11 @@ fun PlayerScreen(
     var sleepRemainingMs by remember { mutableLongStateOf(0L) }
     // True = stop when the current episode finishes instead of a fixed countdown.
     var sleepEndOfEpisode by remember { mutableStateOf(false) }
+    // Whether the current source URL is fully downloaded (refreshed on change).
+    var downloaded by remember { mutableStateOf(false) }
+    LaunchedEffect(variant.url) {
+        downloaded = OfflineStore.isDownloaded(context, variant.url)
+    }
 
     // Load TheIntroDB timestamps for the current title/episode (best effort).
     LaunchedEffect(skipStampsEnabled, title, currentSubSeason, currentSubEpisode) {
@@ -2128,6 +2135,27 @@ fun PlayerScreen(
                 ) {
                     pauseForSheet()
                     showSleepSheet = true
+                    bumpControls()
+                }
+                // Offline download of the current source. The label flips between
+                // "Download" and "Downloaded" based on the live download index.
+                OptionChip(
+                    icon = R.drawable.ic_player_download,
+                    label = if (downloaded) s.extra.downloaded else s.extra.download,
+                    active = downloaded
+                ) {
+                    if (downloaded) {
+                        OfflineStore.remove(context, variant.url)
+                        downloaded = false
+                    } else {
+                        OfflineStore.enqueue(
+                            context,
+                            variant.url,
+                            OfflineStore.mimeForType(variant.type),
+                            title
+                        )
+                        downloaded = true
+                    }
                     bumpControls()
                 }
             }

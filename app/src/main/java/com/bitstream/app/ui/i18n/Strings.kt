@@ -364,7 +364,13 @@ data class BitStringsExtra(
         }
     },
     val episodeNotifications: String = "New episode notifications",
-    val episodeNotificationsDesc: String = "Alerts when a series in your list airs a new episode."
+    val episodeNotificationsDesc: String = "Alerts when a series in your list airs a new episode.",
+    val download: String = "Download",
+    val downloaded: String = "Downloaded",
+    val downloadsTitle: String = "Downloads",
+    val downloadsEmpty: String = "No downloads yet. Use the download chip in the player.",
+    val downloadsRemove: String = "Remove",
+    val downloadsProgress: (Int) -> String = { pct -> "$pct%" }
 )
 
 val EnglishStrings = BitStrings(
