@@ -1,6 +1,5 @@
 package com.bitstream.app.ui.screens.player
 
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,8 +79,9 @@ fun SubtitleSyncDialog(
     val effectivePosition = positionMs + offsetMs
     val activeIndex = cues.indexOfLast { it.startMs <= effectivePosition }
 
-    val landscape =
-        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Always the left/right layout (cue list left, delay panel right); no
+    // top/bottom fallback.
+    val panelWidth = (LocalConfiguration.current.screenWidthDp * 0.44f).coerceIn(280f, 400f).dp
 
     Box(
         modifier = Modifier
@@ -89,56 +89,26 @@ fun SubtitleSyncDialog(
             .background(Ink)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        if (landscape) {
-            Row(Modifier.fillMaxSize()) {
-                CueList(
-                    cues = cues,
-                    loading = loading,
-                    effectivePosition = effectivePosition,
-                    activeIndex = activeIndex,
-                    scrollKey = offsetMs,
-                    onAlignCue = onAlignCue,
-                    modifier = Modifier.weight(1f)
-                )
-                DelayPanel(
-                    offsetMs = offsetMs,
-                    centered = true,
-                    onOffsetChange = onOffsetChange,
-                    onApply = onApply,
-                    onReset = onReset,
-                    onCancel = onCancel,
-                    modifier = Modifier
-                        .width(380.dp)
-                        .fillMaxHeight()
-                )
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                CueList(
-                    cues = cues,
-                    loading = loading,
-                    effectivePosition = effectivePosition,
-                    activeIndex = activeIndex,
-                    scrollKey = offsetMs,
-                    onAlignCue = onAlignCue,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(InkSurfaceVariant)
-                )
-                DelayPanel(
-                    offsetMs = offsetMs,
-                    centered = false,
-                    onOffsetChange = onOffsetChange,
-                    onApply = onApply,
-                    onReset = onReset,
-                    onCancel = onCancel,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        Row(Modifier.fillMaxSize()) {
+            CueList(
+                cues = cues,
+                loading = loading,
+                effectivePosition = effectivePosition,
+                activeIndex = activeIndex,
+                scrollKey = offsetMs,
+                onAlignCue = onAlignCue,
+                modifier = Modifier.weight(1f)
+            )
+            DelayPanel(
+                offsetMs = offsetMs,
+                onOffsetChange = onOffsetChange,
+                onApply = onApply,
+                onReset = onReset,
+                onCancel = onCancel,
+                modifier = Modifier
+                    .width(panelWidth)
+                    .fillMaxHeight()
+            )
         }
     }
 }
@@ -223,7 +193,6 @@ private fun CueList(
 @Composable
 private fun DelayPanel(
     offsetMs: Long,
-    centered: Boolean,
     onOffsetChange: (Long) -> Unit,
     onApply: () -> Unit,
     onReset: () -> Unit,
@@ -241,7 +210,7 @@ private fun DelayPanel(
         modifier = modifier.padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (centered) Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
 
         Text(
             text = s.extra.subtitleDelayTitle,
@@ -275,7 +244,7 @@ private fun DelayPanel(
             SyncIconButton(R.drawable.ic_sync_right) { onOffsetChange(offsetMs + 1000) }
         }
 
-        if (centered) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.weight(1f))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

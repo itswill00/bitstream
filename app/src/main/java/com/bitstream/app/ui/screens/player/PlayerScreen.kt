@@ -927,6 +927,22 @@ fun PlayerScreen(
         }
     }
 
+    // The sync screen is a left/right layout, so force landscape while it is open
+    // (the player already defaults to landscape) and restore the choice on close.
+    DisposableEffect(showSyncSheet) {
+        val act = activity
+        if (showSyncSheet && act != null) {
+            val previous = act.requestedOrientation
+            act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            onDispose {
+                act.requestedOrientation =
+                    previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        } else {
+            onDispose { }
+        }
+    }
+
     // Let the video use the notch/cutout area while the player is open, like
     // CloudStream. Without this the system can letterbox the screen around the
     // cutout. The controls and subtitles still keep clear of it through the safe
