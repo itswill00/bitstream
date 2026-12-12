@@ -2044,7 +2044,13 @@ fun PlayerScreen(
                 val p = exo.currentPosition.coerceAtLeast(0L)
                 syncEditMs = (cue.startMs - p).coerceIn(-30_000L, 30_000L)
             },
-            onTogglePlay = { if (exo.isPlaying) exo.pause() else exo.play() },
+            onTogglePlay = {
+                // Track the choice so leaving the screen respects it: otherwise
+                // Apply or Cancel always resumed playback after the user had
+                // paused it inside the dialog.
+                resumeAfterSheet = !exo.isPlaying
+                if (exo.isPlaying) exo.pause() else exo.play()
+            },
             onSeekBy = { delta ->
                 val end = exo.duration.coerceAtLeast(0L)
                 exo.seekTo((exo.currentPosition + delta).coerceIn(0L, end))
