@@ -3,6 +3,7 @@ package com.bitstream.app.ui.screens.settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +42,7 @@ import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistStore
+import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
@@ -45,10 +50,14 @@ import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.BitMagenta
+import com.bitstream.app.ui.theme.BitViolet
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.InkSurfaceVariant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -61,6 +70,7 @@ fun SettingsScreen(
     onOpenSubtitleSettings: () -> Unit,
     onOpenOnlineSubtitles: () -> Unit,
     onOpenLanguage: () -> Unit,
+    onOpenNetwork: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenLogs: () -> Unit,
@@ -68,13 +78,16 @@ fun SettingsScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val engineState by Engine.state.collectAsState()
 
     var cacheLabel by remember { mutableStateOf("") }
     var cacheRev by remember { mutableIntStateOf(0) }
+    var listCount by remember { mutableIntStateOf(0) }
     // Risky actions ask for confirmation first.
     var confirmTitle by remember { mutableStateOf<String?>(null) }
     var confirmAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(cacheRev) {
+        listCount = withContext(Dispatchers.IO) { WatchlistStore.all(context).size }
         val bytes = withContext(Dispatchers.IO) { dirSize(context.cacheDir) }
         cacheLabel = formatBytes(bytes)
     }
@@ -99,61 +112,106 @@ fun SettingsScreen(
             fontWeight = FontWeight.Bold
         )
 
-        // About app, first thing on the page, with its own screen.
         Spacer(Modifier.height(16.dp))
-        AboutCard(onOpenAbout)
+        HeroCard(onOpenAbout)
 
-        Spacer(Modifier.height(22.dp))
-        SectionLabel(s.sectionPlayback)
-        SettingItem(s.sourceProvider, s.sourceProviderDesc, onClick = onOpenProviders)
-        SettingItem(s.player, s.playerDesc, onClick = onOpenPlayerSettings)
-        SettingItem(s.subtitleSettings, s.subtitleSettingsDesc, onClick = onOpenSubtitleSettings)
-        SettingItem(s.onlineSubtitles, s.onlineSubtitlesDesc, onClick = onOpenOnlineSubtitles)
-
-        Spacer(Modifier.height(22.dp))
-        SectionLabel(s.sectionApp)
-        SettingItem(s.extra.appLanguage, s.extra.appLanguageDesc, onClick = onOpenLanguage)
-        SettingItem(s.checkUpdates, s.checkUpdatesDesc, onClick = { UpdateBus.requestCheck() })
-
-        Spacer(Modifier.height(22.dp))
-        SectionLabel(s.dataStorage)
-        SettingItem(s.extra.backupTitle, s.extra.backupDesc, onClick = onOpenBackup)
-        SettingItem(s.clearWatchHistory, s.clearWatchHistoryDesc) {
-            confirmTitle = s.clearWatchHistory
-            confirmAction = {
-                WatchStore.clear(context)
-                EpisodeProgressStore.clear(context)
-                toast(s.done)
-            }
-        }
-        SettingItem(s.clearSearches, s.clearSearchesDesc) {
-            confirmTitle = s.clearSearches
-            confirmAction = {
-                RecentSearches.clear(context)
-                toast(s.done)
-            }
-        }
-        SettingItem(s.clearCache, if (cacheLabel.isBlank()) s.clearCacheDesc else "${s.clearCacheDesc} · ${s.cacheUsage(cacheLabel)}") {
-            confirmTitle = s.clearCache
-            confirmAction = {
-                HomeFeedCache.clear(context)
-                PlaybackResolver.clear()
-                toast(s.done)
-                cacheRev++
-            }
-        }
-        SettingItem(s.clearMyList, s.clearMyListDesc) {
-            confirmTitle = s.clearMyList
-            confirmAction = {
-                WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
-                toast(s.done)
-            }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            StatTile(
+                value = engineState.providers.toString(),
+                label = s.sectionPlayback,
+                accent = BitCyan,
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                value = listCount.toString(),
+                label = s.libraryList,
+                accent = BitViolet,
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                value = cacheLabel.ifBlank { "-" },
+                label = s.clearCache,
+                accent = BitBlue,
+                modifier = Modifier.weight(1f)
+            )
         }
 
-        Spacer(Modifier.height(22.dp))
-        SectionLabel(s.sectionDebug)
-        SettingItem(s.settingsLogs, s.settingsLogsDesc, onClick = onOpenLogs)
-        SettingItem(s.reportBug, s.reportBugDesc, onClick = onOpenBugReport)
+        Spacer(Modifier.height(20.dp))
+        SettingsSection(title = s.sectionPlayback, emoji = "▶️", accent = BitCyan) {
+            SettingsRow("📡", s.sourceProvider, s.sourceProviderDesc, onOpenProviders)
+            RowDivider()
+            SettingsRow("🎮", s.player, s.playerDesc, onOpenPlayerSettings)
+            RowDivider()
+            SettingsRow("🎨", s.subtitleSettings, s.subtitleSettingsDesc, onOpenSubtitleSettings)
+            RowDivider()
+            SettingsRow("💬", s.onlineSubtitles, s.onlineSubtitlesDesc, onOpenOnlineSubtitles)
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SettingsSection(title = s.sectionApp, emoji = "✨", accent = BitViolet) {
+            SettingsRow("🗣️", s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage)
+            RowDivider()
+            SettingsRow("🛡️", s.extra.network, s.extra.networkDesc, onOpenNetwork)
+            RowDivider()
+            SettingsRow("⬆️", s.checkUpdates, s.checkUpdatesDesc) { UpdateBus.requestCheck() }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SettingsSection(title = s.dataStorage, emoji = "💾", accent = BitBlue) {
+            SettingsRow("📦", s.extra.backupTitle, s.extra.backupDesc, onOpenBackup)
+            RowDivider()
+            SettingsRow("🕘", s.clearWatchHistory, s.clearWatchHistoryDesc) {
+                confirmTitle = s.clearWatchHistory
+                confirmAction = {
+                    WatchStore.clear(context)
+                    EpisodeProgressStore.clear(context)
+                    cacheRev++
+                    toast(s.done)
+                }
+            }
+            RowDivider()
+            SettingsRow("🔎", s.clearSearches, s.clearSearchesDesc) {
+                confirmTitle = s.clearSearches
+                confirmAction = {
+                    RecentSearches.clear(context)
+                    toast(s.done)
+                }
+            }
+            RowDivider()
+            SettingsRow(
+                "🧹",
+                s.clearCache,
+                if (cacheLabel.isBlank()) s.clearCacheDesc else "${s.clearCacheDesc} · ${s.cacheUsage(cacheLabel)}"
+            ) {
+                confirmTitle = s.clearCache
+                confirmAction = {
+                    HomeFeedCache.clear(context)
+                    PlaybackResolver.clear()
+                    toast(s.done)
+                    cacheRev++
+                }
+            }
+            RowDivider()
+            SettingsRow("🗑️", s.clearMyList, s.clearMyListDesc) {
+                confirmTitle = s.clearMyList
+                confirmAction = {
+                    WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
+                    cacheRev++
+                    toast(s.done)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SettingsSection(title = s.sectionDebug, emoji = "🐞", accent = BitMagenta) {
+            SettingsRow("📜", s.settingsLogs, s.settingsLogsDesc, onOpenLogs)
+            RowDivider()
+            SettingsRow("🐛", s.reportBug, s.reportBugDesc, onOpenBugReport)
+        }
 
         Spacer(Modifier.height(120.dp))
     }
@@ -183,77 +241,168 @@ fun SettingsScreen(
     }
 }
 
+/** The app banner: brand mark on a soft gradient, opening the About screen. */
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = CloudMuted,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-    )
-}
-
-@Composable
-private fun AboutCard(onOpenAbout: () -> Unit) {
+private fun HeroCard(onOpenAbout: () -> Unit) {
     val s = LocalStrings.current
     Pressable(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth()) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .clip(RoundedCornerShape(22.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            BitBlue.copy(alpha = 0.55f),
+                            BitViolet.copy(alpha = 0.45f),
+                            InkSurface
+                        )
+                    )
+                )
         ) {
-            BitstreamMark(size = 52.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = s.appName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = BitCyan
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = s.aboutApp,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassSurface(RoundedCornerShape(22.dp), tint = Color.Transparent, rim = true)
+                    .padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BitstreamMark(size = 54.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = s.appName,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = s.tagline,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BitCyan
+                    )
+                }
+                Text(text = "›", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleLarge)
             }
         }
     }
 }
 
 @Composable
-private fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+private fun StatTile(value: String, label: String, accent: Color, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .glassSurface(RoundedCornerShape(16.dp), tint = InkSurface)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = accent,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = CloudMuted,
+            maxLines = 1
+        )
+    }
+}
+
+/** A titled card holding a group of rows, with an emoji badge and accent colour. */
+@Composable
+private fun SettingsSection(
+    title: String,
+    emoji: String,
+    accent: Color,
+    content: @Composable () -> Unit
+) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(accent.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = emoji, style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(RoundedCornerShape(20.dp), tint = InkSurface)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(emoji: String, title: String, subtitle: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(InkSurfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = emoji, style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted,
+                    maxLines = 2
+                )
             }
+            Spacer(Modifier.width(10.dp))
             Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
         }
     }
+}
+
+@Composable
+private fun RowDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 62.dp)
+            .height(1.dp)
+            .background(Color(0x14FFFFFF))
+    )
 }
 
 /** Total size of a directory tree, used for the "cache" figure in Data & storage. */

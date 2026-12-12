@@ -324,7 +324,17 @@ data class BitStringsExtra(
     val disableAll: String = "Disable all",
     val osAccountSection: String = "Account",
     val osGetApiKey: String = "Get an API key",
-    val osSignedInAs: (String) -> String = { user -> "Signed in as $user" }
+    val osSignedInAs: (String) -> String = { user -> "Signed in as $user" },
+    val network: String = "Network",
+    val networkDesc: String = "DNS and proxy for every request. Useful for bypassing ISP blocks.",
+    val dnsOverHttps: String = "DNS over HTTPS",
+    val dnsOff: String = "Off",
+    val proxy: String = "Proxy",
+    val proxyDesc: String = "Send requests through an HTTP or SOCKS proxy.",
+    val proxyTypeHttp: String = "HTTP",
+    val proxyTypeSocks: String = "SOCKS",
+    val proxyHost: String = "Host",
+    val proxyPort: String = "Port"
 )
 
 val EnglishStrings = BitStrings(
