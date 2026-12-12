@@ -9,6 +9,7 @@
 # Examples:
 #   scripts/build.sh                      # incremental debug build
 #   scripts/build.sh -t release           # incremental release + auto-sign (if keystore)
+#   scripts/build.sh -t release -s -u     # TEST build: one universal APK only
 #   scripts/build.sh -t release -v 2026.12.10-2152 -s
 #   scripts/build.sh -i                   # build debug and install via adb
 #   scripts/build.sh --config-cache       # enable Gradle configuration cache
@@ -25,6 +26,8 @@ DO_SIGN="-1"        # -1 = auto, 1 = force, 0 = never
 DO_INSTALL=0
 DO_CLEAN=0
 CONFIG_CACHE=0
+# Test builds ship a single universal APK; releases build the per-ABI variants.
+UNIVERSAL_ONLY=0
 
 DIST="$PROJECT_DIR/dist"
 KEYSTORE="${BITSTREAM_KEYSTORE:-$HOME/.bitstream-keys/bitstream-release.jks}"
@@ -43,6 +46,7 @@ while [ $# -gt 0 ]; do
     -s|--sign)        DO_SIGN=1; shift ;;
     --no-sign)        DO_SIGN=0; shift ;;
     -i|--install)     DO_INSTALL=1; shift ;;
+    -u|--universal)   UNIVERSAL_ONLY=1; shift ;;
     -c|--clean)       DO_CLEAN=1; shift ;;
     --config-cache)   CONFIG_CACHE=1; shift ;;
     -h|--help)        usage; exit 0 ;;
@@ -83,6 +87,7 @@ GRADLE_ARGS=(
   "--console=plain"
 )
 [ "$CONFIG_CACHE" = 1 ] && GRADLE_ARGS+=("--configuration-cache")
+[ "$UNIVERSAL_ONLY" = 1 ] && GRADLE_ARGS+=("-PbitstreamUniversalOnly=true")
 
 if [ "$DO_CLEAN" = 1 ]; then
   echo "⚠️  Clean build diminta: ini membuang cache dan lebih lambat."
@@ -91,7 +96,7 @@ else
   echo "⚡ Dirty / incremental build (cache dipakai)."
 fi
 
-echo "▶ Building $TYPE  version=$VERSION  code=$VCODE"
+echo "▶ Building $TYPE  version=$VERSION  code=$VCODE  $([ "$UNIVERSAL_ONLY" = 1 ] && echo '(universal APK, test build)' || echo '(ABI variants, release)')"
 START=$(date +%s)
 ./gradlew "${GRADLE_ARGS[@]}"
 ELAPSED=$(( $(date +%s) - START ))

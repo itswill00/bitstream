@@ -117,14 +117,18 @@ Format `YYYY.MM.DD-HHMM`, generated at build time, overridable with `-v`. The
 in-app updater compares the numeric stamp.
 
 ### Testing builds
-- Release builds emit **ABI variants**: `-arm64-v8a`, `-armeabi-v7a`, and a
-  universal `-release.apk`.
+- **Test builds ship a single universal APK**: run
+  `scripts/build.sh -t release -s -u`. The `-u/--universal` flag turns off the ABI
+  splits, so only `dist/bitstream-<version>-release.apk` is produced. This is the
+  default way to hand a build to the maintainer.
+- **Release builds keep the ABI variants**: without `-u`, the build emits
+  `-arm64-v8a`, `-armeabi-v7a` and a universal `-release.apk`.
 - For hands-on testing, **upload the test APK to gofile** and share the link(s).
   Do not create a GitHub release for a test build.
 - Upload pattern:
   ```bash
   SERVER=$(curl -s https://api.gofile.io/servers | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['servers'][0]['name'])")
-  curl -s -F "file=@dist/bitstream-<ver>-arm64-v8a-release.apk" "https://$SERVER.gofile.io/uploadFile"
+  curl -s -F "file=@dist/bitstream-<ver>-release.apk" "https://$SERVER.gofile.io/uploadFile"
   ```
 
 ### Releasing (GitHub)

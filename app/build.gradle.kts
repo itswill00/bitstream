@@ -56,12 +56,16 @@ android {
         }
     }
 
+    // Test builds pass -PbitstreamUniversalOnly=true to produce a single universal
+    // APK (one file, faster to upload); release builds keep the per-ABI variants.
+    val universalOnly = (findProperty("bitstreamUniversalOnly") as String?)?.toBoolean() == true
+
     // One APK per ABI plus a universal APK, so 32-bit and 64-bit devices download
     // only what they need. build.sh renames/signs each output; the in-app updater
     // picks the asset matching Build.SUPPORTED_ABIS (falling back to universal).
     splits {
         abi {
-            isEnable = true
+            isEnable = !universalOnly
             reset()
             include("armeabi-v7a", "arm64-v8a")
             isUniversalApk = true
