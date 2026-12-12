@@ -50,6 +50,14 @@ android {
         buildConfig = true
     }
 
+    // Drop the META-INF/version-control-info.textproto entry AGP embeds by
+    // default. It leaks the git revision to anyone who unzips the APK and gives
+    // Play Protect's heuristics an extra "instrumented build" signal.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
