@@ -58,11 +58,9 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 /**
  * CloudStream-style subtitle sync screen.
  *
- * Landscape: the cue list fills the left, the delay panel sits on the right.
- * Portrait: the list is on top and the panel under it. The panel holds the delay
- * field with -1s/-0.1s/+0.1s/+1s steps, and Apply/Reset/Cancel at its bottom.
- * Playback is paused while this is open; tapping a cue line aligns it to the
- * current position, which is how the delay is set.
+ * Always left/right: the cue list fills the left, the delay panel sits on the
+ * right. Playback is paused while this is open; tapping a cue line aligns it to
+ * the current position, which is how the delay is set.
  */
 @Composable
 fun SubtitleSyncDialog(
@@ -79,8 +77,6 @@ fun SubtitleSyncDialog(
     val effectivePosition = positionMs + offsetMs
     val activeIndex = cues.indexOfLast { it.startMs <= effectivePosition }
 
-    // Always the left/right layout (cue list left, delay panel right); no
-    // top/bottom fallback.
     val panelWidth = (LocalConfiguration.current.screenWidthDp * 0.44f).coerceIn(280f, 400f).dp
 
     Box(
@@ -157,7 +153,7 @@ private fun CueList(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onAlignCue(cue) }
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = cue.text,
@@ -227,35 +223,30 @@ private fun DelayPanel(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(16.dp))
+        // Uniform row: four same-size icon buttons flanking the value field.
+        Spacer(Modifier.height(18.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SyncIconButton(R.drawable.ic_sync_left) { onOffsetChange(offsetMs - 1000) }
-            Spacer(Modifier.width(8.dp))
             SyncIconButton(R.drawable.ic_sync_minus) { onOffsetChange(offsetMs - 100) }
-            Spacer(Modifier.width(12.dp))
             OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
             SyncIconButton(R.drawable.ic_sync_plus) { onOffsetChange(offsetMs + 100) }
-            Spacer(Modifier.width(8.dp))
             SyncIconButton(R.drawable.ic_sync_right) { onOffsetChange(offsetMs + 1000) }
         }
 
         Spacer(Modifier.weight(1f))
 
+        // Equal-width actions, primary first.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            PrimaryButton(s.extra.applyBtn, onClick = onApply)
-            Spacer(Modifier.width(8.dp))
-            GhostButton(s.reset, onClick = onReset)
-            Spacer(Modifier.width(8.dp))
-            GhostButton(s.cancel, onClick = onCancel)
+            PrimaryButton(s.extra.applyBtn, Modifier.weight(1f), onClick = onApply)
+            GhostButton(s.reset, Modifier.weight(1f), onClick = onReset)
+            GhostButton(s.cancel, Modifier.weight(1f), onClick = onCancel)
         }
     }
 }
@@ -270,12 +261,13 @@ private fun OffsetField(
     var text by remember(offsetMs) { mutableStateOf(offsetMs.toString()) }
     Box(
         modifier = modifier
+            .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(InkSurfaceVariant)
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .background(InkSurface),
+        contentAlignment = Alignment.Center
     ) {
         if (text.isEmpty()) {
-            Text(s.extra.subtitleOffsetMsHint, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
+            Text(s.extra.subtitleOffsetMsHint, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
         }
         BasicTextField(
             value = text,
@@ -301,7 +293,7 @@ private fun SyncIconButton(icon: Int, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(50))
+                .clip(RoundedCornerShape(12.dp))
                 .background(InkSurfaceVariant),
             contentAlignment = Alignment.Center
         ) {
@@ -316,38 +308,43 @@ private fun SyncIconButton(icon: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PrimaryButton(label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+private fun PrimaryButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = modifier) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(BitCyan)
-                .padding(horizontal = 22.dp, vertical = 11.dp),
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(BitCyan),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 color = Ink,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
         }
     }
 }
 
 @Composable
-private fun GhostButton(label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+private fun GhostButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = modifier) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(InkSurface)
-                .padding(horizontal = 20.dp, vertical = 11.dp)
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(InkSurfaceVariant),
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1
             )
         }
     }
