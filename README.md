@@ -28,6 +28,9 @@ when Android asks.
 - **Android 6.0+** (API 23). The liquid-glass blur needs **Android 12+**; older
   devices get a solid fallback.
 - The app can **update itself** from GitHub Releases (Settings → Check for updates).
+- Prefer automatic updates? Track the repo with
+  **[Obtainium](https://github.com/ImranR98/Obtainium)** by adding
+  `https://github.com/itswill00/bitstream` as a source.
 
 ## Highlights
 
@@ -45,8 +48,9 @@ when Android asks.
 - Home opens with an **auto-advancing hero**, followed by **Continue watching** and
   provider shelves.
 - **Library** with continue-watching and a personal **My list** (bookmarks).
-- Shimmer skeletons that mirror the real layouts; language follows the system
-  (English / Bahasa Indonesia).
+- Shimmer skeletons that mirror the real layouts.
+- **34 languages**, following the system by default with an in-app picker
+  (Settings → App language).
 
 **Player**
 - ExoPlayer (Media3) with HLS/DASH.
@@ -54,13 +58,18 @@ when Android asks.
   drag to seek with a live preview, swipe for brightness/volume with a HUD,
   long-press for a temporary 2× speed boost, plus a **lock** control.
 - Auto-landscape, immersive controls, and a **resolution indicator**.
+- **Lock-screen and notification controls** through a media session, a player
+  orientation setting, and **play-in-another-app** hand-off.
 - **Switch source and quality while watching**, without losing your position.
+- **Episodes** are marked as watched or in-progress on the detail page, and the
+  next one is preloaded near the end.
 - **Subtitles**: track picker (side-loaded + embedded), separate **subtitle style**
   screen (size, color, outline, background, bold, position) and **sync** offset
   (millisecond steps, "earlier/later"), applied live.
 
 **Settings**
 - Engine status, provider management, player options.
+- **App language** picker and **Backup & restore** (export/import a JSON file).
 - **Data & storage**: clear history, searches, cache and list.
 - **About** screen with developer card, credits and disclaimer.
 - **In-app updater** with changelog, download progress and skip-version support.
@@ -136,7 +145,7 @@ app/src/main/java/com/bitstream/app/
   engine/                  sync, search, link resolution, subtitles, updater
   ui/glass/                vendored liquid-glass engine (Kyant0/backdrop)
   ui/components/           design system primitives + skeletons
-  ui/i18n/                 English / Indonesian strings (system language)
+  ui/i18n/                 34 languages (English default, in-app override)
   ui/navigation/           tab + overlay navigator
   ui/screens/              onboarding, home, search, detail, player, library,
                            providers, settings, update
