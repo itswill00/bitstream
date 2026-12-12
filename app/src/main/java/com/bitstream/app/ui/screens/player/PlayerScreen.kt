@@ -242,6 +242,9 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
     subtitleView.setBottomPaddingFraction(0f)
 }
 
+/** Lift (dp) applied to captions while the controls are on screen. */
+private const val SUBTITLE_RAISED_LIFT = 94
+
 /**
  * Live caption position, kept outside Compose state on purpose. Reading window
  * insets in the composable body made the whole screen recompose while the system
@@ -264,7 +267,7 @@ private fun applySubtitleLayout(view: PlayerView, layout: SubtitleLayout) {
     val bars = insets?.getInsets(WindowInsetsCompat.Type.systemBars())
     val density = view.resources.displayMetrics.density
     val lift = layout.elevationDp * density +
-        (if (layout.raised) 84 * density else 0f) +
+        (if (layout.raised) SUBTITLE_RAISED_LIFT * density else 0f) +
         (bars?.bottom ?: 0)
     val target = -lift
     if (subtitleView.translationY != target) {
@@ -3394,7 +3397,7 @@ private fun PlayerSubtitleOverlay(
 
     if (line != null) {
         val bottomPad by animateDpAsState(
-            targetValue = style.elevationDp.dp + if (controlsVisible) 94.dp else 0.dp,
+            targetValue = style.elevationDp.dp + if (controlsVisible) SUBTITLE_RAISED_LIFT.dp else 0.dp,
             label = "subtitleBottomPad"
         )
         Box(
