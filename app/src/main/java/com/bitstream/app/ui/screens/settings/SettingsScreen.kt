@@ -58,6 +58,7 @@ fun SettingsScreen(
     onOpenPlayerSettings: () -> Unit,
     onOpenSubtitleSettings: () -> Unit,
     onOpenOnlineSubtitles: () -> Unit,
+    onOpenLanguage: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenBugReport: () -> Unit
@@ -108,6 +109,7 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.sectionApp)
+        SettingItem(s.extra.appLanguage, s.extra.appLanguageDesc, onClick = onOpenLanguage)
         SettingItem(s.checkUpdates, s.checkUpdatesDesc, onClick = { UpdateBus.requestCheck() })
 
         Spacer(Modifier.height(22.dp))

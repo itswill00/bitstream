@@ -17,6 +17,7 @@ sealed interface Route {
     data object Providers : Route
     data object PlayerSettings : Route
     data object SubtitleSettings : Route
+    data object Language : Route
     data object OnlineSubtitles : Route
     data object About : Route
     data object Logs : Route

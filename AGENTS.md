@@ -16,7 +16,8 @@ break.
   provider set auto-installs on first sync; the user only toggles providers
   on/off.
 - The UI is built from scratch in **Compose**; the app language follows the
-  system locale (no in-app language picker).
+  system locale by default, with an optional in-app language override in
+  Settings (see `data/AppLanguage.kt`).
 - Goal: match or exceed CloudStream's player and polish. When unsure, read the
   upstream **CloudStream** source as a reference.
 

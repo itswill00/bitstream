@@ -1,5 +1,6 @@
 package com.bitstream.app
 
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.OnboardingPrefs
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.ui.components.BitTab
@@ -49,6 +51,7 @@ import com.bitstream.app.ui.screens.providers.ProvidersScreen
 import com.bitstream.app.ui.screens.search.SearchScreen
 import com.bitstream.app.ui.screens.settings.AboutScreen
 import com.bitstream.app.ui.screens.settings.BugReportScreen
+import com.bitstream.app.ui.screens.settings.LanguageScreen
 import com.bitstream.app.ui.screens.settings.LogsScreen
 import com.bitstream.app.ui.screens.settings.OnlineSubtitlesScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
@@ -60,6 +63,10 @@ import com.bitstream.app.ui.theme.Ink
 import com.lagradost.cloudstream3.CommonActivity
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -143,6 +150,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
                                         onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
                                         onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
+                                        onOpenLanguage = { nav.push(Route.Language) },
                                         onOpenAbout = { nav.push(Route.About) },
                                         onOpenLogs = { nav.push(Route.Logs) },
                                         onOpenBugReport = { nav.push(Route.BugReport) }
@@ -155,6 +163,7 @@ class MainActivity : ComponentActivity() {
                                     Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
                                     Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
                                     Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
+                                    Route.Language -> LanguageScreen(onBack = { nav.back() })
                                     Route.About -> AboutScreen(
                                         onBack = { nav.back() },
                                         onReplayOnboarding = {

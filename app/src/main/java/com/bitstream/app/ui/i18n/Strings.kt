@@ -293,7 +293,10 @@ data class BitStringsExtra(
     val bufferBalanced: String = "Balanced",
     val bufferSmooth: String = "Smooth",
     val bufferMax: String = "Max stability",
-    val subtitlePreviewSample: String = "This is how your subtitles will look"
+    val subtitlePreviewSample: String = "This is how your subtitles will look",
+    val appLanguage: String = "App language",
+    val appLanguageDesc: String = "Follow the system, or force a specific language. The app reloads when you change it.",
+    val languageSystemDefault: String = "System default"
 )
 
 val EnglishStrings = BitStrings(
