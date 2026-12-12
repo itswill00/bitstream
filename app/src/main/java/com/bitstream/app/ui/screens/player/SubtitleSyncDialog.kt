@@ -2,7 +2,6 @@ package com.bitstream.app.ui.screens.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -97,9 +95,6 @@ fun SubtitleSyncDialog(
             .fillMaxSize()
             .background(Ink)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            // Own every touch so the player's gesture layer underneath never
-            // reacts to taps on the empty parts of this screen.
-            .pointerInput(Unit) { detectTapGestures { } }
     ) {
         if (wide) {
             Row(Modifier.fillMaxSize()) {
@@ -108,6 +103,7 @@ fun SubtitleSyncDialog(
                     loading = loading,
                     effectivePosition = effectivePosition,
                     activeIndex = activeIndex,
+                    scrollKey = offsetMs,
                     onAlignCue = onAlignCue,
                     modifier = Modifier.weight(1f)
                 )
@@ -137,6 +133,7 @@ fun SubtitleSyncDialog(
                     loading = loading,
                     effectivePosition = effectivePosition,
                     activeIndex = activeIndex,
+                    scrollKey = offsetMs,
                     onAlignCue = onAlignCue,
                     modifier = Modifier.weight(1f)
                 )
@@ -172,27 +169,18 @@ private fun CueList(
     loading: Boolean,
     effectivePosition: Long,
     activeIndex: Int,
+    scrollKey: Long,
     onAlignCue: (SubtitleCue) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
     val listState = rememberLazyListState()
-    var jumped by remember(cues) { mutableStateOf(false) }
 
-    LaunchedEffect(activeIndex, cues.size) {
-        if (activeIndex !in cues.indices) return@LaunchedEffect
-        if (!jumped) {
-            // The active line can be hundreds of items in, and animating a scroll
-            // through all of them from the top is what made opening the sync
-            // screen stutter. Jump straight to it on the first layout.
-            jumped = true
-            listState.scrollToItem(activeIndex)
-            return@LaunchedEffect
-        }
-        // Later, only pull the list when the active line scrolled out of view, so
-        // a manual scroll while syncing is not yanked back on every tick.
-        val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == activeIndex }
-        if (!visible) listState.animateScrollToItem(activeIndex)
+    // Re-centre on the active line only when the delay changes (or on open), like
+    // CloudStream. Following the live position instead would drag the list back
+    // while the user is scrolling it.
+    LaunchedEffect(scrollKey, cues.size) {
+        if (activeIndex in cues.indices) listState.scrollToItem(activeIndex)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
