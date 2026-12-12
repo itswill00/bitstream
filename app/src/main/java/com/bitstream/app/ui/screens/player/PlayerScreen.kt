@@ -1441,7 +1441,10 @@ fun PlayerScreen(
     // Back: unlock first, then reveal the controls, then leave the player.
     BackHandler(enabled = true) {
         when {
-            showSyncSheet -> showSyncSheet = false
+            showSyncSheet -> {
+                showSyncSheet = false
+                resumeAfterSheetIfNeeded()
+            }
             locked -> locked = false
             !controlsVisible -> bumpControls()
             else -> onBack()

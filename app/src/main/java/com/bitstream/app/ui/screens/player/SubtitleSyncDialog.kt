@@ -2,16 +2,18 @@ package com.bitstream.app.ui.screens.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -20,8 +22,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,13 +42,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.bitstream.app.R
 import com.bitstream.app.engine.SubtitleCue
 import com.bitstream.app.ui.components.Pressable
@@ -56,12 +60,13 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
 /**
- * CloudStream-style subtitle sync screen.
+ * CloudStream-style subtitle sync screen, drawn inline over the player (not in a
+ * system Dialog: a Dialog is a separate window over the player's SurfaceView,
+ * which made this screen stutter and ignore scroll gestures).
  *
  * Left: every subtitle line, with the active one highlighted and a progress bar,
  * and tapping a line aligns it to the current playback position. Right: the
  * delay in milliseconds with -1s/-0.1s/+0.1s/+1s nudges and Apply/Reset/Cancel.
- * Playback keeps running underneath so the timing can be judged by ear.
  */
 @Composable
 fun SubtitleSyncDialog(
@@ -81,75 +86,80 @@ fun SubtitleSyncDialog(
     val effectivePosition = positionMs + offsetMs
     val activeIndex = cues.indexOfLast { it.startMs <= effectivePosition }
     // The line that would be on screen with the pending delay, so the offset can
-    // be judged without leaving the full-screen dialog.
+    // be judged without leaving this screen.
     val currentLine = (cues.lastOrNull { effectivePosition >= it.startMs && effectivePosition < it.endMs }
         ?: cues.lastOrNull { effectivePosition >= it.startMs && it.durationMs <= 0L })?.text
 
-    Dialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    val wide = LocalConfiguration.current.screenWidthDp >= 640
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            // Own every touch so the player's gesture layer underneath never
+            // reacts to taps on the empty parts of this screen.
+            .pointerInput(Unit) { detectTapGestures { } }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Ink)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-        ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = maxWidth >= 640.dp
-                if (wide) {
-                    Row(Modifier.fillMaxSize()) {
-                        CueList(
-                            cues = cues,
-                            loading = loading,
-                            effectivePosition = effectivePosition,
-                            activeIndex = activeIndex,
-                            onAlignCue = onAlignCue,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Controls(
-                            offsetMs = offsetMs,
-                            isPlaying = isPlaying,
-                            currentLine = currentLine,
-                            onOffsetChange = onOffsetChange,
-                            onTogglePlay = onTogglePlay,
-                            onSeekBy = onSeekBy,
-                            onApply = onApply,
-                            onReset = onReset,
-                            onCancel = onCancel,
-                            modifier = Modifier.width(360.dp).fillMaxSize()
-                        )
-                    }
-                } else {
-                    Column(Modifier.fillMaxSize()) {
-                        Controls(
-                            offsetMs = offsetMs,
-                            isPlaying = isPlaying,
-                            currentLine = currentLine,
-                            onOffsetChange = onOffsetChange,
-                            onTogglePlay = onTogglePlay,
-                            onSeekBy = onSeekBy,
-                            onApply = onApply,
-                            onReset = onReset,
-                            onCancel = onCancel,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(InkSurfaceVariant)
-                        )
-                        CueList(
-                            cues = cues,
-                            loading = loading,
-                            effectivePosition = effectivePosition,
-                            activeIndex = activeIndex,
-                            onAlignCue = onAlignCue,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+        if (wide) {
+            Row(Modifier.fillMaxSize()) {
+                CueList(
+                    cues = cues,
+                    loading = loading,
+                    effectivePosition = effectivePosition,
+                    activeIndex = activeIndex,
+                    onAlignCue = onAlignCue,
+                    modifier = Modifier.weight(1f)
+                )
+                Controls(
+                    offsetMs = offsetMs,
+                    isPlaying = isPlaying,
+                    currentLine = currentLine,
+                    onOffsetChange = onOffsetChange,
+                    onTogglePlay = onTogglePlay,
+                    onSeekBy = onSeekBy,
+                    onApply = onApply,
+                    onReset = onReset,
+                    onCancel = onCancel,
+                    modifier = Modifier
+                        .width(360.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                )
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Controls(
+                    offsetMs = offsetMs,
+                    isPlaying = isPlaying,
+                    currentLine = currentLine,
+                    onOffsetChange = onOffsetChange,
+                    onTogglePlay = onTogglePlay,
+                    onSeekBy = onSeekBy,
+                    onApply = onApply,
+                    onReset = onReset,
+                    onCancel = onCancel,
+                    // Capped and scrollable so the controls can never starve the
+                    // cue list of height on a short screen.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(InkSurfaceVariant)
+                )
+                CueList(
+                    cues = cues,
+                    loading = loading,
+                    effectivePosition = effectivePosition,
+                    activeIndex = activeIndex,
+                    onAlignCue = onAlignCue,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -265,7 +275,7 @@ private fun Controls(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Live preview: the line the current delay would put on screen, so the
-        // timing can be judged here instead of behind the full-screen dialog.
+        // timing can be judged here instead of behind the overlay.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
