@@ -3,6 +3,29 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.12-1524
+
+### Added: network
+- **DNS over HTTPS.** Settings -> Network offers Google, Cloudflare, AdGuard,
+  DNS.WATCH, Quad9, DNS.SB and Canadian Shield, so an ISP DNS block or a captive
+  resolver can be bypassed. It applies to every request: providers, playback,
+  subtitles and images.
+- **Proxy.** Send requests through an HTTP or SOCKS proxy by host and port.
+
+### Added: subtitles
+- **Import a subtitle** from a pasted link or a local file, straight from the
+  subtitle picker's Online section. Files are copied into the same cache folder
+  the downloads use; the existing provider and OpenSubtitles paths are untouched.
+
+### Changed: settings
+- **A calmer settings page**: a compact app card, letter-spaced section labels
+  and one grouped card per section with hairline dividers, instead of a flat list
+  of identical cards. The new Network entry opens the DNS and proxy screen.
+
+### Project
+- **Test builds ship one universal APK** (`scripts/build.sh -t release -s -u`);
+  release builds keep the arm64, armeabi-v7a and universal variants.
+
 ## 2026.12.12-1415
 
 ### Fixed: subtitles
