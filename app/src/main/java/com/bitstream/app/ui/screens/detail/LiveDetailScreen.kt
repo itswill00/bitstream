@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bitstream.app.R
+import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.EpisodeRef
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
@@ -169,6 +170,10 @@ fun LiveDetailScreen(
     val watchRevision = WatchStore.revision
     val savedWatch = remember(watchRevision, watchKeyValue) {
         WatchStore.get(context, watchKeyValue)
+    }
+    val episodeProgressRevision = EpisodeProgressStore.revision
+    val episodeProgressByData = remember(episodeProgressRevision, watchKeyValue) {
+        EpisodeProgressStore.forSeries(context, watchKeyValue)
     }
     val resumeEntry = savedWatch?.takeIf { it.positionMs >= 10_000 && !it.isFinished }
     val resumeEpisode = resumeEntry?.let { entry ->
@@ -502,14 +507,23 @@ fun LiveDetailScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 currentEpisodes.forEachIndexed { i, episode ->
+                    val savedProgress = episodeProgressByData[episode.data]
                     val isResumeEpisode = resumeEpisode != null && episode.data == resumeEpisode.data
+                    val watched = savedProgress?.isFinished == true
+                    val progress = if (watched) {
+                        null
+                    } else {
+                        savedProgress?.fraction
+                            ?: if (isResumeEpisode) resumeEntry?.progress else null
+                    }
                     EpisodeRow(
                         number = episode.episode ?: (i + 1),
                         name = episode.name ?: "Episode ${i + 1}",
                         duration = formatRuntime(episode.runTime),
                         posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
                             ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
-                        progress = if (isResumeEpisode) resumeEntry?.progress else null,
+                        progress = progress,
+                        watched = watched,
                         onClick = { resolve(episode.data, response.name) }
                     )
                 }
@@ -716,6 +730,7 @@ private fun EpisodeRow(
     duration: String,
     posterUrl: String?,
     progress: Float? = null,
+    watched: Boolean = false,
     onClick: () -> Unit
 ) {
     val watching = progress != null
@@ -797,7 +812,16 @@ private fun EpisodeRow(
                     Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
                 }
             }
-            Text(text = "▶", color = if (watching) BitCyan else CloudMuted)
+            if (watched) {
+                Text(
+                    text = "✓",
+                    color = BitCyan,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                Text(text = "▶", color = if (watching) BitCyan else CloudMuted)
+            }
         }
     }
 }

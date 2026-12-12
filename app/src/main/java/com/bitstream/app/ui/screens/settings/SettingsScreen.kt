@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.BuildConfig
+import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistStore
@@ -118,6 +119,7 @@ fun SettingsScreen(
             confirmTitle = s.clearWatchHistory
             confirmAction = {
                 WatchStore.clear(context)
+                EpisodeProgressStore.clear(context)
                 toast(s.done)
             }
         }

@@ -122,6 +122,7 @@ import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.SubtitleAccountPrefs
 import com.bitstream.app.data.WatchEntry
+import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.decodeEpisodes
 import com.bitstream.app.engine.AppLog
@@ -1312,6 +1313,14 @@ fun PlayerScreen(
                     season = currentSubSeason,
                     episode = currentSubEpisode
                 )
+            )
+            // Also record the episode individually so the detail page can mark it
+            // as watched even after the series-level entry is replaced or cleared.
+            EpisodeProgressStore.save(
+                context,
+                EpisodeProgressStore.key(watchKeyValue, currentData),
+                p,
+                d
             )
         }
     }
