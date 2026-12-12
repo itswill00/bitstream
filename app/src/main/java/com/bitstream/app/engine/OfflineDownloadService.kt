@@ -27,7 +27,14 @@ class OfflineDownloadService : DownloadService(
     R.string.download_channel_name,
     R.string.download_channel_desc
 ) {
-    private val notificationHelper = DownloadNotificationHelper(this, "bitstream_downloads")
+    private var notificationHelper: DownloadNotificationHelper? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        // The helper needs a fully attached context, so it is created here
+        // (after attachBaseContext) and not as a field initializer.
+        notificationHelper = DownloadNotificationHelper(this, "bitstream_downloads")
+    }
 
     override fun getDownloadManager(): DownloadManager = OfflineStore.manager(this)
 
@@ -43,7 +50,7 @@ class OfflineDownloadService : DownloadService(
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return notificationHelper.buildProgressNotification(
+        return notificationHelper!!.buildProgressNotification(
             this,
             R.drawable.ic_notification,
             pending,
