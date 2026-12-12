@@ -1,13 +1,22 @@
 package com.bitstream.app.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.data.InterfacePrefs
 
 /**
- * Smallest acceptable poster width in the browse grids.
+ * Minimum poster width for the browse grids, following Settings -> Interface.
  *
  * The grids use [androidx.compose.foundation.lazy.grid.GridCells.Adaptive] with
- * this value, so a phone still lays out three columns, while a tablet or a
- * landscape window fills the extra width with more posters instead of stretching
- * three oversized ones.
+ * this value, so a phone lays out a few columns and a tablet or landscape window
+ * fills the width with more posters instead of stretching a few oversized ones.
  */
-val PosterGridMinWidth = 96.dp
+@Composable
+fun rememberPosterMinWidth(): Dp {
+    val context = LocalContext.current
+    val revision = InterfacePrefs.revision
+    return remember(revision) { InterfacePrefs.posterMinWidthDp(context).dp }
+}

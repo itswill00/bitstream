@@ -49,7 +49,7 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
-import com.bitstream.app.ui.theme.PosterGridMinWidth
+import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -147,7 +147,7 @@ fun CategoryScreen(
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = PosterGridMinWidth),
+            columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),

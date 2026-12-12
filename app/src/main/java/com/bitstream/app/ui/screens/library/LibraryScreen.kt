@@ -56,7 +56,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
-import com.bitstream.app.ui.theme.PosterGridMinWidth
+import com.bitstream.app.ui.theme.rememberPosterMinWidth
 
 @Composable
 fun LibraryScreen(
@@ -131,7 +131,7 @@ fun LibraryScreen(
                 EmptyState(s.libraryEmptyList)
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = PosterGridMinWidth),
+                    columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -62,6 +62,7 @@ fun SettingsScreen(
     onOpenOnlineSubtitles: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenNetwork: () -> Unit,
+    onOpenInterface: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenLogs: () -> Unit,
@@ -119,6 +120,8 @@ fun SettingsScreen(
             SettingsRow(s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage)
             RowDivider()
             SettingsRow(s.extra.network, s.extra.networkDesc, onOpenNetwork)
+            RowDivider()
+            SettingsRow(s.extra.interfaceSettings, s.extra.interfaceDesc, onOpenInterface)
             RowDivider()
             SettingsRow(s.checkUpdates, s.checkUpdatesDesc) { UpdateBus.requestCheck() }
         }

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bitstream.app.R
 import com.bitstream.app.data.EpisodeProgressStore
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.EpisodeRef
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
@@ -129,6 +130,9 @@ fun LiveDetailScreen(
         return
     }
     val response = (state as DetailState.Ready).data
+    val interfaceRevision = InterfacePrefs.revision
+    val showCast = remember(interfaceRevision) { InterfacePrefs.showCast(context) }
+    val showSimilar = remember(interfaceRevision) { InterfacePrefs.showSimilar(context) }
 
     var status by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
@@ -481,7 +485,7 @@ fun LiveDetailScreen(
 
             // Cast first, so series (with long episode lists) show it up top.
             val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
-            if (actors.isNotEmpty()) {
+            if (showCast && actors.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 SectionHeader(title = s.cast)
                 Spacer(Modifier.height(12.dp))
@@ -543,7 +547,7 @@ fun LiveDetailScreen(
                 .filter { it.url.isNotBlank() && it.name.isNotBlank() }
                 .distinctBy { it.apiName + "|" + it.url }
                 .take(20)
-            if (similarItems.isNotEmpty()) {
+            if (showSimilar && similarItems.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 SectionHeader(title = s.similar)
                 Spacer(Modifier.height(12.dp))

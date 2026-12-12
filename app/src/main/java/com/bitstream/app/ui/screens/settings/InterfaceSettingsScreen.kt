@@ -1,0 +1,227 @@
+package com.bitstream.app.ui.screens.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bitstream.app.data.InterfacePrefs
+import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkSurface
+
+@Composable
+fun InterfaceSettingsScreen(onBack: () -> Unit) {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+
+    var posterSize by remember { mutableIntStateOf(InterfacePrefs.posterSize(context)) }
+    var showTitle by remember { mutableStateOf(InterfacePrefs.showPosterTitle(context)) }
+    var showProvider by remember { mutableStateOf(InterfacePrefs.showPosterProvider(context)) }
+    var heroRotate by remember { mutableStateOf(InterfacePrefs.heroAutoRotate(context)) }
+    var showContinue by remember { mutableStateOf(InterfacePrefs.showContinueWatching(context)) }
+    var showCast by remember { mutableStateOf(InterfacePrefs.showCast(context)) }
+    var showSimilar by remember { mutableStateOf(InterfacePrefs.showSimilar(context)) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink)
+            .systemBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(12.dp))
+        BackPill(label = "‹ ${s.back}", onClick = onBack)
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = s.extra.interfaceSettings,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(s.extra.interfaceDesc, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+
+        Spacer(Modifier.height(22.dp))
+        SettingsGroup(s.extra.sectionPosters) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(
+                    text = s.extra.posterSize,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SizeChip(s.extra.posterSizeCompact, posterSize == 0, Modifier.weight(1f)) {
+                        posterSize = 0
+                        InterfacePrefs.setPosterSize(context, 0)
+                    }
+                    SizeChip(s.extra.posterSizeNormal, posterSize == 1, Modifier.weight(1f)) {
+                        posterSize = 1
+                        InterfacePrefs.setPosterSize(context, 1)
+                    }
+                    SizeChip(s.extra.posterSizeLarge, posterSize == 2, Modifier.weight(1f)) {
+                        posterSize = 2
+                        InterfacePrefs.setPosterSize(context, 2)
+                    }
+                }
+            }
+            RowDivider()
+            ToggleRow(s.extra.showPosterTitle, s.extra.showPosterTitleDesc, showTitle) {
+                showTitle = it
+                InterfacePrefs.setShowPosterTitle(context, it)
+            }
+            RowDivider()
+            ToggleRow(s.extra.showPosterProvider, s.extra.showPosterProviderDesc, showProvider) {
+                showProvider = it
+                InterfacePrefs.setShowPosterProvider(context, it)
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SettingsGroup(s.extra.sectionHome) {
+            ToggleRow(s.extra.heroAutoRotate, null, heroRotate) {
+                heroRotate = it
+                InterfacePrefs.setHeroAutoRotate(context, it)
+            }
+            RowDivider()
+            ToggleRow(s.extra.showContinueWatching, null, showContinue) {
+                showContinue = it
+                InterfacePrefs.setShowContinueWatching(context, it)
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SettingsGroup(s.extra.sectionDetails) {
+            ToggleRow(s.extra.showCast, null, showCast) {
+                showCast = it
+                InterfacePrefs.setShowCast(context, it)
+            }
+            RowDivider()
+            ToggleRow(s.extra.showSimilar, null, showSimilar) {
+                showSimilar = it
+                InterfacePrefs.setShowSimilar(context, it)
+            }
+        }
+
+        Spacer(Modifier.height(120.dp))
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = CloudMuted,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp,
+            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(RoundedCornerShape(20.dp), tint = InkSurface)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = BitCyan)
+        )
+    }
+}
+
+@Composable
+private fun SizeChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(
+                    RoundedCornerShape(14.dp),
+                    tint = if (selected) BitCyan.copy(alpha = 0.24f) else InkSurface
+                )
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                color = if (selected) BitCyan else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp)
+            .height(1.dp)
+            .background(Color(0x14FFFFFF))
+    )
+}

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.bitstream.app.R
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
@@ -99,6 +100,8 @@ fun HomeScreen(
 
     val revision = WatchStore.revision
     val continueEntries = remember(revision) { WatchStore.continueWatching(context) }
+    val interfaceRevision = InterfacePrefs.revision
+    val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
 
     val providerVersion = ProviderPrefs.version
     val providers = remember(providerVersion, engineState.providers) { homeProviders() }
@@ -134,7 +137,7 @@ fun HomeScreen(
         Box(modifier = Modifier.weight(1f)) {
             when (val state = feed) {
                 FeedState.Loading -> ShimmerHomeFeed()
-                FeedState.Empty -> if (continueEntries.isEmpty()) {
+                FeedState.Empty -> if (continueEntries.isEmpty() || !showContinue) {
                     EmptyFeed(onRetry = { reload++ })
                 } else {
                     FeedContent(emptyList(), continueEntries, onOpenLive, onResumePlay, onOpenCategory)
@@ -237,6 +240,9 @@ private fun FeedContent(
     onOpenCategory: (apiName: String, requestIndex: Int, sourceName: String, title: String) -> Unit
 ) {
     val s = LocalStrings.current
+    val context = LocalContext.current
+    val interfaceRevision = InterfacePrefs.revision
+    val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
     val featured = remember(sections) {
         sections.flatMap { it.items }
             .distinctBy { it.apiName + "|" + it.url }
@@ -251,7 +257,7 @@ private fun FeedContent(
             item { HomeHero(featured, onOpenLive) }
         }
 
-        if (continueEntries.isNotEmpty()) {
+        if (showContinue && continueEntries.isNotEmpty()) {
             item {
                 SectionHeader(
                     title = s.homeContinue,
@@ -347,9 +353,11 @@ private fun FeedContent(
 @Composable
 private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Unit) {
     val pagerState = rememberPagerState(pageCount = { items.size })
+    val context = LocalContext.current
+    val autoRotate = remember { InterfacePrefs.heroAutoRotate(context) }
 
-    LaunchedEffect(items.size) {
-        if (items.size > 1) {
+    LaunchedEffect(items.size, autoRotate) {
+        if (autoRotate && items.size > 1) {
             while (true) {
                 delay(6_500)
                 pagerState.animateScrollToPage((pagerState.currentPage + 1) % items.size)

@@ -339,7 +339,24 @@ data class BitStringsExtra(
     val subtitleImportFile: String = "Import a file",
     val subtitleImportLinkHint: String = "https://example.com/subtitle.srt",
     val subtitleImported: String = "Imported",
-    val subtitleImportFailed: String = "Couldn't import the subtitle"
+    val subtitleImportFailed: String = "Couldn't import the subtitle",
+    val interfaceSettings: String = "Interface",
+    val interfaceDesc: String = "Poster density and what the home and detail pages show.",
+    val sectionPosters: String = "Posters",
+    val posterSize: String = "Poster size",
+    val posterSizeCompact: String = "Compact",
+    val posterSizeNormal: String = "Normal",
+    val posterSizeLarge: String = "Large",
+    val showPosterTitle: String = "Show titles",
+    val showPosterTitleDesc: String = "Title text under the poster.",
+    val showPosterProvider: String = "Show providers",
+    val showPosterProviderDesc: String = "Provider name under the poster.",
+    val sectionHome: String = "Home",
+    val heroAutoRotate: String = "Auto-rotate the featured banner",
+    val showContinueWatching: String = "Show Continue watching",
+    val sectionDetails: String = "Details",
+    val showCast: String = "Show cast",
+    val showSimilar: String = "Show similar titles"
 )
 
 val EnglishStrings = BitStrings(

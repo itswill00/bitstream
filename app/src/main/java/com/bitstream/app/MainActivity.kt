@@ -55,6 +55,7 @@ import com.bitstream.app.ui.screens.search.SearchScreen
 import com.bitstream.app.ui.screens.settings.AboutScreen
 import com.bitstream.app.ui.screens.settings.BackupScreen
 import com.bitstream.app.ui.screens.settings.BugReportScreen
+import com.bitstream.app.ui.screens.settings.InterfaceSettingsScreen
 import com.bitstream.app.ui.screens.settings.LanguageScreen
 import com.bitstream.app.ui.screens.settings.LogsScreen
 import com.bitstream.app.ui.screens.settings.NetworkSettingsScreen
@@ -172,6 +173,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
                                         onOpenLanguage = { nav.push(Route.Language) },
                                         onOpenNetwork = { nav.push(Route.Network) },
+                                        onOpenInterface = { nav.push(Route.Interface) },
                                         onOpenBackup = { nav.push(Route.Backup) },
                                         onOpenAbout = { nav.push(Route.About) },
                                         onOpenLogs = { nav.push(Route.Logs) },
@@ -187,6 +189,7 @@ class MainActivity : ComponentActivity() {
                                     Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
                                     Route.Language -> LanguageScreen(onBack = { nav.back() })
                                     Route.Network -> NetworkSettingsScreen(onBack = { nav.back() })
+                                    Route.Interface -> InterfaceSettingsScreen(onBack = { nav.back() })
                                     Route.Backup -> BackupScreen(onBack = { nav.back() })
                                     Route.About -> AboutScreen(
                                         onBack = { nav.back() },

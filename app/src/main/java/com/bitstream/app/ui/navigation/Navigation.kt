@@ -20,6 +20,7 @@ sealed interface Route {
     data object Language : Route
     data object Backup : Route
     data object Network : Route
+    data object Interface : Route
     data object OnlineSubtitles : Route
     data object About : Route
     data object Logs : Route
