@@ -82,6 +82,7 @@ object Engine {
         "IdlixProvider",
         "LayarKacaProvider",
         "Pencurimovie",
+        "Pmsm",
         "KisskhProvider",
         // Anime
         "Anichi",

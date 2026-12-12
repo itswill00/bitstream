@@ -313,27 +313,56 @@ data class BitStringsExtra(
     val showSimilar: String = "Show similar titles",
     val support: String = "Support Bitstream",
     val supportDesc: String = "Bitstream is free and ad-free. If it helps you, you can support the project.",
-    val setupWelcome: String = "Welcome to Bitstream",
-    val setupWelcomeDesc: String = "Three quick steps and everything is ready. You can change any of this later in Settings.",
     val setupStep: (Int, Int) -> String = { current, total -> "Step $current of $total" },
     val setupLanguageTitle: String = "Pick your language",
     val setupLanguageDesc: String = "The interface and the default subtitle language follow this choice.",
     val setupSourcesTitle: String = "Choose your sources",
     val setupSourcesDesc: String = "Turn on the providers you want to search. Fewer providers means faster searches.",
-    val setupSourcesWaiting: String = "Loading the bundled providers. This only happens once.",
     val setupSourcesNone: String = "No provider is loaded yet. You can install more later from Sources.",
     val setupLookTitle: String = "Make it yours",
     val setupLookDesc: String = "Choose how the poster grids are laid out.",
     val setupChangeLater: String = "Everything here stays adjustable in Settings.",
     val setupFinish: String = "Start watching",
-    val setupBack: String = "Back",
     val setupNext: String = "Continue",
     val setupEnabledCount: (Int, Int) -> String = { on, total -> "$on of $total on" },
     val sleepTimer: String = "Sleep timer",
     val sleepTimerOff: String = "Off",
     val sleepTimerEnd: String = "End of episode",
     val sleepTimerMin: (Int) -> String = { n -> "$n min" },
-    val sleepTimerActive: (Int, Int) -> String = { m, s -> "${m}m ${s}s left" }
+    val sleepTimerActive: (Int, Int) -> String = { m, s -> "${m}m ${s}s left" },
+    val setupCatIndonesian: String = "Indonesian",
+    val setupCatAnime: String = "Anime",
+    val setupCatAsian: String = "Asian drama",
+    val setupCatMovies: String = "Movies & series",
+    val setupCatMulti: String = "Multi-genre",
+    val setupCatOther: String = "Other",
+    val setupContentMovies: String = "movies",
+    val setupContentSeries: String = "series",
+    val setupContentAnime: String = "anime",
+    val setupContentAsian: String = "Asian drama",
+    val setupContentCartoons: String = "cartoons",
+    val setupInstall: String = "Install",
+    val setupInstalling: String = "Installing",
+    val setupSomeAvailable: String = "Tap install on the ones you want, or skip and add more later in Sources.",
+    val setupCategoryName: (String) -> String = { cat ->
+        when (cat) {
+            "indonesian" -> setupCatIndonesian
+            "anime" -> setupCatAnime
+            "asian" -> setupCatAsian
+            "movies" -> setupCatMovies
+            "multi" -> setupCatMulti
+            else -> setupCatOther
+        }
+    },
+    val setupContentName: (String) -> String = { c ->
+        when (c) {
+            "anime" -> setupContentAnime
+            "asian" -> setupContentAsian
+            "movies" -> setupContentMovies
+            "series" -> setupContentSeries
+            else -> setupContentCartoons
+        }
+    }
 )
 
 val EnglishStrings = BitStrings(

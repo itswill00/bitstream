@@ -149,8 +149,6 @@ private fun homeApis(): List<MainAPI> =
     APIHolder.apis.toList()
         .filter { it.mainPage.isNotEmpty() && ProviderPrefs.isEnabled(it.name) }
         .distinctBy { it.name }
-        // Known-rich providers first, so the merged feed starts with fresh content.
-        .sortedByDescending { it.name.contains("StreamPlay", ignoreCase = true) }
 
 private fun toLive(r: SearchResponse): LiveResult? {
     if (r.name.isBlank() || r.url.isBlank()) return null

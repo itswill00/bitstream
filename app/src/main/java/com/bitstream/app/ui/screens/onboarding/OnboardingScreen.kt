@@ -34,11 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +48,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
-import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.AvailableProvider
+import com.bitstream.app.engine.ProviderCategories
 import com.bitstream.app.engine.ProviderPrefs
+import com.bitstream.app.engine.installProvider
+import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.GhostButton
@@ -72,6 +77,8 @@ import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.lagradost.cloudstream3.APIHolder
+import com.lagradost.cloudstream3.plugins.PluginManager
+import kotlinx.coroutines.launch
 
 /**
  * First-run setup.
@@ -93,20 +100,17 @@ private const val STEP_COUNT = 3
 fun OnboardingScreen(onFinish: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    val engineState by Engine.state.collectAsState()
 
     var step by remember { mutableIntStateOf(STEP_LANGUAGE) }
 
-    // Providers load asynchronously on first launch; the sources step shows a
-    // spinner until they are registered instead of an empty list.
-    var providersReady by remember { mutableStateOf(false) }
-    var providerNames by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(engineState.providers, engineState.syncing) {
-        val names = APIHolder.apis.toList().map { it.name }.distinct().sorted()
-        if (names.isNotEmpty()) {
-            providerNames = names
-            providersReady = true
-        }
+    // The sources step shows the full catalog grouped by category, so the user can
+    // pick by what a provider actually carries instead of seeing only what is
+    // already installed (which at first launch is just the two bundled plugins).
+    var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
+    var catalogLoading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        catalog = runCatching { loadProviderCatalog(context) }.getOrDefault(emptyList())
+        catalogLoading = false
     }
 
     val driftTransition = rememberInfiniteTransition(label = "setupGlow")
@@ -183,8 +187,8 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 when (index) {
                     STEP_LANGUAGE -> LanguageStep()
                     STEP_SOURCES -> SourcesStep(
-                        ready = providersReady,
-                        providers = providerNames
+                        loading = catalogLoading,
+                        providers = catalog
                     )
                     else -> LookStep()
                 }
@@ -318,37 +322,47 @@ private fun LanguageStep() {
 // ---- Step 2: sources --------------------------------------------------------
 
 @Composable
-private fun SourcesStep(ready: Boolean, providers: List<String>) {
+private fun SourcesStep(
+    loading: Boolean,
+    providers: List<AvailableProvider>
+) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    val version = ProviderPrefs.version
-    val enabledCount = remember(version, providers) {
-        providers.count { ProviderPrefs.isEnabled(it, context) }
+    val scope = rememberCoroutineScope()
+
+    var installing by remember { mutableStateOf<String?>(null) }
+    var version by remember { mutableIntStateOf(0) }
+    val providerVersion = ProviderPrefs.version
+
+    // Installed set refreshes whenever something is installed or toggled.
+    val installed = remember(version, providerVersion) {
+        providers.filter { it.installed || PluginManager.getPluginPath(
+            context, it.internalName, it.repoUrl
+        ).exists() }
     }
+    val grouped = remember(providers, installed) {
+        ProviderCategories.ORDER.mapNotNull { cat ->
+            val list = providers.filter { ProviderCategories.categoryFor(it.tvTypes, it.language) == cat }
+            if (list.isEmpty()) null else cat to list
+        }
+    }
+    val totalEnabled = installed.count { ProviderPrefs.isEnabled(it.name, context) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         StepTitle(s.extra.setupSourcesTitle, s.extra.setupSourcesDesc)
 
-        if (!ready) {
+        if (loading) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(
-                        color = BitCyan,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = s.extra.setupSourcesWaiting,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CloudMuted
-                    )
-                }
+                CircularProgressIndicator(
+                    color = BitCyan,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(28.dp)
+                )
             }
             return@Column
         }
@@ -372,17 +386,17 @@ private fun SourcesStep(ready: Boolean, providers: List<String>) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 10.dp),
+                .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = s.extra.setupEnabledCount(enabledCount, providers.size),
+                text = s.extra.setupEnabledCount(totalEnabled, installed.size),
                 style = MaterialTheme.typography.labelLarge,
                 color = CloudFaint,
                 modifier = Modifier.weight(1f)
             )
             Pressable(onClick = {
-                providers.forEach { ProviderPrefs.setEnabled(it, true, context) }
+                installed.forEach { ProviderPrefs.setEnabled(it.name, true, context) }
             }) {
                 Text(
                     text = s.extra.enableAll,
@@ -399,23 +413,130 @@ private fun SourcesStep(ready: Boolean, providers: List<String>) {
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
-            providers.forEach { name ->
-                val enabled = ProviderPrefs.isEnabled(name, context)
-                SetupRow(
-                    title = name,
-                    selected = false,
-                    showCheck = false,
-                    trailing = {
-                        BitToggle(
-                            checked = enabled,
-                            onCheckedChange = { ProviderPrefs.setEnabled(name, it, context) }
-                        )
-                    }
-                ) {
-                    ProviderPrefs.setEnabled(name, !enabled, context)
+            grouped.forEach { (cat, list) ->
+                ProviderCategoryHeader(label = s.extra.setupCategoryName(cat))
+                list.forEach { provider ->
+                    ProviderSetupRow(
+                        provider = provider,
+                        installed = provider in installed,
+                        enabled = ProviderPrefs.isEnabled(provider.name, context),
+                        installing = installing == provider.internalName,
+                        onToggle = {
+                            ProviderPrefs.setEnabled(provider.name, !ProviderPrefs.isEnabled(provider.name, context), context)
+                        },
+                        onInstall = {
+                            installing = provider.internalName
+                            scope.launch {
+                                val ok = runCatching { installProvider(context, provider) }.getOrDefault(false)
+                                installing = null
+                                if (ok) version++
+                            }
+                        }
+                    )
                 }
             }
+            if (installed.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = s.extra.setupSomeAvailable,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudFaint
+                )
+            }
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/** Small label above each provider group. */
+@Composable
+private fun ProviderCategoryHeader(label: String) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.titleSmall,
+        color = CloudWhite,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 8.dp)
+    )
+}
+
+/** One provider: name, what it carries, install/toggle on the right. */
+@Composable
+private fun ProviderSetupRow(
+    provider: AvailableProvider,
+    installed: Boolean,
+    enabled: Boolean,
+    installing: Boolean,
+    onToggle: () -> Unit,
+    onInstall: () -> Unit
+) {
+    val s = LocalStrings.current
+    val content = remember(provider) { ProviderCategories.describe(provider.tvTypes) }
+
+    Pressable(
+        onClick = { if (!installed && !installing) onInstall() },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(RoundedCornerShape(14.dp), tint = InkSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = provider.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (installed) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (content.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = content.joinToString(" · ") { c -> s.extra.setupContentName(c) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CloudMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                provider.language?.takeIf { it.isNotBlank() && it != "en" }?.let { lang ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = lang.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CloudFaint
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            when {
+                installing -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = s.extra.setupInstalling,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BitCyan
+                    )
+                }
+                installed -> BitToggle(checked = enabled, onCheckedChange = { onToggle() })
+                else -> {
+                    Text(
+                        text = s.extra.setupInstall,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BitCyan,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         }
     }
 }
@@ -601,7 +722,7 @@ private fun SetupFooter(step: Int, onBack: () -> Unit, onNext: () -> Unit) {
         ) { showBack ->
             if (showBack) {
                 GhostButton(
-                    text = s.extra.setupBack,
+                    text = s.back,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onBack
                 )
