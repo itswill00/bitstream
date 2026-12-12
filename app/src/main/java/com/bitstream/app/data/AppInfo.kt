@@ -9,4 +9,5 @@ object AppInfo {
     const val AVATAR_URL = "https://github.com/itswill00.png?size=240"
     const val CLOUDSTREAM_URL = "https://github.com/recloudstream/cloudstream"
     const val BACKDROP_URL = "https://github.com/Kyant0/backdrop"
+    const val OPENSUBTITLES_API_URL = "https://www.opensubtitles.com/en/consumers"
 }

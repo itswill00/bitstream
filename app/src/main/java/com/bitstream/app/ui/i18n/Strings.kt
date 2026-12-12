@@ -321,7 +321,10 @@ data class BitStringsExtra(
     val availableEmpty: String = "No provider matched. Try another search.",
     val noProvidersYet: String = "No providers yet. Open Available and install one.",
     val enableAll: String = "Enable all",
-    val disableAll: String = "Disable all"
+    val disableAll: String = "Disable all",
+    val osAccountSection: String = "Account",
+    val osGetApiKey: String = "Get an API key",
+    val osSignedInAs: (String) -> String = { user -> "Signed in as $user" }
 )
 
 val EnglishStrings = BitStrings(
