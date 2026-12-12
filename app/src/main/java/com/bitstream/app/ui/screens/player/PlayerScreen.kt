@@ -160,8 +160,8 @@ import com.bitstream.app.ui.components.subtitleOffsetText
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
 import com.bitstream.app.ui.i18n.languageCodeLabel
+import com.bitstream.app.ui.glass.GlassTint
 import com.bitstream.app.ui.glass.glassSurface
-import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
@@ -2741,8 +2741,7 @@ private fun CircleButton(icon: Int, size: Int = 42, contentDescription: String? 
         onClick = onClick,
         modifier = Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Color(0x59000000))
+            .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000))
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
@@ -2761,8 +2760,7 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
         onClick = onClick,
         modifier = Modifier
             .size(74.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Brush.linearGradient(listOf(BitBlue, BitCyan)))
+            .glassSurface(RoundedCornerShape(50), tint = GlassTint)
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // Buffering shows on the button itself (like CloudStream) so the
@@ -2770,7 +2768,7 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
             Crossfade(targetState = buffering, animationSpec = tween(160), label = "bufferState") { busy ->
                 if (busy) {
                     androidx.compose.material3.CircularProgressIndicator(
-                        color = Ink,
+                        color = Color.White,
                         strokeWidth = 3.dp,
                         modifier = Modifier.size(34.dp)
                     )
@@ -2781,7 +2779,7 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
                                 if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play
                             ),
                             contentDescription = if (playing) "Pause" else "Play",
-                            tint = Ink,
+                            tint = Color.White,
                             modifier = Modifier.size(34.dp)
                         )
                     }
@@ -2795,8 +2793,7 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
 private fun InfoPill(text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0x59000000))
+            .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000))
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Text(
