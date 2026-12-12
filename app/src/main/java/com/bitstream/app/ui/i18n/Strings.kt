@@ -328,7 +328,12 @@ data class BitStringsExtra(
     val setupFinish: String = "Start watching",
     val setupBack: String = "Back",
     val setupNext: String = "Continue",
-    val setupEnabledCount: (Int, Int) -> String = { on, total -> "$on of $total on" }
+    val setupEnabledCount: (Int, Int) -> String = { on, total -> "$on of $total on" },
+    val sleepTimer: String = "Sleep timer",
+    val sleepTimerOff: String = "Off",
+    val sleepTimerEnd: String = "End of episode",
+    val sleepTimerMin: (Int) -> String = { n -> "$n min" },
+    val sleepTimerActive: (Int, Int) -> String = { m, s -> "${m}m ${s}s left" }
 )
 
 val EnglishStrings = BitStrings(

@@ -158,6 +158,7 @@ import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
+import com.bitstream.app.ui.i18n.BitStringsExtra
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
 import com.bitstream.app.ui.i18n.languageCodeLabel
@@ -676,6 +677,11 @@ fun PlayerScreen(
     var importLink by remember { mutableStateOf("") }
     var showEpisodeSheet by remember { mutableStateOf(false) }
     var showBoostSheet by remember { mutableStateOf(false) }
+    var showSleepSheet by remember { mutableStateOf(false) }
+    // Sleep timer: ms still left to play before pausing. 0 = off.
+    var sleepRemainingMs by remember { mutableLongStateOf(0L) }
+    // True = stop when the current episode finishes instead of a fixed countdown.
+    var sleepEndOfEpisode by remember { mutableStateOf(false) }
 
     // Load TheIntroDB timestamps for the current title/episode (best effort).
     LaunchedEffect(skipStampsEnabled, title, currentSubSeason, currentSubEpisode) {
@@ -1040,7 +1046,12 @@ fun PlayerScreen(
 
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_ENDED && autoNextEpisode && hasNextEpisode) {
+                // "Sleep until the episode ends" wins over auto-next: the user asked
+                // the player to stop here, so advancing would defeat the timer.
+                if (state == Player.STATE_ENDED && sleepEndOfEpisode) {
+                    sleepEndOfEpisode = false
+                    runCatching { exo.pause() }
+                } else if (state == Player.STATE_ENDED && autoNextEpisode && hasNextEpisode) {
                     playNextEpisode()
                 }
             }
@@ -1482,6 +1493,20 @@ fun PlayerScreen(
         while (true) {
             delay(5_000)
             persistProgress()
+        }
+    }
+
+    // Sleep timer: pause when the countdown reaches zero, or when the episode
+    // ends in "until the end" mode. The chip label reads this same state.
+    LaunchedEffect(exo, sleepRemainingMs, sleepEndOfEpisode) {
+        if (sleepEndOfEpisode) return@LaunchedEffect
+        if (sleepRemainingMs <= 0) return@LaunchedEffect
+        while (sleepRemainingMs > 0) {
+            delay(1_000)
+            sleepRemainingMs = (sleepRemainingMs - 1_000).coerceAtLeast(0)
+        }
+        if (sleepRemainingMs == 0L) {
+            runCatching { exo.pause() }
         }
     }
 
@@ -2091,6 +2116,19 @@ fun PlayerScreen(
                     openInExternalPlayer()
                     bumpControls()
                 }
+                OptionChip(
+                    icon = R.drawable.ic_player_sleep,
+                    label = when {
+                        sleepEndOfEpisode -> s.extra.sleepTimerEnd
+                        sleepRemainingMs > 0 -> sleepLabel(s.extra, sleepRemainingMs)
+                        else -> s.extra.sleepTimer
+                    },
+                    active = sleepEndOfEpisode || sleepRemainingMs > 0
+                ) {
+                    pauseForSheet()
+                    showSleepSheet = true
+                    bumpControls()
+                }
             }
         }
 
@@ -2555,6 +2593,62 @@ fun PlayerScreen(
             }
         }
     }
+
+    if (showSleepSheet) {
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
+            title = s.extra.sleepTimer,
+            subtitle = playingTitle,
+            onClose = {
+                showSleepSheet = false
+                resumeAfterSheetIfNeeded()
+            }
+        ) {
+            // 0 disables the timer; the list mirrors what a media app offers, with
+            // an "end of episode" that stops after the current title finishes.
+            PickerRow(
+                title = s.extra.sleepTimerOff,
+                selected = !sleepEndOfEpisode && sleepRemainingMs == 0L
+            ) {
+                sleepRemainingMs = 0L
+                sleepEndOfEpisode = false
+                showSleepSheet = false
+                resumeAfterSheetIfNeeded()
+            }
+            listOf(15, 30, 45, 60).forEach { minutes ->
+                Spacer(Modifier.height(8.dp))
+                PickerRow(
+                    title = s.extra.sleepTimerMin(minutes),
+                    selected = !sleepEndOfEpisode &&
+                        sleepRemainingMs in minutes * 60_000L until (minutes + 1) * 60_000L
+                ) {
+                    sleepRemainingMs = minutes * 60_000L
+                    sleepEndOfEpisode = false
+                    showSleepSheet = false
+                    resumeAfterSheetIfNeeded()
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            PickerRow(
+                title = s.extra.sleepTimerEnd,
+                selected = sleepEndOfEpisode
+            ) {
+                // Stop when the current episode ends; the listener pauses on
+                // STATE_ENDED instead of guessing a countdown from the duration.
+                sleepRemainingMs = 0L
+                sleepEndOfEpisode = true
+                showSleepSheet = false
+                resumeAfterSheetIfNeeded()
+            }
+        }
+    }
+}
+
+/** Human readable sleep-timer countdown, e.g. "15m 12s left". */
+private fun sleepLabel(extra: BitStringsExtra, ms: Long): String {
+    val m = ms / 60_000L
+    val s = (ms % 60_000L) / 1_000L
+    return extra.sleepTimerActive(m.toInt(), s.toInt())
 }
 
 /** Sort key for the source list: higher resolution first. */
