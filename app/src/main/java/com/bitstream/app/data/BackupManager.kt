@@ -9,9 +9,10 @@ import org.json.JSONObject
  * new device can be set up from a previous one.
  *
  * Covers settings, subtitle style, language, recent searches, the watchlist,
- * watch history, per-episode progress and the enabled providers. The
- * OpenSubtitles account is deliberately excluded: it holds a personal API key
- * and should not travel inside a shareable file.
+ * watch history, per-episode progress, enabled providers, the interface layout
+ * and the network/DNS-proxy choice. The OpenSubtitles account is deliberately
+ * excluded: it holds a personal API key and should not travel inside a
+ * shareable file.
  */
 object BackupManager {
     private const val FORMAT = 1
@@ -24,7 +25,9 @@ object BackupManager {
         "bitstream_watchlist",
         "bitstream_watch",
         "bitstream_episode_progress",
-        "bitstream_providers"
+        "bitstream_providers",
+        "bitstream_interface",
+        "bitstream_network"
     )
 
     fun export(ctx: Context): String {

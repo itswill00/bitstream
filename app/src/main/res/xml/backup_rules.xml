@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android-12 backup rules: same exclusions as data_extraction_rules.xml,
+     so older devices never upload the OpenSubtitles key/password/token or the
+     proxy address either. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="bitstream_opensubtitles.xml" />
+    <exclude domain="sharedpref" path="bitstream_network.xml" />
+</full-backup-content>
