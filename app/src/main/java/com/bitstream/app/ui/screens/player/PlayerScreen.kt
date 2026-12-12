@@ -1752,7 +1752,7 @@ fun PlayerScreen(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CircleButton(R.drawable.ic_player_back) { onBack() }
+                CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     FitTitle(
@@ -1781,7 +1781,7 @@ fun PlayerScreen(
                     InfoPillLoading()
                 }
                 Spacer(Modifier.width(10.dp))
-                CircleButton(R.drawable.ic_player_lock, size = 40) {
+                CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
                     locked = true
                     controlsVisible = false
                 }
@@ -1799,12 +1799,12 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.spacedBy(28.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CircleButton(R.drawable.ic_player_replay, size = 56) { seekBy(-10_000) }
+                CircleButton(R.drawable.ic_player_replay, size = 56, contentDescription = s.extra.rewind) { seekBy(-10_000) }
                 PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
                     if (exo.isPlaying) exo.pause() else exo.play()
                     bumpControls()
                 }
-                CircleButton(R.drawable.ic_player_forward, size = 56) { seekBy(10_000) }
+                CircleButton(R.drawable.ic_player_forward, size = 56, contentDescription = s.extra.forward) { seekBy(10_000) }
             }
         }
 
@@ -2736,7 +2736,7 @@ private fun SubtitleRow(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CircleButton(icon: Int, size: Int = 42, onClick: () -> Unit) {
+private fun CircleButton(icon: Int, size: Int = 42, contentDescription: String? = null, onClick: () -> Unit) {
     Pressable(
         onClick = onClick,
         modifier = Modifier
@@ -2747,7 +2747,7 @@ private fun CircleButton(icon: Int, size: Int = 42, onClick: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = null,
+                contentDescription = contentDescription,
                 tint = Color.White,
                 modifier = Modifier.size((size * 0.52f).dp)
             )

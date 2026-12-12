@@ -402,7 +402,8 @@ fun LiveDetailScreen(
                 }
                 CircleIconButton(
                     icon = if (inList) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
-                    tint = if (inList) BitCyan else MaterialTheme.colorScheme.onSurface
+                    tint = if (inList) BitCyan else MaterialTheme.colorScheme.onSurface,
+                    contentDescription = if (inList) s.extra.removeFromList else s.addToList
                 ) {
                     inList = WatchlistStore.toggle(
                         context,
@@ -417,7 +418,10 @@ fun LiveDetailScreen(
                         )
                     )
                 }
-                CircleIconButton(icon = R.drawable.ic_share) {
+                CircleIconButton(
+                    icon = R.drawable.ic_share,
+                    contentDescription = s.btnShare
+                ) {
                     val link = "bitstream://detail?api=${android.net.Uri.encode(apiName)}" +
                         "&url=${android.net.Uri.encode(response.url)}"
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -884,6 +888,7 @@ private fun CastItem(actor: Actor, role: String?) {
 private fun CircleIconButton(
     icon: Int,
     tint: Color = Color.White,
+    contentDescription: String? = null,
     onClick: () -> Unit
 ) {
     Pressable(
@@ -896,7 +901,7 @@ private fun CircleIconButton(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = null,
+                contentDescription = contentDescription,
                 tint = tint,
                 modifier = Modifier.size(22.dp)
             )

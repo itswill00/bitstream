@@ -311,7 +311,11 @@ data class BitStringsExtra(
     val backupExported: String = "Backup saved",
     val backupImported: String = "Backup restored",
     val backupFailed: String = "Couldn't read or write the backup",
-    val playbackSeek: String = "Playback position"
+    val playbackSeek: String = "Playback position",
+    val lock: String = "Lock",
+    val rewind: String = "Rewind 10 seconds",
+    val forward: String = "Forward 10 seconds",
+    val removeFromList: String = "Remove from list"
 )
 
 val EnglishStrings = BitStrings(
