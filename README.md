@@ -184,6 +184,47 @@ extensions installed at runtime; their code and content are the responsibility o
 their authors. Bitstream is not affiliated with CloudStream or any extension
 author. Distribute via sideload / your own release APKs, not the Play Store.
 
+## Why Play Protect may warn about the APK
+
+On first install Android Play Protect sometimes shows a warning that Bitstream
+is an unrecognized or harmful app. This is expected for any sideloaded app that
+loads third-party code at runtime, and it is not a sign the APK is malware:
+
+- **Bitstream loads `.cs3` extensions at runtime** (`PathClassLoader`). This is
+  how CloudStream extensions work, and it is also the exact pattern Play Protect
+  uses to recognise "apps that download and run code". Any extension-based player
+  trips it, CloudStream included.
+- **The APK installs itself** through the in-app updater, so it declares
+  `REQUEST_INSTALL_PACKAGES`. Apps that can install APKs are scanned more
+  strictly.
+- **Plain HTTP is allowed** (`usesCleartextTraffic="true"`) because some providers
+  serve streams over `http://`.
+
+None of this means the app is malicious. The signature is a single, consistent
+release key (v1 + v2 + v3), the build is not debuggable, and the source is public
+under GPL-3.0.
+
+What to do when the warning appears:
+
+1. Tap **More details** and read why Play Protect flagged it.
+2. Tap **Install anyway** / **Allow anyway** to continue. You may also need to
+   allow "Install unknown apps" for the app you are installing from (file manager
+   or browser).
+3. If Play Protect blocks it outright, install from a source you trust and review
+   the APK signature yourself:
+   ```bash
+   apksigner verify --print-certs bitstream-<version>-release.apk
+   ```
+   The certificate should match the one listed in the release notes.
+
+If you believe the warning is a false positive, submit an appeal to Google:
+
+- **Play Protect appeal form**:
+  https://support.google.com/googleplay/android-developer/contact/protectappeals
+- Include the APK's SHA-256, the release notes link, and a pointer to this
+  repository so the reviewer can verify the app is open source.
+  A ready-to-paste appeal is in [`docs/play-protect-appeal.md`](docs/play-protect-appeal.md).
+
 ## License
 
 [GPL-3.0](LICENSE). The `library/` module is derived from CloudStream under the
