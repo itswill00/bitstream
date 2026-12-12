@@ -129,6 +129,23 @@ fun SubtitleSyncDialog(
             }
         } else {
             Column(Modifier.fillMaxSize()) {
+                // List first (like CloudStream's portrait layout), so it always
+                // gets the height that matters; the controls sit under it and are
+                // capped and scrollable.
+                CueList(
+                    cues = cues,
+                    loading = loading,
+                    effectivePosition = effectivePosition,
+                    activeIndex = activeIndex,
+                    onAlignCue = onAlignCue,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(InkSurfaceVariant)
+                )
                 Controls(
                     offsetMs = offsetMs,
                     isPlaying = isPlaying,
@@ -139,26 +156,10 @@ fun SubtitleSyncDialog(
                     onApply = onApply,
                     onReset = onReset,
                     onCancel = onCancel,
-                    // Capped and scrollable so the controls can never starve the
-                    // cue list of height on a short screen.
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 380.dp)
                         .verticalScroll(rememberScrollState())
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(InkSurfaceVariant)
-                )
-                CueList(
-                    cues = cues,
-                    loading = loading,
-                    effectivePosition = effectivePosition,
-                    activeIndex = activeIndex,
-                    onAlignCue = onAlignCue,
-                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -210,9 +211,11 @@ private fun CueList(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(vertical = 8.dp)
             ) {
-                itemsIndexed(cues) { index, cue ->
+                itemsIndexed(cues) { _, cue ->
                     val started = effectivePosition >= cue.startMs
-                    val active = index == activeIndex
+                    val withinCue = cue.durationMs > 0 &&
+                        effectivePosition >= cue.startMs &&
+                        effectivePosition < cue.startMs + cue.durationMs
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -225,14 +228,14 @@ private fun CueList(
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        if (active) {
+                        // Progress is only shown while the position is inside this
+                        // cue, like CloudStream; otherwise a gap would leave a
+                        // full bar stuck on the previous line.
+                        if (withinCue) {
                             Spacer(Modifier.height(4.dp))
-                            val fraction = if (cue.durationMs > 0) {
+                            val fraction =
                                 ((effectivePosition - cue.startMs).toFloat() / cue.durationMs)
                                     .coerceIn(0f, 1f)
-                            } else {
-                                0f
-                            }
                             LinearProgressIndicator(
                                 progress = { fraction },
                                 color = BitCyan,
