@@ -3,6 +3,63 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.12-1942
+
+### Added: offline download
+- **Download any source and watch it offline.** A chip on the player rail saves
+  the current source through media3's download machinery (SimpleCache + a
+  foreground DownloadService); progress lives in a new **Downloads** tab in
+  Library with live progress and remove. Downloaded URLs play from disk with no
+  network, and a read-through cache keeps streaming from filling the store.
+- Library now has three tabs: Continue watching, My list, and Downloads.
+
+### Added: new episode notifications
+- **Alerts when a series in your list airs a new episode.** A periodic
+  WorkManager check resolves each watchlist series on TMDB, compares its
+  next-to-air episode with the last notified one, and posts a notification only
+  for episodes that have actually aired. Toggle under Settings -> App.
+
+### Added: subtitles without an account
+- **A keyless subtitle provider** (subtitles.website) joins OpenSubtitles in the
+  player's download sheet, so online subtitles work on a fresh install with no
+  API key or login. Episode filtering is done locally from the release name.
+
+### Added: first-run setup wizard
+- The intro is now a real setup wizard instead of a promo carousel: pick the
+  language, choose providers from the full catalog grouped by category
+  (Indonesian, Anime, Asian drama, Movies & series, Multi-genre, Other) with a
+  content description and install/toggle per provider, and pick poster density.
+- **Indonesian providers** are verified and bundled (Idlix, LayarKaca,
+  Pencurimovie, Pmsm) plus the full catalog is browsable from onboarding.
+- StreamPlay is no longer prioritised in the home feed.
+
+### Added: player
+- **Sleep timer**: pause playback after 15/30/45/60 minutes or at the end of the
+  current episode, with a live countdown on the rail chip.
+- **Playback survives the background**: the player takes a wake lock and audio
+  focus, and the media notification is promoted to a foreground notification, so
+  audio keeps playing when the screen is off or the app is backgrounded.
+- **Monochrome toggle** replaces the cyan material switch on every settings row.
+
+### Improved: liquid glass
+- The navigation bar blurs at 20dp with a lens refraction (Android 13+), and the
+  shared glass surface default is stronger, so the glass reads as real liquid
+  glass instead of a flat frosted panel.
+
+### Improved: resilience
+- **Update signature verification**: downloads are rejected unless the APK is
+  signed by the installed app's key.
+- **Backup hardening**: the OpenSubtitles API key, password and bearer token, and
+  the proxy address, are excluded from Android cloud backup; the manual Backup
+  screen now also covers interface and network preferences.
+- The resolver cache is bounded, and progress saves moved off the main thread.
+- The git revision is no longer embedded in the APK.
+- Documented the Play Protect warning and added a ready-to-paste appeal template.
+
+### i18n
+- All 32 languages plus Indonesian are complete for every optional string,
+  including the new wizard, downloads and notification strings.
+
 ## 2026.12.12-1524
 
 ### Added: network
