@@ -1,6 +1,8 @@
 package com.bitstream.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +67,9 @@ import com.bitstream.app.ui.theme.Ink
 import com.lagradost.cloudstream3.CommonActivity
 
 class MainActivity : ComponentActivity() {
+    /** Set from a `bitstream://` link and consumed once the navigator exists. */
+    private val deepLink = mutableStateOf<Uri?>(null)
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
@@ -71,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        deepLink.value = intent?.data?.takeIf { it.scheme == DEEP_LINK_SCHEME }
         enableEdgeToEdge()
         CommonActivity.activity = this
 
@@ -104,6 +111,17 @@ class MainActivity : ComponentActivity() {
                         val nav = rememberAppNavigator(BitTab.Home)
                         val appBackdrop = rememberAppBackdrop()
                         BackHandler(enabled = nav.hasOverlay) { nav.back() }
+
+                        val pendingDeepLink = deepLink.value
+                        LaunchedEffect(pendingDeepLink, nav) {
+                            val uri = pendingDeepLink ?: return@LaunchedEffect
+                            deepLink.value = null
+                            val api = uri.getQueryParameter("api")
+                            val url = uri.getQueryParameter("url")
+                            if (!api.isNullOrBlank() && !url.isNullOrBlank()) {
+                                nav.push(Route.LiveDetail(api, url))
+                            }
+                        }
 
                         Box(modifier = Modifier.fillMaxSize().background(Ink)) {
                             AnimatedContent(
@@ -242,11 +260,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLink.value = intent.data?.takeIf { it.scheme == DEEP_LINK_SCHEME }
+    }
+
     override fun onDestroy() {
         if (CommonActivity.activity === this) CommonActivity.activity = null
         super.onDestroy()
     }
 }
+
+private const val DEEP_LINK_SCHEME = "bitstream"
 
 private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     title = title,

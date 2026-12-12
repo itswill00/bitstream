@@ -418,9 +418,11 @@ fun LiveDetailScreen(
                     )
                 }
                 CircleIconButton(icon = R.drawable.ic_share) {
+                    val link = "bitstream://detail?api=${android.net.Uri.encode(apiName)}" +
+                        "&url=${android.net.Uri.encode(response.url)}"
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, "${response.name} · on Bitstream")
+                        putExtra(android.content.Intent.EXTRA_TEXT, "${response.name}\n$link")
                     }
                     context.startActivity(android.content.Intent.createChooser(intent, s.btnShare))
                 }

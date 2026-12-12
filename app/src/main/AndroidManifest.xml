@@ -21,10 +21,18 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Bitstream.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- bitstream://detail?api=<provider>&url=<title url> opens a title. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bitstream" />
             </intent-filter>
         </activity>
 
