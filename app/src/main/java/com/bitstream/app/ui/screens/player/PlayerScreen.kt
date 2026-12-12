@@ -2128,6 +2128,7 @@ fun PlayerScreen(
                     leading = {
                         PickerBadge(
                             text = flagForLanguage(entry.lang)
+                                ?: flagForLanguage(entry.label)
                                 ?: languageCodeLabel(entry.lang).ifBlank { entry.label.take(2).uppercase() },
                             accent = selected
                         )
