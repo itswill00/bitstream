@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -22,10 +21,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +45,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bitstream.app.R
 import com.bitstream.app.engine.SubtitleCue
 import com.bitstream.app.ui.components.Pressable
@@ -59,13 +57,13 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
 /**
- * CloudStream-style subtitle sync screen, drawn inline over the player (not in a
- * system Dialog: a Dialog is a separate window over the player's SurfaceView,
- * which made this screen stutter and ignore scroll gestures).
+ * CloudStream-style subtitle sync screen.
  *
- * Left: every subtitle line, with the active one highlighted and a progress bar,
- * and tapping a line aligns it to the current playback position. Right: the
- * delay in milliseconds with -1s/-0.1s/+0.1s/+1s nudges and Apply/Reset/Cancel.
+ * Landscape: the cue list fills the left, the delay panel sits on the right.
+ * Portrait: the list is on top and the panel under it. The panel holds the delay
+ * field with -1s/-0.1s/+0.1s/+1s steps, and Apply/Reset/Cancel at its bottom.
+ * Playback is paused while this is open; tapping a cue line aligns it to the
+ * current position, which is how the delay is set.
  */
 @Composable
 fun SubtitleSyncDialog(
@@ -73,11 +71,8 @@ fun SubtitleSyncDialog(
     loading: Boolean,
     positionMs: Long,
     offsetMs: Long,
-    isPlaying: Boolean,
     onOffsetChange: (Long) -> Unit,
     onAlignCue: (SubtitleCue) -> Unit,
-    onTogglePlay: () -> Unit,
-    onSeekBy: (Long) -> Unit,
     onApply: () -> Unit,
     onReset: () -> Unit,
     onCancel: () -> Unit
@@ -85,9 +80,6 @@ fun SubtitleSyncDialog(
     val effectivePosition = positionMs + offsetMs
     val activeIndex = cues.indexOfLast { it.startMs <= effectivePosition }
 
-    // CloudStream's concept: in landscape the cue list is on the left and the
-    // delay controls on the right; in portrait the list goes on top. Decided by
-    // orientation, like CloudStream, not by an arbitrary width threshold.
     val landscape =
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -108,26 +100,20 @@ fun SubtitleSyncDialog(
                     onAlignCue = onAlignCue,
                     modifier = Modifier.weight(1f)
                 )
-                Controls(
+                DelayPanel(
                     offsetMs = offsetMs,
-                    isPlaying = isPlaying,
+                    centered = true,
                     onOffsetChange = onOffsetChange,
-                    onTogglePlay = onTogglePlay,
-                    onSeekBy = onSeekBy,
                     onApply = onApply,
                     onReset = onReset,
                     onCancel = onCancel,
                     modifier = Modifier
-                        .width(360.dp)
+                        .width(380.dp)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
                 )
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                // List first (like CloudStream's portrait layout), so it always
-                // gets the height that matters; the controls sit under it and are
-                // capped and scrollable.
                 CueList(
                     cues = cues,
                     loading = loading,
@@ -143,19 +129,14 @@ fun SubtitleSyncDialog(
                         .height(1.dp)
                         .background(InkSurfaceVariant)
                 )
-                Controls(
+                DelayPanel(
                     offsetMs = offsetMs,
-                    isPlaying = isPlaying,
+                    centered = false,
                     onOffsetChange = onOffsetChange,
-                    onTogglePlay = onTogglePlay,
-                    onSeekBy = onSeekBy,
                     onApply = onApply,
                     onReset = onReset,
                     onCancel = onCancel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState())
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -176,8 +157,7 @@ private fun CueList(
     val listState = rememberLazyListState()
 
     // Re-centre on the active line only when the delay changes (or on open), like
-    // CloudStream. Following the live position instead would drag the list back
-    // while the user is scrolling it.
+    // CloudStream. Following the live position instead would fight a manual drag.
     LaunchedEffect(scrollKey, cues.size) {
         if (activeIndex in cues.indices) listState.scrollToItem(activeIndex)
     }
@@ -196,7 +176,7 @@ private fun CueList(
             )
             else -> LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp)
+                modifier = Modifier.fillMaxSize().padding(vertical = 10.dp)
             ) {
                 itemsIndexed(cues) { _, cue ->
                     val started = effectivePosition >= cue.startMs
@@ -212,7 +192,7 @@ private fun CueList(
                         Text(
                             text = cue.text,
                             color = Color.White.copy(alpha = if (started) 1f else 0.5f),
-                            style = MaterialTheme.typography.bodyLarge,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                         // Progress is only shown while the position is inside this
@@ -229,7 +209,7 @@ private fun CueList(
                                 trackColor = Color(0x33FFFFFF),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(4.dp)
+                                    .height(5.dp)
                                     .clip(RoundedCornerShape(2.dp))
                             )
                         }
@@ -241,12 +221,10 @@ private fun CueList(
 }
 
 @Composable
-private fun Controls(
+private fun DelayPanel(
     offsetMs: Long,
-    isPlaying: Boolean,
+    centered: Boolean,
     onOffsetChange: (Long) -> Unit,
-    onTogglePlay: () -> Unit,
-    onSeekBy: (Long) -> Unit,
     onApply: () -> Unit,
     onReset: () -> Unit,
     onCancel: () -> Unit,
@@ -260,14 +238,17 @@ private fun Controls(
     }
 
     Column(
-        modifier = modifier.padding(16.dp),
+        modifier = modifier.padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (centered) Spacer(Modifier.weight(1f))
+
         Text(
             text = s.extra.subtitleDelayTitle,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -277,38 +258,34 @@ private fun Controls(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SyncPill("\u22121s") { onOffsetChange(offsetMs - 1000) }
+            SyncIconButton(R.drawable.ic_sync_left) { onOffsetChange(offsetMs - 1000) }
             Spacer(Modifier.width(8.dp))
-            SyncPill("\u22120.1s") { onOffsetChange(offsetMs - 100) }
-            Spacer(Modifier.width(8.dp))
+            SyncIconButton(R.drawable.ic_sync_minus) { onOffsetChange(offsetMs - 100) }
+            Spacer(Modifier.width(12.dp))
             OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            SyncIconButton(R.drawable.ic_sync_plus) { onOffsetChange(offsetMs + 100) }
             Spacer(Modifier.width(8.dp))
-            SyncPill("+0.1s") { onOffsetChange(offsetMs + 100) }
-            Spacer(Modifier.width(8.dp))
-            SyncPill("+1s") { onOffsetChange(offsetMs + 1000) }
+            SyncIconButton(R.drawable.ic_sync_right) { onOffsetChange(offsetMs + 1000) }
         }
 
-        Spacer(Modifier.height(14.dp))
+        if (centered) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(20.dp))
+
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SyncCircleButton(R.drawable.ic_player_replay) { onSeekBy(-5_000) }
-            SyncPlayPause(isPlaying = isPlaying) { onTogglePlay() }
-            SyncCircleButton(R.drawable.ic_player_forward) { onSeekBy(5_000) }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        PrimaryButton(s.extra.applyBtn, onClick = onApply)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton(s.extra.applyBtn, onClick = onApply)
+            Spacer(Modifier.width(8.dp))
             GhostButton(s.reset, onClick = onReset)
+            Spacer(Modifier.width(8.dp))
             GhostButton(s.cancel, onClick = onCancel)
         }
     }
@@ -350,11 +327,11 @@ private fun OffsetField(
 }
 
 @Composable
-private fun SyncCircleButton(icon: Int, onClick: () -> Unit) {
+private fun SyncIconButton(icon: Int, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(44.dp)
                 .clip(RoundedCornerShape(50))
                 .background(InkSurfaceVariant),
             contentAlignment = Alignment.Center
@@ -370,54 +347,13 @@ private fun SyncCircleButton(icon: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SyncPlayPause(isPlaying: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .size(62.dp)
-                .clip(RoundedCornerShape(50))
-                .background(BitCyan),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(
-                    if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play
-                ),
-                contentDescription = null,
-                tint = Ink,
-                modifier = Modifier.size(28.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SyncPill(label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(InkSurfaceVariant)
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
-    }
-}
-
-@Composable
 private fun PrimaryButton(label: String, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
                 .background(BitCyan)
-                .padding(vertical = 13.dp),
+                .padding(horizontal = 22.dp, vertical = 11.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
