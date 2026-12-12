@@ -1,26 +1,44 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.CloudWhite
+import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
@@ -75,6 +93,69 @@ fun SectionLabel(text: String) {
         color = CloudMuted,
         modifier = Modifier.padding(vertical = 8.dp)
     )
+}
+
+/**
+ * On/off switch used by every settings row.
+ *
+ * Deliberately monochrome: the app already uses cyan and gradients for actions
+ * and progress, so colouring the switch as well made the settings pages noisy.
+ * The state reads from the knob position and the track fill instead, which stays
+ * legible in every theme.
+ */
+@Composable
+fun BitToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val knobOffset by animateDpAsState(
+        targetValue = if (checked) 20.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = 900f),
+        label = "toggleKnob"
+    )
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) CloudWhite.copy(alpha = 0.92f) else InkSurfaceVariant,
+        animationSpec = tween(160),
+        label = "toggleTrack"
+    )
+    val knobColor by animateColorAsState(
+        targetValue = if (checked) Ink else CloudFaint,
+        animationSpec = tween(160),
+        label = "toggleKnobColor"
+    )
+    val interaction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .size(width = 46.dp, height = 26.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .clip(RoundedCornerShape(50))
+            .background(trackColor)
+            .border(
+                width = 1.dp,
+                color = if (checked) Color.Transparent else InkOutline,
+                shape = RoundedCornerShape(50)
+            )
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null,
+                onValueChange = onCheckedChange
+            )
+            .padding(horizontal = 3.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = knobOffset)
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(knobColor)
+        )
+    }
 }
 
 /** A titled group of rows sharing one glass card. */

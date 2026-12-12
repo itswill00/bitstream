@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,6 +40,7 @@ import com.bitstream.app.engine.Network
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
+import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -123,14 +122,13 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                 Text(s.extra.proxyDesc, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
             }
             Spacer(Modifier.width(12.dp))
-            Switch(
+            BitToggle(
                 checked = proxyEnabled,
                 onCheckedChange = {
                     proxyEnabled = it
                     NetworkPrefs.setProxyEnabled(context, it)
                     Network.apply(context)
-                },
-                colors = SwitchDefaults.colors(checkedThumbColor = BitCyan)
+                }
             )
         }
 

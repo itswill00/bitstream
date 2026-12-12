@@ -17,8 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +35,7 @@ import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -224,11 +223,7 @@ private fun ToggleCard(title: String, desc: String?, checked: Boolean, onChange:
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = BitCyan)
-        )
+        BitToggle(checked = checked, onCheckedChange = onChange)
     }
 }
 

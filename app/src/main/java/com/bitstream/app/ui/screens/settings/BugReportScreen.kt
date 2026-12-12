@@ -23,8 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,6 +43,7 @@ import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.DeviceInfo
 import com.bitstream.app.ui.components.BackPill
+import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -140,11 +139,7 @@ fun BugReportScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f)
             )
-            Switch(
-                checked = includeLogs,
-                onCheckedChange = { includeLogs = it },
-                colors = SwitchDefaults.colors(checkedThumbColor = BitCyan)
-            )
+            BitToggle(checked = includeLogs, onCheckedChange = { includeLogs = it })
         }
 
         Spacer(Modifier.height(14.dp))
