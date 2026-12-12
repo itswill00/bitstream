@@ -96,8 +96,3 @@ suspend fun installProvider(context: Context, available: AvailableProvider): Boo
             RepositoryData(name = available.repoName, url = available.repoUrl)
         )
     }
-
-fun uninstallProvider(context: Context, internalName: String, repoUrl: String) {
-    val file = PluginManager.getPluginPath(context, internalName, repoUrl)
-    PluginManager.uninstallByPath(file.absolutePath)
-}
