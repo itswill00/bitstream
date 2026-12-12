@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val PersianStrings = BitStrings(
     appName = "Bitstream",
     tagline = "نصب کن. تماشا کن. تمام.",
-    startWatching = "شروع تماشا",
     onboardSkip = "رد کردن",
-    onboardNext = "بعدی",
-    ob1Title = "همه‌چیز در یک جا",
-    ob1Desc = "فیلم، سریال و انیمه از ارائه‌دهنده‌های گوناگون، یکجا در یک برنامه.",
-    ob2Title = "ارائه‌دهنده‌های پیش‌فرض",
-    ob2Desc = "مخزن انجمن تعبیه شده و ارائه‌دهنده‌ها آماده‌اند. فقط آن‌هایی را که می‌خواهی انتخاب کن.",
-    ob3Title = "دکمه پخش را بزن",
-    ob3Desc = "جستجو کن، منبع را انتخاب کن و تماشا را شروع کن. پیشرفتت به‌طور خودکار ذخیره می‌شود.",
 
     navHome = "خانه",
     navSearch = "جستجو",

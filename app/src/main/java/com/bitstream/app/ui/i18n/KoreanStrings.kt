@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val KoreanStrings = BitStrings(
     appName = "Bitstream",
     tagline = "설치. 시청. 끝.",
-    startWatching = "시청 시작",
     onboardSkip = "건너뛰기",
-    onboardNext = "다음",
-    ob1Title = "모든 것을 한곳에서",
-    ob1Desc = "여러 제공자의 영화, 시리즈, 애니메이션을 하나의 앱에서 통합해 제공합니다.",
-    ob2Title = "제공자 내장",
-    ob2Desc = "커뮤니티 저장소가 설치되어 제공자가 준비되었습니다. 사용할 제공자만 선택하세요.",
-    ob3Title = "재생 버튼을 누르세요",
-    ob3Desc = "검색하고 소스를 선택해 시청하세요. 시청 진행 상황은 자동으로 저장됩니다.",
 
     navHome = "홈",
     navSearch = "검색",

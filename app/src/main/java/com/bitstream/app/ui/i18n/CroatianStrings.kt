@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val CroatianStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Instaliraj. Gledaj. Gotovo.",
-    startWatching = "Počni gledati",
     onboardSkip = "Preskoči",
-    onboardNext = "Dalje",
-    ob1Title = "Sve na jednom mjestu",
-    ob1Desc = "Filmovi, serije i anime od mnogih providera, sjedinjeni u jednoj aplikaciji.",
-    ob2Title = "Provideri ugrađeni",
-    ob2Desc = "Repozitorij zajednice je postavljen i provideri su spremni. Samo odaberi one koje želiš koristiti.",
-    ob3Title = "Pritisni play",
-    ob3Desc = "Pretraži, odaberi izvor i počni gledati. Tvoj napredak se automatski pamti.",
 
     navHome = "Početna",
     navSearch = "Pretraži",

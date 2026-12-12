@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val ChineseStrings = BitStrings(
     appName = "Bitstream",
     tagline = "安装。观看。搞定。",
-    startWatching = "开始观看",
     onboardSkip = "跳过",
-    onboardNext = "下一步",
-    ob1Title = "一站式观影",
-    ob1Desc = "来自众多源的电影、剧集和动漫，整合在一个应用中。",
-    ob2Title = "内置视频源",
-    ob2Desc = "社区仓库已植入，源已就绪。只需挑选你想使用的源。",
-    ob3Title = "按下播放",
-    ob3Desc = "搜索、选择来源，然后开始观看。播放进度会自动记住。",
 
     navHome = "首页",
     navSearch = "搜索",

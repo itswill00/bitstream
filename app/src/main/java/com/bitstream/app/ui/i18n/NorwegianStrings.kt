@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val NorwegianStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Installer. Se. Ferdig.",
-    startWatching = "Begynn å se",
     onboardSkip = "Hopp over",
-    onboardNext = "Neste",
-    ob1Title = "Alt på ett sted",
-    ob1Desc = "Filmer, serier og anime fra mange leverandører, samlet i én app.",
-    ob2Title = "Leverandører innebygd",
-    ob2Desc = "Fellesskapsrepoet er lagt inn og leverandørene er klare. Velg bare de du vil bruke.",
-    ob3Title = "Trykk spill av",
-    ob3Desc = "Søk, velg en kilde og begynn å se. Fremdriften lagres automatisk.",
 
     navHome = "Hjem",
     navSearch = "Søk",

@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val RussianStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Установи. Смотри. Готово.",
-    startWatching = "Начать просмотр",
     onboardSkip = "Пропустить",
-    onboardNext = "Далее",
-    ob1Title = "Всё в одном месте",
-    ob1Desc = "Фильмы, сериалы и аниме от множества провайдеров в одном приложении.",
-    ob2Title = "Провайдеры уже встроены",
-    ob2Desc = "Репозиторий сообщества подключён, провайдеры готовы. Просто выбери нужные.",
-    ob3Title = "Нажми «play»",
-    ob3Desc = "Найди, выбери источник и смотри. Прогресс сохраняется автоматически.",
 
     navHome = "Главная",
     navSearch = "Поиск",

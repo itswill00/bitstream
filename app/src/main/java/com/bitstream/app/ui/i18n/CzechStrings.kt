@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val CzechStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Nainstaluj. Sleduj. Hotovo.",
-    startWatching = "Začít sledovat",
     onboardSkip = "Přeskočit",
-    onboardNext = "Další",
-    ob1Title = "Vše na jednom místě",
-    ob1Desc = "Filmy, seriály a anime od mnoha poskytovatelů, sjednocené v jedné aplikaci.",
-    ob2Title = "Poskytovatelé součástí",
-    ob2Desc = "Komunitní repozitář je nainstalovaný a poskytovatelé jsou připraveni. Stačí si vybrat ty, které chceš používat.",
-    ob3Title = "Stiskni přehrát",
-    ob3Desc = "Hledej, vyber zdroj a začni sledovat. Tvůj postup se automaticky ukládá.",
 
     navHome = "Domů",
     navSearch = "Hledat",

@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val SwedishStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Installera. Titta. Klart.",
-    startWatching = "Börja titta",
     onboardSkip = "Hoppa över",
-    onboardNext = "Nästa",
-    ob1Title = "Allt på ett ställe",
-    ob1Desc = "Filmer, serier och anime från många leverantörer, samlade i en app.",
-    ob2Title = "Leverantörer inbyggda",
-    ob2Desc = "Community-repot är inplanterat och leverantörerna är redo. Välj bara de du vill använda.",
-    ob3Title = "Tryck på play",
-    ob3Desc = "Sök, välj en källa och börja titta. Dina framsteg sparas automatiskt.",
 
     navHome = "Hem",
     navSearch = "Sök",

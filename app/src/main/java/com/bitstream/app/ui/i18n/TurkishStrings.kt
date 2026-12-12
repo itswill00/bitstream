@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val TurkishStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Kur. İzle. Bitti.",
-    startWatching = "İzlemeye başla",
     onboardSkip = "Atla",
-    onboardNext = "İleri",
-    ob1Title = "Her şey tek yerde",
-    ob1Desc = "Birçok sağlayıcıdan film, dizi ve anime tek uygulamada bir arada.",
-    ob2Title = "Sağlayıcılar dahili",
-    ob2Desc = "Topluluk reposu ekli ve sağlayıcılar hazır. Kullanmak istediklerini seçmen yeterli.",
-    ob3Title = "Oynat'a bas",
-    ob3Desc = "Ara, bir kaynak seç ve izlemeye başla. İlerlemen otomatik kaydedilir.",
 
     navHome = "Ana sayfa",
     navSearch = "Ara",

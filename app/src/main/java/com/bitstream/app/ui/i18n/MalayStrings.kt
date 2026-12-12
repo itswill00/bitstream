@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val MalayStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Pasang. Tonton. Siap.",
-    startWatching = "Mula menonton",
     onboardSkip = "Langkau",
-    onboardNext = "Seterusnya",
-    ob1Title = "Semua di satu tempat",
-    ob1Desc = "Filem, siri dan anime dari banyak penyedia, digabungkan dalam satu aplikasi.",
-    ob2Title = "Penyedia sudah terbina",
-    ob2Desc = "Repo komuniti sudah dipasang dan penyedia sedia. Cuma pilih yang anda mahu guna.",
-    ob3Title = "Tekan main",
-    ob3Desc = "Cari, pilih sumber dan mula menonton. Kemajuan anda diingati secara automatik.",
 
     navHome = "Utama",
     navSearch = "Cari",

@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val DanishStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Installer. Se. Færdig.",
-    startWatching = "Begynd at se",
     onboardSkip = "Spring over",
-    onboardNext = "Næste",
-    ob1Title = "Alt samlet ét sted",
-    ob1Desc = "Film, serier og anime fra mange udbydere samlet i én app.",
-    ob2Title = "Udbydere indbygget",
-    ob2Desc = "Fællesskabets repo er lagt ind, og udbyderne er klar. Vælg blot dem, du vil bruge.",
-    ob3Title = "Tryk play",
-    ob3Desc = "Søg, vælg en kilde og begynd at se. Din fremgang huskes automatisk.",
 
     navHome = "Hjem",
     navSearch = "Søg",

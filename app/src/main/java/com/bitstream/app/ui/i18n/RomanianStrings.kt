@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val RomanianStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Instalează. Vizionează. Gata.",
-    startWatching = "Începe vizionarea",
     onboardSkip = "Sari peste",
-    onboardNext = "Înainte",
-    ob1Title = "Totul într-un singur loc",
-    ob1Desc = "Filme, seriale și anime de la mulți provideri, unite într-o singură aplicație.",
-    ob2Title = "Provideri incluși",
-    ob2Desc = "Repo-ul comunității este instalat și providerii sunt gata. Alege-i doar pe cei pe care vrei să-i folosești.",
-    ob3Title = "Apasă play",
-    ob3Desc = "Caută, alege o sursă și începe vizionarea. Progresul tău este salvat automat.",
 
     navHome = "Acasă",
     navSearch = "Caută",

@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val FinnishStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Asenna. Katso. Valmis.",
-    startWatching = "Aloita katselu",
     onboardSkip = "Ohita",
-    onboardNext = "Seuraava",
-    ob1Title = "Kaikki yhdessä paikassa",
-    ob1Desc = "Elokuvat, sarjat ja anime monilta palveluntarjoajilta yhdessä sovelluksessa.",
-    ob2Title = "Palveluntarjoajat valmiina",
-    ob2Desc = "Yhteisön repo on asennettu ja palveluntarjoajat ovat valmiina. Valitse vain haluamasi.",
-    ob3Title = "Paina toistoa",
-    ob3Desc = "Hae, valitse lähde ja aloita katselu. Edistymisesi tallennetaan automaattisesti.",
 
     navHome = "Koti",
     navSearch = "Haku",

@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val HungarianStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Telepítés. Nézés. Kész.",
-    startWatching = "Nézés indítása",
     onboardSkip = "Kihagyás",
-    onboardNext = "Tovább",
-    ob1Title = "Minden egy helyen",
-    ob1Desc = "Filmek, sorozatok és anime számos providertől, egyetlen appban egyesítve.",
-    ob2Title = "Beépített providerek",
-    ob2Desc = "A közösségi repo már telepítve van, a providerek készen állnak. Csak válaszd ki, amelyeket használni szeretnél.",
-    ob3Title = "Nyomd meg a lejátszást",
-    ob3Desc = "Keress, válassz forrást és kezdj nézni. A haladásod automatikusan mentődik.",
 
     navHome = "Kezdőlap",
     navSearch = "Keresés",

@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val GermanStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Installieren. Schauen. Fertig.",
-    startWatching = "Jetzt schauen",
     onboardSkip = "Überspringen",
-    onboardNext = "Weiter",
-    ob1Title = "Alles an einem Ort",
-    ob1Desc = "Filme, Serien und Anime von vielen Providern, vereint in einer App.",
-    ob2Title = "Provider integriert",
-    ob2Desc = "Das Community-Repo ist hinterlegt und Provider sind bereit. Wähle einfach die, die du nutzen möchtest.",
-    ob3Title = "Abspielen drücken",
-    ob3Desc = "Suche, wähle eine Quelle und leg los. Dein Fortschritt wird automatisch gespeichert.",
 
     navHome = "Start",
     navSearch = "Suche",

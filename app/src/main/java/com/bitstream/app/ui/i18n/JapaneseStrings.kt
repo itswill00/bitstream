@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val JapaneseStrings = BitStrings(
     appName = "Bitstream",
     tagline = "インストールして、視聴、完了。",
-    startWatching = "視聴を始める",
     onboardSkip = "スキップ",
-    onboardNext = "次へ",
-    ob1Title = "すべてがここに",
-    ob1Desc = "多くのプロバイダーの映画、シリーズ、アニメを1つのアプリに統合。",
-    ob2Title = "プロバイダー内蔵",
-    ob2Desc = "コミュニティリポジトリが導入済みでプロバイダーも準備完了。使いたいものを選ぶだけ。",
-    ob3Title = "再生ボタンを押す",
-    ob3Desc = "検索してソースを選び、視聴を開始。再生位置は自動で保存されます。",
 
     navHome = "ホーム",
     navSearch = "検索",

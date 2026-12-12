@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val ArabicStrings = BitStrings(
     appName = "Bitstream",
     tagline = "ثبّت. شاهد. انتهى.",
-    startWatching = "ابدأ المشاهدة",
     onboardSkip = "تخطٍ",
-    onboardNext = "التالي",
-    ob1Title = "كل شيء في مكان واحد",
-    ob1Desc = "أفلام ومسلسلات وأنمي من مزوّدين كثيرين، مجتمعة في تطبيق واحد.",
-    ob2Title = "مزوّدون مضمّنون",
-    ob2Desc = "مستودع المجتمع مزروع والمزوّدون جاهزون. اختر فقط من تريد استخدامه.",
-    ob3Title = "اضغط تشغيل",
-    ob3Desc = "ابحث واختر مصدرًا وابدأ المشاهدة. يُحفظ تقدمك تلقائيًا.",
 
     navHome = "الرئيسية",
     navSearch = "بحث",

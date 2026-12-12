@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val HebrewStrings = BitStrings(
     appName = "Bitstream",
     tagline = "התקן. צפה. סיים.",
-    startWatching = "התחל לצפות",
     onboardSkip = "דלג",
-    onboardNext = "הבא",
-    ob1Title = "הכול במקום אחד",
-    ob1Desc = "סרטים, סדרות ואנימה מספקים רבים, הכל באפליקציה אחת.",
-    ob2Title = "ספקים מובנים",
-    ob2Desc = "מאגר הקהילה מותקן והספקים מוכנים. פשוט בחר את אלו שברצונך להשתמש בהם.",
-    ob3Title = "לחץ על נגן",
-    ob3Desc = "חפש, בחר מקור והתחל לצפות. ההתקדמות שלך נשמרת אוטומטית.",
 
     navHome = "בית",
     navSearch = "חיפוש",

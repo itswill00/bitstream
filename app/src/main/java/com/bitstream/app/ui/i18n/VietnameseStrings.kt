@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val VietnameseStrings = BitStrings(
     appName = "Bitstream",
     tagline = "Cài. Xem. Xong.",
-    startWatching = "Bắt đầu xem",
     onboardSkip = "Bỏ qua",
-    onboardNext = "Tiếp",
-    ob1Title = "Mọi thứ trong một nơi",
-    ob1Desc = "Phim, series và anime từ nhiều nguồn, hợp nhất trong một ứng dụng.",
-    ob2Title = "Nguồn có sẵn",
-    ob2Desc = "Repo cộng đồng đã được cài đặt và các nguồn đã sẵn sàng. Chỉ cần chọn nguồn bạn muốn dùng.",
-    ob3Title = "Nhấn phát",
-    ob3Desc = "Tìm kiếm, chọn nguồn và bắt đầu xem. Tiến trình của bạn được tự động ghi nhớ.",
 
     navHome = "Trang chủ",
     navSearch = "Tìm kiếm",

@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val HindiStrings = BitStrings(
     appName = "Bitstream",
     tagline = "इंस्टॉल करें। देखें। बस।",
-    startWatching = "देखना शुरू करें",
     onboardSkip = "छोड़ें",
-    onboardNext = "आगे",
-    ob1Title = "सब कुछ एक जगह",
-    ob1Desc = "कई प्रोवाइडर की फ़िल्में, सीरीज़ और एनीमे, एक ही ऐप में।",
-    ob2Title = "प्रोवाइडर अंतर्निहित",
-    ob2Desc = "कम्युनिटी रेपो पहले से मौजूद है और प्रोवाइडर तैयार हैं। जो चाहें उन्हें चुनें।",
-    ob3Title = "प्ले दबाएँ",
-    ob3Desc = "खोजें, स्रोत चुनें और देखना शुरू करें। आपकी प्रगति अपने आप याद रहती है।",
 
     navHome = "होम",
     navSearch = "खोज",

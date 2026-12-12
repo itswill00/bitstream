@@ -3,15 +3,7 @@ package com.bitstream.app.ui.i18n
 val ThaiStrings = BitStrings(
     appName = "Bitstream",
     tagline = "ติดตั้ง ดู จบ",
-    startWatching = "เริ่มดู",
     onboardSkip = "ข้าม",
-    onboardNext = "ถัดไป",
-    ob1Title = "ทุกอย่างในที่เดียว",
-    ob1Desc = "ภาพยนตร์ ซีรีส์ และอนิเมะจากผู้ให้บริการหลายเจ้า รวมไว้ในแอปเดียว",
-    ob2Title = "ผู้ให้บริการมาให้แล้ว",
-    ob2Desc = "ติดตั้ง repo ชุมชนและผู้ให้บริการไว้แล้ว แค่เลือกเจ้าที่อยากใช้",
-    ob3Title = "กดเล่น",
-    ob3Desc = "ค้นหา เลือกแหล่ง แล้วเริ่มดู ความคืบหน้าจะถูกบันทึกอัตโนมัติ",
 
     navHome = "หน้าแรก",
     navSearch = "ค้นหา",

@@ -21,65 +21,100 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.data.AppLanguage
+import com.bitstream.app.data.InterfacePrefs
+import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.ui.components.BitstreamMark
+import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GradientButton
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.findActivity
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitViolet
+import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.CloudWhite
 import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkOutline
+import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.lagradost.cloudstream3.APIHolder
 
-private data class OnboardPage(
-    val emoji: String,
-    val title: String,
-    val desc: String,
-    val accent: Color
-)
+/**
+ * First-run setup.
+ *
+ * This is a setup wizard, not a marketing carousel: every step makes a decision
+ * the app actually needs before the first screen is useful (language, which
+ * sources are on, how dense the grids are). CloudStream does the same, and it is
+ * why its first run feels like part of the product rather than an ad in front of
+ * it. Each step writes straight to the real preference stores, so leaving early
+ * keeps whatever was already chosen.
+ */
+
+private const val STEP_LANGUAGE = 0
+private const val STEP_SOURCES = 1
+private const val STEP_LOOK = 2
+private const val STEP_COUNT = 3
 
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit) {
     val s = LocalStrings.current
-    var page by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val engineState by Engine.state.collectAsState()
 
-    val pages = listOf(
-        OnboardPage("🎬", s.ob1Title, s.ob1Desc, BitBlue),
-        OnboardPage("🧩", s.ob2Title, s.ob2Desc, BitViolet),
-        OnboardPage("⚡", s.ob3Title, s.ob3Desc, BitCyan)
-    )
-    val isLast = page == pages.lastIndex
+    var step by remember { mutableIntStateOf(STEP_LANGUAGE) }
 
-    val transition = rememberInfiniteTransition(label = "onboard")
-    val drift by transition.animateFloat(
+    // Providers load asynchronously on first launch; the sources step shows a
+    // spinner until they are registered instead of an empty list.
+    var providersReady by remember { mutableStateOf(false) }
+    var providerNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(engineState.providers, engineState.syncing) {
+        val names = APIHolder.apis.toList().map { it.name }.distinct().sorted()
+        if (names.isNotEmpty()) {
+            providerNames = names
+            providersReady = true
+        }
+    }
+
+    val driftTransition = rememberInfiniteTransition(label = "setupGlow")
+    val drift by driftTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(9000, easing = LinearEasing),
+            animation = tween(11000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "drift"
@@ -90,20 +125,19 @@ fun OnboardingScreen(onFinish: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0B0D12), Color(0xFF101A2E), Color(0xFF0B0D12))
+                    listOf(Color(0xFF0B0D12), Color(0xFF101A2E), Color(0xFF0B0D12))
                 )
             )
     ) {
-        // Ambient glows.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(460.dp)
+                .height(420.dp)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(BitBlue.copy(alpha = 0.26f), Color.Transparent),
-                        center = Offset(560f + drift * 60f, 240f),
-                        radius = 760f
+                        colors = listOf(BitBlue.copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(520f + drift * 60f, 200f),
+                        radius = 720f
                     )
                 )
         )
@@ -112,9 +146,9 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(BitViolet.copy(alpha = 0.16f), Color.Transparent),
-                        center = Offset(120f - drift * 40f, 1400f),
-                        radius = 640f
+                        colors = listOf(BitViolet.copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset(100f - drift * 40f, 1500f),
+                        radius = 620f
                     )
                 )
         )
@@ -123,126 +157,458 @@ fun OnboardingScreen(onFinish: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 26.dp)
+                .padding(horizontal = 24.dp)
         ) {
-            // Header.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BitstreamMark(size = 38.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = s.appName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.weight(1f))
-                Pressable(onClick = onFinish) {
-                    Text(
-                        text = s.onboardSkip,
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
-            }
+            SetupHeader(
+                step = step,
+                total = STEP_COUNT,
+                onSkip = onFinish
+            )
 
-            Spacer(Modifier.weight(0.35f))
+            Spacer(Modifier.height(20.dp))
 
-            // Paged content.
             AnimatedContent(
-                targetState = page,
+                targetState = step,
                 transitionSpec = {
                     val forward = targetState > initialState
-                    val enter = slideInHorizontally { if (forward) it / 3 else -it / 3 } + fadeIn(tween(280))
-                    val exit = slideOutHorizontally { if (forward) -it / 3 else it / 3 } + fadeOut(tween(180))
+                    val enter = slideInHorizontally { if (forward) it / 4 else -it / 4 } +
+                        fadeIn(tween(240))
+                    val exit = slideOutHorizontally { if (forward) -it / 4 else it / 4 } +
+                        fadeOut(tween(160))
                     enter togetherWith exit
                 },
-                label = "onboardPage"
+                label = "setupStep",
+                modifier = Modifier.weight(1f)
             ) { index ->
-                val current = pages[index]
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(128.dp)
-                            .clip(RoundedCornerShape(34.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(current.accent.copy(alpha = 0.35f), InkSurfaceVariant)
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = current.emoji, style = MaterialTheme.typography.displayMedium)
-                    }
-                    Spacer(Modifier.height(30.dp))
-                    Text(
-                        text = current.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
+                when (index) {
+                    STEP_LANGUAGE -> LanguageStep()
+                    STEP_SOURCES -> SourcesStep(
+                        ready = providersReady,
+                        providers = providerNames
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = current.desc,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = CloudMuted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
+                    else -> LookStep()
                 }
             }
 
-            Spacer(Modifier.weight(0.7f))
-
-            // Dots.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                pages.indices.forEach { i ->
-                    val selected = i == page
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .width(if (selected) 26.dp else 8.dp)
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) BitCyan else InkSurfaceVariant)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(26.dp))
-
-            GradientButton(
-                text = if (isLast) s.startWatching else s.onboardNext,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (isLast) onFinish() else page++
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            AnimatedContent(
-                targetState = page > 0,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
-                label = "onboardBack"
-            ) { showBack ->
-                if (showBack) {
-                    GhostButton(text = s.back, modifier = Modifier.fillMaxWidth()) { page-- }
-                } else {
-                    Box(Modifier.height(48.dp))
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
+            SetupFooter(
+                step = step,
+                onBack = { if (step > 0) step-- },
+                onNext = { if (step == STEP_COUNT - 1) onFinish() else step++ }
+            )
         }
+    }
+}
+
+@Composable
+private fun SetupHeader(step: Int, total: Int, onSkip: () -> Unit) {
+    val s = LocalStrings.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BitstreamMark(size = 34.dp)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(
+                text = s.appName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = s.extra.setupStep(step + 1, total),
+                style = MaterialTheme.typography.labelSmall,
+                color = CloudFaint
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Pressable(onClick = onSkip) {
+            Text(
+                text = s.onboardSkip,
+                color = CloudMuted,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    StepBar(step = step, total = total)
+}
+
+/** Segmented progress bar: one filled segment per completed step. */
+@Composable
+private fun StepBar(step: Int, total: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        repeat(total) { i ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (i <= step) {
+                            Brush.horizontalGradient(listOf(BitBlue, BitCyan))
+                        } else {
+                            Brush.horizontalGradient(listOf(InkOutline, InkOutline))
+                        }
+                    )
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepTitle(title: String, desc: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+        fontWeight = FontWeight.Bold
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = desc,
+        style = MaterialTheme.typography.bodyMedium,
+        color = CloudMuted
+    )
+    Spacer(Modifier.height(22.dp))
+}
+
+// ---- Step 1: language -------------------------------------------------------
+
+@Composable
+private fun LanguageStep() {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+    val current = AppLanguage.tag(context).orEmpty()
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        StepTitle(s.extra.setupLanguageTitle, s.extra.setupLanguageDesc)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+        ) {
+            AppLanguage.choices.forEach { choice ->
+                SetupRow(
+                    title = if (choice.tag.isEmpty()) s.extra.languageSystemDefault else choice.label,
+                    selected = choice.tag == current
+                ) {
+                    if (choice.tag != current) {
+                        // The locale is read in attachBaseContext, so the activity has
+                        // to be recreated for the strings and layout direction to
+                        // switch. The setup state survives because it is remembered
+                        // per composition, and the step is not persisted anyway.
+                        AppLanguage.set(context, choice.tag)
+                        context.findActivity()?.recreate()
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+// ---- Step 2: sources --------------------------------------------------------
+
+@Composable
+private fun SourcesStep(ready: Boolean, providers: List<String>) {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+    val version = ProviderPrefs.version
+    val enabledCount = remember(version, providers) {
+        providers.count { ProviderPrefs.isEnabled(it, context) }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        StepTitle(s.extra.setupSourcesTitle, s.extra.setupSourcesDesc)
+
+        if (!ready) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = s.extra.setupSourcesWaiting,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CloudMuted
+                    )
+                }
+            }
+            return@Column
+        }
+
+        if (providers.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = s.extra.setupSourcesNone,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CloudMuted
+                )
+            }
+            return@Column
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = s.extra.setupEnabledCount(enabledCount, providers.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = CloudFaint,
+                modifier = Modifier.weight(1f)
+            )
+            Pressable(onClick = {
+                providers.forEach { ProviderPrefs.setEnabled(it, true, context) }
+            }) {
+                Text(
+                    text = s.extra.enableAll,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BitCyan,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+        ) {
+            providers.forEach { name ->
+                val enabled = ProviderPrefs.isEnabled(name, context)
+                SetupRow(
+                    title = name,
+                    selected = false,
+                    showCheck = false,
+                    trailing = {
+                        BitToggle(
+                            checked = enabled,
+                            onCheckedChange = { ProviderPrefs.setEnabled(name, it, context) }
+                        )
+                    }
+                ) {
+                    ProviderPrefs.setEnabled(name, !enabled, context)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+// ---- Step 3: look -----------------------------------------------------------
+
+@Composable
+private fun LookStep() {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+    var posterSize by remember { mutableIntStateOf(InterfacePrefs.posterSize(context)) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        StepTitle(s.extra.setupLookTitle, s.extra.setupLookDesc)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = s.extra.posterSize,
+                style = MaterialTheme.typography.titleSmall,
+                color = CloudMuted,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
+            )
+            PosterSizePreview(
+                selected = posterSize,
+                onSelect = {
+                    posterSize = it
+                    InterfacePrefs.setPosterSize(context, it)
+                }
+            )
+            Spacer(Modifier.height(18.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = s.extra.setupChangeLater,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudFaint
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/**
+ * Live preview of the three poster densities, so the choice is made by looking
+ * at it instead of reading "Compact / Normal / Large".
+ */
+@Composable
+private fun PosterSizePreview(selected: Int, onSelect: (Int) -> Unit) {
+    val s = LocalStrings.current
+    val labels = listOf(
+        s.extra.posterSizeCompact,
+        s.extra.posterSizeNormal,
+        s.extra.posterSizeLarge
+    )
+    // Column counts that mirror POSTER_SIZES_DP (84 / 96 / 112 dp) on a phone.
+    val columns = listOf(4, 3, 2)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        labels.forEachIndexed { index, label ->
+            val isSelected = index == selected
+            Pressable(onClick = { onSelect(index) }, modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassSurface(
+                            RoundedCornerShape(16.dp),
+                            tint = if (isSelected) BitCyan.copy(alpha = 0.22f) else InkSurface
+                        )
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Mini grid preview.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(74.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val rows = (columns[index] + 1) / 2
+                        repeat(rows) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                repeat(columns[index]) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(max = 34.dp)
+                                            .background(
+                                                if (isSelected) BitCyan.copy(alpha = 0.5f)
+                                                else InkSurfaceVariant,
+                                                RoundedCornerShape(4.dp)
+                                            )
+                                            .height(34.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isSelected) BitCyan else CloudMuted,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---- Shared rows and footer -------------------------------------------------
+
+/** A selectable row with an optional check or custom trailing content. */
+@Composable
+private fun SetupRow(
+    title: String,
+    selected: Boolean,
+    showCheck: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(RoundedCornerShape(14.dp), tint = InkSurface)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) CloudWhite else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.weight(1f)
+            )
+            if (trailing != null) {
+                trailing()
+            } else if (showCheck && selected) {
+                Text(
+                    text = "✓",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BitCyan,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupFooter(step: Int, onBack: () -> Unit, onNext: () -> Unit) {
+    val s = LocalStrings.current
+    Column {
+        Spacer(Modifier.height(12.dp))
+        GradientButton(
+            text = if (step == STEP_COUNT - 1) s.extra.setupFinish else s.extra.setupNext,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onNext
+        )
+        Spacer(Modifier.height(10.dp))
+        AnimatedContent(
+            targetState = step > 0,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "setupBack"
+        ) { showBack ->
+            if (showBack) {
+                GhostButton(
+                    text = s.extra.setupBack,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onBack
+                )
+            } else {
+                Box(Modifier.height(48.dp))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
