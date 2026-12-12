@@ -1,8 +1,5 @@
 package com.bitstream.app.ui.screens.settings
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.findActivity
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -107,13 +105,4 @@ private fun LanguageRow(label: String, selected: Boolean, onClick: () -> Unit) {
             }
         }
     }
-}
-
-private fun Context.findActivity(): Activity? {
-    var ctx: Context? = this
-    while (ctx is ContextWrapper) {
-        if (ctx is Activity) return ctx
-        ctx = ctx.baseContext
-    }
-    return null
 }

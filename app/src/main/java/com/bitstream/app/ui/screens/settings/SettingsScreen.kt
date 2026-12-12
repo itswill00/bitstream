@@ -60,6 +60,7 @@ fun SettingsScreen(
     onOpenSubtitleSettings: () -> Unit,
     onOpenOnlineSubtitles: () -> Unit,
     onOpenLanguage: () -> Unit,
+    onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenBugReport: () -> Unit
@@ -115,6 +116,7 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.dataStorage)
+        SettingItem(s.extra.backupTitle, s.extra.backupDesc, onClick = onOpenBackup)
         SettingItem(s.clearWatchHistory, s.clearWatchHistoryDesc) {
             confirmTitle = s.clearWatchHistory
             confirmAction = {

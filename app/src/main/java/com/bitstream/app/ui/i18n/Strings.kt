@@ -301,7 +301,16 @@ data class BitStringsExtra(
     val orientationDesc: String = "How the player rotates when a video starts.",
     val orientationLandscape: String = "Landscape",
     val orientationPortrait: String = "Portrait",
-    val externalPlayer: String = "Play in another app"
+    val externalPlayer: String = "Play in another app",
+    val backupTitle: String = "Backup & restore",
+    val backupDesc: String = "Move your settings, lists and watch history to another device.",
+    val backupExport: String = "Export backup",
+    val backupExportDesc: String = "Save everything to a file you can keep or move.",
+    val backupImport: String = "Import backup",
+    val backupImportDesc: String = "Restore from a file you exported earlier.",
+    val backupExported: String = "Backup saved",
+    val backupImported: String = "Backup restored",
+    val backupFailed: String = "Couldn't read or write the backup"
 )
 
 val EnglishStrings = BitStrings(
