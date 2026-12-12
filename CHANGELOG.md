@@ -3,6 +3,40 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.12-1415
+
+### Fixed: subtitles
+- **The delay is remembered per title.** It used to be one global value, so
+  syncing one title shifted the subtitles of every other title and forced a
+  manual re-sync each time.
+- **Downloading a subtitle no longer deletes the one in use.** Fetching a second
+  track cleared the whole subtitle cache folder first, which could drop the
+  captions of the track already playing.
+- **Flags resolve far more languages.** When the track language is a raw name or
+  a filename, the flag is now also derived from the row's display label.
+- **Numbers stay ASCII.** Timecodes, the delay readout and the KB/MB sizes no
+  longer switch to non-Latin digits and comma decimals in app languages such as
+  Arabic, Persian or Bengali.
+
+### Changed: subtitle sync, rebuilt like CloudStream
+- **Left/right layout**: the cue list on the left and the delay panel on the
+  right, with the screen kept in landscape while open so the panel always fits.
+- The list is plain subtitle text, dimmed until a line starts, with a thin
+  progress bar only while the position is inside that line, and it scrolls
+  freely without being pulled back to the active line.
+- The panel holds the value field between -1s / -0.1s and +0.1s / +1s steps and
+  equal-width Apply, Reset and Cancel, and opening it no longer stutters.
+
+### Changed: detail page
+- **Continue resumes directly** from the saved position, like Home's
+  continue-watching, instead of asking to pick a source again.
+- **The source picker is the same fullscreen glass picker as the player's**, with
+  the probed resolution shown as the leading badge.
+
+### Changed: interface
+- Back buttons on the detail page and the settings screens use the shared glass
+  surface.
+
 ## 2026.12.12-1204
 
 ### Added: player
