@@ -1749,7 +1749,7 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .background(remember { Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2000000))) })
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp)
             ) {
                 // Contextual skip button lives in the bottom bar so it never
                 // overlaps the seek bar or the other chips. It ticks the position
@@ -1767,7 +1767,7 @@ fun PlayerScreen(
                         controlsEpoch++
                     }
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 // Primary actions, centered under the seek bar.
                 Row(
                     modifier = Modifier
@@ -2770,16 +2770,16 @@ private fun OptionChip(
             .glassSurface(RoundedCornerShape(50), tint = bg)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = null,
                 tint = fg,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
                 color = fg,
@@ -3210,10 +3210,17 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
     }
     PlayerSeekBar(positionMs = position, durationMs = duration, onSeek = onSeek)
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.bodySmall)
+        Text(
+            text = formatTime(position),
+            color = Color.White,
+            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.bodySmall
+        )
         Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -3300,7 +3307,7 @@ private fun PlayerSubtitleOverlay(
 
     if (line != null) {
         val bottomPad by animateDpAsState(
-            targetValue = style.elevationDp.dp + if (controlsVisible) 84.dp else 0.dp,
+            targetValue = style.elevationDp.dp + if (controlsVisible) 94.dp else 0.dp,
             label = "subtitleBottomPad"
         )
         Box(

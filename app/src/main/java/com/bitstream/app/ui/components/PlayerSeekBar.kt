@@ -21,9 +21,9 @@ import androidx.compose.ui.unit.dp
 import com.bitstream.app.ui.theme.BitCyan
 
 /**
- * A slim, unobtrusive seek bar: a 2dp rounded track with a cyan progress fill.
+ * A slim, unobtrusive seek bar: a 4dp rounded track with a cyan progress fill.
  * The thumb only appears while scrubbing so it does not cover the video, and the
- * whole 20dp row is draggable (a tap also seeks).
+ * whole 26dp row is draggable (a tap also seeks).
  */
 @Composable
 fun PlayerSeekBar(
@@ -39,7 +39,7 @@ fun PlayerSeekBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(20.dp)
+            .height(26.dp)
             .pointerInput(duration) {
                 // A plain tap seeks too, like the Material slider it replaced.
                 detectTapGestures { offset ->
@@ -62,7 +62,7 @@ fun PlayerSeekBar(
                 )
             }
             .drawBehind {
-                val trackHeight = 2.dp.toPx()
+                val trackHeight = 4.dp.toPx()
                 val centerY = size.height / 2f
                 val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
 
@@ -81,7 +81,7 @@ fun PlayerSeekBar(
                 if (dragFraction != null) {
                     drawCircle(
                         color = Color.White,
-                        radius = 5.dp.toPx(),
+                        radius = 6.dp.toPx(),
                         center = Offset(size.width * fraction, centerY)
                     )
                 }
