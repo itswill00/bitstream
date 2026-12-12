@@ -28,6 +28,7 @@ object SettingsPrefs {
     private const val KEY_DOUBLE_TAP_SEEK = "double_tap_seek_ms"
     private const val KEY_CONTROLS_TIMEOUT = "controls_timeout_sec"
     private const val KEY_PLAYBACK_SPEED = "playback_speed"
+    private const val KEY_ORIENTATION = "screen_orientation"
 
     // Gestures
     private const val KEY_GESTURE_SEEK = "gesture_seek"
@@ -42,6 +43,9 @@ object SettingsPrefs {
     val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
     val TIMEOUT_OPTIONS_S = listOf(2, 3, 4, 6, 0) // 0 = Never
     val SKIP_INTRO_OPTIONS_S = listOf(0, 30, 60, 85, 120)
+
+    /** 0 = follow the device, 1 = force landscape, 2 = force portrait. */
+    val ORIENTATION_OPTIONS = listOf(0, 1, 2)
 
     /**
      * Buffer profiles as [minMs, maxMs, playbackMs, rebufferMs] for
@@ -144,6 +148,13 @@ object SettingsPrefs {
 
     fun setPlaybackSpeed(ctx: Context, value: Float) {
         prefs(ctx).edit().putFloat(KEY_PLAYBACK_SPEED, value).apply()
+    }
+
+    /** Player orientation: 0 = follow the device, 1 = landscape, 2 = portrait. */
+    fun orientation(ctx: Context): Int = prefs(ctx).getInt(KEY_ORIENTATION, 1)
+
+    fun setOrientation(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_ORIENTATION, value).apply()
     }
 
     fun gestureSeek(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_GESTURE_SEEK, true)

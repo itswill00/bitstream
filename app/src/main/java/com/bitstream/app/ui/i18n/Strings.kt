@@ -296,7 +296,11 @@ data class BitStringsExtra(
     val subtitlePreviewSample: String = "This is how your subtitles will look",
     val appLanguage: String = "App language",
     val appLanguageDesc: String = "Follow the system, or force a specific language. The app reloads when you change it.",
-    val languageSystemDefault: String = "System default"
+    val languageSystemDefault: String = "System default",
+    val orientation: String = "Screen orientation",
+    val orientationDesc: String = "How the player rotates when a video starts.",
+    val orientationLandscape: String = "Landscape",
+    val orientationPortrait: String = "Portrait"
 )
 
 val EnglishStrings = BitStrings(

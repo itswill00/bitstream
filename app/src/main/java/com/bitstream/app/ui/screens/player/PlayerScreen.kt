@@ -875,10 +875,17 @@ fun PlayerScreen(
     /** Auto-advance to the next episode in the queued list. */
     fun playNextEpisode() = playEpisode(episodeIdx + 1)
 
-    // Auto-rotate to landscape while playing, like CloudStream.
+    // Auto-rotate for playback. The default forces landscape, like CloudStream;
+    // the user can instead follow the device or lock to portrait.
+    val orientationPref = remember { SettingsPrefs.orientation(context) }
     DisposableEffect(activity) {
         val previous = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        val target = when (orientationPref) {
+            0 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        activity?.requestedOrientation = target
         onDispose {
             activity?.requestedOrientation =
                 previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

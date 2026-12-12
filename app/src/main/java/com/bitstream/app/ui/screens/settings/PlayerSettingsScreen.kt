@@ -63,6 +63,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
     var autoSubtitle by remember { mutableStateOf(SettingsPrefs.autoSubtitle(context)) }
+    var orientation by remember { mutableIntStateOf(SettingsPrefs.orientation(context)) }
 
     Column(
         modifier = Modifier
@@ -127,6 +128,15 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ToggleCard(s.autoSubtitle, s.autoSubtitleDesc, autoSubtitle) {
             autoSubtitle = it
             SettingsPrefs.setAutoSubtitle(context, it)
+        }
+        SegmentedCard(
+            title = s.extra.orientation,
+            desc = s.extra.orientationDesc,
+            options = SettingsPrefs.ORIENTATION_OPTIONS,
+            selected = orientation
+        ) {
+            orientation = it
+            SettingsPrefs.setOrientation(context, it)
         }
         SegmentedCard(
             title = s.doubleTapSeek,
@@ -305,6 +315,11 @@ private fun segmentLabel(
         else -> s.extra.bufferMax
     }
     s.doubleTapSeek -> s.secondsShort(value / 1000)
+    s.extra.orientation -> when (value) {
+        0 -> s.auto
+        1 -> s.extra.orientationLandscape
+        else -> s.extra.orientationPortrait
+    }
     else -> value.toString()
 }
 
