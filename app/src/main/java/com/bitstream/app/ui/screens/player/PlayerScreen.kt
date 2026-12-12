@@ -117,6 +117,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.offline.Download
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
@@ -685,10 +686,25 @@ fun PlayerScreen(
     var sleepRemainingMs by remember { mutableLongStateOf(0L) }
     // True = stop when the current episode finishes instead of a fixed countdown.
     var sleepEndOfEpisode by remember { mutableStateOf(false) }
-    // Whether the current source URL is fully downloaded (refreshed on change).
-    var downloaded by remember { mutableStateOf(false) }
-    LaunchedEffect(variant.url) {
-        downloaded = OfflineStore.isDownloaded(context, variant.url)
+    // Live download state for the current source URL. `state` mirrors media3's
+    // Download state; `percent` is only meaningful while it is downloading.
+    var downloadState by remember { mutableIntStateOf(Download.STATE_STOPPED) }
+    var downloadPercent by remember { mutableIntStateOf(0) }
+    DisposableEffect(variant.url) {
+        val url = variant.url
+        val listener = OfflineStore.observe(context, url) { state, percent ->
+            downloadState = state
+            downloadPercent = percent
+        }
+        // Snapshot the current index once so the chip is right before the first
+        // listener callback arrives.
+        OfflineStore.listDownloads(context)
+            .firstOrNull { it.url == OfflineStore.cacheKey(url) }
+            ?.let { row ->
+                downloadState = row.state
+                downloadPercent = row.percent
+            }
+        onDispose { OfflineStore.unobserve(context, listener) }
     }
 
     // Load TheIntroDB timestamps for the current title/episode (best effort).
@@ -2137,24 +2153,39 @@ fun PlayerScreen(
                     showSleepSheet = true
                     bumpControls()
                 }
-                // Offline download of the current source. The label flips between
-                // "Download" and "Downloaded" based on the live download index.
+                // Offline download of the current source. The label reflects the
+                // live media3 state: Download, Downloading x%, or Downloaded.
                 OptionChip(
                     icon = R.drawable.ic_player_download,
-                    label = if (downloaded) s.extra.downloaded else s.extra.download,
-                    active = downloaded
+                    label = when {
+                        downloadState == Download.STATE_COMPLETED -> s.extra.downloaded
+                        downloadState == Download.STATE_QUEUED ||
+                            downloadState == Download.STATE_DOWNLOADING ->
+                            s.extra.downloading(downloadPercent)
+                        else -> s.extra.download
+                    },
+                    active = downloadState == Download.STATE_COMPLETED
                 ) {
-                    if (downloaded) {
-                        OfflineStore.remove(context, variant.url)
-                        downloaded = false
-                    } else {
-                        OfflineStore.enqueue(
-                            context,
-                            variant.url,
-                            OfflineStore.mimeForType(variant.type),
-                            title
-                        )
-                        downloaded = true
+                    when (downloadState) {
+                        Download.STATE_COMPLETED -> {
+                            OfflineStore.remove(context, variant.url)
+                            downloadState = Download.STATE_STOPPED
+                        }
+                        Download.STATE_QUEUED,
+                        Download.STATE_DOWNLOADING -> {
+                            // Tap while in flight cancels the download.
+                            OfflineStore.remove(context, variant.url)
+                            downloadState = Download.STATE_STOPPED
+                        }
+                        else -> {
+                            OfflineStore.enqueue(
+                                context,
+                                variant.url,
+                                OfflineStore.mimeForType(variant.type),
+                                title
+                            )
+                            downloadState = Download.STATE_QUEUED
+                        }
                     }
                     bumpControls()
                 }

@@ -50,6 +50,7 @@ private val EXTRA_ID = BitStringsExtra(
     downloadsEmpty = "Belum ada unduhan. Pakai chip unduh di pemutar.",
     downloadsRemove = "Hapus",
     downloadsProgress = { pct -> "${pct} persen" },
+    downloading = { pct -> "Mengunduh ${pct} persen" },
     episodeNotifications = "Notifikasi episode baru",
     episodeNotificationsDesc = "Memberi tahu saat seri di daftarmu tayang episode baru.",
     setupStep = { current, total -> "Langkah " + current + " dari " + total + "" },

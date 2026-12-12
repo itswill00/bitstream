@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bitstream</string>
+    <string name="download_channel_name">Bitstream downloads</string>
+    <string name="download_channel_desc">Progress of your saved downloads</string>
 </resources>

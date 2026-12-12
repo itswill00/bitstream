@@ -117,6 +117,42 @@ object OfflineStore {
         }.getOrDefault(false)
     }
 
+    /**
+     * Registers a listener that reports (state, percent) whenever the download
+     * for [url] changes. The returned listener must be passed to [unobserve]
+     * when the caller no longer wants updates.
+     */
+    fun observe(
+        context: Context,
+        url: String,
+        onChange: (state: Int, percent: Int) -> Unit
+    ): DownloadManager.Listener {
+        val manager = manager(context)
+        val listener = object : DownloadManager.Listener {
+            override fun onDownloadChanged(
+                downloadManager: DownloadManager,
+                download: Download,
+                exception: Exception?
+            ) {
+                if (download.request.id == cacheKey(url)) {
+                    onChange(download.state, download.percentDownloaded.toInt().coerceIn(0, 100))
+                }
+            }
+
+            override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
+                if (download.request.id == cacheKey(url)) {
+                    onChange(Download.STATE_STOPPED, 0)
+                }
+            }
+        }
+        manager.addListener(listener)
+        return listener
+    }
+
+    fun unobserve(context: Context, listener: DownloadManager.Listener) {
+        runCatching { manager(context).removeListener(listener) }
+    }
+
     /** Enqueues (or resumes) a download for the URL. [title] rides in the request
      *  payload so the Downloads tab can show what the row is about. */
     fun enqueue(context: Context, url: String, mimeType: String?, title: String? = null) {
