@@ -52,6 +52,7 @@ import com.bitstream.app.ui.theme.InkSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -266,8 +267,8 @@ private fun dirSize(dir: File?): Long {
 private fun formatBytes(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
     val kb = bytes / 1024.0
-    if (kb < 1024) return "%.0f KB".format(kb)
+    if (kb < 1024) return String.format(Locale.US, "%.0f KB", kb)
     val mb = kb / 1024.0
-    if (mb < 1024) return "%.1f MB".format(mb)
-    return "%.2f GB".format(mb / 1024.0)
+    if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
+    return String.format(Locale.US, "%.2f GB", mb / 1024.0)
 }

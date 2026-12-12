@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 
 /** Lets Settings ask the update host to check manually. */
 object UpdateBus {
@@ -49,8 +50,8 @@ object Updater {
         val sizeLabel: String
             get() = when {
                 apkSize <= 0 -> ""
-                apkSize < 1024 * 1024 -> "%.0f KB".format(apkSize / 1024.0)
-                else -> "%.1f MB".format(apkSize / (1024.0 * 1024.0))
+                apkSize < 1024 * 1024 -> String.format(Locale.US, "%.0f KB", apkSize / 1024.0)
+                else -> String.format(Locale.US, "%.1f MB", apkSize / (1024.0 * 1024.0))
             }
     }
 
