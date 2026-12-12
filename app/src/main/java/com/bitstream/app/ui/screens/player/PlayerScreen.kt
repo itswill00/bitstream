@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.player
 
+import android.Manifest
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.ClipData
@@ -8,6 +9,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.net.Uri
@@ -20,6 +22,8 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -95,6 +99,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -577,6 +582,26 @@ fun PlayerScreen(
             }
     }
 
+    // Lock-screen / notification controls. The platform session is claimed here
+    // so the media template and headset buttons drive this player.
+    val playbackNotification = remember(exo) {
+        PlaybackNotification(context, exo) { playingTitle }
+    }
+    DisposableEffect(playbackNotification) {
+        onDispose { playbackNotification.release() }
+    }
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     // Swap the media item on the same player: source switch, next episode, or a
     // subtitle/sync/uppercase change. The position is preserved (`pendingSeekMs`)
     // or reset to 0 for a new episode.
@@ -1003,7 +1028,9 @@ fun PlayerScreen(
 
     LaunchedEffect(exo) {
         while (true) {
-            isPlaying = exo.isPlaying
+            val playing = exo.isPlaying
+            isPlaying = playing
+            playbackNotification.sync(playing, exo.currentPosition.coerceAtLeast(0L))
             delay(400)
         }
     }
