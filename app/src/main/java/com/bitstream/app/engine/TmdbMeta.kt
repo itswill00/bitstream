@@ -22,7 +22,7 @@ import kotlin.math.abs
 object TmdbMeta {
     private const val HOST = "https://api.themoviedb.org/3"
     // Single source of truth: the key already shipped in the vendored library.
-    private const val KEY = TmdbProvider.API_KEY
+    const val API_KEY = TmdbProvider.API_KEY
     private const val STILL_BASE = "https://image.tmdb.org/t/p/w300"
     private const val PROFILE_BASE = "https://image.tmdb.org/t/p/w185"
     private const val MAX_CAST = 20
@@ -81,7 +81,7 @@ object TmdbMeta {
             val imdb = runCatching {
                 val body = app.get(
                     "$HOST/$kind/$id/external_ids",
-                    params = mapOf("api_key" to KEY)
+                    params = mapOf("api_key" to API_KEY)
                 ).text
                 JSONObject(body).optString("imdb_id").takeIf { it.isNotBlank() }
             }.getOrNull()
@@ -109,7 +109,7 @@ object TmdbMeta {
         val json = app.get(
             "$HOST/search/multi",
             params = mapOf(
-                "api_key" to KEY,
+                "api_key" to API_KEY,
                 "query" to title,
                 "language" to "en-US",
                 "include_adult" to "false"
@@ -151,7 +151,7 @@ object TmdbMeta {
         val json = app.get(
             "$HOST/$kind/$id",
             params = mapOf(
-                "api_key" to KEY,
+                "api_key" to API_KEY,
                 "language" to "en-US",
                 "append_to_response" to "credits"
             )
@@ -182,7 +182,7 @@ object TmdbMeta {
             val json = runCatching {
                 app.get(
                     "$HOST/tv/$id/season/$season",
-                    params = mapOf("api_key" to KEY, "language" to "en-US")
+                    params = mapOf("api_key" to API_KEY, "language" to "en-US")
                 ).text
             }.getOrNull() ?: continue
 

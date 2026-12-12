@@ -97,6 +97,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
+    // Background checks (new-episode notifications)
+    implementation(libs.work.runtime.ktx)
+
     // Engine: CloudStream extension API (providers, extractors, http)
     implementation(project(":library"))
     implementation(libs.nicehttp)

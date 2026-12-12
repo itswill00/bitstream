@@ -44,6 +44,8 @@ internal fun extraFor(lang: String): BitStringsExtra = when (lang) {
 }
 
 private val EXTRA_ID = BitStringsExtra(
+    episodeNotifications = "Notifikasi episode baru",
+    episodeNotificationsDesc = "Memberi tahu saat seri di daftarmu tayang episode baru.",
     setupStep = { current, total -> "Langkah " + current + " dari " + total + "" },
     setupLanguageTitle = "Pilih bahasa",
     setupLanguageDesc = "Antarmuka dan bahasa default subtitle mengikuti pilihan ini.",
@@ -174,6 +176,8 @@ private val EXTRA_ID = BitStringsExtra(
 )
 
 private val EXTRA_ES = BitStringsExtra(
+    episodeNotifications = "Notificaciones de nuevos episodios",
+    episodeNotificationsDesc = "Avisa cuando una serie de tu lista estrena un episodio.",
     setupStep = { current, total -> "Paso " + current + " de " + total + "" },
     setupLanguageTitle = "Elige tu idioma",
     setupLanguageDesc = "La interfaz y el idioma de subtítulos por defecto siguen esta elección.",
@@ -304,6 +308,8 @@ private val EXTRA_ES = BitStringsExtra(
 )
 
 private val EXTRA_PT = BitStringsExtra(
+    episodeNotifications = "Notificações de novos episódios",
+    episodeNotificationsDesc = "Avisa quando uma série da sua lista estreia um episódio.",
     setupStep = { current, total -> "Passo " + current + " de " + total + "" },
     setupLanguageTitle = "Escolha o seu idioma",
     setupLanguageDesc = "A interface e o idioma de legendas por defeito seguem esta escolha.",
@@ -434,6 +440,8 @@ private val EXTRA_PT = BitStringsExtra(
 )
 
 private val EXTRA_FR = BitStringsExtra(
+    episodeNotifications = "Notifications de nouveaux épisodes",
+    episodeNotificationsDesc = "Prévient quand une série de votre liste diffuse un nouvel épisode.",
     setupStep = { current, total -> "Étape " + current + " sur " + total + "" },
     setupLanguageTitle = "Choisissez votre langue",
     setupLanguageDesc = "L'interface et la langue de sous-titres par défaut suivent ce choix.",
@@ -564,6 +572,8 @@ private val EXTRA_FR = BitStringsExtra(
 )
 
 private val EXTRA_DE = BitStringsExtra(
+    episodeNotifications = "Benachrichtigung neuer Folgen",
+    episodeNotificationsDesc = "Meldet, wenn eine Serie in deiner Liste eine neue Folge ausstrahlt.",
     setupStep = { current, total -> "Schritt " + current + " von " + total + "" },
     setupLanguageTitle = "Wähle deine Sprache",
     setupLanguageDesc = "Oberfläche und Standard-Untertitelsprache folgen dieser Auswahl.",
@@ -694,6 +704,8 @@ private val EXTRA_DE = BitStringsExtra(
 )
 
 private val EXTRA_RU = BitStringsExtra(
+    episodeNotifications = "Уведомления о новых сериях",
+    episodeNotificationsDesc = "Сообщает, когда в вашем списке выходит новая серия.",
     setupStep = { current, total -> "Шаг " + current + " из " + total + "" },
     setupLanguageTitle = "Выберите язык",
     setupLanguageDesc = "Интерфейс и язык субтитров по умолчанию следуют этому выбору.",
@@ -824,6 +836,8 @@ private val EXTRA_RU = BitStringsExtra(
 )
 
 private val EXTRA_IT = BitStringsExtra(
+    episodeNotifications = "Notifiche nuovi episodi",
+    episodeNotificationsDesc = "Avvisa quando una serie della tua lista pubblica un nuovo episodio.",
     setupStep = { current, total -> "Passo " + current + " di " + total + "" },
     setupLanguageTitle = "Scegli la tua lingua",
     setupLanguageDesc = "L'interfaccia e la lingua dei sottotitoli predefinita seguono questa scelta.",
@@ -954,6 +968,8 @@ private val EXTRA_IT = BitStringsExtra(
 )
 
 private val EXTRA_NL = BitStringsExtra(
+    episodeNotifications = "Melding nieuwe afleveringen",
+    episodeNotificationsDesc = "Meldt wanneer een serie in jouw lijst een nieuwe aflevering uitzendt.",
     setupStep = { current, total -> "Stap " + current + " van " + total + "" },
     setupLanguageTitle = "Kies je taal",
     setupLanguageDesc = "De interface en de standaard ondertiteltaal volgen deze keuze.",
@@ -1084,6 +1100,8 @@ private val EXTRA_NL = BitStringsExtra(
 )
 
 private val EXTRA_PL = BitStringsExtra(
+    episodeNotifications = "Powiadomienia o nowych odcinkach",
+    episodeNotificationsDesc = "Powiadamia, gdy serial z twojej listy ma nowy odcinek.",
     setupStep = { current, total -> "Krok " + current + " z " + total + "" },
     setupLanguageTitle = "Wybierz język",
     setupLanguageDesc = "Interfejs i domyślny język napisów podążają za tym wyborem.",
@@ -1214,6 +1232,8 @@ private val EXTRA_PL = BitStringsExtra(
 )
 
 private val EXTRA_TR = BitStringsExtra(
+    episodeNotifications = "Yeni bölüm bildirimleri",
+    episodeNotificationsDesc = "Listenizdeki bir dizi yeni bölüm yayınladığında haber verir.",
     setupStep = { current, total -> "Adım " + current + " / " + total + "" },
     setupLanguageTitle = "Dilinizi seçin",
     setupLanguageDesc = "Arayüz ve varsayılan altyazı dili bu seçimi takip eder.",
@@ -1344,6 +1364,8 @@ private val EXTRA_TR = BitStringsExtra(
 )
 
 private val EXTRA_AR = BitStringsExtra(
+    episodeNotifications = "إشعارات الحلقات الجديدة",
+    episodeNotificationsDesc = "يخبرك عندما تعرض سلسلة في قائمتك حلقة جديدة.",
     setupStep = { current, total -> "الخطوة " + current + " من " + total + "" },
     setupLanguageTitle = "اختر لغتك",
     setupLanguageDesc = "الواجهة ولغة الترجمة الافتراضية تتبعان هذا الاختيار.",
@@ -1474,6 +1496,8 @@ private val EXTRA_AR = BitStringsExtra(
 )
 
 private val EXTRA_FA = BitStringsExtra(
+    episodeNotifications = "اعلان قسمت جدید",
+    episodeNotificationsDesc = "وقتی سریالی در فهرست شما قسمت جدید پخش می‌کند اطلاع می‌دهد.",
     setupStep = { current, total -> "مرحله " + current + " از " + total + "" },
     setupLanguageTitle = "زبان خود را انتخاب کنید",
     setupLanguageDesc = "رابط و زبان پیش‌فرض زیرنویس از این انتخاب پیروی می‌کنند.",
@@ -1604,6 +1628,8 @@ private val EXTRA_FA = BitStringsExtra(
 )
 
 private val EXTRA_HI = BitStringsExtra(
+    episodeNotifications = "नए एपिसोड सूचनाएं",
+    episodeNotificationsDesc = "आपकी सूची की सीरीज़ जब नया एपिसोड दिखाए तो सूचित करता है।",
     setupStep = { current, total -> "चरण " + current + " / " + total + "" },
     setupLanguageTitle = "अपनी भाषा चुनें",
     setupLanguageDesc = "इंटरफ़ेस और डिफ़ॉल्ट उपशीर्षक भाषा इस विकल्प का पालन करते हैं।",
@@ -1734,6 +1760,8 @@ private val EXTRA_HI = BitStringsExtra(
 )
 
 private val EXTRA_ZH = BitStringsExtra(
+    episodeNotifications = "新剧集通知",
+    episodeNotificationsDesc = "当您列表中的剧集播出新集时提醒。",
     setupStep = { current, total -> "第 " + current + " 步，共 " + total + " 步" },
     setupLanguageTitle = "选择你的语言",
     setupLanguageDesc = "界面和默认字幕语言会跟随此选择。",
@@ -1864,6 +1892,8 @@ private val EXTRA_ZH = BitStringsExtra(
 )
 
 private val EXTRA_JA = BitStringsExtra(
+    episodeNotifications = "新エピソード通知",
+    episodeNotificationsDesc = "リストのシリーズが新しいエピソードを放送したら通知します。",
     setupStep = { current, total -> "" + current + " / " + total + " ステップ" },
     setupLanguageTitle = "言語を選択",
     setupLanguageDesc = "インターフェースと既定の字幕言語はこの選択に従います。",
@@ -1994,6 +2024,8 @@ private val EXTRA_JA = BitStringsExtra(
 )
 
 private val EXTRA_KO = BitStringsExtra(
+    episodeNotifications = "새 에피소드 알림",
+    episodeNotificationsDesc = "목록의 시리즈가 새 에피소드를 방영하면 알려줍니다.",
     setupStep = { current, total -> "단계 " + current + " / " + total + "" },
     setupLanguageTitle = "언어를 선택하세요",
     setupLanguageDesc = "인터페이스와 기본 자막 언어는 이 선택을 따릅니다.",
@@ -2124,6 +2156,8 @@ private val EXTRA_KO = BitStringsExtra(
 )
 
 private val EXTRA_VI = BitStringsExtra(
+    episodeNotifications = "Thông báo tập mới",
+    episodeNotificationsDesc = "Báo khi series trong danh sách của bạn phát tập mới.",
     setupStep = { current, total -> "Bước " + current + " / " + total + "" },
     setupLanguageTitle = "Chọn ngôn ngữ của bạn",
     setupLanguageDesc = "Giao diện và ngôn ngữ phụ đề mặc định theo lựa chọn này.",
@@ -2254,6 +2288,8 @@ private val EXTRA_VI = BitStringsExtra(
 )
 
 private val EXTRA_TH = BitStringsExtra(
+    episodeNotifications = "แจ้งเตือนตอนใหม่",
+    episodeNotificationsDesc = "แจ้งเมื่อซีรีส์ในรายการของคุณออกตอนใหม่",
     setupStep = { current, total -> "ขั้นตอนที่ " + current + " จาก " + total + "" },
     setupLanguageTitle = "เลือกภาษาของคุณ",
     setupLanguageDesc = "อินเทอร์เฟซและภาษาคำบรรยายเริ่มต้นจะตามตัวเลือกนี้",
@@ -2384,6 +2420,8 @@ private val EXTRA_TH = BitStringsExtra(
 )
 
 private val EXTRA_MS = BitStringsExtra(
+    episodeNotifications = "Pemberitahuan episod baharu",
+    episodeNotificationsDesc = "Beritahu apabila siri dalam senarai anda menyiarkan episod baharu.",
     setupStep = { current, total -> "Langkah " + current + " daripada " + total + "" },
     setupLanguageTitle = "Pilih bahasa anda",
     setupLanguageDesc = "Antara muka dan bahasa sari kata lalai mengikut pilihan ini.",
@@ -2514,6 +2552,8 @@ private val EXTRA_MS = BitStringsExtra(
 )
 
 private val EXTRA_RO = BitStringsExtra(
+    episodeNotifications = "Notificări episoade noi",
+    episodeNotificationsDesc = "Anunță când un serial din lista ta difuzează un episod nou.",
     setupStep = { current, total -> "Pasul " + current + " din " + total + "" },
     setupLanguageTitle = "Alege limba ta",
     setupLanguageDesc = "Interfața și limba implicită a subtitrelor urmează această alegere.",
@@ -2644,6 +2684,8 @@ private val EXTRA_RO = BitStringsExtra(
 )
 
 private val EXTRA_HU = BitStringsExtra(
+    episodeNotifications = "Új epizód értesítések",
+    episodeNotificationsDesc = "Szól, ha a listádban lévő sorozat új epizódot ad ki.",
     setupStep = { current, total -> "Lépés " + current + " / " + total + "" },
     setupLanguageTitle = "Válaszd ki a nyelvet",
     setupLanguageDesc = "A felület és az alapértelmezett feliratnyelv ezt a választást követi.",
@@ -2774,6 +2816,8 @@ private val EXTRA_HU = BitStringsExtra(
 )
 
 private val EXTRA_CS = BitStringsExtra(
+    episodeNotifications = "Upozornění na nové díly",
+    episodeNotificationsDesc = "Upozorní, když seriál ve vašem seznamu vysílá nový díl.",
     setupStep = { current, total -> "Krok " + current + " z " + total + "" },
     setupLanguageTitle = "Vyberte svůj jazyk",
     setupLanguageDesc = "Rozhraní a výchozí jazyk titulků sledují tuto volbu.",
@@ -2904,6 +2948,8 @@ private val EXTRA_CS = BitStringsExtra(
 )
 
 private val EXTRA_SK = BitStringsExtra(
+    episodeNotifications = "Upozornenia na nové časti",
+    episodeNotificationsDesc = "Upozorní, keď seriál vo vašom zozname vysiela novú časť.",
     setupStep = { current, total -> "Krok " + current + " z " + total + "" },
     setupLanguageTitle = "Vyberte svoj jazyk",
     setupLanguageDesc = "Rozhranie a predvolený jazyk titulkov sledujú túto voľbu.",
@@ -3034,6 +3080,8 @@ private val EXTRA_SK = BitStringsExtra(
 )
 
 private val EXTRA_HR = BitStringsExtra(
+    episodeNotifications = "Obavijesti o novim epizodama",
+    episodeNotificationsDesc = "Obavještava kad serija na vašem popisu emitira novu epizodu.",
     setupStep = { current, total -> "Korak " + current + " od " + total + "" },
     setupLanguageTitle = "Odaberite svoj jezik",
     setupLanguageDesc = "Sučelje i zadani jezik titlova prate ovaj odabir.",
@@ -3164,6 +3212,8 @@ private val EXTRA_HR = BitStringsExtra(
 )
 
 private val EXTRA_SR = BitStringsExtra(
+    episodeNotifications = "Обавештења о новим епизодама",
+    episodeNotificationsDesc = "Обавештава када серија у вашој листи емитује нову епизоду.",
     setupStep = { current, total -> "Корак " + current + " од " + total + "" },
     setupLanguageTitle = "Изаберите свој језик",
     setupLanguageDesc = "Интерфејс и подразумевани језик титлова прате овај избор.",
@@ -3294,6 +3344,8 @@ private val EXTRA_SR = BitStringsExtra(
 )
 
 private val EXTRA_EL = BitStringsExtra(
+    episodeNotifications = "Ειδοποιήσεις νέων επεισοδίων",
+    episodeNotificationsDesc = "Ειδοποιεί όταν μια σειρά στη λίστα σας προβάλλει νέο επεισόδιο.",
     setupStep = { current, total -> "Βήμα " + current + " από " + total + "" },
     setupLanguageTitle = "Επιλέξτε τη γλώσσα σας",
     setupLanguageDesc = "Η διεπαφή και η προεπιλεγμένη γλώσσα υποτίτλων ακολουθούν αυτή την επιλογή.",
@@ -3424,6 +3476,8 @@ private val EXTRA_EL = BitStringsExtra(
 )
 
 private val EXTRA_HE = BitStringsExtra(
+    episodeNotifications = "התראות פרקים חדשים",
+    episodeNotificationsDesc = "מודיע כשסדרה ברשימה שלכם משדרת פרק חדש.",
     setupStep = { current, total -> "שלב " + current + " מתוך " + total + "" },
     setupLanguageTitle = "בחרו את השפה שלכם",
     setupLanguageDesc = "הממשק ושפת הכתוביות המוגדרת כברירת מחדל עוקבים אחר בחירה זו.",
@@ -3554,6 +3608,8 @@ private val EXTRA_HE = BitStringsExtra(
 )
 
 private val EXTRA_SV = BitStringsExtra(
+    episodeNotifications = "Aviseringar om nya avsnitt",
+    episodeNotificationsDesc = "Meddelar när en serie i din lista sänder ett nytt avsnitt.",
     setupStep = { current, total -> "Steg " + current + " av " + total + "" },
     setupLanguageTitle = "Välj ditt språk",
     setupLanguageDesc = "Gränssnittet och standardspråket för undertexter följer detta val.",
@@ -3684,6 +3740,8 @@ private val EXTRA_SV = BitStringsExtra(
 )
 
 private val EXTRA_DA = BitStringsExtra(
+    episodeNotifications = "Underretninger om nye afsnit",
+    episodeNotificationsDesc = "Giver besked, når en serie på din liste sender et nyt afsnit.",
     setupStep = { current, total -> "Trin " + current + " af " + total + "" },
     setupLanguageTitle = "Vælg dit sprog",
     setupLanguageDesc = "Grænsefladen og standard-undertekstsproget følger dette valg.",
@@ -3814,6 +3872,8 @@ private val EXTRA_DA = BitStringsExtra(
 )
 
 private val EXTRA_FI = BitStringsExtra(
+    episodeNotifications = "Uusien jaksojen ilmoitukset",
+    episodeNotificationsDesc = "Ilmoittaa, kun listasi sarja esittää uuden jakson.",
     setupStep = { current, total -> "Vaihe " + current + "/" + total + "" },
     setupLanguageTitle = "Valitse kieli",
     setupLanguageDesc = "Käyttöliittymä ja oletustekstityskieli seuraavat tätä valintaa.",
@@ -3944,6 +4004,8 @@ private val EXTRA_FI = BitStringsExtra(
 )
 
 private val EXTRA_NO = BitStringsExtra(
+    episodeNotifications = "Varsler om nye episoder",
+    episodeNotificationsDesc = "Gir beskjed når en serie på listen din sender en ny episode.",
     setupStep = { current, total -> "Steg " + current + " av " + total + "" },
     setupLanguageTitle = "Velg språket ditt",
     setupLanguageDesc = "Grensesnittet og standard undertekstspråk følger dette valget.",
@@ -4074,6 +4136,8 @@ private val EXTRA_NO = BitStringsExtra(
 )
 
 private val EXTRA_UK = BitStringsExtra(
+    episodeNotifications = "Сповіщення про нові серії",
+    episodeNotificationsDesc = "Повідомляє, коли серіал у вашому списку випускає нову серію.",
     setupStep = { current, total -> "Крок " + current + " з " + total + "" },
     setupLanguageTitle = "Виберіть мову",
     setupLanguageDesc = "Інтерфейс і мова субтитрів за замовчуванням слідують цьому вибору.",
@@ -4204,6 +4268,8 @@ private val EXTRA_UK = BitStringsExtra(
 )
 
 private val EXTRA_BN = BitStringsExtra(
+    episodeNotifications = "নতুন পর্বের বিজ্ঞপ্তি",
+    episodeNotificationsDesc = "আপনার তালিকার সিরিজ নতুন পর্ব প্রচার করলে জানায়।",
     setupStep = { current, total -> "ধাপ " + current + " / " + total + "" },
     setupLanguageTitle = "আপনার ভাষা চয়ন করুন",
     setupLanguageDesc = "ইন্টারফেস এবং ডিফল্ট সাবটাইটেল ভাষা এই পছন্দ অনুসরণ করে।",

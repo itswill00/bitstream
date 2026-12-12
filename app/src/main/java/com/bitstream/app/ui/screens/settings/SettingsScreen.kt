@@ -37,11 +37,14 @@ import com.bitstream.app.BuildConfig
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
+import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistStore
+import com.bitstream.app.engine.EpisodeCheckScheduler
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
+import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RowDivider
@@ -76,6 +79,7 @@ fun SettingsScreen(
 
     var cacheLabel by remember { mutableStateOf("") }
     var cacheRev by remember { mutableIntStateOf(0) }
+    var episodeNotif by remember { mutableStateOf(SettingsPrefs.episodeNotifications(context)) }
     // Risky actions ask for confirmation first.
     var confirmTitle by remember { mutableStateOf<String?>(null) }
     var confirmAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -160,6 +164,18 @@ fun SettingsScreen(
             SettingsRow(s.extra.network, s.extra.networkDesc, onOpenNetwork)
             RowDivider()
             SettingsRow(s.extra.interfaceSettings, s.extra.interfaceDesc, onOpenInterface)
+            RowDivider()
+            NotificationToggle(
+                title = s.extra.episodeNotifications,
+                desc = s.extra.episodeNotificationsDesc,
+                checked = episodeNotif,
+                onChange = {
+                    episodeNotif = it
+                    SettingsPrefs.setEpisodeNotifications(context, it)
+                    if (it) EpisodeCheckScheduler.schedule(context)
+                    else EpisodeCheckScheduler.cancel(context)
+                }
+            )
             RowDivider()
             SettingsRow(s.checkUpdates, s.checkUpdatesDesc) { UpdateBus.requestCheck() }
         }
@@ -310,6 +326,38 @@ private fun dirSize(dir: File?): Long {
     return runCatching {
         dir.walkTopDown().filter { it.isFile }.map { it.length() }.sum()
     }.getOrDefault(0L)
+}
+
+/** A settings row that ends in an on/off toggle instead of a chevron. */
+@Composable
+private fun NotificationToggle(
+    title: String,
+    desc: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = desc,
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted,
+                maxLines = 2
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        BitToggle(checked = checked, onCheckedChange = onChange)
+    }
 }
 
 private fun formatBytes(bytes: Long): String {

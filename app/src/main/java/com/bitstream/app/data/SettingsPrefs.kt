@@ -38,6 +38,9 @@ object SettingsPrefs {
     // Subtitles
     private const val KEY_AUTO_SUBTITLE = "auto_subtitle"
 
+    // Notifications
+    private const val KEY_EPISODE_NOTIF = "episode_notifications"
+
     /** Options offered in Settings → Player. */
     val SEEK_OPTIONS_MS = listOf(5_000, 10_000, 15_000, 30_000)
     val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
@@ -180,5 +183,13 @@ object SettingsPrefs {
 
     fun setAutoSubtitle(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_AUTO_SUBTITLE, value).apply()
+    }
+
+    /** Notify when a series in the watchlist airs a new episode. */
+    fun episodeNotifications(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_EPISODE_NOTIF, true)
+
+    fun setEpisodeNotifications(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_EPISODE_NOTIF, value).apply()
     }
 }

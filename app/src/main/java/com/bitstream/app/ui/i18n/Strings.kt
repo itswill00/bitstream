@@ -362,7 +362,9 @@ data class BitStringsExtra(
             "series" -> setupContentSeries
             else -> setupContentCartoons
         }
-    }
+    },
+    val episodeNotifications: String = "New episode notifications",
+    val episodeNotificationsDesc: String = "Alerts when a series in your list airs a new episode."
 )
 
 val EnglishStrings = BitStrings(
