@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.12-2144
+
+### Fixed: offline download progress
+- The download chip no longer claims the video is downloaded the moment you tap
+  it. It now shows the live media3 state: **Download**, **Downloading x%** while
+  in flight, or **Downloaded** when finished, and tapping while downloading
+  cancels the job.
+- The download service now posts a real foreground notification with a progress
+  bar, so downloads stay visible in the status bar and keep running in the
+  background.
+
 ## 2026.12.12-1942
 
 ### Added: offline download
