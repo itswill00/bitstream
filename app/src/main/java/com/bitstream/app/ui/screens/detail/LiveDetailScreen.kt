@@ -69,12 +69,13 @@ import com.bitstream.app.engine.probeResolution
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
-import com.bitstream.app.ui.components.GradientButton
+import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerDetail
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
@@ -390,7 +391,7 @@ fun LiveDetailScreen(
 
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradientButton(
+                GlassButton(
                     text = "▶  " + if (resumeData != null) s.extra.resumeBtn else s.btnWatch,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -895,8 +896,7 @@ private fun CircleIconButton(
         onClick = onClick,
         modifier = Modifier
             .size(52.dp)
-            .clip(RoundedCornerShape(50))
-            .background(InkSurfaceVariant)
+            .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(

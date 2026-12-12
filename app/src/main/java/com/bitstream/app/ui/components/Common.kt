@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitMagenta
@@ -70,6 +71,36 @@ fun GradientButton(
             Text(
                 text = text,
                 color = Ink,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+/**
+ * The primary call to action as a liquid-glass pill: a translucent, tinted
+ * surface with a sheen and a rim, so the main buttons (watch / continue) share
+ * the app's glass language instead of an opaque gradient.
+ */
+@Composable
+fun GlassButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    tint: Color = BitCyan.copy(alpha = 0.30f),
+    onClick: () -> Unit
+) {
+    Pressable(
+        onClick = onClick,
+        modifier = modifier.glassSurface(RoundedCornerShape(50), tint = tint)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )
