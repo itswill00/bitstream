@@ -41,6 +41,7 @@ import com.bitstream.app.ui.glass.backdrops.layerBackdrop
 import com.bitstream.app.ui.glass.backdrops.rememberLayerBackdrop
 import com.bitstream.app.ui.glass.drawBackdrop
 import com.bitstream.app.ui.glass.effects.blur
+import com.bitstream.app.ui.glass.effects.lens
 import com.bitstream.app.ui.glass.highlight.Highlight
 import com.bitstream.app.ui.glass.isRenderEffectSupported
 import com.bitstream.app.ui.glass.shadow.Shadow
@@ -79,13 +80,21 @@ fun BitGlassNavigationBar(
 ) {
     val shape = remember { RoundedCornerShape(percent = 50) }
     val density = LocalDensity.current
-    val blurPx = with(density) { 12.dp.toPx() }
+    val blurPx = with(density) { 20.dp.toPx() }
 
     val glassModifier = if (isRenderEffectSupported()) {
         Modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
-            effects = { blur(blurPx) },
+            effects = {
+                blur(blurPx)
+                // Slight refraction (lens) so the bar reads as glass bending the
+                // content behind it, not a flat frosted panel. Only on Android 13+.
+                lens(
+                    refractionHeight = with(density) { 8.dp.toPx() },
+                    refractionAmount = with(density) { 2.dp.toPx() }
+                )
+            },
             highlight = { Highlight.Default },
             shadow = { Shadow.Default },
             onDrawSurface = { drawRect(color = GlassTint, size = size) }

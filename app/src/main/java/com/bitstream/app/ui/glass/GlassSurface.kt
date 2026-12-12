@@ -65,8 +65,8 @@ fun GlassSurface(
     shape: Shape = RoundedCornerShape(18.dp),
     tint: Color = GlassTint,
     backdrop: Backdrop? = null,
-    blurRadius: Dp = 14.dp,
-    backdropScale: Float = 0.6f,
+    blurRadius: Dp = 24.dp,
+    backdropScale: Float = 0.7f,
     rim: Boolean = true,
     elevation: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit
