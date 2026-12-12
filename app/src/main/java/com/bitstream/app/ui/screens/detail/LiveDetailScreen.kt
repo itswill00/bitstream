@@ -184,12 +184,6 @@ fun LiveDetailScreen(
                 entry.episode != null && e.season == entry.season && e.episode == entry.episode
             }
     }
-    val resumeData: String? = when {
-        resumeEntry == null -> null
-        episodes.isEmpty() -> movieData ?: response.url
-        else -> resumeEpisode?.data
-    }
-
     // Enrich with TMDB (episode stills + cast) when the provider omits them,
     // like CloudStream does with its bundled meta provider.
     var enrichment by remember(response.url) { mutableStateOf(TmdbMeta.Enrichment()) }
@@ -392,14 +386,20 @@ fun LiveDetailScreen(
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GlassButton(
-                    text = "▶  " + if (resumeData != null) s.extra.resumeBtn else s.btnWatch,
+                    text = "▶  " + if (resumeEntry != null) s.extra.resumeBtn else s.btnWatch,
                     modifier = Modifier.weight(1f)
                 ) {
-                    val data = resumeData
-                        ?: movieData
-                        ?: episodes.firstOrNull()?.data
-                        ?: response.url
-                    resolve(data, response.name)
+                    val entry = resumeEntry
+                    if (entry != null) {
+                        // Resume straight from the saved position, like Home's
+                        // continue-watching, instead of asking for a source again.
+                        onPlay(entry.toPlayRequest())
+                    } else {
+                        val data = movieData
+                            ?: episodes.firstOrNull()?.data
+                            ?: response.url
+                        resolve(data, response.name)
+                    }
                 }
                 CircleIconButton(
                     icon = if (inList) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
