@@ -854,7 +854,7 @@ val IndonesianStrings = BitStrings(
 
 val LocalStrings = staticCompositionLocalOf { EnglishStrings }
 
-fun stringsFor(lang: String): BitStrings = when (lang) {
+private fun baseStrings(lang: String): BitStrings = when (lang) {
     "in", "id" -> IndonesianStrings
     "es" -> SpanishStrings
     "pt" -> PortugueseStrings
@@ -891,3 +891,10 @@ fun stringsFor(lang: String): BitStrings = when (lang) {
     "sk" -> SlovakStrings
     else -> EnglishStrings
 }
+
+/**
+ * The English default plus the per-language overrides for the optional
+ * [BitStringsExtra] strings (see ExtraTranslations.kt).
+ */
+fun stringsFor(lang: String): BitStrings =
+    baseStrings(lang).copy(extra = extraFor(lang))
