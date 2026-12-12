@@ -3,6 +3,68 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.12-1204
+
+### Added: player
+- **Lock-screen and notification controls.** A media session and a media-style
+  notification appear while the player is open, with play, pause, seek and stop,
+  so the lock screen, the notification shade and headset buttons drive playback.
+  On Android 13+ the notification permission is requested the first time the
+  player opens.
+- **Screen orientation setting** with Auto, Landscape and Portrait; Landscape
+  stays the default.
+- **Play in another app.** A control on the player rail hands the current stream
+  to any installed video app (VLC, MX Player) through the system chooser.
+- **Next-episode preload.** With about two minutes left, the next episode's link
+  is resolved in the background, so "Next episode" starts from the cache.
+
+### Added: library and browsing
+- **In-app language picker** in Settings: choose any of the 34 languages
+  regardless of the system locale, RTL included.
+- **Backup and restore.** Export and import settings, lists, watch history,
+  episode progress and enabled providers as a JSON file. The OpenSubtitles
+  account is excluded.
+- **Watched episode markers** on the detail page: a tick for finished episodes
+  and a progress bar for the one in progress, tracked per episode.
+- **Shareable deep links.** Sharing a title emits a `bitstream://` link that
+  opens the same title in the app.
+- **Adaptive poster grids.** Library, Category and Search add columns on wider
+  windows instead of stretching three oversized posters.
+
+### Changed: interface
+- **Liquid glass everywhere it makes sense.** A shared `GlassSurface` and
+  `Modifier.glassSurface` now back the settings cards, the player pickers and
+  chips, the detail call to action and icon buttons, the player transport
+  controls, and the redesigned Sources and Online subtitles screens.
+- **Buffering moved onto the play/pause button**, like CloudStream, with a
+  fallback spinner only while the controls are hidden.
+- **The player bottom bar sits higher and the seek bar is thicker** (4dp track,
+  larger scrub thumb, taller hit area).
+- **Sources and providers redesigned**: a segmented Installed/Available control
+  with counts, a separate actions row, a provider/enabled summary with bulk
+  enable and disable, a filter for long lists, glass cards, a shimmer while the
+  catalog loads, real empty states, and clean plugin names.
+- **Online subtitles redesigned**: a status card, the sign-in form only when
+  needed with labelled fields, a masked password, a "Get an API key" link, and
+  errors shown in a tinted card.
+- **Branded cold-start window** through the SplashScreen API.
+- **Themed-icon (monochrome) launcher icon** for Android 13+.
+
+### Fixed
+- **Subtitle flags now cover far more languages.** They are derived from the
+  CloudStream language tables instead of a hand-written map, so three-letter
+  codes and provider names resolve correctly.
+
+### Accessibility
+- The seek bar reports slider semantics (label, position and a set-progress
+  action), and the icon-only buttons (player back, lock and skip, detail save
+  and share, home search) carry content descriptions.
+
+### Project
+- Continuous integration builds the debug APKs on every push and pull request.
+- Added a bug report issue form, a security policy, a sponsor-button scaffold
+  and an updated README.
+
 ## 2026.12.11-2214
 
 ### Added: player
