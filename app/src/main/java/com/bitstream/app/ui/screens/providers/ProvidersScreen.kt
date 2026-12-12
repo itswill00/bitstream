@@ -27,11 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +49,9 @@ import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
+import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.ShimmerProviderRows
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -262,19 +264,6 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
 
 private fun withCount(label: String, count: Int): String =
     if (count > 0) "$label ($count)" else label
-
-@Composable
-private fun BackPill(label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
 
 @Composable
 private fun SegmentedTabs(
@@ -502,16 +491,6 @@ private fun EmptyNote(text: String) {
     ) {
         Text(text, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
     }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = CloudMuted,
-        modifier = Modifier.padding(vertical = 8.dp)
-    )
 }
 
 @Composable

@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,10 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.EpisodeProgressStore
@@ -46,6 +44,8 @@ import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.RowDivider
+import com.bitstream.app.ui.components.SettingsGroup
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -143,7 +143,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(24.dp))
-        SettingsSection(s.sectionPlayback) {
+        SettingsGroup(s.sectionPlayback) {
             SettingsRow(s.sourceProvider, s.sourceProviderDesc, onOpenProviders)
             RowDivider()
             SettingsRow(s.player, s.playerDesc, onOpenPlayerSettings)
@@ -154,7 +154,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        SettingsSection(s.sectionApp) {
+        SettingsGroup(s.sectionApp) {
             SettingsRow(s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage)
             RowDivider()
             SettingsRow(s.extra.network, s.extra.networkDesc, onOpenNetwork)
@@ -165,7 +165,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        SettingsSection(s.dataStorage) {
+        SettingsGroup(s.dataStorage) {
             SettingsRow(s.extra.backupTitle, s.extra.backupDesc, onOpenBackup)
             RowDivider()
             SettingsRow(s.clearWatchHistory, s.clearWatchHistoryDesc) {
@@ -208,7 +208,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        SettingsSection(s.sectionDebug) {
+        SettingsGroup(s.sectionDebug) {
             SettingsRow(s.settingsLogs, s.settingsLogsDesc, onOpenLogs)
             RowDivider()
             SettingsRow(s.reportBug, s.reportBugDesc, onOpenBugReport)
@@ -276,27 +276,6 @@ private fun AboutCard(onOpenAbout: () -> Unit) {
 
 /** A small letter-spaced label over one grouped card of rows. */
 @Composable
-private fun SettingsSection(title: String, content: @Composable () -> Unit) {
-    Column {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = CloudMuted,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.6.sp,
-            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glassSurface(RoundedCornerShape(20.dp), tint = InkSurface)
-        ) {
-            content()
-        }
-    }
-}
-
-@Composable
 private fun SettingsRow(title: String, subtitle: String, onClick: () -> Unit) {
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -324,16 +303,6 @@ private fun SettingsRow(title: String, subtitle: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun RowDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp)
-            .height(1.dp)
-            .background(Color(0x14FFFFFF))
-    )
-}
 
 /** Total size of a directory tree, used for the "cache" figure in Data & storage. */
 private fun dirSize(dir: File?): Long {

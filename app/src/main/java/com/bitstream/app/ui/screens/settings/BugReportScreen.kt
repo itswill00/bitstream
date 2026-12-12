@@ -44,6 +44,7 @@ import com.bitstream.app.data.AppInfo
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.DeviceInfo
+import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
