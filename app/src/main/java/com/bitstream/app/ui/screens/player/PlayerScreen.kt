@@ -3278,6 +3278,7 @@ private fun DownloadField(value: String, placeholder: String, onChange: (String)
  */
 @Composable
 private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
+    val s = LocalStrings.current
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     LaunchedEffect(exo) {
@@ -3287,7 +3288,12 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
             delay(200)
         }
     }
-    PlayerSeekBar(positionMs = position, durationMs = duration, onSeek = onSeek)
+    PlayerSeekBar(
+        positionMs = position,
+        durationMs = duration,
+        contentDescription = s.extra.playbackSeek,
+        onSeek = onSeek
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()

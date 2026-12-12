@@ -310,7 +310,8 @@ data class BitStringsExtra(
     val backupImportDesc: String = "Restore from a file you exported earlier.",
     val backupExported: String = "Backup saved",
     val backupImported: String = "Backup restored",
-    val backupFailed: String = "Couldn't read or write the backup"
+    val backupFailed: String = "Couldn't read or write the backup",
+    val playbackSeek: String = "Playback position"
 )
 
 val EnglishStrings = BitStrings(

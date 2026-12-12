@@ -17,19 +17,27 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.ui.theme.BitCyan
 
 /**
  * A slim, unobtrusive seek bar: a 4dp rounded track with a cyan progress fill.
  * The thumb only appears while scrubbing so it does not cover the video, and the
- * whole 26dp row is draggable (a tap also seeks).
+ * whole 26dp row is draggable (a tap also seeks). The node exposes slider
+ * semantics, so TalkBack and other accessibility services can read the position
+ * and scrub it.
  */
 @Composable
 fun PlayerSeekBar(
     positionMs: Long,
     durationMs: Long,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
     onSeek: (Long) -> Unit
 ) {
     val duration = durationMs.coerceAtLeast(1L)
@@ -40,6 +48,14 @@ fun PlayerSeekBar(
         modifier = modifier
             .fillMaxWidth()
             .height(26.dp)
+            .semantics {
+                if (contentDescription != null) this.contentDescription = contentDescription
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                setProgress { target ->
+                    onSeek((target.coerceIn(0f, 1f) * duration).toLong())
+                    true
+                }
+            }
             .pointerInput(duration) {
                 // A plain tap seeks too, like the Material slider it replaced.
                 detectTapGestures { offset ->
