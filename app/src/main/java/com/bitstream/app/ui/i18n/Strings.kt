@@ -356,7 +356,9 @@ data class BitStringsExtra(
     val showContinueWatching: String = "Show Continue watching",
     val sectionDetails: String = "Details",
     val showCast: String = "Show cast",
-    val showSimilar: String = "Show similar titles"
+    val showSimilar: String = "Show similar titles",
+    val support: String = "Support Bitstream",
+    val supportDesc: String = "Bitstream is free and ad-free. If it helps you, you can support the project."
 )
 
 val EnglishStrings = BitStrings(

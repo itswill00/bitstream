@@ -44,6 +44,8 @@ internal fun extraFor(lang: String): BitStringsExtra = when (lang) {
 }
 
 private val EXTRA_ID = BitStringsExtra(
+    support = "Dukung Bitstream",
+    supportDesc = "Bitstream gratis dan tanpa iklan. Kalau bermanfaat, kamu bisa mendukung proyeknya.",
     subtitleDownloadFailed = "Gagal mengunduh subtitle.",
     subtitleDelayTitle = "Jeda subtitle",
     subtitleDelayTooLate = { ms -> "Pakai ini jika subtitle muncul $ms ms terlalu telat" },
@@ -141,6 +143,8 @@ private val EXTRA_ID = BitStringsExtra(
 )
 
 private val EXTRA_ES = BitStringsExtra(
+    support = "Apoyar Bitstream",
+    supportDesc = "Bitstream es gratis y sin anuncios. Si te ayuda, puedes apoyar el proyecto.",
     subtitleDownloadFailed = "No se pudo descargar el subtítulo.",
     subtitleDelayTitle = "Retardo de subtítulos",
     subtitleDelayTooLate = { ms -> "Usa esto si los subtítulos aparecen $ms ms tarde" },
@@ -238,6 +242,8 @@ private val EXTRA_ES = BitStringsExtra(
 )
 
 private val EXTRA_PT = BitStringsExtra(
+    support = "Apoiar o Bitstream",
+    supportDesc = "O Bitstream é grátis e sem anúncios. Se ajuda você, pode apoiar o projeto.",
     subtitleDownloadFailed = "Não foi possível baixar a legenda.",
     subtitleDelayTitle = "Atraso da legenda",
     subtitleDelayTooLate = { ms -> "Use isto se as legendas aparecem $ms ms atrasadas" },
@@ -335,6 +341,8 @@ private val EXTRA_PT = BitStringsExtra(
 )
 
 private val EXTRA_FR = BitStringsExtra(
+    support = "Soutenir Bitstream",
+    supportDesc = "Bitstream est gratuit et sans publicité. Si ça vous aide, vous pouvez soutenir le projet.",
     subtitleDownloadFailed = "Impossible de télécharger le sous-titre.",
     subtitleDelayTitle = "Décalage des sous-titres",
     subtitleDelayTooLate = { ms -> "À utiliser si les sous-titres apparaissent $ms ms trop tard" },
@@ -432,6 +440,8 @@ private val EXTRA_FR = BitStringsExtra(
 )
 
 private val EXTRA_DE = BitStringsExtra(
+    support = "Bitstream unterstützen",
+    supportDesc = "Bitstream ist kostenlos und werbefrei. Wenn es dir hilft, kannst du das Projekt unterstützen.",
     subtitleDownloadFailed = "Untertitel konnte nicht geladen werden.",
     subtitleDelayTitle = "Untertitel-Verzögerung",
     subtitleDelayTooLate = { ms -> "Nutze das, wenn Untertitel $ms ms zu spät erscheinen" },
@@ -529,6 +539,8 @@ private val EXTRA_DE = BitStringsExtra(
 )
 
 private val EXTRA_RU = BitStringsExtra(
+    support = "Поддержать Bitstream",
+    supportDesc = "Bitstream бесплатен и без рекламы. Если он вам помогает, вы можете поддержать проект.",
     subtitleDownloadFailed = "Не удалось скачать субтитры.",
     subtitleDelayTitle = "Задержка субтитров",
     subtitleDelayTooLate = { ms -> "Используйте, если субтитры появляются на $ms мс позже" },
@@ -626,6 +638,8 @@ private val EXTRA_RU = BitStringsExtra(
 )
 
 private val EXTRA_IT = BitStringsExtra(
+    support = "Sostieni Bitstream",
+    supportDesc = "Bitstream è gratis e senza pubblicità. Se ti è utile, puoi sostenere il progetto.",
     subtitleDownloadFailed = "Impossibile scaricare il sottotitolo.",
     subtitleDelayTitle = "Ritardo sottotitoli",
     subtitleDelayTooLate = { ms -> "Usalo se i sottotitoli appaiono $ms ms in ritardo" },
@@ -723,6 +737,8 @@ private val EXTRA_IT = BitStringsExtra(
 )
 
 private val EXTRA_NL = BitStringsExtra(
+    support = "Steun Bitstream",
+    supportDesc = "Bitstream is gratis en advertentievrij. Als het je helpt, kun je het project steunen.",
     subtitleDownloadFailed = "Ondertitel kon niet worden gedownload.",
     subtitleDelayTitle = "Ondertitelvertraging",
     subtitleDelayTooLate = { ms -> "Gebruik dit als ondertitels $ms ms te laat verschijnen" },
@@ -820,6 +836,8 @@ private val EXTRA_NL = BitStringsExtra(
 )
 
 private val EXTRA_PL = BitStringsExtra(
+    support = "Wesprzyj Bitstream",
+    supportDesc = "Bitstream jest darmowy i bez reklam. Jeśli ci pomaga, możesz wesprzeć projekt.",
     subtitleDownloadFailed = "Nie udało się pobrać napisów.",
     subtitleDelayTitle = "Opóźnienie napisów",
     subtitleDelayTooLate = { ms -> "Użyj, jeśli napisy pojawiają się o $ms ms za późno" },
@@ -917,6 +935,8 @@ private val EXTRA_PL = BitStringsExtra(
 )
 
 private val EXTRA_TR = BitStringsExtra(
+    support = "Bitstream'i destekle",
+    supportDesc = "Bitstream ücretsiz ve reklamsızdır. İşine yarıyorsa projeyi destekleyebilirsin.",
     subtitleDownloadFailed = "Altyazı indirilemedi.",
     subtitleDelayTitle = "Altyazı gecikmesi",
     subtitleDelayTooLate = { ms -> "Altyazılar $ms ms geç görünüyorsa bunu kullan" },
@@ -1014,6 +1034,8 @@ private val EXTRA_TR = BitStringsExtra(
 )
 
 private val EXTRA_AR = BitStringsExtra(
+    support = "ادعم Bitstream",
+    supportDesc = "Bitstream مجاني وبلا إعلانات. إذا كان مفيدًا لك يمكنك دعم المشروع.",
     subtitleDownloadFailed = "تعذّر تنزيل الترجمة.",
     subtitleDelayTitle = "تأخير الترجمة",
     subtitleDelayTooLate = { ms -> "استخدم هذا إذا ظهرت الترجمة متأخرة $ms مللي ثانية" },
@@ -1111,6 +1133,8 @@ private val EXTRA_AR = BitStringsExtra(
 )
 
 private val EXTRA_FA = BitStringsExtra(
+    support = "حمایت از Bitstream",
+    supportDesc = "Bitstream رایگان و بدون تبلیغ است. اگر برایتان مفید است می‌توانید از پروژه حمایت کنید.",
     subtitleDownloadFailed = "دانلود زیرنویس انجام نشد.",
     subtitleDelayTitle = "تأخیر زیرنویس",
     subtitleDelayTooLate = { ms -> "اگر زیرنویس $ms میلی‌ثانیه دیرتر نمایش داده می‌شود از این استفاده کنید" },
@@ -1208,6 +1232,8 @@ private val EXTRA_FA = BitStringsExtra(
 )
 
 private val EXTRA_HI = BitStringsExtra(
+    support = "Bitstream का समर्थन करें",
+    supportDesc = "Bitstream मुफ़्त और विज्ञापन-मुक्त है। अगर यह मदद करे तो आप प्रोजेक्ट का समर्थन कर सकते हैं।",
     subtitleDownloadFailed = "सबटाइटल डाउनलोड नहीं हो सका।",
     subtitleDelayTitle = "सबटाइटल देरी",
     subtitleDelayTooLate = { ms -> "अगर सबटाइटल $ms ms देर से दिखें तो यह इस्तेमाल करें" },
@@ -1305,6 +1331,8 @@ private val EXTRA_HI = BitStringsExtra(
 )
 
 private val EXTRA_ZH = BitStringsExtra(
+    support = "支持 Bitstream",
+    supportDesc = "Bitstream 免费且无广告。如果对你有帮助，可以支持这个项目。",
     subtitleDownloadFailed = "无法下载字幕。",
     subtitleDelayTitle = "字幕延迟",
     subtitleDelayTooLate = { ms -> "如果字幕晚了 $ms 毫秒，请用这个" },
@@ -1402,6 +1430,8 @@ private val EXTRA_ZH = BitStringsExtra(
 )
 
 private val EXTRA_JA = BitStringsExtra(
+    support = "Bitstream を支援",
+    supportDesc = "Bitstream は無料で広告もありません。役に立つならプロジェクトを支援できます。",
     subtitleDownloadFailed = "字幕をダウンロードできませんでした。",
     subtitleDelayTitle = "字幕の遅延",
     subtitleDelayTooLate = { ms -> "字幕が $ms ms 遅れて表示される場合に使います" },
@@ -1499,6 +1529,8 @@ private val EXTRA_JA = BitStringsExtra(
 )
 
 private val EXTRA_KO = BitStringsExtra(
+    support = "Bitstream 후원",
+    supportDesc = "Bitstream은 무료이며 광고가 없습니다. 도움이 된다면 프로젝트를 후원할 수 있습니다.",
     subtitleDownloadFailed = "자막을 내려받지 못했습니다.",
     subtitleDelayTitle = "자막 지연",
     subtitleDelayTooLate = { ms -> "자막이 $ms ms 늦게 나오면 사용하세요" },
@@ -1596,6 +1628,8 @@ private val EXTRA_KO = BitStringsExtra(
 )
 
 private val EXTRA_VI = BitStringsExtra(
+    support = "Ủng hộ Bitstream",
+    supportDesc = "Bitstream miễn phí và không quảng cáo. Nếu hữu ích, bạn có thể ủng hộ dự án.",
     subtitleDownloadFailed = "Không tải được phụ đề.",
     subtitleDelayTitle = "Độ trễ phụ đề",
     subtitleDelayTooLate = { ms -> "Dùng nếu phụ đề hiện trễ $ms ms" },
@@ -1693,6 +1727,8 @@ private val EXTRA_VI = BitStringsExtra(
 )
 
 private val EXTRA_TH = BitStringsExtra(
+    support = "สนับสนุน Bitstream",
+    supportDesc = "Bitstream ฟรีและไม่มีโฆษณา หากมีประโยชน์คุณสามารถสนับสนุนโปรเจกต์ได้",
     subtitleDownloadFailed = "ดาวน์โหลดคำบรรยายไม่สำเร็จ",
     subtitleDelayTitle = "ดีเลย์คำบรรยาย",
     subtitleDelayTooLate = { ms -> "ใช้ตัวนี้ถ้าคำบรรยายช้าไป $ms ms" },
@@ -1790,6 +1826,8 @@ private val EXTRA_TH = BitStringsExtra(
 )
 
 private val EXTRA_MS = BitStringsExtra(
+    support = "Sokong Bitstream",
+    supportDesc = "Bitstream percuma dan tanpa iklan. Jika membantu, anda boleh menyokong projek ini.",
     subtitleDownloadFailed = "Gagal memuat turun sari kata.",
     subtitleDelayTitle = "Kelewatan sari kata",
     subtitleDelayTooLate = { ms -> "Guna ini jika sari kata muncul $ms ms lewat" },
@@ -1887,6 +1925,8 @@ private val EXTRA_MS = BitStringsExtra(
 )
 
 private val EXTRA_RO = BitStringsExtra(
+    support = "Susține Bitstream",
+    supportDesc = "Bitstream este gratuit și fără reclame. Dacă te ajută, poți susține proiectul.",
     subtitleDownloadFailed = "Subtitrarea nu a putut fi descărcată.",
     subtitleDelayTitle = "Întârziere subtitrare",
     subtitleDelayTooLate = { ms -> "Folosește dacă subtitrarea apare cu $ms ms prea târziu" },
@@ -1984,6 +2024,8 @@ private val EXTRA_RO = BitStringsExtra(
 )
 
 private val EXTRA_HU = BitStringsExtra(
+    support = "Bitstream támogatása",
+    supportDesc = "A Bitstream ingyenes és reklámmentes. Ha hasznos, támogathatod a projektet.",
     subtitleDownloadFailed = "A felirat letöltése nem sikerült.",
     subtitleDelayTitle = "Felirat késleltetés",
     subtitleDelayTooLate = { ms -> "Akkor használd, ha a felirat $ms ms-mal később jelenik meg" },
@@ -2081,6 +2123,8 @@ private val EXTRA_HU = BitStringsExtra(
 )
 
 private val EXTRA_CS = BitStringsExtra(
+    support = "Podpořit Bitstream",
+    supportDesc = "Bitstream je zdarma a bez reklam. Pokud ti pomáhá, můžeš projekt podpořit.",
     subtitleDownloadFailed = "Titulky se nepodařilo stáhnout.",
     subtitleDelayTitle = "Zpoždění titulků",
     subtitleDelayTooLate = { ms -> "Použij, když se titulky zobrazují o $ms ms pozdě" },
@@ -2178,6 +2222,8 @@ private val EXTRA_CS = BitStringsExtra(
 )
 
 private val EXTRA_SK = BitStringsExtra(
+    support = "Podporiť Bitstream",
+    supportDesc = "Bitstream je zadarmo a bez reklám. Ak ti pomáha, môžeš projekt podporiť.",
     subtitleDownloadFailed = "Titulky sa nepodarilo stiahnuť.",
     subtitleDelayTitle = "Oneskorenie titulkov",
     subtitleDelayTooLate = { ms -> "Použi, keď sa titulky zobrazujú o $ms ms neskoro" },
@@ -2275,6 +2321,8 @@ private val EXTRA_SK = BitStringsExtra(
 )
 
 private val EXTRA_HR = BitStringsExtra(
+    support = "Podrži Bitstream",
+    supportDesc = "Bitstream je besplatan i bez oglasa. Ako ti pomaže, možeš podržati projekt.",
     subtitleDownloadFailed = "Titl nije moguće preuzeti.",
     subtitleDelayTitle = "Kašnjenje titla",
     subtitleDelayTooLate = { ms -> "Koristi ako se titl prikazuje $ms ms prekasno" },
@@ -2372,6 +2420,8 @@ private val EXTRA_HR = BitStringsExtra(
 )
 
 private val EXTRA_SR = BitStringsExtra(
+    support = "Podrži Bitstream",
+    supportDesc = "Bitstream je besplatan i bez oglasa. Ako ti pomaže, možeš podržati projekat.",
     subtitleDownloadFailed = "Titl nije moguće preuzeti.",
     subtitleDelayTitle = "Kašnjenje titla",
     subtitleDelayTooLate = { ms -> "Koristi ako se titl prikazuje $ms ms prekasno" },
@@ -2469,6 +2519,8 @@ private val EXTRA_SR = BitStringsExtra(
 )
 
 private val EXTRA_EL = BitStringsExtra(
+    support = "Υποστήριξη Bitstream",
+    supportDesc = "Το Bitstream είναι δωρεάν και χωρίς διαφημίσεις. Αν σε βοηθά, μπορείς να υποστηρίξεις το έργο.",
     subtitleDownloadFailed = "Δεν ήταν δυνατή η λήψη των υποτίτλων.",
     subtitleDelayTitle = "Καθυστέρηση υποτίτλων",
     subtitleDelayTooLate = { ms -> "Χρησιμοποίησέ το αν οι υπότιτλοι εμφανίζονται $ms ms αργότερα" },
@@ -2566,6 +2618,8 @@ private val EXTRA_EL = BitStringsExtra(
 )
 
 private val EXTRA_HE = BitStringsExtra(
+    support = "תמיכה ב-Bitstream",
+    supportDesc = "Bitstream חינמי וללא פרסומות. אם זה עוזר לך, אפשר לתמוך בפרויקט.",
     subtitleDownloadFailed = "לא ניתן היה להוריד את הכתוביות.",
     subtitleDelayTitle = "השהיית כתוביות",
     subtitleDelayTooLate = { ms -> "השתמש בזה אם הכתוביות מופיעות $ms ms מאוחר מדי" },
@@ -2663,6 +2717,8 @@ private val EXTRA_HE = BitStringsExtra(
 )
 
 private val EXTRA_SV = BitStringsExtra(
+    support = "Stöd Bitstream",
+    supportDesc = "Bitstream är gratis och reklamfritt. Om det hjälper dig kan du stödja projektet.",
     subtitleDownloadFailed = "Det gick inte att ladda ner undertexten.",
     subtitleDelayTitle = "Undertextfördröjning",
     subtitleDelayTooLate = { ms -> "Använd om undertexten visas $ms ms för sent" },
@@ -2760,6 +2816,8 @@ private val EXTRA_SV = BitStringsExtra(
 )
 
 private val EXTRA_DA = BitStringsExtra(
+    support = "Støt Bitstream",
+    supportDesc = "Bitstream er gratis og uden reklamer. Hvis det hjælper dig, kan du støtte projektet.",
     subtitleDownloadFailed = "Underteksten kunne ikke downloades.",
     subtitleDelayTitle = "Undertekstforsinkelse",
     subtitleDelayTooLate = { ms -> "Brug dette hvis underteksterne vises $ms ms for sent" },
@@ -2857,6 +2915,8 @@ private val EXTRA_DA = BitStringsExtra(
 )
 
 private val EXTRA_FI = BitStringsExtra(
+    support = "Tue Bitstreamia",
+    supportDesc = "Bitstream on ilmainen ja mainokseton. Jos siitä on apua, voit tukea projektia.",
     subtitleDownloadFailed = "Tekstityksen lataaminen epäonnistui.",
     subtitleDelayTitle = "Tekstityksen viive",
     subtitleDelayTooLate = { ms -> "Käytä, jos tekstitys näkyy $ms ms liian myöhään" },
@@ -2954,6 +3014,8 @@ private val EXTRA_FI = BitStringsExtra(
 )
 
 private val EXTRA_NO = BitStringsExtra(
+    support = "Støtt Bitstream",
+    supportDesc = "Bitstream er gratis og reklamefritt. Hvis det hjelper deg, kan du støtte prosjektet.",
     subtitleDownloadFailed = "Kunne ikke laste ned underteksten.",
     subtitleDelayTitle = "Undertekstforsinkelse",
     subtitleDelayTooLate = { ms -> "Bruk dette hvis undertekstene vises $ms ms for sent" },
@@ -3051,6 +3113,8 @@ private val EXTRA_NO = BitStringsExtra(
 )
 
 private val EXTRA_UK = BitStringsExtra(
+    support = "Підтримати Bitstream",
+    supportDesc = "Bitstream безкоштовний і без реклами. Якщо він вам допомагає, ви можете підтримати проєкт.",
     subtitleDownloadFailed = "Не вдалося завантажити субтитри.",
     subtitleDelayTitle = "Затримка субтитрів",
     subtitleDelayTooLate = { ms -> "Використовуйте, якщо субтитри з'являються на $ms мс пізніше" },
@@ -3148,6 +3212,8 @@ private val EXTRA_UK = BitStringsExtra(
 )
 
 private val EXTRA_BN = BitStringsExtra(
+    support = "Bitstream সমর্থন করুন",
+    supportDesc = "Bitstream বিনামূল্যে এবং বিজ্ঞাপনমুক্ত। উপকারে এলে আপনি প্রকল্পটি সমর্থন করতে পারেন।",
     subtitleDownloadFailed = "সাবটাইটেল ডাউনলোড করা যায়নি।",
     subtitleDelayTitle = "সাবটাইটেল বিলম্ব",
     subtitleDelayTooLate = { ms -> "সাবটাইটেল $ms ms দেরিতে দেখালে এটি ব্যবহার করুন" },

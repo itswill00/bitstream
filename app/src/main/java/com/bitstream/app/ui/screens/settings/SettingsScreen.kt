@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.BuildConfig
+import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.data.WatchStore
@@ -85,6 +88,10 @@ fun SettingsScreen(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
+    fun openUrl(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -103,6 +110,37 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(16.dp))
         AboutCard(onOpenAbout)
+
+        Spacer(Modifier.height(12.dp))
+        Pressable(
+            onClick = { openUrl(AppInfo.SOCIALBUZZ_URL) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = s.extra.support,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = BitCyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = s.extra.supportDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CloudMuted,
+                        maxLines = 2
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
         SettingsSection(s.sectionPlayback) {

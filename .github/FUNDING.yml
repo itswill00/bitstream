@@ -1,8 +1,7 @@
 # Sponsor button shown on the repository.
 #
-# Uncomment the platforms you actually use and fill in the handles/URLs; leave
-# the rest out. `custom` accepts up to four URLs (for example Sociabuzz, PayPal,
-# Ko-fi). See https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+# The custom link works right away.
+custom: [ "https://sociabuzz.com/noticesa/tribe" ]
 #
+# Enable after enrolling in GitHub Sponsors (https://github.com/sponsors):
 # github: [ itswill00 ]
-# custom: [ "https://sociabuzz.com/your-handle", "https://paypal.me/your-handle" ]

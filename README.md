@@ -160,6 +160,12 @@ library/                       vendored CloudStream extension API (GPL-3.0)
 scripts/build.sh               smart build script
 ```
 
+## Support
+
+Bitstream is **free and ad-free**. If it helps you, you can support development
+on **[Sociabuzz](https://sociabuzz.com/noticesa/tribe)**; the same link is in the
+app under Settings and About.
+
 ## Credits
 
 - **[CloudStream](https://github.com/recloudstream/cloudstream)**: extension API

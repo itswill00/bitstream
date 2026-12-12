@@ -121,6 +121,9 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
         }
 
         Spacer(Modifier.height(20.dp))
+        SupportCard { openUrl(AppInfo.SOCIALBUZZ_URL) }
+
+        Spacer(Modifier.height(20.dp))
         DeveloperCard { openUrl(AppInfo.GITHUB_USER_URL) }
 
         Spacer(Modifier.height(20.dp))
@@ -174,9 +177,50 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
     }
 }
 
+/** Free, ad-free app: a prominent way to support the project. */
 @Composable
-internal fun DeveloperCard(onOpenProfile: () -> Unit) {
+internal fun SupportCard(onSupport: () -> Unit) {
     val s = LocalStrings.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(InkSurface)
+            .padding(16.dp)
+    ) {
+        Text(
+            text = s.extra.support,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = s.extra.supportDesc,
+            style = MaterialTheme.typography.bodyMedium,
+            color = CloudMuted
+        )
+        Spacer(Modifier.height(14.dp))
+        Pressable(onClick = onSupport) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(BitBlue, BitViolet)))
+                    .padding(horizontal = 22.dp, vertical = 11.dp)
+            ) {
+                Text(
+                    text = "♥  ${s.extra.support}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DeveloperCard(onOpenProfile: () -> Unit) {    val s = LocalStrings.current
     Pressable(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
