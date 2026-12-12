@@ -141,6 +141,7 @@ import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.engine.TmdbMeta
 import com.bitstream.app.engine.VolumeBoost
+import com.bitstream.app.engine.WebSubtitles
 import com.bitstream.app.engine.SubtitleTrack
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
@@ -3084,6 +3085,7 @@ private fun SubtitleDownloadSheet(
     var busy by remember { mutableStateOf(false) }
     var downloadingId by remember { mutableStateOf<Int?>(null) }
     var results by remember { mutableStateOf<List<OpenSubtitles.Result>>(emptyList()) }
+    var webResults by remember { mutableStateOf<List<WebSubtitles.Result>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     PickerOverlay(
@@ -3124,7 +3126,6 @@ private fun SubtitleDownloadSheet(
                 GhostPill(s.search) {
                     val key = SubtitleAccountPrefs.apiKey(context)
                     when {
-                        key.isBlank() -> error = s.osApiKeyHint
                         !busy -> {
                             busy = true
                             error = null
@@ -3132,19 +3133,35 @@ private fun SubtitleDownloadSheet(
                                 val imdb = runCatching {
                                     TmdbMeta.imdbId(query.trim(), year, isTv)
                                 }.getOrNull()
-                                results = OpenSubtitles.searchSmart(
-                                    apiKey = key,
+                                val imdbId = imdb?.removePrefix("tt")?.toIntOrNull()
+                                // Two independent sources: OpenSubtitles when the user
+                                // provided an API key, and a keyless web provider so the
+                                // feature still works on a fresh install.
+                                results = if (key.isNotBlank()) {
+                                    OpenSubtitles.searchSmart(
+                                        apiKey = key,
+                                        query = query.trim(),
+                                        language = language.trim().ifBlank { null },
+                                        imdbId = imdbId,
+                                        year = if (isTv) null else year,
+                                        season = season?.takeIf { it > 0 },
+                                        episode = episode?.takeIf { it > 0 },
+                                        type = if (isTv) "episode" else "movie"
+                                    )
+                                } else {
+                                    emptyList()
+                                }
+                                webResults = WebSubtitles.search(
                                     query = query.trim(),
                                     language = language.trim().ifBlank { null },
-                                    imdbId = imdb?.removePrefix("tt")?.toIntOrNull(),
-                                    // The series' first-air year is wrong for episodes.
-                                    year = if (isTv) null else year,
+                                    imdbId = imdbId,
                                     season = season?.takeIf { it > 0 },
-                                    episode = episode?.takeIf { it > 0 },
-                                    type = if (isTv) "episode" else "movie"
+                                    episode = episode?.takeIf { it > 0 }
                                 )
                                 busy = false
-                                if (results.isEmpty()) error = s.noResults(query.trim())
+                                if (results.isEmpty() && webResults.isEmpty()) {
+                                    error = s.noResults(query.trim())
+                                }
                             }
                         }
                     }
@@ -3163,6 +3180,7 @@ private fun SubtitleDownloadSheet(
             }
 
             Spacer(Modifier.height(12.dp))
+            // OpenSubtitles rows (only when an API key is set).
             results.forEach { result ->
                 Pressable(
                     onClick = {
@@ -3237,6 +3255,69 @@ private fun SubtitleDownloadSheet(
                             )
                         }
                         if (downloadingId == result.fileId) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                color = BitCyan,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Text("⬇", color = BitCyan)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            // Keyless web rows; these work without any account or API key.
+            webResults.forEach { result ->
+                Pressable(
+                    onClick = {
+                        if (!busy) {
+                            busy = true
+                            error = null
+                            scope.launch {
+                                val file = WebSubtitles.download(context, result.url, result.language)
+                                busy = false
+                                if (file == null) {
+                                    AppLog.w("Subtitles", "Web subtitle download failed (${result.language})")
+                                    error = s.extra.subtitleDownloadFailed
+                                } else {
+                                    onPicked(file, result.language)
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glassSurface(RoundedCornerShape(14.dp), tint = InkSurfaceVariant.copy(alpha = 0.5f))
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = result.release?.takeIf { it.isNotBlank() }
+                                    ?: result.name.ifBlank { "Subtitle" },
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = listOfNotNull(
+                                    result.language.takeIf { it.isNotBlank() }?.let { code ->
+                                        flagForLanguage(code) ?: code
+                                    },
+                                    result.format?.takeIf { it.isNotBlank() }?.uppercase()
+                                ).joinToString(" • "),
+                                color = CloudMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (busy) {
                             androidx.compose.material3.CircularProgressIndicator(
                                 color = BitCyan,
                                 strokeWidth = 2.dp,

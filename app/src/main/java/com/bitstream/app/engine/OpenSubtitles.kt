@@ -220,7 +220,7 @@ object OpenSubtitles {
         }.getOrNull()
     }
 
-    private fun unzipFirstSubtitle(bytes: ByteArray): String? {
+    internal fun unzipFirstSubtitle(bytes: ByteArray): String? {
         ZipInputStream(bytes.inputStream()).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
