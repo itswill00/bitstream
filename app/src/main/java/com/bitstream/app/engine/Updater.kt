@@ -148,7 +148,7 @@ object Updater {
     }
 
     /** Streams the APK to app storage, reporting progress in 0..1. */
-    suspend fun download(
+    private suspend fun download(
         context: Context,
         info: UpdateInfo,
         onProgress: (Float) -> Unit
@@ -178,6 +178,25 @@ object Updater {
             }
             if (target.length() > 0) target else null
         }.getOrNull()
+    }
+
+    /**
+     * Downloads an update and rejects it unless it is signed by this app's key.
+     * Returns null both when the download fails and when the signature does not
+     * match, so the caller never installs an unverified file.
+     */
+    suspend fun downloadVerified(
+        context: Context,
+        info: UpdateInfo,
+        onProgress: (Float) -> Unit
+    ): File? {
+        val file = download(context, info, onProgress) ?: return null
+        if (!ApkSignature.matchesInstalledApp(context, file)) {
+            AppLog.w(TAG, "Update rejected: signature does not match this build")
+            runCatching { file.delete() }
+            return null
+        }
+        return file
     }
 
     /** Launches the system installer for a downloaded APK. */

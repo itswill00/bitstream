@@ -68,7 +68,7 @@ fun UpdateHost() {
         error = null
         progress = 0f
         scope.launch {
-            val file = Updater.download(context, info) { p -> progress = p }
+            val file = Updater.downloadVerified(context, info) { p -> progress = p }
             progress = null
             if (file == null) {
                 error = s.updateFailed
