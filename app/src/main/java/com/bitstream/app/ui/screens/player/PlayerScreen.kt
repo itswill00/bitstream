@@ -2484,7 +2484,7 @@ private fun PickerBadge(text: String?, accent: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = text ?: "—",
+            text = text ?: "-",
             color = fg,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
