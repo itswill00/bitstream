@@ -300,7 +300,8 @@ data class BitStringsExtra(
     val orientation: String = "Screen orientation",
     val orientationDesc: String = "How the player rotates when a video starts.",
     val orientationLandscape: String = "Landscape",
-    val orientationPortrait: String = "Portrait"
+    val orientationPortrait: String = "Portrait",
+    val externalPlayer: String = "Play in another app"
 )
 
 val EnglishStrings = BitStrings(

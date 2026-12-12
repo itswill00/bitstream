@@ -1409,6 +1409,16 @@ fun PlayerScreen(
         }
     }
 
+    fun openInExternalPlayer() {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(variant.url), "video/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, s.extra.externalPlayer))
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
@@ -1923,6 +1933,14 @@ fun PlayerScreen(
                         playNextEpisode()
                         bumpControls()
                     }
+                }
+                OptionChip(
+                    icon = R.drawable.ic_player_external,
+                    label = s.extra.externalPlayer,
+                    active = false
+                ) {
+                    openInExternalPlayer()
+                    bumpControls()
                 }
             }
         }
