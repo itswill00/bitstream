@@ -166,14 +166,22 @@ private fun CueList(
 ) {
     val s = LocalStrings.current
     val listState = rememberLazyListState()
+    var jumped by remember(cues) { mutableStateOf(false) }
 
     LaunchedEffect(activeIndex, cues.size) {
-        if (activeIndex in cues.indices) {
-            // Only pull the list when the active line scrolled out of view, so a
-            // manual scroll while syncing is not yanked back on every tick.
-            val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == activeIndex }
-            if (!visible) listState.animateScrollToItem(activeIndex)
+        if (activeIndex !in cues.indices) return@LaunchedEffect
+        if (!jumped) {
+            // The active line can be hundreds of items in, and animating a scroll
+            // through all of them from the top is what made opening the sync
+            // screen stutter. Jump straight to it on the first layout.
+            jumped = true
+            listState.scrollToItem(activeIndex)
+            return@LaunchedEffect
         }
+        // Later, only pull the list when the active line scrolled out of view, so
+        // a manual scroll while syncing is not yanked back on every tick.
+        val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == activeIndex }
+        if (!visible) listState.animateScrollToItem(activeIndex)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
