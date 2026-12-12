@@ -1035,6 +1035,24 @@ fun PlayerScreen(
         }
     }
 
+    // Warm the next episode's links once the current one is nearly over, so
+    // "Next episode" starts from the cache instead of resolving on tap. Keyed on
+    // the episode so a manual jump restarts the countdown.
+    LaunchedEffect(exo, episodeIdx, currentData) {
+        val api = apiName
+        val next = episodeList.getOrNull(episodeIdx + 1)
+        if (!autoNextEpisode || api == null || next == null) return@LaunchedEffect
+        while (true) {
+            val duration = exo.duration
+            val position = exo.currentPosition
+            if (duration > 0 && position > 0 && duration - position <= 120_000L) {
+                PlaybackResolver.prefetch(api, next.data)
+                break
+            }
+            delay(2_000)
+        }
+    }
+
     LaunchedEffect(exo) {
         trackInfo = exo.currentTracks
     }
