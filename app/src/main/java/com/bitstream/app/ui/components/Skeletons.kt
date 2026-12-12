@@ -145,3 +145,16 @@ fun ShimmerCircle(size: Dp = 42.dp) {
             .background(InkSurfaceVariant)
     )
 }
+
+/** Placeholder rows for the provider / plugin lists. */
+@Composable
+fun ShimmerProviderRows(count: Int = 6) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        repeat(count) {
+            ShimmerBox(modifier = Modifier.fillMaxWidth().height(66.dp), corner = 18.dp)
+        }
+    }
+}

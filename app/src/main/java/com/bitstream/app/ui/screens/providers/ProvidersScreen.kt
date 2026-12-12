@@ -36,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.engine.AvailableProvider
 import com.bitstream.app.engine.Engine
@@ -48,6 +50,8 @@ import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.ShimmerProviderRows
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -61,6 +65,9 @@ import com.lagradost.cloudstream3.plugins.RepositoryManager
 import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
 import kotlinx.coroutines.launch
 
+private const val TAB_INSTALLED = 0
+private const val TAB_AVAILABLE = 1
+
 @Composable
 fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val s = LocalStrings.current
@@ -68,7 +75,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val scope = rememberCoroutineScope()
     val providerVersion = ProviderPrefs.version
 
-    var tab by remember { mutableIntStateOf(0) } // 0 = installed, 1 = available
+    var tab by remember { mutableIntStateOf(TAB_INSTALLED) }
     var query by remember { mutableStateOf("") }
     var version by remember { mutableIntStateOf(0) }
     var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
@@ -77,7 +84,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     var showAddRepo by remember { mutableStateOf(false) }
 
     LaunchedEffect(tab, version) {
-        if (tab == 1) {
+        if (tab == TAB_AVAILABLE) {
             loading = true
             catalog = runCatching { loadProviderCatalog(context) }.getOrDefault(emptyList())
             loading = false
@@ -88,14 +95,27 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         APIHolder.apis.toList().distinctBy { it.name }.sortedBy { it.name }
     }
     val installedPlugins = remember(version) { PluginManager.plugins.entries.toList() }
+    val enabledCount = apis.count { ProviderPrefs.isEnabled(it.name, context) }
 
-    val filtered = remember(catalog, query) {
+    val filteredApis = remember(apis, query, providerVersion) {
+        if (query.isBlank()) apis
+        else apis.filter {
+            it.name.contains(query, true) || it.mainUrl.contains(query, true)
+        }
+    }
+    val filteredCatalog = remember(catalog, query) {
         if (query.isBlank()) catalog
         else catalog.filter {
             it.name.contains(query, true) ||
                 it.internalName.contains(query, true) ||
-                (it.language ?: "").contains(query, true)
+                (it.language ?: "").contains(query, true) ||
+                it.repoName.contains(query, true)
         }
+    }
+
+    fun reload() {
+        HomeFeedCache.clear(context)
+        Engine.resync(context)
     }
 
     LazyColumn(
@@ -107,17 +127,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     ) {
         item {
             if (showBack) {
-                Pressable(onClick = onBack) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(InkSurfaceVariant)
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                    ) {
-                        Text("‹ ${s.back}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                Spacer(Modifier.height(18.dp))
+                BackPill(label = "‹ ${s.back}", onClick = onBack)
+                Spacer(Modifier.height(16.dp))
             }
             Text(
                 text = s.providersTitle,
@@ -127,35 +138,38 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             )
             Spacer(Modifier.height(6.dp))
             Text(s.providersHint, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TabChip(s.installed, tab == 0) { tab = 0 }
-                TabChip(s.available, tab == 1) { tab = 1 }
-                TabChip(s.addRepository, false) { showAddRepo = true }
-                TabChip(s.reloadPlugins, false) {
-                    HomeFeedCache.clear(context)
-                    Engine.resync(context)
+            Spacer(Modifier.height(16.dp))
+            SegmentedTabs(
+                installedLabel = withCount(s.installed, apis.size),
+                availableLabel = withCount(s.available, catalog.size),
+                selected = tab,
+                onSelect = {
+                    tab = it
+                    query = ""
                 }
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(s.addRepository) { showAddRepo = true }
+                PillButton(s.reloadPlugins) { reload() }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        if (tab == 1) {
+        if (tab == TAB_AVAILABLE) {
             item {
                 SearchField(query, s.searchProviders) { query = it }
                 Spacer(Modifier.height(12.dp))
             }
-            if (loading) {
-                item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = BitCyan)
-                    }
+            when {
+                loading -> item { ShimmerProviderRows(count = 7) }
+                filteredCatalog.isEmpty() -> item {
+                    EmptyNote(
+                        text = if (catalog.isEmpty()) s.preparingProviders else s.extra.availableEmpty
+                    )
                 }
-            } else if (filtered.isEmpty()) {
-                item { Text("-", color = CloudMuted) }
-            } else {
-                items(filtered, key = { it.internalName }) { provider ->
-                    AvailableRow(
+                else -> items(filteredCatalog, key = { it.internalName }) { provider ->
+                    AvailableCard(
                         provider = provider,
                         installing = installing == provider.internalName,
                         installLabel = s.install,
@@ -175,68 +189,60 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             }
         } else {
             item {
-                SectionLabel("${s.enabled} (${apis.size})")
-            }
-            items(apis) { api ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(InkSurface)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(api.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text(api.mainUrl, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+                SummaryRow(
+                    text = s.extra.providersCount(apis.size, enabledCount),
+                    showBulk = apis.isNotEmpty(),
+                    enableAllLabel = s.extra.enableAll,
+                    disableAllLabel = s.extra.disableAll,
+                    onEnableAll = {
+                        apis.forEach { ProviderPrefs.setEnabled(it.name, true, context) }
+                        HomeFeedCache.clear(context)
+                    },
+                    onDisableAll = {
+                        apis.forEach { ProviderPrefs.setEnabled(it.name, false, context) }
+                        HomeFeedCache.clear(context)
                     }
-                    Switch(
-                        checked = ProviderPrefs.isEnabled(api.name, context),
-                        onCheckedChange = { on ->
-                            ProviderPrefs.setEnabled(api.name, on, context)
-                            HomeFeedCache.clear(context)
-                        },
-                        colors = SwitchDefaults.colors(checkedThumbColor = BitCyan)
-                    )
+                )
+                Spacer(Modifier.height(10.dp))
+                if (apis.size > 6) {
+                    SearchField(query, s.extra.filterProviders) { query = it }
+                    Spacer(Modifier.height(12.dp))
                 }
             }
+            if (apis.isEmpty()) {
+                item { EmptyNote(text = s.extra.noProvidersYet) }
+            } else if (filteredApis.isEmpty()) {
+                item { EmptyNote(text = s.extra.availableEmpty) }
+            } else {
+                items(filteredApis, key = { it.name }) { api ->
+                    ProviderCard(
+                        name = api.name,
+                        url = api.mainUrl,
+                        enabled = ProviderPrefs.isEnabled(api.name, context)
+                    ) { on ->
+                        ProviderPrefs.setEnabled(api.name, on, context)
+                        HomeFeedCache.clear(context)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
             item {
                 Spacer(Modifier.height(18.dp))
                 SectionLabel("${s.installedPlugins} (${installedPlugins.size})")
+                Spacer(Modifier.height(4.dp))
             }
             items(installedPlugins, key = { it.key }) { entry ->
                 val path = entry.key
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(InkSurface)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                PluginCard(
+                    name = path.substringAfterLast('/').removeSuffix(".cs3"),
+                    uninstallLabel = s.uninstall
                 ) {
-                    Text(
-                        path.substringAfterLast('/'),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Pressable(onClick = {
-                        PluginManager.uninstallByPath(path)
-                        HomeFeedCache.clear(context)
-                        version++
-                    }) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(InkSurfaceVariant)
-                                .padding(horizontal = 16.dp, vertical = 9.dp)
-                        ) {
-                            Text(s.uninstall, color = CloudMuted, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
+                    PluginManager.uninstallByPath(path)
+                    HomeFeedCache.clear(context)
+                    version++
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -252,6 +258,260 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             }
         )
     }
+}
+
+private fun withCount(label: String, count: Int): String =
+    if (count > 0) "$label ($count)" else label
+
+@Composable
+private fun BackPill(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun SegmentedTabs(
+    installedLabel: String,
+    availableLabel: String,
+    selected: Int,
+    onSelect: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(RoundedCornerShape(50), tint = InkSurface)
+            .padding(4.dp)
+    ) {
+        TabSegment(installedLabel, selected == TAB_INSTALLED, Modifier.weight(1f)) { onSelect(TAB_INSTALLED) }
+        TabSegment(availableLabel, selected == TAB_AVAILABLE, Modifier.weight(1f)) { onSelect(TAB_AVAILABLE) }
+    }
+}
+
+@Composable
+private fun TabSegment(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Pressable(onClick = onClick, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) BitCyan else Color.Transparent)
+                .padding(vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                color = if (selected) Ink else CloudMuted,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PillButton(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(
+    text: String,
+    showBulk: Boolean,
+    enableAllLabel: String,
+    disableAllLabel: String,
+    onEnableAll: () -> Unit,
+    onDisableAll: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
+        if (showBulk) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                TinyAction(enableAllLabel) { onEnableAll() }
+                TinyAction(disableAllLabel) { onDisableAll() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TinyAction(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Text(
+            text = label,
+            color = BitCyan,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun ProviderCard(name: String, url: String, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = url,
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = enabled,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(checkedThumbColor = BitCyan)
+        )
+    }
+}
+
+@Composable
+private fun PluginCard(name: String, uninstallLabel: String, onUninstall: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(12.dp))
+        Pressable(onClick = onUninstall) {
+            Box(
+                modifier = Modifier
+                    .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
+                    .padding(horizontal = 16.dp, vertical = 9.dp)
+            ) {
+                Text(uninstallLabel, color = CloudMuted, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvailableCard(
+    provider: AvailableProvider,
+    installing: Boolean,
+    installLabel: String,
+    installedLabel: String,
+    onInstall: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = provider.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = listOfNotNull(
+                    provider.language?.uppercase(),
+                    provider.tvTypes.take(3).joinToString(", ").takeIf { it.isNotBlank() },
+                    provider.repoName
+                ).joinToString(" • "),
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        if (provider.installed) {
+            Text(
+                text = installedLabel,
+                color = BitCyan,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        } else {
+            Pressable(onClick = onInstall) {
+                Box(
+                    modifier = Modifier
+                        .glassSurface(RoundedCornerShape(50), tint = BitCyan.copy(alpha = 0.22f))
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    if (installing) {
+                        CircularProgressIndicator(color = BitCyan, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    } else {
+                        Text(installLabel, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(RoundedCornerShape(18.dp), tint = InkSurface)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        color = CloudMuted,
+        modifier = Modifier.padding(vertical = 8.dp)
+    )
 }
 
 @Composable
@@ -350,36 +610,6 @@ private fun RepoField(value: String, placeholder: String, onChange: (String) -> 
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = CloudMuted,
-        modifier = Modifier.padding(vertical = 8.dp)
-    )
-}
-
-@Composable
-private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (selected) BitCyan else InkSurfaceVariant)
-                .padding(horizontal = 18.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = label,
-                color = if (selected) Ink else CloudMuted,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
 private fun SearchField(query: String, placeholder: String, onChange: (String) -> Unit) {
     Row(
         modifier = Modifier
@@ -398,61 +628,12 @@ private fun SearchField(query: String, placeholder: String, onChange: (String) -
                 onValueChange = onChange,
                 singleLine = true,
                 textStyle = TextStyle(
-                    color = CloudMuted,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize
                 ),
                 cursorBrush = SolidColor(BitCyan),
                 modifier = Modifier.fillMaxWidth()
             )
-        }
-    }
-}
-
-@Composable
-private fun AvailableRow(
-    provider: AvailableProvider,
-    installing: Boolean,
-    installLabel: String,
-    installedLabel: String,
-    onInstall: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(InkSurface)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(provider.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                text = listOfNotNull(
-                    provider.language?.uppercase(),
-                    provider.tvTypes.take(3).joinToString(", "),
-                    provider.repoName
-                ).joinToString(" • "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = CloudMuted
-            )
-        }
-        if (provider.installed) {
-            Text(installedLabel, color = BitCyan, style = MaterialTheme.typography.labelLarge)
-        } else {
-            Pressable(onClick = onInstall) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(InkSurfaceVariant)
-                        .padding(horizontal = 16.dp, vertical = 9.dp)
-                ) {
-                    if (installing) {
-                        CircularProgressIndicator(color = BitCyan, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                    } else {
-                        Text(installLabel, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
         }
     }
 }

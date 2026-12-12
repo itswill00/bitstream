@@ -315,7 +315,13 @@ data class BitStringsExtra(
     val lock: String = "Lock",
     val rewind: String = "Rewind 10 seconds",
     val forward: String = "Forward 10 seconds",
-    val removeFromList: String = "Remove from list"
+    val removeFromList: String = "Remove from list",
+    val providersCount: (Int, Int) -> String = { total, enabled -> "$total providers · $enabled enabled" },
+    val filterProviders: String = "Filter providers",
+    val availableEmpty: String = "No provider matched. Try another search.",
+    val noProvidersYet: String = "No providers yet. Open Available and install one.",
+    val enableAll: String = "Enable all",
+    val disableAll: String = "Disable all"
 )
 
 val EnglishStrings = BitStrings(
