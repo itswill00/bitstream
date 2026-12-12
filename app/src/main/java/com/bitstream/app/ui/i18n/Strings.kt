@@ -334,7 +334,12 @@ data class BitStringsExtra(
     val proxyTypeHttp: String = "HTTP",
     val proxyTypeSocks: String = "SOCKS",
     val proxyHost: String = "Host",
-    val proxyPort: String = "Port"
+    val proxyPort: String = "Port",
+    val subtitleImportLink: String = "Add from a link",
+    val subtitleImportFile: String = "Import a file",
+    val subtitleImportLinkHint: String = "https://example.com/subtitle.srt",
+    val subtitleImported: String = "Imported",
+    val subtitleImportFailed: String = "Couldn't import the subtitle"
 )
 
 val EnglishStrings = BitStrings(

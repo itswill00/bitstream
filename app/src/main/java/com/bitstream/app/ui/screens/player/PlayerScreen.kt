@@ -649,6 +649,8 @@ fun PlayerScreen(
     var showAudioSheet by remember { mutableStateOf(false) }
     var showSubtitleStyleSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
+    var showImportLinkSheet by remember { mutableStateOf(false) }
+    var importLink by remember { mutableStateOf("") }
     var showEpisodeSheet by remember { mutableStateOf(false) }
     var showBoostSheet by remember { mutableStateOf(false) }
 
@@ -1186,6 +1188,41 @@ fun PlayerScreen(
         selectedSubtitleLabel = null
         selectedSubtitleLang = null
         applySubtitleDisabled()
+    }
+
+    // Import an external subtitle from a local file (copied into the same cache
+    // folder the online downloads use) or from a pasted link, without touching the
+    // existing provider / OpenSubtitles paths.
+    val subtitleImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val copied = runCatching {
+            val dir = File(context.cacheDir, "subs").apply { mkdirs() }
+            val file = File(dir, "imported_${System.currentTimeMillis()}.srt")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            } ?: error("no input stream")
+            file
+        }.getOrNull()
+        if (copied == null) {
+            Toast.makeText(context, s.extra.subtitleImportFailed, Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        val url = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copied).toString()
+        }.getOrElse { Uri.fromFile(copied).toString() }
+        downloadedSubs = downloadedSubs + SubtitleFile(s.extra.subtitleImported, url)
+        chooseSubtitle(url, s.extra.subtitleImported, null)
+        resumeAfterSheetIfNeeded()
+    }
+
+    fun importSubtitleLink(raw: String) {
+        val link = raw.trim()
+        if (link.isBlank()) return
+        downloadedSubs = downloadedSubs + SubtitleFile(s.extra.subtitleImported, link)
+        chooseSubtitle(link, s.extra.subtitleImported, null)
+        resumeAfterSheetIfNeeded()
     }
 
     // Re-assert the choice whenever the tracks are rebuilt (sync/uppercase
@@ -2175,6 +2212,25 @@ fun PlayerScreen(
             PickerSectionLabel(s.extra.pickerOnline)
             Spacer(Modifier.height(8.dp))
             PickerRow(
+                title = s.extra.subtitleImportLink,
+                showChevron = true
+            ) {
+                showSubtitleSheet = false
+                importLink = ""
+                showImportLinkSheet = true
+            }
+            Spacer(Modifier.height(8.dp))
+            PickerRow(
+                title = s.extra.subtitleImportFile,
+                showChevron = true
+            ) {
+                showSubtitleSheet = false
+                subtitleImportLauncher.launch(
+                    arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*")
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            PickerRow(
                 title = s.downloadSubtitles,
                 showChevron = true
             ) {
@@ -2214,6 +2270,24 @@ fun PlayerScreen(
                 resumeAfterSheetIfNeeded()
             }
         )
+    }
+
+    if (showImportLinkSheet) {
+        PickerOverlay(
+            title = s.extra.subtitleImportLink,
+            windowInsets = rememberSymmetricSafeDrawing(),
+            onClose = {
+                showImportLinkSheet = false
+                resumeAfterSheetIfNeeded()
+            }
+        ) {
+            DownloadField(importLink, s.extra.subtitleImportLinkHint) { importLink = it }
+            Spacer(Modifier.height(12.dp))
+            GhostPill(s.add) {
+                importSubtitleLink(importLink)
+                showImportLinkSheet = false
+            }
+        }
     }
 
     if (showSubtitleStyleSheet) {
