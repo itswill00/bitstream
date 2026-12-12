@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.player
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -53,7 +54,23 @@ class PlaybackNotification(
             ): Bitmap? = null
         })
         .setNotificationListener(object : PlayerNotificationManager.NotificationListener {
+            override fun onNotificationPosted(
+                notificationId: Int,
+                notification: Notification,
+                ongoing: Boolean
+            ) {
+                // Promote the media notification to a foreground one so the process
+                // survives the app going to the background. Only while playback is
+                // ongoing: a paused player must not hold a foreground slot.
+                if (ongoing) {
+                    PlaybackService.start(context, notificationId, notification)
+                } else {
+                    PlaybackService.stop(context)
+                }
+            }
+
             override fun onNotificationCancelled(notificationId: Int, dismissedByUser: Boolean) {
+                PlaybackService.stop(context)
                 player.pause()
             }
         })
@@ -89,6 +106,7 @@ class PlaybackNotification(
 
     fun release() {
         manager.setPlayer(null)
+        PlaybackService.stop(context)
         session.release()
     }
 
