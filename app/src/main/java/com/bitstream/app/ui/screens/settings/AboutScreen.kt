@@ -220,7 +220,8 @@ internal fun SupportCard(onSupport: () -> Unit) {
 }
 
 @Composable
-internal fun DeveloperCard(onOpenProfile: () -> Unit) {    val s = LocalStrings.current
+internal fun DeveloperCard(onOpenProfile: () -> Unit) {
+    val s = LocalStrings.current
     Pressable(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier

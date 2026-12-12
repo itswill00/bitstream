@@ -19,6 +19,7 @@ build/
 
 # Local build artifacts
 dist/
+.kotlin/
 
 # Python (release tooling)
 __pycache__/
