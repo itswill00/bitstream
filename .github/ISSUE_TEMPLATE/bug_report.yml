@@ -1,0 +1,50 @@
+name: Bug report
+description: Something is broken or does not behave as expected.
+title: "[Bug] "
+labels: [ bug ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The more detail you give, the faster it can be fixed.
+        For a crash or a stuck screen, the logs from Settings -> Logs help a lot.
+  - type: input
+    id: version
+    attributes:
+      label: Bitstream version
+      description: Settings -> About, or the APK file name.
+      placeholder: 2026.12.12-1056
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 8, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Open ...
+        3. ...
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Paste the relevant lines from Settings -> Logs, if any.
+      render: text
+    validations:
+      required: false
