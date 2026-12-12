@@ -168,14 +168,28 @@ app under Settings and About.
 
 ## Credits
 
+- **[BitChord](https://github.com/kushagrasinghx/BitChord)**: the liquid-glass UI
+  idea this app builds on (GPL-3.0; this implementation is independent and uses
+  Kyant0/backdrop).
 - **[CloudStream](https://github.com/recloudstream/cloudstream)**: extension API
   and compatible extensions (GPL-3.0).
 - **[Kyant0/backdrop](https://github.com/Kyant0/backdrop)**: liquid-glass engine
   (Apache-2.0), vendored under `com.bitstream.app.ui.glass`.
 - **Community repositories**: the video providers themselves.
-- **[AndroidX Media3](https://github.com/androidx/media)**: ExoPlayer.
+- **[AndroidX Media3](https://github.com/androidx/media)**: ExoPlayer and the
+  offline download machinery.
 
-See [`NOTICE.md`](NOTICE.md) for details.
+See [`NOTICE.md`](NOTICE.md) for the full list of runtime dependencies and their
+licenses.
+
+## Contributors
+
+- **itswill00** — maintainer and developer.
+- **OpenCode assistant** — engineering support: implementation, review and
+  tooling during development.
+
+Credit also goes to the maintainers of every dependency listed in `NOTICE.md`
+and to the community extension authors whose providers make the app useful.
 
 ## Disclaimer
 
