@@ -207,6 +207,24 @@ link to the release for the full notes.
 
 ## 6. Subsystem notes and gotchas
 
+### Subtitles are the flagship feature (do not regress)
+Subtitles are the most sensitive part of the app and the maintainer's priority.
+Treat any change touching `engine/Subtitle*.kt`, `engine/OpenSubtitles.kt`,
+`engine/LinkUtils.kt` subtitle helpers, `data/SubtitleAccountPrefs.kt`,
+`ui/i18n/LanguageFlags.kt`, the subtitle parts of `PlayerScreen.kt`, or
+`ui/screens/player/SubtitleSyncDialog.kt` as **high risk**: keep the diff minimal
+and verify these invariants still hold before committing.
+
+- The delay is **per title** (keyed by the watch key), never one global value.
+- The delay is applied at render time for side-loaded tracks; the parser is
+  passed `{ 0L }` and only does the uppercase transform.
+- Downloaded subtitle files are **never deleted while they may still be in use**
+  (the cache only prunes the oldest files past its cap).
+- The sync screen is always **left/right** (cue list left, delay panel right) and
+  keeps the screen landscape while open; the list scrolls freely and is not
+  pulled back to the active line.
+- Tapping a cue sets the delay to `cue.start - position`; positive means earlier.
+
 ### Player and subtitles (`ui/screens/player/`)
 The most delicate area. Key facts:
 
