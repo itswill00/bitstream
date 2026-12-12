@@ -4,6 +4,7 @@ import android.app.Application
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.Network
 import com.lagradost.cloudstream3.CloudStreamApp
 
 class BitstreamApp : Application() {
@@ -12,6 +13,7 @@ class BitstreamApp : Application() {
         CrashLog.install(this)
         AppLog.i("App", "Bitstream ${BuildConfig.VERSION_NAME} started")
         CloudStreamApp.init(this)
+        Network.apply(this)
         Engine.start(this)
     }
 }

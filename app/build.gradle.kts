@@ -88,6 +88,7 @@ dependencies {
     // Engine: CloudStream extension API (providers, extractors, http)
     implementation(project(":library"))
     implementation(libs.nicehttp)
+    implementation(libs.okhttp.dnsoverhttps)
     implementation(libs.jackson.module.kotlin)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
