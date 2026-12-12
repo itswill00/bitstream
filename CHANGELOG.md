@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.12-2151
+
+### Fixed: download service crash on start
+- `OfflineDownloadService` crashed with an NPE the moment a download started
+  because `DownloadNotificationHelper` was built as a field initializer, before
+  the service's context was attached. It is now created in `onCreate`, where
+  media3 itself sets up its notification helper.
+
 ## 2026.12.12-2144
 
 ### Fixed: offline download progress
