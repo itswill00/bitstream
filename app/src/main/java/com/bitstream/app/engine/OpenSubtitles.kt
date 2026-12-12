@@ -20,6 +20,9 @@ object OpenSubtitles {
     private const val HOST = "https://api.opensubtitles.com/api/v1"
     private const val USER_AGENT = "Bitstream v1.0"
 
+    /** How many downloaded subtitle files to keep in the cache before pruning. */
+    private const val MAX_CACHED_SUBTITLES = 20
+
     private fun headers(apiKey: String) = mapOf(
         "user-agent" to USER_AGENT,
         "Api-Key" to apiKey,
@@ -204,9 +207,15 @@ object OpenSubtitles {
             if (text.isBlank()) return@runCatching null
 
             val dir = File(context.cacheDir, "subs").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, "sub_${fileId}_${language.ifBlank { "xx" }}.srt")
             file.writeText(text)
+            // Prune the cache without touching what may still be attached: wiping
+            // the whole folder deleted the subtitle already in use, so downloading
+            // a second track broke the first one.
+            dir.listFiles()
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(MAX_CACHED_SUBTITLES)
+                ?.forEach { it.delete() }
             file
         }.getOrNull()
     }
