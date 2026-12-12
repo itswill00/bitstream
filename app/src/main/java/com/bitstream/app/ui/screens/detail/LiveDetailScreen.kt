@@ -23,7 +23,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +69,9 @@ import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
+import com.bitstream.app.ui.components.PickerBadge
+import com.bitstream.app.ui.components.PickerOverlay
+import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -567,42 +569,38 @@ fun LiveDetailScreen(
     }
 
     if (showSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showSheet = false },
-            containerColor = InkSurface
+        PickerOverlay(
+            title = s.source,
+            subtitle = sheetTitle.takeIf { it.isNotBlank() },
+            onClose = { showSheet = false }
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = s.source,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
+            if (sheetLinks.isEmpty() && resolving) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
                     )
-                    if (resolving) {
-                        CircularProgressIndicator(
-                            color = BitCyan,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                sheetLinks.forEach { link ->
-                    LinkRow(link, qualityByUrl[link.url]) {
-                        showSheet = false
-                        playLink(link, sheetTitle, sheetSubs, sheetData)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (sheetLinks.isEmpty() && resolving) {
                     Text(s.findingLink, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
                 }
-                Spacer(Modifier.height(16.dp))
+            }
+            sheetLinks.forEach { link ->
+                PickerRow(
+                    title = link.name.ifBlank { link.source.ifBlank { "Source" } },
+                    subtitle = link.source.takeIf { it.isNotBlank() },
+                    leading = { PickerBadge(qualityByUrl[link.url], accent = false) },
+                    showChevron = true
+                ) {
+                    showSheet = false
+                    playLink(link, sheetTitle, sheetSubs, sheetData)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (sheetLinks.isEmpty() && !resolving) {
+                Text(s.noPlayableLink, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -628,67 +626,6 @@ private fun DetailError(onBack: () -> Unit, onRetry: () -> Unit) {
         }
     }
 }
-
-@Composable
-private fun LinkRow(link: ExtractorLink, quality: String?, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(InkSurfaceVariant)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = link.name.ifBlank { "Source" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = link.source.ifBlank { "stream" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CloudMuted
-                )
-            }
-            if (!quality.isNullOrBlank()) {
-                QualityBadge(quality)
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(text = "▶", color = BitCyan)
-        }
-    }
-}
-
-@Composable
-private fun QualityBadge(label: String) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(BitCyan.copy(alpha = 0.16f))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        if (label == QUALITY_LOADING) {
-            CircularProgressIndicator(
-                color = BitCyan,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(12.dp)
-            )
-        } else {
-            Text(
-                text = label,
-                color = BitCyan,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
-
-/** Placeholder shown while a source's resolution is being probed. */
-private const val QUALITY_LOADING = "…"
 
 /** Episode runtime: providers give minutes (CloudStream multiplies by 60). */
 private fun formatRuntime(minutes: Int?): String {

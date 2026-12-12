@@ -1,0 +1,249 @@
+package com.bitstream.app.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkSurfaceVariant
+
+/**
+ * Fullscreen picker overlay (CloudStream style), shared by the player (source,
+ * subtitle, episode, quality, audio, speed, style) and the detail page (source),
+ * so both stay visually identical.
+ */
+@Composable
+fun PickerOverlay(
+    title: String,
+    subtitle: String? = null,
+    onClose: () -> Unit,
+    windowInsets: WindowInsets = WindowInsets.safeDrawing,
+    content: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
+        val appearAlpha by animateFloatAsState(
+            targetValue = if (shown) 1f else 0f,
+            animationSpec = tween(180),
+            label = "overlayAlpha"
+        )
+        val appearOffset by animateFloatAsState(
+            targetValue = if (shown) 0f else 44f,
+            animationSpec = tween(260),
+            label = "overlayOffset"
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Ink)
+                .windowInsetsPadding(windowInsets)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = appearAlpha
+                        translationY = appearOffset
+                    }
+                    .padding(horizontal = 20.dp)
+            ) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Pressable(onClick = onClose) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "‹",
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CloudMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    content()
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+/** One row in a picker overlay (source, subtitle, episode, quality, ...). */
+@Composable
+fun PickerRow(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean = false,
+    showChevron: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0.45f),
+        animationSpec = tween(180),
+        label = "optionBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) BitCyan else Color.White,
+        animationSpec = tween(180),
+        label = "optionFg"
+    )
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(RoundedCornerShape(16.dp), tint = bg)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                FitTitle(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = fg,
+                    maxLines = 1,
+                    minFontSize = 12.sp
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (selected) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "✓",
+                    color = BitCyan,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            } else if (showChevron) {
+                Spacer(Modifier.width(10.dp))
+                Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    }
+}
+
+@Composable
+fun PickerSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = CloudMuted
+    )
+}
+
+/** Fixed-width badge used as a leading glyph (resolution or language). */
+@Composable
+fun PickerBadge(text: String?, accent: Boolean) {
+    val has = !text.isNullOrBlank()
+    val bg by animateColorAsState(
+        targetValue = if (accent && has) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant,
+        animationSpec = tween(180),
+        label = "badgeBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (accent && has) BitCyan else CloudMuted,
+        animationSpec = tween(180),
+        label = "badgeFg"
+    )
+    Box(
+        modifier = Modifier
+            .width(52.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(bg)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text ?: "-",
+            color = fg,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}

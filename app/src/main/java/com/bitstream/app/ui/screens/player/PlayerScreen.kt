@@ -28,7 +28,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -84,7 +83,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -96,8 +94,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -153,6 +149,10 @@ import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.FitTitle
+import com.bitstream.app.ui.components.PickerBadge
+import com.bitstream.app.ui.components.PickerOverlay
+import com.bitstream.app.ui.components.PickerRow
+import com.bitstream.app.ui.components.PickerSectionLabel
 import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
@@ -2079,7 +2079,8 @@ fun PlayerScreen(
     }
 
     if (showSubtitleSheet) {
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.subtitles,
             subtitle = when {
                 activeSubtitle != null -> activeSubtitle
@@ -2112,7 +2113,7 @@ fun PlayerScreen(
             Spacer(Modifier.height(16.dp))
             PickerSectionLabel(s.extra.pickerTracks)
             Spacer(Modifier.height(8.dp))
-            PickerOption(
+            PickerRow(
                 title = s.subtitlesOff,
                 selected = activeSubtitle == null
             ) {
@@ -2124,7 +2125,7 @@ fun PlayerScreen(
                 Spacer(Modifier.height(8.dp))
                 val selected = entry.selected ||
                     (!subtitlesOff && selectedSubtitleKey == entry.key)
-                PickerOption(
+                PickerRow(
                     title = entry.label,
                     subtitle = subtitleKind(entry.key),
                     selected = selected,
@@ -2169,7 +2170,7 @@ fun PlayerScreen(
             Spacer(Modifier.height(18.dp))
             PickerSectionLabel(s.extra.pickerOnline)
             Spacer(Modifier.height(8.dp))
-            PickerOption(
+            PickerRow(
                 title = s.downloadSubtitles,
                 showChevron = true
             ) {
@@ -2212,7 +2213,8 @@ fun PlayerScreen(
     }
 
     if (showSubtitleStyleSheet) {
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.subtitleStyle,
             onClose = {
                 showSubtitleStyleSheet = false
@@ -2227,7 +2229,8 @@ fun PlayerScreen(
     }
 
     if (showSpeedSheet) {
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.speed,
             onClose = {
                 showSpeedSheet = false
@@ -2235,7 +2238,7 @@ fun PlayerScreen(
             }
         ) {
             SPEEDS.forEach { speed ->
-                PickerOption(
+                PickerRow(
                     title = speedLabel(speed),
                     selected = SPEEDS[speedIndex] == speed
                 ) {
@@ -2251,13 +2254,14 @@ fun PlayerScreen(
     }
 
     if (showAudioSheet) {
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.audio,
             subtitle = activeAudio,
             onClose = { showAudioSheet = false }
         ) {
             audioEntries.forEach { entry ->
-                PickerOption(
+                PickerRow(
                     title = entry.label,
                     selected = entry.selected
                 ) {
@@ -2270,7 +2274,8 @@ fun PlayerScreen(
     }
 
     if (showEpisodeSheet) {
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.episodes,
             subtitle = playingTitle,
             onClose = {
@@ -2282,7 +2287,7 @@ fun PlayerScreen(
                 val isCurrent = index == episodeIdx
                 val epSeason = ep.season
                 val epNumber = ep.episode
-                PickerOption(
+                PickerRow(
                     title = ep.title.ifBlank { "Episode ${index + 1}" },
                     subtitle = if (epSeason != null && epNumber != null) {
                         s.extra.episodeLabel(epSeason, epNumber)
@@ -2307,7 +2312,8 @@ fun PlayerScreen(
     }
 
     if (showBoostSheet) {
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.extra.volumeBoost,
             subtitle = s.extra.volumeBoostDesc,
             onClose = {
@@ -2359,7 +2365,8 @@ fun PlayerScreen(
         val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
             ?.let { it.name.ifBlank { it.source } }
             ?.takeIf { it.isNotBlank() }
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.source,
             subtitle = currentSourceName?.let { "${s.extra.sourcesNowPlaying}: $it" },
             onClose = {
@@ -2390,7 +2397,7 @@ fun PlayerScreen(
             sourceLinks.sortedByDescending { linkHeight(it) }.forEach { link ->
                 val isCurrent = link.url == variant.url
                 val name = link.name.ifBlank { link.source.ifBlank { "Source" } }
-                PickerOption(
+                PickerRow(
                     title = name,
                     subtitle = link.source.takeIf { it.isNotBlank() && !name.equals(it, true) },
                     selected = isCurrent,
@@ -2411,20 +2418,21 @@ fun PlayerScreen(
     }
 
     if (showQualitySheet) {
-        PlayerPickerDialog(
+        PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
             title = s.quality,
             onClose = {
                 showQualitySheet = false
                 resumeAfterSheetIfNeeded()
             }
         ) {
-            PickerOption(
+            PickerRow(
                 title = "Auto",
                 selected = maxHeight == 0
             ) { applyMaxHeight(0) }
             videoHeights.forEach { height ->
                 Spacer(Modifier.height(8.dp))
-                PickerOption(
+                PickerRow(
                     title = if (height >= 2160) "4K" else "${height}p",
                     selected = maxHeight == height
                 ) { applyMaxHeight(height) }
@@ -2441,228 +2449,6 @@ private fun linkHeight(link: ExtractorLink): Int {
     return Regex("(\\d{3,4})").find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 }
 
-@Composable
-private fun PickerHeader(title: String, subtitle: String? = null) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = CloudMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun PickerSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = CloudMuted
-    )
-}
-
-/** Fixed-width badge used as a leading glyph (resolution or language). */
-@Composable
-private fun PickerBadge(text: String?, accent: Boolean) {
-    val has = !text.isNullOrBlank()
-    val bg by animateColorAsState(
-        targetValue = if (accent && has) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant,
-        animationSpec = tween(180),
-        label = "badgeBg"
-    )
-    val fg by animateColorAsState(
-        targetValue = if (accent && has) BitCyan else CloudMuted,
-        animationSpec = tween(180),
-        label = "badgeFg"
-    )
-    Box(
-        modifier = Modifier
-            .width(52.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(bg)
-            .padding(vertical = 9.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text ?: "-",
-            color = fg,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
-    }
-}
-
-/** One row in the source / subtitle pickers. */
-@Composable
-private fun PickerOption(
-    title: String,
-    subtitle: String? = null,
-    selected: Boolean = false,
-    showChevron: Boolean = false,
-    leading: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit
-) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0.45f),
-        animationSpec = tween(180),
-        label = "optionBg"
-    )
-    val fg by animateColorAsState(
-        targetValue = if (selected) BitCyan else Color.White,
-        animationSpec = tween(180),
-        label = "optionFg"
-    )
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glassSurface(RoundedCornerShape(16.dp), tint = bg)
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (leading != null) {
-                leading()
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                FitTitle(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = fg,
-                    maxLines = 1,
-                    minFontSize = 12.sp
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            if (selected) {
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "✓",
-                    color = BitCyan,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            } else if (showChevron) {
-                Spacer(Modifier.width(10.dp))
-                Text(text = "›", color = CloudMuted, style = MaterialTheme.typography.titleLarge)
-            }
-        }
-    }
-}
-
-/**
- * Fullscreen picker overlay (CloudStream style), used instead of a bottom sheet
- * for the source / subtitle / episode / quality / audio / speed / style pickers.
- */
-@Composable
-private fun PlayerPickerDialog(
-    title: String,
-    subtitle: String? = null,
-    onClose: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        var shown by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { shown = true }
-        val appearAlpha by animateFloatAsState(
-            targetValue = if (shown) 1f else 0f,
-            animationSpec = tween(180),
-            label = "overlayAlpha"
-        )
-        val appearOffset by animateFloatAsState(
-            targetValue = if (shown) 0f else 44f,
-            animationSpec = tween(260),
-            label = "overlayOffset"
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Ink)
-                .windowInsetsPadding(rememberSymmetricSafeDrawing())
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = appearAlpha
-                        translationY = appearOffset
-                    }
-                    .padding(horizontal = 20.dp)
-            ) {
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pressable(onClick = onClose) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "‹",
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = CloudMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    content()
-                    Spacer(Modifier.height(24.dp))
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun GhostPill(label: String, onClick: () -> Unit) {
@@ -3090,7 +2876,8 @@ private fun SubtitleDownloadSheet(
     var results by remember { mutableStateOf<List<OpenSubtitles.Result>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    PlayerPickerDialog(
+    PickerOverlay(
+                windowInsets = rememberSymmetricSafeDrawing(),
         title = s.downloadSubtitles,
         subtitle = s.osHint,
         onClose = onDismiss
