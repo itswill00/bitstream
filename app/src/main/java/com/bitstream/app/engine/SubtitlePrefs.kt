@@ -1,6 +1,7 @@
 package com.bitstream.app.engine
 
 import android.content.Context
+import org.json.JSONObject
 
 /** Visual + timing settings for subtitles, persisted across sessions. */
 data class SubtitleStyle(
@@ -22,7 +23,10 @@ object SubtitlePrefs {
     private const val KEY_OUTLINE = "outline"
     private const val KEY_BG = "bg"
     private const val KEY_ELEVATION = "elevation"
-    private const val KEY_OFFSET = "offset_ms"
+    private const val KEY_OFFSETS = "offset_ms_map"
+
+    /** Cap on how many per-title delays to remember. */
+    private const val MAX_OFFSETS = 200
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -52,10 +56,38 @@ object SubtitlePrefs {
             .apply()
     }
 
-    /** Subtitle delay in milliseconds (positive = subtitles appear earlier). */
-    fun offsetMs(ctx: Context): Long = prefs(ctx).getLong(KEY_OFFSET, 0L)
+    /**
+     * Subtitle delay in milliseconds for one title (keyed by its watch key;
+     * positive = subtitles appear earlier).
+     *
+     * It used to be a single global value, so syncing one title shifted the
+     * subtitles of every other title and forced a manual re-sync each time.
+     */
+    fun offsetMs(ctx: Context, key: String): Long = allOffsets(ctx)[key] ?: 0L
 
-    fun saveOffset(ctx: Context, value: Long) {
-        prefs(ctx).edit().putLong(KEY_OFFSET, value).apply()
+    fun saveOffset(ctx: Context, key: String, value: Long) {
+        val map = allOffsets(ctx).toMutableMap()
+        map.remove(key)
+        if (value != 0L) map[key] = value
+        val trimmed = if (map.size > MAX_OFFSETS) {
+            map.entries.drop(map.size - MAX_OFFSETS).associate { it.key to it.value }
+        } else {
+            map
+        }
+        persistOffsets(ctx, trimmed)
+    }
+
+    private fun allOffsets(ctx: Context): Map<String, Long> {
+        val raw = prefs(ctx).getString(KEY_OFFSETS, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            obj.keys().asSequence().associateWith { obj.optLong(it) }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun persistOffsets(ctx: Context, map: Map<String, Long>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v) }
+        prefs(ctx).edit().putString(KEY_OFFSETS, obj.toString()).apply()
     }
 }

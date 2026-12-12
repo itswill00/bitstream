@@ -520,7 +520,9 @@ fun PlayerScreen(
     liveDataSourceFactory.delegate = dataSourceFactory
 
     val subStyleState = remember { mutableStateOf(SubtitlePrefs.style(context)) }
-    val subOffsetState = remember { mutableLongStateOf(SubtitlePrefs.offsetMs(context)) }
+    val subOffsetState = remember(watchKeyValue) {
+        mutableLongStateOf(SubtitlePrefs.offsetMs(context, watchKeyValue))
+    }
 
     val subtitleParserFactory = remember {
         // The delay is applied when rendering (see the subtitle overlay below),
@@ -686,7 +688,7 @@ fun PlayerScreen(
     fun updateOffset(ms: Long) {
         val clamped = ms.coerceIn(-30_000L, 30_000L)
         subOffsetState.longValue = clamped
-        SubtitlePrefs.saveOffset(context, clamped)
+        SubtitlePrefs.saveOffset(context, watchKeyValue, clamped)
     }
 
     // Pause while a picker/settings sheet is open, then resume when it closes.
