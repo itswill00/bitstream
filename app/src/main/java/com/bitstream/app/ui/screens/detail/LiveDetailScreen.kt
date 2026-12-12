@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -360,9 +362,9 @@ fun LiveDetailScreen(
                     .systemBarsPadding()
                     .padding(start = 16.dp, top = 8.dp)
                     .size(40.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0x66000000))
-                    .clickable { onBack() },
+                    .glassSurface(RoundedCornerShape(50), tint = Color(0x66000000))
+                    .clickable { onBack() }
+                    .semantics { contentDescription = s.back },
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = "‹", color = Color.White, style = MaterialTheme.typography.titleLarge)

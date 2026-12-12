@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -204,8 +205,7 @@ internal fun BackPill(label: String, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(InkSurfaceVariant)
+                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)

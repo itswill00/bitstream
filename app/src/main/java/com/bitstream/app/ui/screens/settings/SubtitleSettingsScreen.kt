@@ -36,6 +36,7 @@ import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -60,8 +61,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
         Pressable(onClick = onBack) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(InkSurfaceVariant)
+                    .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Text(
