@@ -52,7 +52,7 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import io.github.ivorisnoob.smoothmotion.core.FrameInterpolationSupport
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -66,12 +66,10 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
 
-    val supported = remember { SmoothMotion.isSupported(context) }
+    val supported = remember { FrameInterpolationSupport.isSupported(context) }
     var enabled by remember { mutableStateOf(SettingsPrefs.smoothMotion(context)) }
     var cap by remember { mutableIntStateOf(SettingsPrefs.smoothMotionMaxFps(context)) }
     var showStats by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
-    var fallbackOff by remember { mutableStateOf(SettingsPrefs.smoothMotionFallbackOff(context)) }
-    var stable by remember { mutableIntStateOf(SettingsPrefs.smoothMotionStableFps(context)) }
     var smoothness by remember { mutableIntStateOf(SettingsPrefs.smoothMotionSmoothness(context)) }
     val panelHz = rememberPanelHz(context)
     val maxHz = remember { maxPanelHz(context) }
@@ -81,11 +79,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
             ?.isLowRamDevice == true
     }
-    val matchStart = when {
-        stable > 0 -> min(stable, maxRounded)
-        lowRam -> min(60, maxRounded)
-        else -> maxRounded
-    }
+    val matchStart = if (lowRam) min(60, maxRounded) else maxRounded
     val effective = when {
         cap == 0 -> matchStart
         maxRounded <= 0 -> cap
@@ -135,20 +129,6 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                 label = s.extra2.smRateCap,
                 value = s.extra2.smCapEffective(effective)
             )
-            RowDivider()
-            InfoRow(
-                label = s.extra2.smLearnedLabel,
-                value = if (stable > 0) {
-                    s.extra2.smFpsText(stable.toString())
-                } else {
-                    s.extra2.smLearnedUnknown
-                }
-            )
-            RowDivider()
-            LinkRow(s.extra2.smLearnedReset) {
-                stable = 0
-                SettingsPrefs.setSmoothMotionStableFps(context, 0)
-            }
         }
 
         // ---- Interpolation ----
@@ -176,16 +156,6 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
             ) {
                 showStats = it
                 InterfacePrefs.setPlayerShowStats(context, it)
-            }
-            RowDivider()
-            ToggleRow(
-                title = s.extra2.smFallbackLabel,
-                desc = s.extra2.smFallbackDesc,
-                checked = fallbackOff,
-                enabled = true
-            ) {
-                fallbackOff = it
-                SettingsPrefs.setSmoothMotionFallbackOff(context, it)
             }
         }
 
@@ -271,46 +241,16 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        // ---- Automatic step down ----
-        Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra2.smAutoSection) {
-            SectionText(s.extra2.smAutoNote)
-            RowDivider()
-            SectionText(s.extra2.smGuardNote)
-        }
-
-        // ---- When it pauses ----
-        Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra2.smPauseSection) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                listOf(
-                    s.extra2.smLive,
-                    s.extra2.smHdr,
-                    s.extra2.smHot,
-                    s.extra2.smBattery,
-                    s.extra2.smCannotKeepUp,
-                    s.extra2.smGpuUnsupported
-                ).forEach { line ->
-                    Text(
-                        text = "• $line",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CloudMuted,
-                        modifier = Modifier.padding(vertical = 3.dp)
-                    )
-                }
-            }
-        }
-
         // ---- Notes ----
         Spacer(Modifier.height(18.dp))
         SettingsGroup(s.extra2.smNotesSection) {
-            SectionText(s.extra2.smLearnedNote)
+            SectionText(s.extra2.smStaysOnNote)
             RowDivider()
             SectionText(s.extra2.smPixelHint)
             RowDivider()
             SectionText(s.extra2.smBatteryNote)
             RowDivider()
-            SectionText(s.extra2.smEngineNote(SmoothMotion.TESTED_MEDIA3_VERSION))
+            SectionText(s.extra2.smEngineNote(TESTED_MEDIA3))
         }
 
         Spacer(Modifier.height(120.dp))
@@ -337,21 +277,6 @@ private fun InfoRow(label: String, value: String, accent: Boolean = false) {
             style = MaterialTheme.typography.bodyMedium,
             color = if (accent) BitCyan else CloudMuted,
             fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal
-        )
-    }
-}
-
-@Composable
-private fun LinkRow(label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            color = BitCyan,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
         )
     }
 }
@@ -457,3 +382,6 @@ private fun rememberPanelHz(context: Context): Float {
     }
     return hz
 }
+
+/** The Media3 version the interpolation library is built and tested against. */
+private const val TESTED_MEDIA3 = "1.11.0"

@@ -680,6 +680,8 @@ data class BitStringsExtra2(
     val smSmoothnessSmoother: String = "Smoother",
     val smSmoothnessSmoothest: String = "Smoothest",
     val smSmoothnessApplyNote: String = "Applies the next time a video opens.",
+    val smStaysOnNote: String =
+        "Interpolation stays on until you switch it off. It is skipped only when the video already plays at the output rate or the GPU cannot run it.",
     val pressBackAgainToExit: String = "Press back again to exit"
 )
 

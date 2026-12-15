@@ -150,13 +150,12 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import io.github.ivorisnoob.smoothmotion.core.FrameInterpolationSupport
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationControl
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationEffect
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationStatus
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
-import io.github.ivorisnoob.smoothmotion.ui.bindSmoothMotion
-import io.github.ivorisnoob.smoothmotion.ui.unbindSmoothMotion
+import io.github.ivorisnoob.smoothmotion.ui.keepKnownAspectRatio
+import io.github.ivorisnoob.smoothmotion.ui.releaseKnownAspectRatio
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchEntry
@@ -216,6 +215,7 @@ import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
 import com.bitstream.app.ui.i18n.languageCodeLabel
 import com.bitstream.app.ui.screens.player.motion.ComputeMotionEngine
+import com.bitstream.app.ui.screens.player.motion.MotionController
 import com.bitstream.app.ui.screens.player.motion.MotionTuning
 import com.bitstream.app.ui.glass.GlassTint
 import com.bitstream.app.ui.glass.glassSurface
@@ -800,26 +800,23 @@ fun PlayerScreen(
     // Optional GPU frame interpolation. Media3 decides on the first prepare whether
     // video goes through an effect pipeline, so it has to be installed before that.
     // A GPU without the required features leaves this null and playback is normal.
-    // The engine is the app's own copy of upstream with the hard-motion tuning
-    // exposed; the library still owns the clock, the governor and the status.
+    // The engine and the decision to run it are the app's own: nothing pauses it
+    // behind the user's back. The library still owns the clock and the shaders.
     val smoothnessMode = remember { SettingsPrefs.smoothMotionSmoothness(context) }
     val smoothMotion = remember(exo) {
         runCatching {
-            if (!SmoothMotion.isSupported(context)) return@runCatching null
-            val motion = SmoothMotion.create(
-                context,
-                SmoothMotionConfig(
-                    enabled = smoothEnabled,
-                    maxFps = initialTarget
-                )
-            )
+            if (!FrameInterpolationSupport.isSupported(context)) return@runCatching null
+            val motion = MotionController(context, exo).apply {
+                enabled = smoothEnabled
+                maxFps = initialTarget
+            }
             val effects: List<Effect> = listOf(
                 FrameInterpolationEffect(motion.control) {
                     ComputeMotionEngine(MotionTuning.fromMode(smoothnessMode))
                 }
             )
             exo.setVideoEffects(effects)
-            motion.attach(exo)
+            motion
         }.getOrNull()
     }
 
@@ -835,97 +832,10 @@ fun PlayerScreen(
         }
         applyPreferredMode(activity, target)
     }
-    // A mid-range GPU can choke above 60. Step the target down quickly and
-    // quietly instead of letting the engine hit its drop guard and pause: 120 ->
-    // 90 -> 60, then stop interpolating for this video when even 60 cannot hold.
-    // Stopping beats showing dropped frames, and the rate that held is remembered
-    // so the next video starts there instead of stuttering for a few seconds.
-    // The panel follows through autoCap, so its mode and the output stay aligned.
-    LaunchedEffect(smoothMotion, smoothEnabled, smoothCap) {
-        val motion = smoothMotion ?: return@LaunchedEffect
-        if (!smoothEnabled) return@LaunchedEffect
-        val control = motion.control
-        val fallbackOff = SettingsPrefs.smoothMotionFallbackOff(context)
-
-        fun applyTarget(next: Int) {
-            smoothAutoCap = next
-            motion.maxFps = next
-            SettingsPrefs.setSmoothMotionStableFps(context, next)
-        }
-
-        var low = 0
-        var cooldown = 0
-        var prevEmitted = control.emitted
-        var prevAt = SystemClock.elapsedRealtime()
-        var lastPosition = exo.currentPosition
-        while (true) {
-            delay(500)
-            if (cooldown > 0) {
-                cooldown--
-                low = 0
-                prevEmitted = control.emitted
-                prevAt = SystemClock.elapsedRealtime()
-                continue
-            }
-            val now = SystemClock.elapsedRealtime()
-            val emitted = control.emitted
-            val frames = emitted - prevEmitted
-            val dt = (now - prevAt).coerceAtLeast(1L)
-            prevEmitted = emitted
-            prevAt = now
-            val position = exo.currentPosition
-            val jumped = abs(position - lastPosition) > 1_500L
-            lastPosition = position
-            // A seek, a new track or a pause is not a slow phone.
-            if (jumped || !control.active || !exo.isPlaying) {
-                low = 0
-                continue
-            }
-            val target = control.targetFps
-            val out = control.outputFps
-            // The engine's one-second average, or our own half-second window. The
-            // short window catches a burst of late frames that the average hides.
-            val measured = frames * 1_000L / dt
-            val floor = (target * 0.9f).roundToInt().toLong()
-            // Only judge once the engine reports a rate; before that the window
-            // still holds pass-through frames and would look slow.
-            val slow = out > 0 && (out < target - 5 || measured < floor)
-            if (!slow) {
-                low = 0
-                continue
-            }
-            low++
-            // 1.5 s above 60; 3 s at 60, where the only step left is turning it off.
-            val needed = if (target > 60) 3 else 6
-            if (low < needed) continue
-            low = 0
-            when {
-                target > 90 -> {
-                    applyTarget(90)
-                    cooldown = 8
-                    Toast.makeText(context, s.extra2.smAutoStepDown(90), Toast.LENGTH_SHORT).show()
-                }
-                target > 60 -> {
-                    applyTarget(60)
-                    cooldown = 8
-                    Toast.makeText(context, s.extra2.smAutoStepDown(60), Toast.LENGTH_SHORT).show()
-                }
-                fallbackOff -> {
-                    // Session-only: the stored switch stays on, so the next video
-                    // gets a fresh chance at whatever rate is learned now.
-                    smoothEnabled = false
-                    motion.enabled = false
-                    SettingsPrefs.setSmoothMotionStableFps(context, 60)
-                    Toast.makeText(context, s.extra2.smAutoOff, Toast.LENGTH_SHORT).show()
-                    return@LaunchedEffect
-                }
-                else -> {
-                    // Staying at 60 on purpose: wait before judging again.
-                    cooldown = 40
-                }
-            }
-        }
-    }
+    // Interpolation runs until the user switches it off. The old governor also
+    // stepped the rate down, and eventually turned the whole thing off, when it
+    // judged the phone slow; on a phone that plays fine that tripped at random
+    // and dropped the picture back to 24/30 fps with no warning.
     DisposableEffect(activity) {
         onDispose { applyPreferredMode(activity, 0f) }
     }
@@ -2115,6 +2025,14 @@ fun PlayerScreen(
         ?.let { "${it.width}×${it.height}" }
 
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    // With the effect installed the player reports no video size, so the frame
+    // takes its shape from the engine's own ratio. The library's bind helper
+    // needs its facade; the known-aspect keeper underneath it is public.
+    LaunchedEffect(smoothMotion, playerView) {
+        val motion = smoothMotion ?: return@LaunchedEffect
+        val view = playerView ?: return@LaunchedEffect
+        motion.videoAspectRatio.collect { view.keepKnownAspectRatio(it) }
+    }
     // Caption position lives in a plain holder so moving it never recomposes the
     // player (see SubtitleLayout).
     val subtitleLayout = remember { SubtitleLayout() }
@@ -2716,7 +2634,6 @@ fun PlayerScreen(
                     applySubtitleLayout(this, subtitleLayout)
                     playerView = this
                     player = exo
-                    smoothMotion?.let { bindSmoothMotion(it) }
                 }
             },
             update = { view ->
@@ -2726,14 +2643,13 @@ fun PlayerScreen(
                 // toggle), which showed up as a hitch on each tap.
                 if (view.player !== exo) {
                     view.player = exo
-                    smoothMotion?.let { view.bindSmoothMotion(it) }
                 }
                 if (view.keepScreenOn != keepScreenOnPref) view.keepScreenOn = keepScreenOnPref
                 if (view.resizeMode != ASPECT_MODES[aspectIndex]) {
                     view.resizeMode = ASPECT_MODES[aspectIndex]
                 }
             },
-            onRelease = { view -> if (smoothMotion != null) view.unbindSmoothMotion() },
+            onRelease = { view -> view.releaseKnownAspectRatio() },
             // Pinch to zoom scales the video surface; side-loaded captions are a
             // separate Compose overlay, so they stay crisp and in place.
             modifier = Modifier
@@ -5019,7 +4935,7 @@ private fun fmtFps(value: Float): String = String.format(Locale.US, "%.2f", valu
  */
 @Composable
 private fun BoxScope.TelemetryOverlay(
-    smoothMotion: SmoothMotion,
+    smoothMotion: MotionController,
     screenHz: Float,
     onOpen: () -> Unit
 ) {
@@ -5167,7 +5083,7 @@ private fun telemetryDetail(
  * chip and not the whole player.
  */
 @Composable
-private fun SmoothMotionChip(smoothMotion: SmoothMotion, onClick: () -> Unit) {
+private fun SmoothMotionChip(smoothMotion: MotionController, onClick: () -> Unit) {
     val s = LocalStrings.current
     val status by smoothMotion.status.collectAsState()
     OptionChip(

@@ -11,10 +11,11 @@ makes the phone warmer.
   SmoothVideo Project's method. It estimates motion block by block on the GPU and
   warps each new frame along it; it does not blend two frames together.
 - Needs OpenGL ES 3.2. On a phone without it, or with a driver that rejects the
-  shaders, `SmoothMotion.isSupported(context)` is false and nothing is installed.
+  shaders, `FrameInterpolationSupport.isSupported(context)` is false and nothing
+  is installed.
 - It times frames to the display and asks for the higher refresh rate itself.
-- It backs off by itself for live streams, HDR, battery saver, a warm phone, and
-  when more than 10% of frames drop over about ten seconds.
+- It is not paused automatically. The app owns that decision (see Rate control),
+  and the only thing that stops it is the user's own switch.
 
 ## Costs it imposed on the app
 
@@ -28,15 +29,15 @@ makes the phone warmer.
 
 `ui/screens/player/PlayerScreen.kt`:
 
-- `SmoothMotion.install(player, context, SmoothMotionConfig(enabled, maxFps = 60))`
-  runs right after `ExoPlayer.Builder(...).build()` and before the first
-  `prepare()`. Media3 decides on the first prepare whether video goes through an
-  effect pipeline, so installing later throws. The initial media item and
-  `prepare()` were moved into a one-shot `LaunchedEffect` so the install still
-  happens first.
+- `MotionController(context, exo)` (in `ui/screens/player/motion/`) is created
+  right after `ExoPlayer.Builder(...).build()` and before the first `prepare()`,
+  and the effect is installed with `exo.setVideoEffects(...)`. Media3 decides on
+  the first prepare whether video goes through an effect pipeline, so installing
+  later throws. The initial media item and `prepare()` live in a one-shot
+  `LaunchedEffect` so the install still happens first.
 - `smoothMotion?.release()` runs before `exo.release()`.
-- The `PlayerView` is bound with `bindSmoothMotion` after its player is set, and
-  unbound in `onRelease`.
+- The `PlayerView` keeps its shape through `keepKnownAspectRatio`, fed from the
+  controller's `videoAspectRatio`; `releaseKnownAspectRatio` runs in `onRelease`.
 - **The player reports a video size of 0x0 while the effect is in the pipeline**,
   so the resolution badge falls back to the selected video track's `Format`
   (`trackVideoSize` in `onTracksChanged`). `bindSmoothMotion` keeps the picture's
@@ -45,10 +46,9 @@ makes the phone warmer.
 `ui/screens/settings/SmoothMotionSettingsScreen.kt`:
 
 - A dedicated **Smooth motion** page under Settings > Playback owns every control:
-  the support and panel status, the on/off switch, the frame rate cap with its
-  trade-off, the automatic step-down and guard rules, the pause reasons, and the
-  battery and engine notes. The quick switch in Player settings and the sheet in
-  the player write the same two prefs.
+  the support and panel status, the on/off switch, the frame rate cap, the
+  smoothness tier, and the battery and engine notes. The quick switch in Player
+  settings and the sheet in the player write the same prefs.
 - The stored choice is `SettingsPrefs.smoothMotion`; the cap is
   `SettingsPrefs.smoothMotionMaxFps` (0 = match screen).
 
@@ -67,22 +67,21 @@ If the readout still hitches with `output` and `screen` equal, the panel is not
 the problem: the GPU is missing frames. Lower the cap (120 to 90 to 60) or the
 video resolution until `output` holds steady.
 
-## Adaptive tuning
+## Rate control
 
-The library has its own drop guard, but it only sees decoder drops and it pauses
-the effect. The player adds a faster governor while a video plays, sampled every
-500 ms:
+The library ships a governor that pauses interpolation for a warm phone, battery
+saver, live and HDR video, and a video that drops frames. On a phone that plays
+fine those trips are invisible and then sudden, so the app does not use it.
+`ui/screens/player/motion/MotionController.kt` drives the same control surface
+itself:
 
-- More than 5 fps below the target for 1.5 s steps the cap down: 120 to 90 to 60,
-  with a 4 s cooldown so it does not thrash.
-- At 60, more than 5 fps below for 3 s turns interpolation off for this video
-  (session only) when **Stop instead of stutter** is on, rather than showing
-  dropped frames. With it off, the player stays at 60.
-- The rate that held is stored as the **learned rate**. Match screen starts there
-  next time, so a phone that cannot do its panel maximum stops switching the
-  panel mode mid-playback after the first video. The page shows the learned rate
-  and resets it. Until a rate is learned, a low-RAM device starts at 60 rather
-  than the panel maximum.
+- The only gate is the user's switch, plus a report from the shader program that
+  the GPU cannot run it. Nothing pauses for heat, battery saver, live video, HDR
+  or dropped frames.
+- The output target is the lower of the stored cap and the panel's fastest mode
+  at the current resolution, and never under 60.
+- A source that already plays at the output rate is reported as not needed, and
+  the engine also refuses to draw for a pair that close.
 - The panel mode is chosen among modes at the current resolution, so a rate that
   only exists at another size cannot resize the panel and glitch the picture.
 
@@ -122,9 +121,9 @@ tick. The rest of the picture keeps moving, so the frozen patch reads as
 a vector covers about 12x12 pixels, which is where FlowSync's engine runs.
 
 The cost is quadratic in the level, so this is the expensive knob: 640 is 4x the
-search of 320, 1280 is 16x. If the phone cannot hold the extra work, the
-governor steps the output rate down and eventually pauses interpolation, so a
-tier that is too heavy degrades instead of breaking playback.
+search of 320, 1280 is 16x. Nothing steps down or pauses automatically, so if
+the phone cannot hold the extra work it drops frames and `out` falls below
+`tgt` on the live stats. Drop a tier in that case.
 
 The trade-off is SVP's own: greater smoothness always costs more visible
 artifacts, and stronger artifact masking (which is the default) "can
@@ -204,8 +203,8 @@ Then confirm the acceptance points:
 3. Subtitles do not regress: delay, a side-loaded track, the sync screen, and the
    embedded caption position.
 4. The resolution badge still shows the real size.
-5. A 60 fps video reads "Not needed"; battery saver reads "Paused: battery
-   saver"; a live stream reads "Paused: live stream".
+5. A 60 fps video reads "Not needed". Nothing pauses on battery saver, a warm
+   phone, a live stream or dropped frames; the switch is the only control.
 
 ## Removing it
 
