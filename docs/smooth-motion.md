@@ -86,6 +86,70 @@ the effect. The player adds a faster governor while a video plays, sampled every
 - The panel mode is chosen among modes at the current resolution, so a rate that
   only exists at another size cannot resize the panel and glitch the picture.
 
+## Fast motion and the smoothness setting
+
+Block matching cannot follow everything. Where a block's match is poor, the
+engine falls back: the pixel becomes a plain blend of the two real frames, or
+the nearer real frame. That keeps warping out of the picture, but during a hard
+pan it makes parts of the frame advance at the source rate while the rest
+advances at the output rate, and that reads as judder.
+
+`Settings > Playback > Smooth motion > Smoothness` chooses how eagerly the
+engine gives up:
+
+- **Balanced** (default) is upstream unchanged: motion searched at a 320 px long
+  side, which is a 40x23 vector grid at any frame size, bad-area mask 100,
+  coverage 100, and SVP's hard-pair re-timing on. Never worse than the
+  reference output.
+- **Smoother** searches at 640 px (an 80x45 grid), lowers the bad-area mask to
+  50 and turns the re-timing off, so more pixels keep their warped position and
+  every tick is drawn at its own clock phase.
+- **Smoothest** searches at 1280 px (a 160x90 grid, the density FlowSync's
+  engine uses), lowers the mask to 20 and the coverage strength to 85.
+
+Vector density is what makes fast motion survive. At 320 px one vector covers
+about 48x48 frame pixels at 1080p, so a hand, a ball or a thin limb moving fast
+has no vector of its own: its block matches the background, the match score is
+poor, and the bad-area mask freezes that patch to the nearest real frame for a
+tick. The rest of the picture keeps moving, so the frozen patch reads as
+"stutter in one area", which is the symptom a coarse grid produces. At 1280 px
+a vector covers about 12x12 pixels, which is where FlowSync's engine runs.
+
+The cost is quadratic in the level, so this is the expensive knob: 640 is 4x the
+search of 320, 1280 is 16x. If the phone cannot hold the extra work, the
+governor steps the output rate down and eventually pauses interpolation, so a
+tier that is too heavy degrades instead of breaking playback.
+
+The trade-off is SVP's own: greater smoothness always costs more visible
+artifacts, and stronger artifact masking (which is the default) "can
+dramatically reduce smoothness". The choice is stored in
+`SettingsPrefs.smoothMotionSmoothness` and applies the next time a video opens.
+
+A panel rate that is not an integer multiple of the source (24 into 60 is 2.5,
+25 into 120 is 4.8) also judders whatever the setting, because the number of
+in-between frames alternates. Match screen on a 120 Hz panel gives 5:1 for 24
+fps and 4:1 for 30 fps, which is where the engine has nothing to smooth over.
+
+### Where the engine lives
+
+`ui/screens/player/motion/ComputeMotionEngine.kt` is a copy of
+`smoothmotion-core` 0.1.0 (Apache-2.0) with three values parameterised in
+`MotionTuning`. The app installs it through the library's documented extension
+point:
+
+```kotlin
+val motion = SmoothMotion.create(context, config)
+val effects: List<Effect> = listOf(FrameInterpolationEffect(motion.control) {
+    ComputeMotionEngine(MotionTuning.fromMode(mode))
+})
+exo.setVideoEffects(effects)
+motion.attach(exo)
+```
+
+Everything else (clock, governor, status, `bindSmoothMotion`) stays the
+published library. When upstream changes the engine, diff it against the copy
+in `ui/screens/player/motion/` and carry the same three tuning points over.
+
 ## In the player
 
 - An icon-only chip sits in the bottom action bar. It tints cyan while

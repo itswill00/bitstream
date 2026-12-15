@@ -131,6 +131,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.ViewCompat
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.Effect
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -150,6 +151,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationControl
+import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationEffect
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationStatus
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
@@ -213,6 +215,8 @@ import com.bitstream.app.ui.i18n.BitStringsExtra2
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
 import com.bitstream.app.ui.i18n.languageCodeLabel
+import com.bitstream.app.ui.screens.player.motion.ComputeMotionEngine
+import com.bitstream.app.ui.screens.player.motion.MotionTuning
 import com.bitstream.app.ui.glass.GlassTint
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitCyan
@@ -796,20 +800,26 @@ fun PlayerScreen(
     // Optional GPU frame interpolation. Media3 decides on the first prepare whether
     // video goes through an effect pipeline, so it has to be installed before that.
     // A GPU without the required features leaves this null and playback is normal.
+    // The engine is the app's own copy of upstream with the hard-motion tuning
+    // exposed; the library still owns the clock, the governor and the status.
+    val smoothnessMode = remember { SettingsPrefs.smoothMotionSmoothness(context) }
     val smoothMotion = remember(exo) {
         runCatching {
-            if (SmoothMotion.isSupported(context)) {
-                SmoothMotion.install(
-                    exo,
-                    context,
-                    SmoothMotionConfig(
-                        enabled = smoothEnabled,
-                        maxFps = initialTarget
-                    )
+            if (!SmoothMotion.isSupported(context)) return@runCatching null
+            val motion = SmoothMotion.create(
+                context,
+                SmoothMotionConfig(
+                    enabled = smoothEnabled,
+                    maxFps = initialTarget
                 )
-            } else {
-                null
-            }
+            )
+            val effects: List<Effect> = listOf(
+                FrameInterpolationEffect(motion.control) {
+                    ComputeMotionEngine(MotionTuning.fromMode(smoothnessMode))
+                }
+            )
+            exo.setVideoEffects(effects)
+            motion.attach(exo)
         }.getOrNull()
     }
 

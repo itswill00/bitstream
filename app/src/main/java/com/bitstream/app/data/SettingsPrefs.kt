@@ -25,6 +25,7 @@ object SettingsPrefs {
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
     private const val KEY_SMOOTH_MOTION_FALLBACK = "smooth_motion_fallback_off"
     private const val KEY_SMOOTH_MOTION_STABLE = "smooth_motion_stable_fps"
+    private const val KEY_SMOOTH_MOTION_SMOOTHNESS = "smooth_motion_smoothness"
 
     // Controls
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -166,6 +167,18 @@ object SettingsPrefs {
 
     fun setSmoothMotionStableFps(ctx: Context, value: Int) {
         prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_STABLE, value.coerceIn(0, 120)).apply()
+    }
+
+    /**
+     * How hard the engine leans toward fluidity on fast motion: 0 keeps
+     * upstream's artifact-first tuning, 1 and 2 keep more warped pixels and
+     * re-time less, trading artifacts for a steadier pan.
+     */
+    fun smoothMotionSmoothness(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_SMOOTH_MOTION_SMOOTHNESS, 0).coerceIn(0, 2)
+
+    fun setSmoothMotionSmoothness(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_SMOOTHNESS, value.coerceIn(0, 2)).apply()
     }
 
     /**

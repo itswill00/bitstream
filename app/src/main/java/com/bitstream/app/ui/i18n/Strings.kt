@@ -673,6 +673,13 @@ data class BitStringsExtra2(
     val playerActionBarDesc: String = "The row of quick buttons under the seek bar.",
     val playerShowGearLabel: String = "Settings gear",
     val playerShowGearDesc: String = "The gear that opens every playback option in one sheet.",
+    val smSmoothnessSection: String = "Smoothness",
+    val smSmoothnessDesc: String =
+        "Balanced keeps the tuning it ships with. Smoother and Smoothest track motion at a higher resolution, so a fast object keeps its own motion instead of being frozen for a frame. The higher level costs more GPU; if the phone cannot hold it, smooth motion steps down or turns off.",
+    val smSmoothnessBalanced: String = "Balanced",
+    val smSmoothnessSmoother: String = "Smoother",
+    val smSmoothnessSmoothest: String = "Smoothest",
+    val smSmoothnessApplyNote: String = "Applies the next time a video opens.",
     val pressBackAgainToExit: String = "Press back again to exit"
 )
 

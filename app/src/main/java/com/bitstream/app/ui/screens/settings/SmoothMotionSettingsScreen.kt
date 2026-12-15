@@ -47,6 +47,7 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
 import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.screens.player.motion.MotionTuning
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
@@ -71,6 +72,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
     var showStats by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
     var fallbackOff by remember { mutableStateOf(SettingsPrefs.smoothMotionFallbackOff(context)) }
     var stable by remember { mutableIntStateOf(SettingsPrefs.smoothMotionStableFps(context)) }
+    var smoothness by remember { mutableIntStateOf(SettingsPrefs.smoothMotionSmoothness(context)) }
     val panelHz = rememberPanelHz(context)
     val maxHz = remember { maxPanelHz(context) }
 
@@ -232,6 +234,40 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                         color = Color(0xFFFFB74D)
                     )
                 }
+            }
+        }
+
+        // ---- Smoothness on fast motion ----
+        Spacer(Modifier.height(18.dp))
+        SettingsGroup(s.extra2.smSmoothnessSection) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        s.extra2.smSmoothnessBalanced to MotionTuning.BALANCED,
+                        s.extra2.smSmoothnessSmoother to MotionTuning.SMOOTHER,
+                        s.extra2.smSmoothnessSmoothest to MotionTuning.SMOOTHEST,
+                    ).forEach { (label, value) ->
+                        CapPill(label = label, selected = smoothness == value) {
+                            smoothness = value
+                            SettingsPrefs.setSmoothMotionSmoothness(context, value)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = s.extra2.smSmoothnessDesc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = s.extra2.smSmoothnessApplyNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted
+                )
             }
         }
 
