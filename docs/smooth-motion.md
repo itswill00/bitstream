@@ -96,15 +96,17 @@ instead of stopping the whole region.
 
 `Settings > Playback > Smooth motion > Smoothness` scales that gate:
 
-- **Balanced** (default) is the middle of FlowSync's own masking range.
-- **Smoother** weakens the gate, so a fast object keeps its warped position
-  instead of stepping back to the nearest real frame.
-- **Smoothest** weakens it further.
+- **Balanced** (default) estimates on FlowSync's own 160x90 grid with a strong
+  occlusion gate (0.70).
+- **Smoother** doubles the grid area to 240x135 and loosens the gate to 0.58.
+- **Smoothest** goes to 320x180 and 0.45.
 
-All three run the same 160x90 motion search, so they cost the same on the GPU;
-only the fallback threshold changes. A stronger gate looks cleaner on a badly
-matched patch and lets it step; a weaker one ghosts a little but keeps the
-motion moving.
+The grid is what fixes detailed texture. At 160x90 one vector covers 12 px at
+1080p, so two neighbours share it, the warps over a textured patch disagree,
+and the blend paints a thin double image. At 320x180 a vector covers 6 px, so
+the texture keeps its own motion and the gate has less to catch. The cost is
+quadratic: 240 is 2.25x the search of 160, 320 is 4x. Nothing steps down or
+pauses, so if `out` falls below `tgt`, go back a mode.
 
 Only a source already at the output rate is skipped, and nothing steps down or
 pauses automatically. If the phone cannot hold the work it drops frames and

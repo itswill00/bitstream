@@ -675,7 +675,7 @@ data class BitStringsExtra2(
     val playerShowGearDesc: String = "The gear that opens every playback option in one sheet.",
     val smSmoothnessSection: String = "Smoothness",
     val smSmoothnessDesc: String =
-        "Balanced keeps FlowSync's middle occlusion gate. Smoother and Smoothest weaken it so a fast object keeps moving instead of stepping back to the nearest real frame, at the cost of a little ghosting. All three run the same 160x90 motion search, so none of them costs more GPU than another.",
+        "Balanced estimates motion on FlowSync's 160x90 grid with a strong occlusion gate. Smoother and Smoothest use a finer grid (240x135 and 320x180), so detailed texture keeps its own vector instead of being blended with a neighbour, and lean a little more on the warp. A finer grid costs more GPU; if out falls below tgt, go back a mode.",
     val smSmoothnessBalanced: String = "Balanced",
     val smSmoothnessSmoother: String = "Smoother",
     val smSmoothnessSmoothest: String = "Smoothest",

@@ -38,6 +38,16 @@ internal class FlowMotionEngine(
     private var frameW = 1
     private var frameH = 1
 
+    // The estimation grid is the mode's detail level. A finer grid gives a
+    // textured patch its own vector instead of averaging it with a neighbour,
+    // which is what stops two warps from disagreeing and mixing.
+    private val fineW = tuning.fineW
+    private val fineH = tuning.fineH
+    private val coarseW = (fineW / 2).coerceAtLeast(1)
+    private val coarseH = (fineH / 2).coerceAtLeast(1)
+    private val maxFlowU = 16f / fineW
+    private val maxFlowV = 16f / fineH
+
     private var lumaRefProgram = 0
     private var lumaPairProgram = 0
     private var blockMatchProgram = 0
@@ -80,14 +90,14 @@ internal class FlowMotionEngine(
         frameW = width.coerceAtLeast(2)
         frameH = height.coerceAtLeast(2)
         releaseTextures()
-        refLumaCoarse = texture(COARSE_W, COARSE_H)
-        refLumaFine = texture(FINE_W, FINE_H)
-        pairCoarse = texture(COARSE_W, COARSE_H)
-        pairFine = texture(FINE_W, FINE_H)
-        flowCoarse = texture(COARSE_W, COARSE_H)
-        coarseMedian = texture(COARSE_W, COARSE_H)
-        flowFine = texture(FINE_W, FINE_H)
-        fineMedian = texture(FINE_W, FINE_H)
+        refLumaCoarse = texture(coarseW, coarseH)
+        refLumaFine = texture(fineW, fineH)
+        pairCoarse = texture(coarseW, coarseH)
+        pairFine = texture(fineW, fineH)
+        flowCoarse = texture(coarseW, coarseH)
+        coarseMedian = texture(coarseW, coarseH)
+        flowFine = texture(fineW, fineH)
+        fineMedian = texture(fineW, fineH)
         cutMean = texture(1, 1)
         MotionGl.checkGlError()
     }
@@ -182,7 +192,7 @@ internal class FlowMotionEngine(
         GLES20.glUniform2f(loc(blockMatchProgram, "uTexel"), 1f / dst.w, 1f / dst.h)
         GLES20.glUniform1f(loc(blockMatchProgram, "uRadius"), COARSE_RADIUS)
         GLES20.glUniform1f(loc(blockMatchProgram, "uStaticBias"), STATIC_BIAS)
-        GLES20.glUniform2f(loc(blockMatchProgram, "uMaxFlowUv"), MAX_FLOW_U, MAX_FLOW_V)
+        GLES20.glUniform2f(loc(blockMatchProgram, "uMaxFlowUv"), maxFlowU, maxFlowV)
         GLES20.glUniform1f(loc(blockMatchProgram, "uFlowBias"), 0.5f)
         GLES20.glUniform1f(loc(blockMatchProgram, "uFlowScale"), 0.5f)
         drawQuad(blockMatchProgram)
@@ -195,7 +205,7 @@ internal class FlowMotionEngine(
         GLES20.glUniform2f(loc(medianProgram, "uTexelSize"), 1f / dst.w, 1f / dst.h)
         GLES20.glUniform1f(loc(medianProgram, "uFlowBias"), 0.5f)
         GLES20.glUniform1f(loc(medianProgram, "uFlowScale"), 0.5f)
-        GLES20.glUniform2f(loc(medianProgram, "uMaxFlowUv"), MAX_FLOW_U, MAX_FLOW_V)
+        GLES20.glUniform2f(loc(medianProgram, "uMaxFlowUv"), maxFlowU, maxFlowV)
         drawQuad(medianProgram)
     }
 
@@ -207,7 +217,7 @@ internal class FlowMotionEngine(
         GLES20.glUniform2f(loc(refineProgram, "uTexel"), 1f / dst.w, 1f / dst.h)
         GLES20.glUniform1f(loc(refineProgram, "uRadius"), REFINE_RADIUS)
         GLES20.glUniform1f(loc(refineProgram, "uStaticBias"), STATIC_BIAS)
-        GLES20.glUniform2f(loc(refineProgram, "uMaxFlowUv"), MAX_FLOW_U, MAX_FLOW_V)
+        GLES20.glUniform2f(loc(refineProgram, "uMaxFlowUv"), maxFlowU, maxFlowV)
         GLES20.glUniform1f(loc(refineProgram, "uFlowBias"), 0.5f)
         GLES20.glUniform1f(loc(refineProgram, "uFlowScale"), 0.5f)
         GLES20.glUniform1f(loc(refineProgram, "uCoarseBias"), 0.5f)
@@ -234,7 +244,7 @@ internal class FlowMotionEngine(
         bindSampler(p, "uCutTex", 3, cutMean!!.id)
         GLES20.glUniform1f(loc(p, "uCutThreshold"), CUT_THRESHOLD)
         GLES20.glUniform1f(loc(p, "uAlpha"), alpha.coerceIn(0f, 1f))
-        GLES20.glUniform2f(loc(p, "uMaxFlowUv"), MAX_FLOW_U, MAX_FLOW_V)
+        GLES20.glUniform2f(loc(p, "uMaxFlowUv"), maxFlowU, maxFlowV)
         GLES20.glUniform1f(loc(p, "uFlowBias"), 0.5f)
         GLES20.glUniform1f(loc(p, "uFlowScale"), 0.5f)
         GLES20.glUniform1f(loc(p, "uIsBidirGpuFlow"), 0f)
@@ -372,12 +382,6 @@ internal class FlowMotionEngine(
     }
 
     private companion object {
-        /** The fine estimation grid; one vector per 12 px at 1080p, as FlowSync runs it. */
-        const val FINE_W = 160
-        const val FINE_H = 90
-        const val COARSE_W = FINE_W / 2
-        const val COARSE_H = FINE_H / 2
-
         /** Half the fine radius on the half-resolution grid. */
         const val COARSE_RADIUS = 8f
         /**
@@ -388,8 +392,6 @@ internal class FlowMotionEngine(
          */
         const val REFINE_RADIUS = 16f
         const val STATIC_BIAS = 0.12f
-        const val MAX_FLOW_U = 16f / FINE_W
-        const val MAX_FLOW_V = 16f / FINE_H
         const val CUT_THRESHOLD = 0.25f
 
         val QUAD = floatArrayOf(
