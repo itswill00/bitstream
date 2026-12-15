@@ -439,6 +439,7 @@ internal class ComputeMotionEngine(
         p.float("uStep256", step * 256f)
         // SVP re-times hard pairs only when two or more output frames fall on each source frame.
         p.int("uAdaptive", if (!tuning.uniformTicks && step <= 0.5f + 1e-4f) 1 else 0)
+        p.int("uForceStandard", if (tuning.forceStandard) 1 else 0)
         GLES31.glBindBufferBase(GLES31.GL_SHADER_STORAGE_BUFFER, 0, stateBuffer)
         p.image(0, out, GLES31.GL_WRITE_ONLY, GLES30.GL_RGBA16F)
         dispatch(1, 1)
@@ -1293,6 +1294,7 @@ layout(local_size_x = 1) in;
 uniform float uRawPhase;
 uniform float uStep256;
 uniform int uAdaptive;
+uniform int uForceStandard;
 layout(std430, binding = 0) buffer State {
   int sceneClass;
   int show;
@@ -1339,7 +1341,7 @@ void main() {
     if (effective <= 0) s = 1;
     else if (effective >= 256) s = 2;
   }
-  int algo = (cls == 1 || cls == 2) ? 13 : 21;
+  int algo = (uForceStandard == 1 || cls == 1 || cls == 2) ? 13 : 21;
   show = s;
   algorithm = algo;
   phase = effective;

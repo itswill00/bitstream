@@ -102,10 +102,16 @@ engine gives up:
   coverage 100, and SVP's hard-pair re-timing on. Never worse than the
   reference output.
 - **Smoother** searches at 640 px (an 80x45 grid), lowers the bad-area mask to
-  50 and turns the re-timing off, so more pixels keep their warped position and
-  every tick is drawn at its own clock phase.
+  50, turns the re-timing off and renders every pair with SVP's Standard
+  shader (its 13) instead of switching to it only on hard pairs.
 - **Smoothest** searches at 1280 px (a 160x90 grid, the density FlowSync's
-  engine uses), lowers the mask to 20 and the coverage strength to 85.
+  engine uses), lowers the mask to 20 and the coverage strength to 85, and
+  also renders every pair with Standard.
+
+Drawing every pair with Standard removes two per-pair switches that a hard pan
+otherwise flickers through: the 21/13 algorithm and the re-timed phases. Its
+bad-area fallback is a time blend rather than a repeated real frame, so a block
+that matched badly ghosts instead of freezing for a tick.
 
 Vector density is what makes fast motion survive. At 320 px one vector covers
 about 48x48 frame pixels at 1080p, so a hand, a ball or a thin limb moving fast

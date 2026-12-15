@@ -23,6 +23,9 @@ class MotionTuningTest {
 
         assertTrue(smoother.uniformTicks)
         assertTrue(smoothest.uniformTicks)
+        assertTrue(smoother.forceStandard)
+        assertTrue(smoothest.forceStandard)
+        assertFalse(balanced.forceStandard)
         assertTrue(smoother.areaMask < 100)
         assertTrue(smoothest.areaMask < smoother.areaMask)
         assertEquals(100, smoother.coverStrength)
