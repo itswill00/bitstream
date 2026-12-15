@@ -214,7 +214,7 @@ import com.bitstream.app.ui.i18n.BitStringsExtra2
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
 import com.bitstream.app.ui.i18n.languageCodeLabel
-import com.bitstream.app.ui.screens.player.motion.ComputeMotionEngine
+import com.bitstream.app.ui.screens.player.motion.FlowMotionEngine
 import com.bitstream.app.ui.screens.player.motion.MotionController
 import com.bitstream.app.ui.screens.player.motion.MotionTuning
 import com.bitstream.app.ui.glass.GlassTint
@@ -812,7 +812,7 @@ fun PlayerScreen(
             }
             val effects: List<Effect> = listOf(
                 FrameInterpolationEffect(motion.control) {
-                    ComputeMotionEngine(MotionTuning.fromMode(smoothnessMode))
+                    FlowMotionEngine(MotionTuning.fromMode(smoothnessMode))
                 }
             )
             exo.setVideoEffects(effects)

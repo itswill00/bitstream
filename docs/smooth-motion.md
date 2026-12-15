@@ -7,9 +7,11 @@ makes the phone warmer.
 ## What it uses
 
 - Library: [Ivorisnoob/smoothmotion-android](https://github.com/Ivorisnoob/smoothmotion-android),
-  Apache-2.0. It is a port of `open-svpflow`, an independent reimplementation of
-  SmoothVideo Project's method. It estimates motion block by block on the GPU and
-  warps each new frame along it; it does not blend two frames together.
+  Apache-2.0, for the clock, the Media3 effect pipeline and the status types.
+- Engine: [askairt/flowsync](https://github.com/askairt/flowsync), GPL-3.0. Its
+  two-level block matcher and per-pixel MCFI warp are copied into
+  `FlowMotionEngine.kt`; it estimates motion on a 160x90 grid and warps the two
+  real frames rather than blending them.
 - Needs OpenGL ES 3.2. On a phone without it, or with a driver that rejects the
   shaders, `FrameInterpolationSupport.isSupported(context)` is false and nothing
   is installed.
@@ -87,48 +89,26 @@ itself:
 
 ## Fast motion and the smoothness setting
 
-Block matching cannot follow everything. Where a block's match is poor, the
-engine falls back: the pixel becomes a plain blend of the two real frames, or
-the nearer real frame. That keeps warping out of the picture, but during a hard
-pan it makes parts of the frame advance at the source rate while the rest
-advances at the output rate, and that reads as judder.
+The engine is FlowSync's, rebuilt behind the library's `MotionEngine`. It never
+classifies a whole pair as easy or hard. Every pixel is gated by how well its two
+warped samples agree, so a badly matched patch blends or falls back on its own
+instead of stopping the whole region.
 
-`Settings > Playback > Smooth motion > Smoothness` chooses how eagerly the
-engine gives up:
+`Settings > Playback > Smooth motion > Smoothness` scales that gate:
 
-- **Balanced** (default) is upstream unchanged: motion searched at a 320 px long
-  side, which is a 40x23 vector grid at any frame size, bad-area mask 100,
-  coverage 100, and SVP's hard-pair re-timing on. Never worse than the
-  reference output.
-- **Smoother** searches at 640 px (an 80x45 grid), lowers the bad-area mask to
-  50, turns the re-timing off and renders every pair with SVP's Standard
-  shader (its 13) instead of switching to it only on hard pairs.
-- **Smoothest** searches at 1280 px (a 160x90 grid, the density FlowSync's
-  engine uses), lowers the mask to 20 and the coverage strength to 85, and
-  also renders every pair with Standard.
+- **Balanced** (default) is the middle of FlowSync's own masking range.
+- **Smoother** weakens the gate, so a fast object keeps its warped position
+  instead of stepping back to the nearest real frame.
+- **Smoothest** weakens it further.
 
-Drawing every pair with Standard removes two per-pair switches that a hard pan
-otherwise flickers through: the 21/13 algorithm and the re-timed phases. Its
-bad-area fallback is a time blend rather than a repeated real frame, so a block
-that matched badly ghosts instead of freezing for a tick.
+All three run the same 160x90 motion search, so they cost the same on the GPU;
+only the fallback threshold changes. A stronger gate looks cleaner on a badly
+matched patch and lets it step; a weaker one ghosts a little but keeps the
+motion moving.
 
-Vector density is what makes fast motion survive. At 320 px one vector covers
-about 48x48 frame pixels at 1080p, so a hand, a ball or a thin limb moving fast
-has no vector of its own: its block matches the background, the match score is
-poor, and the bad-area mask freezes that patch to the nearest real frame for a
-tick. The rest of the picture keeps moving, so the frozen patch reads as
-"stutter in one area", which is the symptom a coarse grid produces. At 1280 px
-a vector covers about 12x12 pixels, which is where FlowSync's engine runs.
-
-The cost is quadratic in the level, so this is the expensive knob: 640 is 4x the
-search of 320, 1280 is 16x. Nothing steps down or pauses automatically, so if
-the phone cannot hold the extra work it drops frames and `out` falls below
-`tgt` on the live stats. Drop a tier in that case.
-
-The trade-off is SVP's own: greater smoothness always costs more visible
-artifacts, and stronger artifact masking (which is the default) "can
-dramatically reduce smoothness". The choice is stored in
-`SettingsPrefs.smoothMotionSmoothness` and applies the next time a video opens.
+Only a source already at the output rate is skipped, and nothing steps down or
+pauses automatically. If the phone cannot hold the work it drops frames and
+`out` falls below `tgt` on the live stats.
 
 A panel rate that is not an integer multiple of the source (24 into 60 is 2.5,
 25 into 120 is 4.8) also judders whatever the setting, because the number of
@@ -137,23 +117,24 @@ fps and 4:1 for 30 fps, which is where the engine has nothing to smooth over.
 
 ### Where the engine lives
 
-`ui/screens/player/motion/ComputeMotionEngine.kt` is a copy of
-`smoothmotion-core` 0.1.0 (Apache-2.0) with three values parameterised in
-`MotionTuning`. The app installs it through the library's documented extension
-point:
+`ui/screens/player/motion/FlowMotionEngine.kt` is FlowSync's shader pipeline
+run from the app behind the library's `MotionEngine`: a two-level dense block
+matcher that seeds a fine local refinement, a 3x3 median with a divergence
+signal, a 1x1 cut probe, and a single-pass motion-compensated warp with
+per-pixel confidence and occlusion gates. The shaders are copied from
+[askairt/flowsync](https://github.com/askairt/flowsync), which is GPL-3.0 like
+this app; the Kotlin around them is ours. It is installed through the library's
+extension point:
 
 ```kotlin
-val motion = SmoothMotion.create(context, config)
 val effects: List<Effect> = listOf(FrameInterpolationEffect(motion.control) {
-    ComputeMotionEngine(MotionTuning.fromMode(mode))
+    FlowMotionEngine(MotionTuning.fromMode(mode))
 })
 exo.setVideoEffects(effects)
-motion.attach(exo)
 ```
 
-Everything else (clock, governor, status, `bindSmoothMotion`) stays the
-published library. When upstream changes the engine, diff it against the copy
-in `ui/screens/player/motion/` and carry the same three tuning points over.
+Media3 still owns the clock, the output pool and the frame timing. When FlowSync
+changes a shader, diff it against the copies in `FlowMotionEngine.kt`.
 
 ## In the player
 

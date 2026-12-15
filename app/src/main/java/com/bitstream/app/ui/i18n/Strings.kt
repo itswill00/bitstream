@@ -675,7 +675,7 @@ data class BitStringsExtra2(
     val playerShowGearDesc: String = "The gear that opens every playback option in one sheet.",
     val smSmoothnessSection: String = "Smoothness",
     val smSmoothnessDesc: String =
-        "Balanced keeps the tuning it ships with. Smoother and Smoothest track motion at a higher resolution, so a fast object keeps its own motion instead of being frozen for a frame. The higher level costs more GPU; if the phone cannot hold it, smooth motion steps down or turns off.",
+        "Balanced keeps FlowSync's middle occlusion gate. Smoother and Smoothest weaken it so a fast object keeps moving instead of stepping back to the nearest real frame, at the cost of a little ghosting. All three run the same 160x90 motion search, so none of them costs more GPU than another.",
     val smSmoothnessBalanced: String = "Balanced",
     val smSmoothnessSmoother: String = "Smoother",
     val smSmoothnessSmoothest: String = "Smoothest",
