@@ -1414,15 +1414,22 @@ fun PlayerScreen(
 
             override fun onTracksChanged(tracks: Tracks) {
                 trackInfo = tracks
-                trackVideoSize = tracks.groups
-                    .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
-                    ?.let { group ->
-                        (0 until group.length)
-                            .firstOrNull { group.isTrackSelected(it) }
-                            ?.let { index -> group.getTrackFormat(index) }
-                            ?.takeIf { it.width > 0 && it.height > 0 }
-                            ?.let { VideoSize(it.width, it.height) }
+                val group = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
+                trackVideoSize = if (group == null) {
+                    null
+                } else {
+                    val formats = (0 until group.length).map { group.getTrackFormat(it) }
+                    val activeIndex = (0 until group.length).firstOrNull { group.isTrackSelected(it) }
+                    // The active rendition normally carries the size; some streams
+                    // report it only on another one, so any positive size is used.
+                    val ordered = if (activeIndex != null) {
+                        listOf(formats[activeIndex]) + formats
+                    } else {
+                        formats
                     }
+                    ordered.firstOrNull { it.width > 0 && it.height > 0 }
+                        ?.let { VideoSize(it.width, it.height) }
+                }
             }
         }
         exo.addListener(listener)
@@ -2069,8 +2076,13 @@ fun PlayerScreen(
         }
     }
 
-    val resolutionLabel = (videoSize ?: trackVideoSize)
-        ?.takeIf { it.width > 0 && it.height > 0 }
+    // With the interpolation effect installed the player reports 0x0 for the
+    // video size, so a zero size has to be skipped before falling back to the
+    // selected track's format. Reading it as `videoSize ?: trackVideoSize` picked
+    // the 0x0 value and then dropped it, which left the badge spinning even
+    // though the real resolution was known.
+    val resolutionLabel = listOfNotNull(videoSize, trackVideoSize)
+        .firstOrNull { it.width > 0 && it.height > 0 }
         ?.let { "${it.width}×${it.height}" }
 
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
@@ -2301,12 +2313,19 @@ fun PlayerScreen(
                 }
                 Spacer(Modifier.width(10.dp))
                 if (showPlayerResolution) {
-                    if (resolutionLabel != null) {
-                        InfoPill(resolutionLabel)
-                    } else if (playbackError == null) {
-                        InfoPillLoading()
+                    val label = resolutionLabel
+                    when {
+                        label != null -> {
+                            InfoPill(label)
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        // Only genuinely unknown before the track list arrives;
+                        // after that a missing size must not spin forever.
+                        trackInfo == null && playbackError == null -> {
+                            InfoPillLoading()
+                            Spacer(Modifier.width(10.dp))
+                        }
                     }
-                    Spacer(Modifier.width(10.dp))
                 }
                 if (showPlayerLock) {
                     CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
