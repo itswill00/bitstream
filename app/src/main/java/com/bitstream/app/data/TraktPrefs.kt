@@ -1,7 +1,6 @@
 package com.bitstream.app.data
 
 import android.content.Context
-import androidx.compose.runtime.mutableIntStateOf
 
 /**
  * Trakt account, tokens and the scrobble switch, kept on the device only.
@@ -18,11 +17,6 @@ object TraktPrefs {
     private const val KEY_USER = "username"
     private const val KEY_NAME = "name"
     private const val KEY_SCROBBLE = "scrobble"
-
-    private val revisionState = mutableIntStateOf(0)
-
-    /** Read this in Compose to recompose when the account or switch changes. */
-    val revision: Int get() = revisionState.intValue
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -46,7 +40,6 @@ object TraktPrefs {
 
     fun setScrobbleEnabled(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_SCROBBLE, value).apply()
-        revisionState.intValue++
     }
 
     fun saveTokens(ctx: Context, access: String, refresh: String?, expiresAt: Long) {
@@ -55,7 +48,6 @@ object TraktPrefs {
             .putString(KEY_REFRESH, refresh.orEmpty())
             .putLong(KEY_EXPIRES, expiresAt)
             .apply()
-        revisionState.intValue++
     }
 
     fun saveUser(ctx: Context, username: String, name: String) {
@@ -63,11 +55,9 @@ object TraktPrefs {
             .putString(KEY_USER, username)
             .putString(KEY_NAME, name)
             .apply()
-        revisionState.intValue++
     }
 
     fun clear(ctx: Context) {
         prefs(ctx).edit().clear().apply()
-        revisionState.intValue++
     }
 }
