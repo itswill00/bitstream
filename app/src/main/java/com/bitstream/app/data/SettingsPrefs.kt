@@ -46,6 +46,7 @@ object SettingsPrefs {
     private const val KEY_HAPTICS = "haptics"
     private const val KEY_PREFERRED_SUB_LANG = "preferred_subtitle_lang"
     private const val KEY_GESTURE_HINTS = "gesture_hints_seen"
+    private const val KEY_NOTIF_ASKED = "notif_asked"
     private const val KEY_TELEGRAM_PROMPT = "telegram_prompt_seen"
 
     /** Options offered in Settings → Player. */
@@ -253,6 +254,13 @@ object SettingsPrefs {
 
     fun setGestureHintsSeen(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_GESTURE_HINTS, value).apply()
+    }
+
+    /** Whether the playback-notification permission has already been requested. */
+    fun notifAsked(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_NOTIF_ASKED, false)
+
+    fun setNotifAsked(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_NOTIF_ASKED, value).apply()
     }
 
     /** Whether the one-time Telegram community prompt has been dismissed. */

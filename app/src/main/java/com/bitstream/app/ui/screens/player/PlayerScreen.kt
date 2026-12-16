@@ -858,10 +858,13 @@ fun PlayerScreen(
         ActivityResultContracts.RequestPermission()
     ) { }
     LaunchedEffect(Unit) {
+        // Ask for the playback-notification permission once, not on every open.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+            PackageManager.PERMISSION_GRANTED &&
+            !SettingsPrefs.notifAsked(context)
         ) {
+            SettingsPrefs.setNotifAsked(context, true)
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -2100,10 +2103,18 @@ fun PlayerScreen(
         // Picture in picture with parameters is Android 8.0+, and that is the only
         // version the menu item is shown on.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        // Shape the PiP window like the actual video, so a portrait clip or a wide
+        // film is not forced into a 16:9 frame.
+        val size = videoSize
+        val ratio = if (size != null && size.width > 0 && size.height > 0) {
+            Rational(size.width, size.height)
+        } else {
+            Rational(16, 9)
+        }
         runCatching {
             act.enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
+                    .setAspectRatio(ratio)
                     .build()
             )
         }
