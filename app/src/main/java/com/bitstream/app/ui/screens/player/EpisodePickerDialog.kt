@@ -115,6 +115,18 @@ fun EpisodePickerOverlay(
                     Spacer(Modifier.height(8.dp))
                 }
             }
+            if (onToggleWatched != null) {
+                // Marking an episode watched is a long-press with no other cue, so
+                // the player's picker says so where the detail screen does.
+                item {
+                    Text(
+                        text = s.extra.episodeLongPressHint,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
+            }
         }
     )
 }
