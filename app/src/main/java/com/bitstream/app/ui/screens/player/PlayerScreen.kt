@@ -4769,10 +4769,12 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
     val s = LocalStrings.current
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var buffered by remember { mutableLongStateOf(0L) }
     LaunchedEffect(exo) {
         while (true) {
             position = exo.currentPosition.coerceAtLeast(0L)
             duration = exo.duration.coerceAtLeast(0L)
+            buffered = exo.bufferedPosition.coerceAtLeast(0L)
             delay(200)
         }
     }
@@ -4783,6 +4785,7 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
     PlayerSeekBar(
         positionMs = if (live) 0L else position,
         durationMs = duration,
+        bufferedMs = if (live) 0L else buffered,
         enabled = !live,
         contentDescription = s.extra.playbackSeek,
         onSeek = onSeek

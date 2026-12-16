@@ -26,17 +26,19 @@ import androidx.compose.ui.unit.dp
 import com.bitstream.app.ui.theme.BitCyan
 
 /**
- * A slim, unobtrusive seek bar: a 4dp rounded track with a cyan progress fill.
- * The thumb only appears while scrubbing so it does not cover the video, and the
- * whole 26dp row is draggable (a tap also seeks). The node exposes slider
- * semantics, so TalkBack and other accessibility services can read the position
- * and scrub it.
+ * A slim, unobtrusive seek bar: a 4dp rounded track with three layers, the
+ * unloaded grey, the buffered (loaded but not yet played) lighter grey, and the
+ * played fill on top. The thumb only appears while scrubbing so it does not
+ * cover the video, and the whole 26dp row is draggable (a tap also seeks). The
+ * node exposes slider semantics, so TalkBack and other accessibility services
+ * can read the position and scrub it.
  */
 @Composable
 fun PlayerSeekBar(
     positionMs: Long,
     durationMs: Long,
     modifier: Modifier = Modifier,
+    bufferedMs: Long = 0L,
     enabled: Boolean = true,
     contentDescription: String? = null,
     onSeek: (Long) -> Unit
@@ -44,6 +46,9 @@ fun PlayerSeekBar(
     val duration = durationMs.coerceAtLeast(1L)
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val fraction = dragFraction ?: (positionMs.toFloat() / duration).coerceIn(0f, 1f)
+    // How far ahead the buffer reaches. Never behind the played edge, so the two
+    // layers cannot cross and show a backwards buffer.
+    val bufferedFraction = maxOf(fraction, (bufferedMs.toFloat() / duration).coerceIn(0f, 1f))
 
     Box(
         modifier = modifier
@@ -89,16 +94,28 @@ fun PlayerSeekBar(
                 val trackHeight = 4.dp.toPx()
                 val centerY = size.height / 2f
                 val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+                val left = Offset(0f, centerY - trackHeight / 2f)
 
+                // Unloaded.
                 drawRoundRect(
                     color = Color(0x40FFFFFF),
-                    topLeft = Offset(0f, centerY - trackHeight / 2f),
+                    topLeft = left,
                     size = Size(size.width, trackHeight),
                     cornerRadius = corner
                 )
+                // Buffered: loaded but not yet played.
+                if (bufferedFraction > fraction) {
+                    drawRoundRect(
+                        color = Color(0x73FFFFFF),
+                        topLeft = left,
+                        size = Size(size.width * bufferedFraction, trackHeight),
+                        cornerRadius = corner
+                    )
+                }
+                // Played.
                 drawRoundRect(
                     color = BitCyan,
-                    topLeft = Offset(0f, centerY - trackHeight / 2f),
+                    topLeft = left,
                     size = Size(size.width * fraction, trackHeight),
                     cornerRadius = corner
                 )
