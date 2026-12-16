@@ -4441,6 +4441,18 @@ private fun SubtitleDownloadSheet(
         }
     }
 
+    // Quick language filter. The user's preferred subtitle language and the
+    // device language lead, then a few common ones; the old fixed list ignored
+    // both and always offered English first.
+    val languageChips = remember {
+        val preferred = SettingsPrefs.preferredSubtitleLang(context)
+        listOfNotNull(preferred, Locale.getDefault().language, "en", "es", "fr", "de", "ar", "id")
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(7)
+    }
+    val languageHint = languageChips.firstOrNull() ?: "en"
+
     // Search what is playing, so the sheet opens with results instead of asking
     // for a tap. The button below still re-runs it after the query is edited.
     fun runSearch() {
@@ -4484,14 +4496,14 @@ private fun SubtitleDownloadSheet(
             item { Spacer(Modifier.height(8.dp)) }
             item { DownloadField(query, s.search) { query = it } }
             item { Spacer(Modifier.height(8.dp)) }
-            item { DownloadField(language, "en") { language = it } }
+            item { DownloadField(language, languageHint) { language = it } }
             item { Spacer(Modifier.height(6.dp)) }
             item {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("", "en", "id", "es", "fr", "de", "ar").forEach { code ->
+                    (listOf("") + languageChips).forEach { code ->
                         val label = if (code.isEmpty()) s.all else flagForLanguage(code) ?: code.uppercase()
                         LangChip(label = label, selected = language.trim() == code) { language = code }
                     }
@@ -4534,7 +4546,7 @@ private fun SubtitleDownloadSheet(
             if (isTv && (season ?: 0) > 0) {
                 item {
                     Text(
-                        text = "S${season}E${episode ?: 1}",
+                        text = s.extra.episodeLabel(season ?: 1, episode ?: 1),
                         style = MaterialTheme.typography.bodySmall,
                         color = BitCyan
                     )
