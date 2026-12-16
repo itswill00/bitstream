@@ -124,13 +124,24 @@ fun rememberAppNavigator(initialTab: BitTab = BitTab.Home): AppNavigator {
 object LibraryTabRequest {
     private var requested = 0
 
+    // The tab the user actually looked at last. The Library composable is
+    // recreated on every tab switch, so without this a plain bottom-nav tap kept
+    // landing back on Continue watching and threw away the List/Downloads choice.
+    private var last = 0
+
     fun request(tab: Int) {
         requested = tab
+        last = tab
     }
 
     fun consume(): Int {
         val tab = requested
         requested = 0
-        return tab
+        return if (tab != 0) tab else last
+    }
+
+    /** Remember the tab the user switched to, for the next time the screen opens. */
+    fun remember(tab: Int) {
+        last = tab
     }
 }

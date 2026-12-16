@@ -106,6 +106,9 @@ fun LibraryScreen(
     val extra = s.extra
     val context = LocalContext.current
     var tab by remember { mutableIntStateOf(LibraryTabRequest.consume()) }
+    // Persist the chosen sub-tab, so returning to Library (which recreates this
+    // screen) restores it instead of always resetting to Continue watching.
+    LaunchedEffect(tab) { LibraryTabRequest.remember(tab) }
 
     val watchRevision = WatchStore.revision
     val continueEntries = remember(watchRevision) { WatchStore.continueWatching(context) }
