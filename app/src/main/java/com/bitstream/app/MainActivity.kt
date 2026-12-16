@@ -56,6 +56,7 @@ import com.bitstream.app.ui.navigation.LibraryTabRequest
 import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.rememberAppNavigator
 import com.bitstream.app.ui.navigation.rememberNavFoldState
+import com.bitstream.app.ui.navigation.saveKey
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
 import com.bitstream.app.ui.screens.category.CategoryScreen
 import com.bitstream.app.ui.screens.home.HomeScreen
@@ -223,7 +224,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 label = "route"
                             ) { route ->
-                                destinationState.SaveableStateProvider(route) { when (route) {
+                                destinationState.SaveableStateProvider(route.saveKey) { when (route) {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
                                         onOpenSearch = { nav.selectTab(BitTab.Search) },

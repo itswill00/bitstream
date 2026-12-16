@@ -59,6 +59,35 @@ sealed interface Route {
 }
 
 /**
+ * A Bundle-safe key that identifies a route for saveable-state retention. The
+ * state holder saves its keys into the Bundle, so the key must be a String (or
+ * another Bundle type), not the route object itself.
+ */
+val Route.saveKey: String
+    get() = when (this) {
+        Route.Home -> "home"
+        Route.Search -> "search"
+        Route.Library -> "library"
+        Route.Settings -> "settings"
+        Route.Providers -> "providers"
+        Route.PlayerSettings -> "player-settings"
+        Route.SmoothMotion -> "smooth-motion"
+        Route.SubtitleSettings -> "subtitle-settings"
+        Route.Language -> "language"
+        Route.Backup -> "backup"
+        Route.Network -> "network"
+        Route.Interface -> "interface"
+        Route.OnlineSubtitles -> "online-subtitles"
+        Route.Connections -> "connections"
+        Route.About -> "about"
+        Route.Logs -> "logs"
+        Route.BugReport -> "bug-report"
+        is Route.LiveDetail -> "live:$apiName:$url"
+        is Route.Category -> "category:$apiName:$requestIndex:$sourceName:$title"
+        is Route.Play -> "play:${key ?: url}"
+    }
+
+/**
  * Tab-based navigator:
  *  - [tab] is the persistent bottom-navigation tab,
  *  - [overlay] is a stack for full-screen routes (detail / player) on top of it.
