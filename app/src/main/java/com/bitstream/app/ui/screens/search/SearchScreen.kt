@@ -113,7 +113,11 @@ fun SearchScreen(
     }
 
     val engineState by Engine.state.collectAsState()
-    val hasProviders = engineState.providers > 0 || providerNames().isNotEmpty()
+    // The header counts the providers that are actually enabled. engineState
+    // .providers is every registered API, enabled or not, so it lied after the
+    // user turned sources off.
+    val activeProviders = remember(engineState.providers) { providerNames().size }
+    val hasProviders = activeProviders > 0
 
     LaunchedEffect(query, hasProviders) {
         val trimmed = query.trim()
@@ -147,7 +151,7 @@ fun SearchScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = if (hasProviders) s.providersActive(engineState.providers) else s.preparingProviders,
+            text = if (hasProviders) s.providersActive(activeProviders) else s.preparingProviders,
             color = CloudMuted,
             style = MaterialTheme.typography.bodyMedium
         )
@@ -204,7 +208,19 @@ fun SearchScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                ResultGrid(typed, onOpenLive)
+                if (typed.isEmpty()) {
+                    // Results exist, the filters just exclude all of them.
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        Text(
+                            text = s.extra2.noFilterMatch,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                } else {
+                    ResultGrid(typed, onOpenLive)
+                }
             }
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Text(
@@ -244,9 +260,17 @@ private fun BlankState(
     val context = LocalContext.current
     val recents = remember(recentVersion) { RecentSearches.all(context) }
 
+    var trendingLoading by remember(hasProviders) { mutableStateOf(hasProviders) }
     val trending by produceState<List<LiveResult>>(emptyList(), hasProviders) {
-        value = if (!hasProviders) emptyList()
-        else runCatching { loadHomeFeed(context).firstOrNull()?.items ?: emptyList() }.getOrDefault(emptyList())
+        if (!hasProviders) {
+            trendingLoading = false
+            value = emptyList()
+            return@produceState
+        }
+        value = runCatching {
+            loadHomeFeed(context).firstOrNull()?.items ?: emptyList()
+        }.getOrDefault(emptyList())
+        trendingLoading = false
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -282,7 +306,15 @@ private fun BlankState(
                         )
                     }
                 }
-                trending.isEmpty() -> SkeletonGrid()
+                trendingLoading -> SkeletonGrid()
+                trending.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Text(
+                        text = s.extra2.emptyTrending,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
                 else -> ResultGrid(trending, onOpenLive)
             }
         }

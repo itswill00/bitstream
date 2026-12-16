@@ -671,6 +671,10 @@ data class BitStringsExtra2(
         "Interpolation stays on until you switch it off. It is skipped only when the video already plays at the output rate or the GPU cannot run it.",
     val emptyCategory: String = "No titles in this category yet.",
     val emptyNoSources: String = "No sources enabled yet. Turn one on to get started.",
+    val noFilterMatch: String = "No titles match these filters.",
+    val emptyTrending: String = "Nothing to show right now. Check your sources or try again.",
+    val providerInstallFailed: String =
+        "Could not install this source. Check your connection and try again.",
     val errorNetwork: String =
         "Could not reach the server. Check your connection and try again.",
     val errorHttp: String = "The server refused the stream. Try another source.",

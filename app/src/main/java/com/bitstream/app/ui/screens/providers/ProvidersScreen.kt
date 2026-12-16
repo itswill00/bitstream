@@ -706,9 +706,10 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                 if (installing == null) {
                                     installing = provider.internalName
                                     scope.launch {
-                                        installProvider(context, provider)
+                                        val ok = installProvider(context, provider)
                                         installing = null
                                         version++
+                                        if (!ok) NoticeBus.show(s.extra2.providerInstallFailed)
                                     }
                                 }
                             }
