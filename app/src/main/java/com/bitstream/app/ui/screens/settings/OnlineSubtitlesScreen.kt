@@ -263,7 +263,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
             cancelLabel = s.cancel,
             onConfirm = {
                 confirmSignOut = false
-                SubtitleAccountPrefs.saveToken(context, null)
+                SubtitleAccountPrefs.clear(context)
                 signedIn = false
                 onChange()
             },

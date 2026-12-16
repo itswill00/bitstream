@@ -34,4 +34,14 @@ object SubtitleAccountPrefs {
             if (token.isNullOrBlank()) remove(KEY_TOKEN) else putString(KEY_TOKEN, token)
         }.apply()
     }
+
+    /**
+     * Signs out completely: the cached token and the saved username, password and
+     * API key. Signing out is meant to remove the account from the device, and the
+     * credentials are stored in plain text, so nothing is left behind. This matches
+     * SubDL, whose sign-out already clears every stored value.
+     */
+    fun clear(ctx: Context) {
+        prefs(ctx).edit().clear().apply()
+    }
 }
