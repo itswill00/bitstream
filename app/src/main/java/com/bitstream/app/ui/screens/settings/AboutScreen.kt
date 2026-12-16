@@ -35,6 +35,7 @@ import coil3.compose.AsyncImage
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.ui.components.BitstreamMark
+import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.CommunityCard
 import com.bitstream.app.ui.glass.GlassSurface
@@ -67,20 +68,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Pressable(onClick = onBack) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(InkSurfaceVariant)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "‹ ${s.back}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-        }
+        BackPill(label = "‹ ${s.back}", onClick = onBack)
 
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

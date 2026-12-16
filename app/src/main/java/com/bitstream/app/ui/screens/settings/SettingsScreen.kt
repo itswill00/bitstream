@@ -54,6 +54,7 @@ import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.foldForSearch
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.BitstreamMark
+import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.GlassDialog
 import com.bitstream.app.ui.components.GlassDialogActions
 import com.bitstream.app.ui.components.GlassDialogButton
@@ -247,7 +248,7 @@ fun SettingsScreen(
                 RowDivider()
                 SettingsRow(s.extra.interfaceSettings, s.extra.interfaceDesc, onOpenInterface)
                 RowDivider()
-                SettingsRow(s.extra2.traktTitle, s.extra2.traktDesc, onOpenConnections)
+                SettingsRow(s.extra2.connectionsTitle, s.extra2.connectionsDesc, onOpenConnections)
                 RowDivider()
                 NotificationToggle(
                     title = s.extra.haptics,
@@ -382,37 +383,21 @@ fun SettingsScreen(
     }
 
     if (confirmTitle != null) {
-        GlassDialog(
-            onDismiss = {
+        ConfirmDialog(
+            title = confirmTitle.orEmpty(),
+            message = s.confirmUndo,
+            confirmLabel = s.confirm,
+            cancelLabel = s.cancel,
+            onConfirm = {
+                confirmAction?.invoke()
+                confirmTitle = null
+                confirmAction = null
+            },
+            onCancel = {
                 confirmTitle = null
                 confirmAction = null
             }
-        ) {
-            GlassDialogTitle(confirmTitle.orEmpty())
-            Spacer(Modifier.height(10.dp))
-            Text(s.confirmUndo, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
-            Spacer(Modifier.height(20.dp))
-            GlassDialogActions {
-                GlassDialogButton(
-                    label = s.cancel,
-                    onClick = {
-                        confirmTitle = null
-                        confirmAction = null
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                GlassDialogButton(
-                    label = s.confirm,
-                    onClick = {
-                        confirmAction?.invoke()
-                        confirmTitle = null
-                        confirmAction = null
-                    },
-                    modifier = Modifier.weight(1f),
-                    primary = true
-                )
-            }
-        }
+        )
     }
 
     if (showNotifHelp) {

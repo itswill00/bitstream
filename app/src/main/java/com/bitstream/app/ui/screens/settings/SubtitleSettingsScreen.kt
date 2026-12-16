@@ -39,6 +39,7 @@ import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.ui.components.PickerOverlay
 import com.bitstream.app.ui.components.PickerRow
+import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.glass.glassSurface
@@ -67,19 +68,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Pressable(onClick = onBack) {
-            Box(
-                modifier = Modifier
-                    .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "‹ ${s.back}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-        }
+        BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
         Text(
             text = s.subtitleSettings,

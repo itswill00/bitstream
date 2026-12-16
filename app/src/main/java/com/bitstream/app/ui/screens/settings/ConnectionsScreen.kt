@@ -38,6 +38,7 @@ import com.bitstream.app.data.TraktPrefs
 import com.bitstream.app.engine.Trakt
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.NoticeBus
@@ -68,6 +69,8 @@ fun ConnectionsScreen(onBack: () -> Unit) {
     var device by remember { mutableStateOf<Trakt.DeviceCode?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    // Disconnecting revokes the token on Trakt's side, so it is confirmed first.
+    var confirmDisconnect by remember { mutableStateOf(false) }
 
     fun openUrl(url: String) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -225,15 +228,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
         if (signedIn) {
-            GhostButton(text = s.extra2.traktDisconnect) {
-                scope.launch {
-                    Trakt.signOut(context)
-                    signedIn = false
-                    name = ""
-                    scrobble = true
-                    status = ""
-                }
-            }
+            GhostButton(text = s.extra2.traktDisconnect) { confirmDisconnect = true }
         } else if (device == null) {
             GlassButton(
                 text = s.extra2.traktConnect,
@@ -293,6 +288,26 @@ fun ConnectionsScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(120.dp))
+    }
+
+    if (confirmDisconnect) {
+        ConfirmDialog(
+            title = s.extra2.traktDisconnect,
+            message = s.extra2.traktDisconnectConfirm,
+            confirmLabel = s.extra2.traktDisconnect,
+            cancelLabel = s.cancel,
+            onConfirm = {
+                confirmDisconnect = false
+                scope.launch {
+                    Trakt.signOut(context)
+                    signedIn = false
+                    name = ""
+                    scrobble = true
+                    status = ""
+                }
+            },
+            onCancel = { confirmDisconnect = false }
+        )
     }
 }
 

@@ -3343,7 +3343,7 @@ fun PlayerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = s.extra2.smToggle,
+                            text = s.extra2.smoothMotion,
                             color = Color.White,
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)

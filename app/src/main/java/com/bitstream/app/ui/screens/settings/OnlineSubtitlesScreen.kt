@@ -48,7 +48,9 @@ import com.bitstream.app.engine.SubdlSource
 import com.bitstream.app.engine.SubtitleAuthKind
 import com.bitstream.app.engine.SubtitleSource
 import com.bitstream.app.engine.SubtitleSources
+import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.Pressable
@@ -82,19 +84,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Pressable(onClick = onBack) {
-            Box(
-                modifier = Modifier
-                    .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "‹ ${s.back}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-        }
+        BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
         Text(
             text = s.onlineSubtitles,
@@ -181,6 +171,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
     var signedIn by remember(version) { mutableStateOf(SubtitleAccountPrefs.token(context) != null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmSignOut by remember { mutableStateOf(false) }
 
     fun openKeyPage() {
         runCatching {
@@ -218,9 +209,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
         )
         Spacer(Modifier.height(14.dp))
         GhostButton(text = s.osSignOut, modifier = Modifier.fillMaxWidth()) {
-            SubtitleAccountPrefs.saveToken(context, null)
-            signedIn = false
-            onChange()
+            confirmSignOut = true
         }
     } else {
         LabeledField(
@@ -264,6 +253,22 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         GlassButton(text = s.osSignIn, modifier = Modifier.fillMaxWidth(), busy = busy) { signIn() }
     }
+
+    if (confirmSignOut) {
+        ConfirmDialog(
+            title = s.osSignOut,
+            message = s.extra2.signOutConfirm,
+            confirmLabel = s.osSignOut,
+            cancelLabel = s.cancel,
+            onConfirm = {
+                confirmSignOut = false
+                SubtitleAccountPrefs.saveToken(context, null)
+                signedIn = false
+                onChange()
+            },
+            onCancel = { confirmSignOut = false }
+        )
+    }
 }
 
 @Composable
@@ -280,6 +285,7 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
     var apiKey by remember(version) { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "api_key")) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmSignOut by remember { mutableStateOf(false) }
 
     fun openKeyPage() {
         runCatching {
@@ -319,10 +325,7 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
         )
         Spacer(Modifier.height(14.dp))
         GhostButton(text = s.osSignOut, modifier = Modifier.fillMaxWidth()) {
-            SubtitleProviderPrefs.clear(context, SubdlSource.id)
-            connected = false
-            apiKey = ""
-            onChange()
+            confirmSignOut = true
         }
     } else {
         Spacer(Modifier.height(16.dp))
@@ -359,6 +362,23 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         TextLink("${s.extra2.providerGetKey} ›", onClick = ::openKeyPage)
+    }
+
+    if (confirmSignOut) {
+        ConfirmDialog(
+            title = s.osSignOut,
+            message = s.extra2.signOutConfirm,
+            confirmLabel = s.osSignOut,
+            cancelLabel = s.cancel,
+            onConfirm = {
+                confirmSignOut = false
+                SubtitleProviderPrefs.clear(context, SubdlSource.id)
+                connected = false
+                apiKey = ""
+                onChange()
+            },
+            onCancel = { confirmSignOut = false }
+        )
     }
 }
 

@@ -170,7 +170,7 @@ fun BugReportScreen(onBack: () -> Unit) {
             ActionPill(s.copy) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("bug report", buildReport()))
-                NoticeBus.show(s.done)
+                NoticeBus.show(s.extra2.copied)
             }
             ActionPill(s.btnShare) {
                 share(context, "Bitstream bug report", buildReport())

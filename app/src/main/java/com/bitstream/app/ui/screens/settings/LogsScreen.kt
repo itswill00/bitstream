@@ -89,7 +89,7 @@ fun LogsScreen(onBack: () -> Unit) {
     fun copyText(text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("log", text))
-        toast(s.done)
+        toast(s.extra2.copied)
     }
 
     Column(
@@ -195,6 +195,7 @@ fun LogsScreen(onBack: () -> Unit) {
                     scope.launch {
                         LogcatReader.clear()
                         loadSystem()
+                        toast(s.done)
                     }
                 }
             },

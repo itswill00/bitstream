@@ -518,6 +518,10 @@ data class BitStringsExtra2(
     val traktDesc: String = "Scrobble what you watch and keep your progress on Trakt.",
     val traktConnect: String = "Connect Trakt",
     val traktDisconnect: String = "Disconnect Trakt",
+    val traktDisconnectConfirm: String =
+        "Disconnect Trakt? Watch progress stops syncing to your account.",
+    val signOutConfirm: String =
+        "Sign out of this provider? You can sign in again whenever you want.",
     val traktSignedInAs: (String) -> String = { "Signed in as $it" },
     val traktScrobble: String = "Scrobble playback",
     val traktScrobbleDesc: String = "Send a start, pause and stop to Trakt as you watch.",
@@ -586,7 +590,6 @@ data class BitStringsExtra2(
     val smBattery: String = "Paused: battery saver",
     val smCannotKeepUp: String = "Paused: this phone could not keep up",
     val smGpuUnsupported: String = "Not supported on this GPU",
-    val smToggle: String = "Interpolate",
     val smRateCap: String = "Frame rate cap",
     val smCapEffective: (Int) -> String = { fps -> "Output up to $fps fps" },
     val smStats: String = "Live stats",
