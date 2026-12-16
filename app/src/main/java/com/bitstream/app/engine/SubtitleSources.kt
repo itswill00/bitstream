@@ -92,6 +92,9 @@ object SubtitleSources {
                     }.getOrDefault(emptyList())
                 }
             }.awaitAll().flatten()
+                // Providers can return the same download handle twice; a duplicate
+                // row also collides with the list key, which crashed the sheet.
+                .distinctBy { it.providerId to it.token }
         }
 
     /**
