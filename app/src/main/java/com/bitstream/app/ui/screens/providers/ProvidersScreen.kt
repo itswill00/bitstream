@@ -132,6 +132,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     var version by remember { mutableIntStateOf(0) }
     var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    // Distinguishes "the repos returned nothing" from "the catalog could not be
+    // fetched", which otherwise both look like an empty list.
+    var catalogFailed by remember { mutableStateOf(false) }
     var installing by remember { mutableStateOf<String?>(null) }
     var updatingAll by remember { mutableStateOf(false) }
     var showAddRepo by remember { mutableStateOf(false) }
@@ -155,7 +158,10 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     LaunchedEffect(tab, version) {
         if (tab == TAB_EXTENSIONS) {
             loading = true
-            catalog = runCatching { loadProviderCatalog(context) }.getOrDefault(emptyList())
+            catalogFailed = false
+            val result = runCatching { loadProviderCatalog(context) }
+            catalog = result.getOrDefault(emptyList())
+            catalogFailed = result.isFailure
             loading = false
         }
     }
@@ -673,17 +679,27 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                     }
                     availableItems.isEmpty() -> item(key = "available-empty") {
                         EmptyAction(
-                            text = if (catalog.isEmpty()) s.extra2.noExtensionsHint
-                            else s.extra2.noMatches,
-                            actionLabel = if (catalog.isEmpty()) s.addRepository
-                            else s.extra2.clearFilter
+                            text = when {
+                                catalogFailed -> s.extra2.catalogFailed
+                                catalog.isEmpty() -> s.extra2.noExtensionsHint
+                                else -> s.extra2.noMatches
+                            },
+                            actionLabel = when {
+                                catalogFailed -> s.retry
+                                catalog.isEmpty() -> s.addRepository
+                                else -> s.extra2.clearFilter
+                            }
                         ) {
-                            if (catalog.isEmpty()) {
-                                showAddRepo = true
-                            } else {
-                                query = ""
-                                extensionFilter = EXTENSION_FILTER_ALL
-                                SourcesPrefs.setExtensionFilter(context, EXTENSION_FILTER_ALL)
+                            when {
+                                // Reload the catalog rather than tell the user to add
+                                // a repository they may already have.
+                                catalogFailed -> version++
+                                catalog.isEmpty() -> showAddRepo = true
+                                else -> {
+                                    query = ""
+                                    extensionFilter = EXTENSION_FILTER_ALL
+                                    SourcesPrefs.setExtensionFilter(context, EXTENSION_FILTER_ALL)
+                                }
                             }
                         }
                     }
