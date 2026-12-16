@@ -83,8 +83,6 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.continueWatchingActions
 import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.components.watchlistActions
-import com.bitstream.app.ui.components.remainingLabel
-import com.bitstream.app.ui.components.timeAgo
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
@@ -109,7 +107,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 private sealed interface FeedState {
     data object Loading : FeedState
@@ -478,7 +475,6 @@ private fun FeedContent(
                         } else {
                             null
                         }
-                        val left = remainingLabel(extra, entry.remainingMs)
                         val hasDuration = entry.durationMs > 0
                         Pressable(
                             onClick = {
@@ -506,35 +502,18 @@ private fun FeedContent(
                                 // 0% track, which reads as a broken bar.
                                 progress = entry.progress.takeIf { hasDuration },
                                 footer = {
-                                    Text(
-                                        text = listOfNotNull(episode, left)
-                                            .joinToString(" · ")
-                                            .ifBlank { entry.apiName.orEmpty() },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = CloudMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    if (hasDuration) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = "${(entry.progress * 100).roundToInt()}%",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = BitCyan,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = "  ·  ${timeAgo(extra, entry.updatedAt)}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = CloudMuted
-                                            )
-                                        }
-                                    } else {
+                                    // CloudStream's resume card carries only the
+                                    // title and the episode; the remaining time,
+                                    // percent and last-watched age were noise.
+                                    val episodeLabel = episode?.takeIf { it.isNotBlank() }
+                                        ?: entry.apiName.orEmpty()
+                                    if (episodeLabel.isNotBlank()) {
                                         Text(
-                                            text = timeAgo(extra, entry.updatedAt),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = CloudMuted
+                                            text = episodeLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = CloudMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
