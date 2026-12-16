@@ -38,10 +38,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -512,6 +510,8 @@ fun PlayerScreen(
     val autoNextEpisode = remember { SettingsPrefs.autoNextEpisode(context) }
     val skipIntroSeconds = remember { SettingsPrefs.skipIntroSeconds(context) }
     val skipStampsEnabled = remember { SettingsPrefs.skipStamps(context) }
+    val autoSkipEnabled = remember { SettingsPrefs.autoSkip(context) }
+    val autoSkipCountdownSec = remember { SettingsPrefs.autoSkipCountdown(context) }
     var volumeBoostDb by remember { mutableIntStateOf(SettingsPrefs.volumeBoostDb(context)) }
     LaunchedEffect(volumeBoostDb) { VolumeBoost.setGainDb(volumeBoostDb.toFloat()) }
     val defaultQuality = remember { SettingsPrefs.defaultQualityHeight(context) }
@@ -1388,6 +1388,10 @@ fun PlayerScreen(
                 if (state == Player.STATE_ENDED) {
                     scrobbler.noteProgress(100f)
                     scrobbler.stopAsync()
+                    // A finished movie leaves Continue watching even when the
+                    // reported duration runs a little past the content (credits or
+                    // trailing filler), which the 90 percent rule alone can miss.
+                    if (episodeList.isEmpty()) WatchStore.remove(context, watchKeyValue)
                 }
                 // "Sleep until the episode ends" wins over auto-next: the user asked
                 // the player to stop here, so advancing would defeat the timer.
@@ -2342,15 +2346,6 @@ fun PlayerScreen(
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp)
             ) {
-                // Contextual skip button lives in the bottom bar so it never
-                // overlaps the seek bar or the other chips. It ticks the position
-                // itself, so the rest of the bar does not recompose with it.
-                SkipButton(
-                    exo = exo,
-                    stamps = skipStamps,
-                    fallbackSeconds = skipIntroSeconds,
-                    onInteraction = { bumpControls() }
-                )
                 if (showPlayerProgress) {
                     PlayerProgressRow(
                         exo = exo,
@@ -2602,6 +2597,93 @@ fun PlayerScreen(
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    fun BoxScope.SkipOverlay() {
+        var pos by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(exo) {
+            while (true) {
+                pos = exo.currentPosition.coerceAtLeast(0L)
+                delay(300)
+            }
+        }
+        val duration = exo.duration
+        val stamp = skipStamps.firstOrNull { pos >= it.startMs && pos < it.endMs }
+        // CloudStream shows "Next episode" when the stamp ends within 20 seconds of
+        // the video and there is an episode after this one.
+        val toNextEpisode = stamp != null && hasNextEpisode && duration > 0 &&
+            duration - stamp.endMs < NEXT_EPISODE_TAIL_MS
+        val fallbackActive = stamp == null && skipIntroSeconds > 0 &&
+            pos in 1L..(skipIntroSeconds * 1000L)
+        val baseLabel = when {
+            toNextEpisode -> s.nextEpisode
+            stamp != null -> when (stamp.kind) {
+                SkipStamps.Kind.Intro -> s.skipIntroButton
+                SkipStamps.Kind.Recap -> s.extra.skipRecapButton
+                SkipStamps.Kind.Credits -> s.extra.skipCreditsButton
+                SkipStamps.Kind.Preview -> s.extra.skipPreviewButton
+            }
+            fallbackActive -> s.skipIntroButton
+            else -> null
+        }
+
+        fun skipNow() {
+            if (toNextEpisode) {
+                playNextEpisode()
+            } else if (stamp != null) {
+                val end = stamp.endMs.coerceAtMost(duration.coerceAtLeast(0L))
+                exo.seekTo(if (end > 0) end else stamp.endMs)
+            } else {
+                val end = duration.coerceAtLeast(0L)
+                exo.seekTo((exo.currentPosition + skipIntroSeconds * 1000L).coerceIn(0L, end))
+            }
+            bumpControls()
+        }
+
+        // Auto-skip runs a short countdown once per segment, and cancels if the
+        // user pauses. CloudStream's "auto skip intro/outro".
+        var countdown by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(stamp, toNextEpisode, autoSkipEnabled, autoSkipCountdownSec, isPlaying) {
+            countdown = null
+            if (!autoSkipEnabled || stamp == null || !isPlaying) return@LaunchedEffect
+            for (i in autoSkipCountdownSec downTo 1) {
+                countdown = i
+                delay(1_000)
+            }
+            countdown = null
+            skipNow()
+        }
+
+        val label = baseLabel?.let { if (countdown != null) "$it (${countdown})" else it }
+        var lastLabel by remember { mutableStateOf("") }
+        SideEffect { if (label != null) lastLabel = label }
+
+        // CloudStream hides the button a few seconds after it appears so it does
+        // not sit on screen through a long intro. It comes back on the next segment.
+        var hiddenFor by remember { mutableStateOf<SkipStamps.Stamp?>(null) }
+        LaunchedEffect(stamp, autoSkipEnabled, isPlaying) {
+            if (stamp == null || !isPlaying || autoSkipEnabled) return@LaunchedEffect
+            delay(6_000)
+            hiddenFor = stamp
+        }
+        LaunchedEffect(stamp) { if (stamp == null) hiddenFor = null }
+
+        AnimatedVisibility(
+            visible = label != null && !locked && (stamp == null || hiddenFor != stamp),
+            enter = fadeIn(Motion.fade(Motion.Standard)),
+            exit = fadeOut(Motion.fade(Motion.Exit)),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(rememberSymmetricSafeDrawing())
+                .padding(end = 18.dp, bottom = 132.dp)
+        ) {
+            OptionChip(
+                icon = R.drawable.ic_player_skip_intro,
+                label = lastLabel.ifBlank { baseLabel.orEmpty() },
+                active = true
+            ) { skipNow() }
         }
     }
 
@@ -2981,6 +3063,10 @@ fun PlayerScreen(
         // so the Retry and Try-another-source buttons can neither be covered nor
         // have their taps stolen by the play/pause button that shares their spot.
         if (playbackError == null) {
+            // The skip chip is its own layer, outside the controls, so it stays
+            // reachable while the chrome is hidden, the way CloudStream shows it.
+            SkipOverlay()
+
             PlayerLockHint()
 
             // Top bar + title + resolution.
@@ -4812,69 +4898,10 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
 }
 
 /**
- * The contextual skip chip ("Skip intro" / recap / credits). It runs its own
- * position ticker so the refresh only recomposes this small row. Real
- * TheIntroDB stamps win; the manual seconds setting is the fallback.
+ * How close to the video's end a skip stamp's end must be for the button to read
+ * "Next episode" instead of "Skip credits". Matches CloudStream's 20 seconds.
  */
-@Composable
-private fun SkipButton(
-    exo: Player,
-    stamps: List<SkipStamps.Stamp>,
-    fallbackSeconds: Int,
-    onInteraction: () -> Unit
-) {
-    val s = LocalStrings.current
-    var pos by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(exo, stamps) {
-        while (true) {
-            pos = exo.currentPosition.coerceAtLeast(0L)
-            delay(300)
-        }
-    }
-    val stamp = stamps.firstOrNull { pos >= it.startMs && pos < it.endMs }
-    val label = when {
-        stamp != null -> when (stamp.kind) {
-            SkipStamps.Kind.Intro -> s.skipIntroButton
-            SkipStamps.Kind.Recap -> s.extra.skipRecapButton
-            SkipStamps.Kind.Credits -> s.extra.skipCreditsButton
-            SkipStamps.Kind.Preview -> s.extra.skipPreviewButton
-        }
-        fallbackSeconds > 0 && pos in 1L..(fallbackSeconds * 1000L) -> s.skipIntroButton
-        else -> null
-    }
-    // Keep the last label so the chip does not flash empty during its exit.
-    var lastLabel by remember { mutableStateOf("") }
-    SideEffect { if (label != null) lastLabel = label }
-    // Animate in/out so the seek bar below does not jump when the button appears.
-    AnimatedVisibility(
-        visible = label != null,
-        enter = fadeIn(Motion.fade(Motion.Standard)) + expandVertically(),
-        exit = fadeOut(Motion.fade(Motion.Exit)) + shrinkVertically()
-    ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                OptionChip(
-                    icon = R.drawable.ic_player_skip_intro,
-                    label = lastLabel,
-                    active = false
-                ) {
-                    if (stamp != null) {
-                        val end = stamp.endMs.coerceAtMost(exo.duration.coerceAtLeast(0L))
-                        exo.seekTo(if (end > 0) end else stamp.endMs)
-                    } else {
-                        val end = exo.duration.coerceAtLeast(0L)
-                        exo.seekTo((exo.currentPosition + fallbackSeconds * 1000L).coerceIn(0L, end))
-                    }
-                    onInteraction()
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-        }
-    }
-}
+private const val NEXT_EPISODE_TAIL_MS = 20_000L
 
 @Composable
 private fun PlayerSubtitleOverlay(

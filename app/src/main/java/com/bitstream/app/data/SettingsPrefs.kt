@@ -19,6 +19,8 @@ object SettingsPrefs {
     private const val KEY_DEFAULT_QUALITY = "default_quality_height"
     private const val KEY_SKIP_INTRO = "skip_intro_seconds"
     private const val KEY_SKIP_STAMPS = "skip_stamps_enabled"
+    private const val KEY_AUTO_SKIP = "auto_skip_enabled"
+    private const val KEY_AUTO_SKIP_COUNTDOWN = "auto_skip_countdown"
     private const val KEY_VOLUME_BOOST = "volume_boost_db"
     private const val KEY_BUFFER_PROFILE = "buffer_profile"
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
@@ -54,6 +56,9 @@ object SettingsPrefs {
     val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
     val TIMEOUT_OPTIONS_S = listOf(2, 3, 4, 6, 0) // 0 = Never
     val SKIP_INTRO_OPTIONS_S = listOf(0, 30, 60, 85, 120)
+
+    /** Options for the auto-skip countdown, in seconds. */
+    val AUTO_SKIP_OPTIONS_S = listOf(3, 5, 8, 10)
 
     /** 0 = follow the device, 1 = force landscape, 2 = force portrait. */
     val ORIENTATION_OPTIONS = listOf(0, 1, 2)
@@ -114,6 +119,24 @@ object SettingsPrefs {
 
     fun setSkipStamps(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_SKIP_STAMPS, value).apply()
+    }
+
+    /**
+     * Automatically skip intro, recap and credits a moment after the button
+     * appears, CloudStream-style. Off by default, like CloudStream.
+     */
+    fun autoSkip(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_SKIP, false)
+
+    fun setAutoSkip(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_SKIP, value).apply()
+    }
+
+    /** Seconds the auto-skip countdown runs before skipping. */
+    fun autoSkipCountdown(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_AUTO_SKIP_COUNTDOWN, 5).coerceIn(1, 15)
+
+    fun setAutoSkipCountdown(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_AUTO_SKIP_COUNTDOWN, value.coerceIn(1, 15)).apply()
     }
 
     /** Volume boost (dB) applied to the decoded audio; 0 = off. */

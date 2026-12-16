@@ -61,6 +61,8 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var timeout by remember { mutableIntStateOf(SettingsPrefs.controlsTimeoutSec(context)) }
     var skipIntro by remember { mutableIntStateOf(SettingsPrefs.skipIntroSeconds(context)) }
     var skipStampsEnabled by remember { mutableStateOf(SettingsPrefs.skipStamps(context)) }
+    var autoSkip by remember { mutableStateOf(SettingsPrefs.autoSkip(context)) }
+    var autoSkipCountdown by remember { mutableIntStateOf(SettingsPrefs.autoSkipCountdown(context)) }
     var bufferProfile by remember { mutableIntStateOf(SettingsPrefs.bufferProfile(context)) }
     var gestureSeek by remember { mutableStateOf(SettingsPrefs.gestureSeek(context)) }
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
@@ -171,6 +173,19 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ToggleCard(s.extra.skipStamps, s.extra.skipStampsDesc, skipStampsEnabled) {
             skipStampsEnabled = it
             SettingsPrefs.setSkipStamps(context, it)
+        }
+        ToggleCard(s.extra2.autoSkipTitle, s.extra2.autoSkipDesc, autoSkip) {
+            autoSkip = it
+            SettingsPrefs.setAutoSkip(context, it)
+        }
+        SegmentedCard(
+            title = s.extra2.autoSkipCountdownTitle,
+            desc = s.extra2.autoSkipCountdownDesc,
+            options = SettingsPrefs.AUTO_SKIP_OPTIONS_S,
+            selected = autoSkipCountdown
+        ) {
+            autoSkipCountdown = it
+            SettingsPrefs.setAutoSkipCountdown(context, it)
         }
         SegmentedCard(
             title = s.extra.bufferTitle,
@@ -296,6 +311,7 @@ private fun segmentLabel(
         else -> s.extra.bufferMax
     }
     s.doubleTapSeek -> s.secondsShort(value / 1000)
+    s.extra2.autoSkipCountdownTitle -> s.secondsShort(value)
     s.extra.orientation -> when (value) {
         0 -> s.auto
         1 -> s.extra.orientationLandscape

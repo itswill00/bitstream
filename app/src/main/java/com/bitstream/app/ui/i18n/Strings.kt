@@ -701,6 +701,11 @@ data class BitStringsExtra2(
     val audioNumber: (Int) -> String = { n -> "Audio $n" },
     val subtitleTrack: String = "Subtitle",
     val liveBadge: String = "LIVE",
+    val autoSkipTitle: String = "Auto-skip intros and credits",
+    val autoSkipDesc: String =
+        "Count down and skip on its own when community timestamps match. Off by default.",
+    val autoSkipCountdownTitle: String = "Auto-skip countdown",
+    val autoSkipCountdownDesc: String = "How long the button waits before it skips.",
     val offsetEarlier: (Int) -> String = { ms -> "Earlier by $ms ms" },
     val offsetLater: (Int) -> String = { ms -> "Later by $ms ms" },
     val offsetFieldLabel: String = "Subtitle delay in milliseconds",

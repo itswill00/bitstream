@@ -42,8 +42,12 @@ data class WatchEntry(
         get() = !resolveData.isNullOrBlank() || !detailUrl.isNullOrBlank()
 
     companion object {
-        /** Progress at or past which a title or episode counts as watched. */
-        const val WATCHED_FRACTION = 0.95f
+        /**
+         * Progress at or past which a title or episode counts as watched. CloudStream
+         * uses 90 percent, which is why a movie left playing into its credits leaves
+         * Continue watching instead of hanging on at "95 percent".
+         */
+        const val WATCHED_FRACTION = 0.90f
 
         /** Position from which a title is offered for resume (list visibility). */
         const val RESUME_VISIBLE_MS = 10_000L
