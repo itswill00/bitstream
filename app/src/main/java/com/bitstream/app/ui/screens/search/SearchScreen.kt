@@ -56,11 +56,13 @@ import com.bitstream.app.engine.searchLive
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.EmptyState
+import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerGrid
+import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -84,6 +86,8 @@ fun SearchScreen(
     var loading by remember { mutableStateOf(false) }
     var recentVersion by remember { mutableStateOf(0) }
     var confirmClearRecents by remember { mutableStateOf(false) }
+    // The poster whose long-press action sheet is open.
+    var actionItem by remember { mutableStateOf<LiveResult?>(null) }
     // Results come from every enabled provider; provider and type filters keep a
     // broad search readable, matching CloudStream's provider filter.
     var selectedApi by remember { mutableStateOf<String?>(null) }
@@ -166,7 +170,8 @@ fun SearchScreen(
                 hasProviders = hasProviders,
                 onPickQuery = { query = it },
                 onClearRecents = { confirmClearRecents = true },
-                onOpenLive = onOpenLive
+                onOpenLive = onOpenLive,
+                onLongPress = { actionItem = it }
             )
             loading -> SkeletonGrid()
             live.isNotEmpty() -> {
@@ -213,7 +218,7 @@ fun SearchScreen(
                     // Results exist, the filters just exclude all of them.
                     EmptyState(s.extra2.noFilterMatch)
                 } else {
-                    ResultGrid(typed, onOpenLive)
+                    ResultGrid(typed, onOpenLive) { actionItem = it }
                 }
             }
             else -> EmptyState(s.noResults(query))
@@ -234,6 +239,15 @@ fun SearchScreen(
             onCancel = { confirmClearRecents = false }
         )
     }
+
+    actionItem?.let { item ->
+        MediaActionSheet(
+            title = item.name,
+            subtitle = item.apiName,
+            actions = liveResultActions(item),
+            onDismiss = { actionItem = null }
+        )
+    }
 }
 
 @Composable
@@ -242,7 +256,8 @@ private fun BlankState(
     hasProviders: Boolean,
     onPickQuery: (String) -> Unit,
     onClearRecents: () -> Unit,
-    onOpenLive: (String, String) -> Unit
+    onOpenLive: (String, String) -> Unit,
+    onLongPress: (LiveResult) -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -287,7 +302,7 @@ private fun BlankState(
                 !hasProviders -> EmptyState(s.preparingProviders)
                 trendingLoading -> SkeletonGrid()
                 trending.isEmpty() -> EmptyState(s.extra2.emptyTrending)
-                else -> ResultGrid(trending, onOpenLive)
+                else -> ResultGrid(trending, onOpenLive, onLongPress)
             }
         }
     }
@@ -327,7 +342,11 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ResultGrid(items: List<LiveResult>, onOpenLive: (String, String) -> Unit) {
+private fun ResultGrid(
+    items: List<LiveResult>,
+    onOpenLive: (String, String) -> Unit,
+    onLongPress: (LiveResult) -> Unit
+) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
         contentPadding = PaddingValues(bottom = 120.dp),
@@ -336,7 +355,10 @@ private fun ResultGrid(items: List<LiveResult>, onOpenLive: (String, String) -> 
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(items) { i, item ->
-            Pressable(onClick = { onOpenLive(item.apiName, item.url) }) {
+            Pressable(
+                onClick = { onOpenLive(item.apiName, item.url) },
+                onLongClick = { onLongPress(item) }
+            ) {
                 RemotePosterCard(
                     title = item.name,
                     subtitle = item.apiName,

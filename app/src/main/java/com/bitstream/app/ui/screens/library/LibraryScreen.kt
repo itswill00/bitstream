@@ -68,7 +68,9 @@ import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.OfflineStore
+import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
+import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SearchGlyph
@@ -79,6 +81,7 @@ import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.SwipeToRemove
 import com.bitstream.app.ui.components.foldForSearch
 import com.bitstream.app.ui.components.RemotePosterCard
+import com.bitstream.app.ui.components.watchlistActions
 import com.bitstream.app.ui.components.typeLabel
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.BitStringsExtra
@@ -122,6 +125,8 @@ fun LibraryScreen(
     // rememberSaveable so the query and sort survive a tab switch.
     var listQuery by rememberSaveable { mutableStateOf("") }
     var listSort by rememberSaveable { mutableIntStateOf(0) }
+    // The saved title whose long-press action sheet is open.
+    var actionEntry by remember { mutableStateOf<WatchlistEntry?>(null) }
     // WatchStore keys by "provider|title", WatchlistEntry by the detail URL, so a
     // direct key join never matched and "Last watched" was a no-op. Match on the
     // title instead, the same way continue watching de-duplicates titles.
@@ -241,7 +246,7 @@ fun LibraryScreen(
 
         if (tab == 0) {
             if (continueEntries.isEmpty()) {
-                EmptyState(R.drawable.ic_player_play, s.libraryEmptyContinue)
+                EmptyState(s.libraryEmptyContinue, icon = R.drawable.ic_player_play)
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -278,7 +283,7 @@ fun LibraryScreen(
             }
         } else if (tab == 1) {
             if (listEntries.isEmpty()) {
-                EmptyState(R.drawable.ic_bookmark, s.libraryEmptyList)
+                EmptyState(s.libraryEmptyList, icon = R.drawable.ic_bookmark)
             } else {
                 LibraryToolbar(
                     query = listQuery,
@@ -309,7 +314,7 @@ fun LibraryScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 if (visibleList.isEmpty()) {
-                    EmptyState(R.drawable.ic_bookmark, extra.libraryNoMatch)
+                    EmptyState(extra.libraryNoMatch, icon = R.drawable.ic_bookmark)
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
@@ -341,7 +346,8 @@ fun LibraryScreen(
                                     NoticeBus.show(extra.removedFromList, extra.undo) {
                                         WatchlistStore.add(context, entry)
                                     }
-                                }
+                                },
+                                onLongPress = if (selecting) null else { { actionEntry = entry } }
                             )
                         }
                     }
@@ -349,7 +355,7 @@ fun LibraryScreen(
             }
         } else {
             if (downloads.isEmpty()) {
-                EmptyState(R.drawable.ic_player_download, extra.downloadsEmpty)
+                EmptyState(extra.downloadsEmpty, icon = R.drawable.ic_player_download)
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -452,6 +458,15 @@ fun LibraryScreen(
                 confirmRemoveFinished = false
             },
             onCancel = { confirmRemoveFinished = false }
+        )
+    }
+
+    actionEntry?.let { entry ->
+        MediaActionSheet(
+            title = entry.title,
+            subtitle = entry.apiName.orEmpty(),
+            actions = watchlistActions(entry),
+            onDismiss = { actionEntry = null }
         )
     }
 }
@@ -622,37 +637,6 @@ private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
                 .background(bg)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         )
-    }
-}
-
-@Composable
-private fun EmptyState(icon: Int, message: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 40.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(icon),
-                    contentDescription = null,
-                    tint = CloudMuted,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = message,
-                color = CloudMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center
-            )
-        }
     }
 }
 
@@ -919,10 +903,11 @@ private fun ListCard(
     selecting: Boolean,
     selected: Boolean,
     onOpen: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onLongPress: (() -> Unit)? = null
 ) {
     Box {
-        Pressable(onClick = onOpen) {
+        Pressable(onClick = onOpen, onLongClick = onLongPress) {
             RemotePosterCard(
                 title = entry.title,
                 subtitle = listOfNotNull(

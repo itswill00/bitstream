@@ -46,8 +46,10 @@ import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.loadSectionPage
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
+import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
+import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -82,6 +84,7 @@ fun CategoryScreen(
     // Bumped on every reset so a cancelled in-flight page cannot clear the flag
     // that the new load owns, or overwrite the fresh list.
     var generation by remember { mutableIntStateOf(0) }
+    var actionItem by remember { mutableStateOf<LiveResult?>(null) }
     val gridState = rememberLazyGridState()
 
     suspend fun loadPage(gen: Int) {
@@ -190,7 +193,10 @@ fun CategoryScreen(
                     items = items,
                     key = { _, item -> item.apiName + "|" + item.url }
                 ) { index, item ->
-                    Pressable(onClick = { onOpenLive(item.apiName, item.url) }) {
+                    Pressable(
+                        onClick = { onOpenLive(item.apiName, item.url) },
+                        onLongClick = { actionItem = item }
+                    ) {
                         RemotePosterCard(
                             title = item.name,
                             subtitle = item.apiName,
@@ -227,5 +233,14 @@ fun CategoryScreen(
                 }
             }
         }
+    }
+
+    actionItem?.let { item ->
+        MediaActionSheet(
+            title = item.name,
+            subtitle = item.apiName,
+            actions = liveResultActions(item),
+            onDismiss = { actionItem = null }
+        )
     }
 }

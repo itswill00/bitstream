@@ -78,7 +78,11 @@ import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.EmptyState
+import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.continueWatchingActions
+import com.bitstream.app.ui.components.liveResultActions
+import com.bitstream.app.ui.components.watchlistActions
 import com.bitstream.app.ui.components.remainingLabel
 import com.bitstream.app.ui.components.timeAgo
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -113,6 +117,13 @@ private sealed interface FeedState {
     data class Ready(val sections: List<HomeSection>) : FeedState
 }
 
+/** A poster on Home that a long-press can act on. */
+private sealed interface HomePoster {
+    data class Live(val item: LiveResult) : HomePoster
+    data class Saved(val entry: WatchlistEntry) : HomePoster
+    data class Continue(val entry: WatchEntry) : HomePoster
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -131,6 +142,7 @@ fun HomeScreen(
     // the feed has been rebuilt.
     var refreshing by remember { mutableStateOf(false) }
     var selectedProvider by remember { mutableStateOf(InterfacePrefs.homeProvider(context)) }
+    var actionTarget by remember { mutableStateOf<HomePoster?>(null) }
 
     val revision = WatchStore.revision
     val continueEntries = remember(revision) { WatchStore.continueWatching(context) }
@@ -234,7 +246,8 @@ fun HomeScreen(
                         onResumePlay,
                         onOpenCategory,
                         onSeeAllContinue,
-                        onSeeAllList
+                        onSeeAllList,
+                        onLongPress = { actionTarget = it }
                     )
                 }
                 is FeedState.Ready -> FeedContent(
@@ -244,10 +257,39 @@ fun HomeScreen(
                     onResumePlay,
                     onOpenCategory,
                     onSeeAllContinue,
-                    onSeeAllList
+                    onSeeAllList,
+                    onLongPress = { actionTarget = it }
                 )
             }
         }
+    }
+
+    actionTarget?.let { target ->
+        val title: String
+        val subtitle: String?
+        val actions = when (target) {
+            is HomePoster.Live -> {
+                title = target.item.name
+                subtitle = target.item.apiName
+                liveResultActions(target.item)
+            }
+            is HomePoster.Saved -> {
+                title = target.entry.title
+                subtitle = target.entry.apiName.orEmpty()
+                watchlistActions(target.entry)
+            }
+            is HomePoster.Continue -> {
+                title = target.entry.title
+                subtitle = target.entry.apiName.orEmpty()
+                continueWatchingActions(target.entry)
+            }
+        }
+        MediaActionSheet(
+            title = title,
+            subtitle = subtitle,
+            actions = actions,
+            onDismiss = { actionTarget = null }
+        )
     }
 }
 
@@ -363,7 +405,8 @@ private fun FeedContent(
     onResumePlay: (PlayRequest) -> Unit,
     onOpenCategory: (apiName: String, requestIndex: Int, sourceName: String, title: String) -> Unit,
     onSeeAllContinue: () -> Unit,
-    onSeeAllList: () -> Unit
+    onSeeAllList: () -> Unit,
+    onLongPress: (HomePoster) -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -437,19 +480,22 @@ private fun FeedContent(
                         }
                         val left = remainingLabel(extra, entry.remainingMs)
                         val hasDuration = entry.durationMs > 0
-                        Pressable(onClick = {
-                            val api = entry.apiName
-                            val detail = entry.detailUrl
-                            // Legacy/partial entries can't list sources: reopen the
-                            // detail page so links and subtitles resolve fresh.
-                            if (entry.resolveData.isNullOrBlank() &&
-                                !api.isNullOrBlank() && !detail.isNullOrBlank()
-                            ) {
-                                onOpenLive(api, detail)
-                            } else {
-                                onResumePlay(entry.toPlayRequest())
-                            }
-                        }) {
+                        Pressable(
+                            onClick = {
+                                val api = entry.apiName
+                                val detail = entry.detailUrl
+                                // Legacy/partial entries can't list sources: reopen the
+                                // detail page so links and subtitles resolve fresh.
+                                if (entry.resolveData.isNullOrBlank() &&
+                                    !api.isNullOrBlank() && !detail.isNullOrBlank()
+                                ) {
+                                    onOpenLive(api, detail)
+                                } else {
+                                    onResumePlay(entry.toPlayRequest())
+                                }
+                            },
+                            onLongClick = { onLongPress(HomePoster.Continue(entry)) }
+                        ) {
                             RemotePosterCard(
                                 title = entry.title,
                                 subtitle = "",
@@ -517,9 +563,10 @@ private fun FeedContent(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     itemsIndexed(savedEntries) { index, entry ->
-                        Pressable(onClick = {
-                            entry.apiName?.let { onOpenLive(it, entry.url) }
-                        }) {
+                        Pressable(
+                            onClick = { entry.apiName?.let { onOpenLive(it, entry.url) } },
+                            onLongClick = { onLongPress(HomePoster.Saved(entry)) }
+                        ) {
                             RemotePosterCard(
                                 title = entry.title,
                                 subtitle = entry.apiName.orEmpty(),
@@ -561,7 +608,10 @@ private fun FeedContent(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     itemsIndexed(section.items) { i, item ->
-                        Pressable(onClick = { onOpenLive(item.apiName, item.url) }) {
+                        Pressable(
+                            onClick = { onOpenLive(item.apiName, item.url) },
+                            onLongClick = { onLongPress(HomePoster.Live(item)) }
+                        ) {
                             RemotePosterCard(
                                 title = item.name,
                                 subtitle = item.apiName,

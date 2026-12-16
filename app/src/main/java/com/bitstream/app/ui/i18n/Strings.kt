@@ -670,6 +670,7 @@ data class BitStringsExtra2(
     val smStaysOnNote: String =
         "Interpolation stays on until you switch it off. It is skipped only when the video already plays at the output rate or the GPU cannot run it.",
     val emptyCategory: String = "No titles in this category yet.",
+    val addedToList: String = "Added to My list",
     val emptyNoSources: String = "No sources enabled yet. Turn one on to get started.",
     val noFilterMatch: String = "No titles match these filters.",
     val emptyTrending: String = "Nothing to show right now. Check your sources or try again.",

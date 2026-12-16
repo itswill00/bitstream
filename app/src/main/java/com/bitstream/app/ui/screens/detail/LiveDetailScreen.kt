@@ -89,6 +89,7 @@ import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerDetail
+import com.bitstream.app.ui.components.shareTitle
 import com.bitstream.app.ui.components.typeLabel
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -452,13 +453,7 @@ fun LiveDetailScreen(
                     icon = R.drawable.ic_share,
                     contentDescription = s.btnShare
                 ) {
-                    val link = "bitstream://detail?api=${android.net.Uri.encode(apiName)}" +
-                        "&url=${android.net.Uri.encode(response.url)}"
-                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, "${response.name}\n$link")
-                    }
-                    context.startActivity(android.content.Intent.createChooser(intent, s.btnShare))
+                    shareTitle(context, response.name, apiName, response.url, s.btnShare)
                 }
             }
             if (resumeEntry != null) {
