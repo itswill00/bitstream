@@ -697,6 +697,10 @@ data class BitStringsExtra2(
     val errorGeneric: String =
         "This stream could not be played. Try again, or pick another source.",
     val episodeTag: String = "Episode",
+    val markAsWatched: String = "Mark as watched",
+    val markAsUnwatched: String = "Mark as unwatched",
+    val markWatchedUpTo: String = "Mark watched up to this episode",
+    val removeWatchedUpTo: String = "Remove watched up to this episode",
     val subtitleNumber: (Int) -> String = { n -> "Subtitle $n" },
     val audioNumber: (Int) -> String = { n -> "Audio $n" },
     val subtitleTrack: String = "Subtitle",

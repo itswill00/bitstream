@@ -84,6 +84,8 @@ import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.Haptic
+import com.bitstream.app.ui.components.MediaAction
+import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -157,6 +159,8 @@ fun LiveDetailScreen(
     var sheetTitle by remember { mutableStateOf("") }
     var sheetData by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
+    // Episode whose long-press menu is open (mark watched / up to here).
+    var episodeAction by remember { mutableStateOf<Episode?>(null) }
     var inList by remember(response.url) {
         mutableStateOf(WatchlistStore.contains(context, response.url))
     }
@@ -569,18 +573,9 @@ fun LiveDetailScreen(
                         watched = watched,
                         onClick = { resolve(episode.data, response.name) },
                         onLongClick = {
-                            // CloudStream lets you flip an episode's watched state;
-                            // long-press is the least intrusive way to expose it here.
-                            val key = EpisodeProgressStore.key(watchKeyValue, episode.data)
-                            if (watched) {
-                                haptics.play(Haptic.ToggleOff)
-                                EpisodeProgressStore.clearEpisode(context, key)
-                                NoticeBus.show(s.extra.markedUnwatched)
-                            } else {
-                                haptics.play(Haptic.ToggleOn)
-                                EpisodeProgressStore.markWatched(context, key)
-                                NoticeBus.show(s.extra.markedWatched)
-                            }
+                            // CloudStream exposes watched options on long-press; the
+                            // sheet offers this episode or everything up to it.
+                            episodeAction = episode
                         }
                     )
                 }
@@ -677,6 +672,66 @@ fun LiveDetailScreen(
                 }
             }
         }
+    }
+
+    // Long-press menu for an episode: CloudStream's watched options. The second
+    // row is hidden for the first episode, where it would just repeat the first.
+    episodeAction?.let { episode ->
+        val isWatched = episodeProgressByData[episode.data]?.isFinished == true
+        val upToKeys = remember(episode, episodes, watchKeyValue) {
+            val idx = episodes.indexOfFirst { it === episode || it.data == episode.data }
+            val upTo = if (idx >= 0) episodes.take(idx + 1) else listOf(episode)
+            upTo.mapNotNull { ep ->
+                ep.data.takeIf { it.isNotBlank() }
+                    ?.let { EpisodeProgressStore.key(watchKeyValue, it) }
+            }
+        }
+        MediaActionSheet(
+            title = episode.name?.takeIf { it.isNotBlank() }
+                ?: "${s.extra2.episodeTag} ${episode.episode ?: 1}",
+            subtitle = run {
+                val season = episode.season
+                val number = episode.episode
+                if (season != null && number != null) s.extra.episodeLabel(season, number) else null
+            },
+            actions = buildList {
+                add(
+                    MediaAction(
+                        label = if (isWatched) s.extra2.markAsUnwatched else s.extra2.markAsWatched
+                    ) {
+                        haptics.play(if (isWatched) Haptic.ToggleOff else Haptic.ToggleOn)
+                        val key = EpisodeProgressStore.key(watchKeyValue, episode.data)
+                        if (isWatched) {
+                            EpisodeProgressStore.clearEpisode(context, key)
+                            NoticeBus.show(s.extra.markedUnwatched)
+                        } else {
+                            EpisodeProgressStore.markWatched(context, key)
+                            NoticeBus.show(s.extra.markedWatched)
+                        }
+                    }
+                )
+                if (upToKeys.size > 1) {
+                    add(
+                        MediaAction(
+                            label = if (isWatched) {
+                                s.extra2.removeWatchedUpTo
+                            } else {
+                                s.extra2.markWatchedUpTo
+                            }
+                        ) {
+                            if (isWatched) {
+                                EpisodeProgressStore.clearRange(context, upToKeys)
+                                NoticeBus.show(s.extra.markedUnwatched)
+                            } else {
+                                EpisodeProgressStore.markWatchedRange(context, upToKeys)
+                                NoticeBus.show(s.extra.markedWatched)
+                            }
+                        }
+                    )
+                }
+            },
+            onDismiss = { episodeAction = null }
+        )
     }
 }
 

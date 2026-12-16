@@ -50,12 +50,7 @@ object EpisodeProgressStore {
             val map = all(ctx).toMutableMap()
             map.remove(key) // re-insert so the newest stays last for trimming
             map[key] = EpisodeProgress(positionMs, durationMs)
-            val trimmed = if (map.size > MAX) {
-                map.entries.drop(map.size - MAX).associate { it.key to it.value }
-            } else {
-                map
-            }
-            persist(ctx, trimmed)
+            persist(ctx, trim(map))
         }
     }
 
@@ -69,6 +64,33 @@ object EpisodeProgressStore {
         save(ctx, key, positionMs = 1L, durationMs = 1L)
     }
 
+    /**
+     * Marks every given episode watched in one write. Used by "mark watched up to
+     * this episode" so a whole season is not persisted one entry at a time.
+     */
+    fun markWatchedRange(ctx: Context, keys: List<String>) {
+        if (keys.isEmpty()) return
+        runCatching {
+            val map = all(ctx).toMutableMap()
+            keys.forEach {
+                map.remove(it) // re-insert so the newest stays last for trimming
+                map[it] = EpisodeProgress(positionMs = 1L, durationMs = 1L)
+            }
+            persist(ctx, trim(map))
+        }
+    }
+
+    /** Drops the stored progress of every given episode in one write. */
+    fun clearRange(ctx: Context, keys: List<String>) {
+        if (keys.isEmpty()) return
+        runCatching {
+            val map = all(ctx).toMutableMap()
+            var changed = false
+            keys.forEach { if (map.remove(it) != null) changed = true }
+            if (changed) persist(ctx, map)
+        }
+    }
+
     /** Drops an episode's stored progress, so it shows as unwatched again. */
     fun clearEpisode(ctx: Context, key: String) {
         runCatching {
@@ -76,6 +98,13 @@ object EpisodeProgressStore {
             if (map.remove(key) != null) persist(ctx, map)
         }
     }
+
+    private fun trim(map: Map<String, EpisodeProgress>): Map<String, EpisodeProgress> =
+        if (map.size > MAX) {
+            map.entries.drop(map.size - MAX).associate { it.key to it.value }
+        } else {
+            map
+        }
 
     private fun all(ctx: Context): Map<String, EpisodeProgress> {
         val raw = prefs(ctx).getString(KEY, null) ?: return emptyMap()
