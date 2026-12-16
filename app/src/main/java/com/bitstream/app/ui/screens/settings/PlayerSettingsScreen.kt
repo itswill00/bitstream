@@ -65,6 +65,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var autoSkipCountdown by remember { mutableIntStateOf(SettingsPrefs.autoSkipCountdown(context)) }
     var bufferProfile by remember { mutableIntStateOf(SettingsPrefs.bufferProfile(context)) }
     var softwareDecoding by remember { mutableStateOf(SettingsPrefs.softwareDecoding(context)) }
+    var previewSeek by remember { mutableStateOf(SettingsPrefs.previewSeekBar(context)) }
     var gestureSeek by remember { mutableStateOf(SettingsPrefs.gestureSeek(context)) }
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
@@ -200,6 +201,10 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ToggleCard(s.extra2.softwareDecodingTitle, s.extra2.softwareDecodingDesc, softwareDecoding) {
             softwareDecoding = it
             SettingsPrefs.setSoftwareDecoding(context, it)
+        }
+        ToggleCard(s.extra2.previewSeekBarTitle, s.extra2.previewSeekBarDesc, previewSeek) {
+            previewSeek = it
+            SettingsPrefs.setPreviewSeekBar(context, it)
         }
 
         // ---- Gestures ----

@@ -23,6 +23,7 @@ object SettingsPrefs {
     private const val KEY_AUTO_SKIP_COUNTDOWN = "auto_skip_countdown"
     private const val KEY_VOLUME_BOOST = "volume_boost_db"
     private const val KEY_SOFTWARE_DECODING = "software_decoding"
+    private const val KEY_PREVIEW_SEEK = "preview_seek_bar"
     private const val KEY_BUFFER_PROFILE = "buffer_profile"
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
@@ -156,6 +157,13 @@ object SettingsPrefs {
 
     fun setSoftwareDecoding(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_SOFTWARE_DECODING, value).apply()
+    }
+
+    /** Show a frame thumbnail above the seek bar while scrubbing. On by default. */
+    fun previewSeekBar(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_PREVIEW_SEEK, true)
+
+    fun setPreviewSeekBar(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_PREVIEW_SEEK, value).apply()
     }
 
     /** Index into [BUFFER_PROFILES]; 1 = balanced (the previous default). */

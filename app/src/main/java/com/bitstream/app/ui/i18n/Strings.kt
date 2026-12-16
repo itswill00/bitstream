@@ -713,6 +713,9 @@ data class BitStringsExtra2(
     val softwareDecodingTitle: String = "Prefer software decoding",
     val softwareDecodingDesc: String =
         "Use the device's software codecs first and fall back when one fails. Helps a stream whose hardware decoder is broken. Applies from the next play. Off by default.",
+    val previewSeekBarTitle: String = "Preview thumbnail",
+    val previewSeekBarDesc: String =
+        "Show a frame above the seek bar while scrubbing. Unavailable for some streams.",
     val offsetEarlier: (Int) -> String = { ms -> "Earlier by $ms ms" },
     val offsetLater: (Int) -> String = { ms -> "Later by $ms ms" },
     val offsetFieldLabel: String = "Subtitle delay in milliseconds",

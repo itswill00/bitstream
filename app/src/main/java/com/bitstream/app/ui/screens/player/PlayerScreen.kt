@@ -40,6 +40,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -102,10 +103,13 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -181,6 +185,7 @@ import com.bitstream.app.engine.SubtitleFiles
 import com.bitstream.app.engine.subtitleLineAt
 import com.bitstream.app.engine.SubtitleTitleState
 import com.bitstream.app.engine.SubtitleStyle
+import com.bitstream.app.engine.VideoPreview
 import com.bitstream.app.engine.SubtitleAuthKind
 import com.bitstream.app.engine.SubtitleHit
 import com.bitstream.app.engine.SubtitleRequest
@@ -2137,6 +2142,7 @@ fun PlayerScreen(
             scrobbler.stopAsync()
             // Release the interpolation engine before the player it is attached to.
             smoothMotion?.release()
+            VideoPreview.release()
             exo.release()
         }
     }
@@ -3100,7 +3106,20 @@ fun PlayerScreen(
 
         // Seek preview while dragging (its own scope, so it redraws per drag
         // frame without recomposing the rest of the overlay).
-        SeekPreviewLayer(previewMs = { seekPreviewMs }, player = exo)
+        SeekPreviewLayer(
+            previewMs = { seekPreviewMs },
+            player = exo,
+            url = variant.url,
+            headers = remember(variant.url) {
+                buildMap {
+                    putAll(decodeHeaders(variant.headers))
+                    variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
+                        if (keys.none { it.equals("referer", true) }) put("referer", ref)
+                    }
+                }
+            },
+            enabled = SettingsPrefs.previewSeekBar(context)
+        )
 
         // Seek feedback pill (±10s), centered just above the transport so it
         // shares the transient slot with the gesture HUD and the scrub preview.
@@ -4553,30 +4572,73 @@ private fun BoxScope.GestureHudLayer(
     }
 }
 
-/** The scrub preview pill; its own scope so it redraws per drag frame. */
+/** The scrub preview: a frame thumbnail plus the time pill, above the seek bar. */
 @Composable
-private fun BoxScope.SeekPreviewLayer(previewMs: () -> Long?, player: Player) {
+private fun BoxScope.SeekPreviewLayer(
+    previewMs: () -> Long?,
+    player: Player,
+    url: String,
+    headers: Map<String, String>,
+    enabled: Boolean
+) {
     val target = previewMs() ?: return
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    var frame by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    // Debounce so a slow drag does not decode a frame per pixel, and skip a url
+    // that already failed (a live or otherwise unseekable stream).
+    LaunchedEffect(target, url, enabled) {
+        if (!enabled || url.isBlank()) {
+            frame = null
+            return@LaunchedEffect
+        }
+        delay(140)
+        if (VideoPreview.hasFailed(url)) {
+            frame = null
+            return@LaunchedEffect
+        }
+        val heightPx = with(density) { 96.dp.roundToPx() }
+        frame = VideoPreview.frame(context, url, headers, target, heightPx)?.asImageBitmap()
+    }
+
     val deltaMs = target - player.currentPosition
     val deltaLabel = if (abs(deltaMs) < 1000L) {
         ""
     } else {
         "  ${if (deltaMs > 0) "+" else "−"}${abs(deltaMs) / 1000}s"
     }
-    Box(
+    Column(
         modifier = Modifier
             .align(Alignment.Center)
-            .offset(y = (-104).dp)
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xCC000000))
-            .padding(horizontal = 22.dp, vertical = 12.dp)
+            .offset(y = (-104).dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = formatTime(target) + deltaLabel,
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
+        frame?.let { bitmap ->
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .width(168.dp)
+                    .height(94.dp)
+                    .clip(SmoothCornerShape(12.dp))
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xCC000000))
+                .padding(horizontal = 22.dp, vertical = 12.dp)
+        ) {
+            Text(
+                text = formatTime(target) + deltaLabel,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
