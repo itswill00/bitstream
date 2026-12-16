@@ -679,6 +679,7 @@ data class BitStringsExtra2(
     val episodeTag: String = "Episode",
     val subtitleNumber: (Int) -> String = { n -> "Subtitle $n" },
     val audioNumber: (Int) -> String = { n -> "Audio $n" },
+    val subtitleTrack: String = "Subtitle",
     val copied: String = "Copied",
     val pressBackAgainToExit: String = "Press back again to exit"
 )

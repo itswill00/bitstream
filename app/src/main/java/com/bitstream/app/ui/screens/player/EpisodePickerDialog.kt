@@ -95,12 +95,12 @@ fun EpisodePickerOverlay(
             }
         },
         content = {
-            rows.forEach { (index, ep) ->
+            rows.forEachIndexed { position, (index, ep) ->
                 val entry = progress[ep.data]
                 item {
                     EpisodeRow(
-                        number = ep.episode ?: (index + 1),
-                        title = ep.title.ifBlank { "Episode ${index + 1}" },
+                        number = ep.episode ?: (position + 1),
+                        title = ep.title.ifBlank { "${s.extra2.episodeTag} ${position + 1}" },
                         subtitle = if (ep.season != null && ep.episode != null) {
                             s.extra.episodeLabel(ep.season, ep.episode)
                         } else {

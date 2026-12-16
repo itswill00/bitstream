@@ -644,7 +644,7 @@ fun PlayerScreen(
     val episodeTag = when {
         currentSubSeason != null && currentSubEpisode != null ->
             "\"S$currentSubSeason:E$currentSubEpisode\""
-        currentSubEpisode != null -> "${s.episodes} $currentSubEpisode"
+        currentSubEpisode != null -> "${s.extra2.episodeTag} $currentSubEpisode"
         else -> null
     }
     val headerTitle = buildString {
@@ -1522,7 +1522,7 @@ fun PlayerScreen(
             textGroups.forEach { group ->
                 for (trackIndex in 0 until group.length) {
                     val format = group.getTrackFormat(trackIndex)
-                    val label = format.label ?: format.language ?: "Subtitle ${size + 1}"
+                    val label = format.label ?: format.language ?: s.extra2.subtitleNumber(size + 1)
                     add(
                         SubtitleEntry(
                             key = trackKey(format),
@@ -1775,7 +1775,7 @@ fun PlayerScreen(
             audioGroups.forEach { group ->
                 for (i in 0 until group.length) {
                     val format = group.getTrackFormat(i)
-                    val label = format.label ?: format.language ?: "Audio ${size + 1}"
+                    val label = format.label ?: format.language ?: s.extra2.audioNumber(size + 1)
                     add(
                         AudioEntry(
                             key = trackKey(format),
@@ -2309,7 +2309,8 @@ fun PlayerScreen(
                             OptionChip(
                                 icon = R.drawable.ic_player_cc,
                                 label = if (playerIconsOnly) null else "CC",
-                                active = activeSubtitle != null
+                                active = activeSubtitle != null,
+                                contentDescription = s.subtitles
                             ) {
                                 pauseForSheet()
                                 showSubtitleSheet = true
@@ -2319,7 +2320,8 @@ fun PlayerScreen(
                                 OptionChip(
                                     icon = R.drawable.ic_player_audio,
                                     label = if (playerIconsOnly) null else s.audio,
-                                    active = false
+                                    active = false,
+                                    contentDescription = s.audio
                                 ) {
                                     pauseForSheet()
                                     showAudioSheet = true
@@ -2329,7 +2331,8 @@ fun PlayerScreen(
                             OptionChip(
                                 icon = R.drawable.ic_player_speed,
                                 label = if (playerIconsOnly) null else speedLabel(SPEEDS[speedIndex]),
-                                active = SPEEDS[speedIndex] != 1.0f
+                                active = SPEEDS[speedIndex] != 1.0f,
+                                contentDescription = s.speed
                             ) {
                                 pauseForSheet()
                                 showSpeedSheet = true
@@ -2338,7 +2341,8 @@ fun PlayerScreen(
                             OptionChip(
                                 icon = R.drawable.ic_player_aspect,
                                 label = if (playerIconsOnly) null else ASPECT_LABELS[aspectIndex],
-                                active = aspectIndex != 0
+                                active = aspectIndex != 0,
+                                contentDescription = s.extra2.aspectLabel
                             ) {
                                 aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
                                 bumpControls()
@@ -2353,7 +2357,8 @@ fun PlayerScreen(
                                     } else {
                                         s.auto
                                     },
-                                    active = maxHeight > 0
+                                    active = maxHeight > 0,
+                                    contentDescription = s.quality
                                 ) {
                                     pauseForSheet()
                                     showQualitySheet = true
@@ -2364,7 +2369,8 @@ fun PlayerScreen(
                                 OptionChip(
                                     icon = R.drawable.ic_player_sources,
                                     label = if (playerIconsOnly) null else s.source,
-                                    active = false
+                                    active = false,
+                                    contentDescription = s.source
                                 ) {
                                     pauseForSheet()
                                     loadSources(reload = false)
@@ -2376,7 +2382,8 @@ fun PlayerScreen(
                                 OptionChip(
                                     icon = R.drawable.ic_player_next,
                                     label = if (playerIconsOnly) null else s.nextEpisode,
-                                    active = false
+                                    active = false,
+                                    contentDescription = s.nextEpisode
                                 ) {
                                     playNextEpisode()
                                     bumpControls()
@@ -2386,7 +2393,8 @@ fun PlayerScreen(
                                 OptionChip(
                                     icon = R.drawable.ic_player_episodes,
                                     label = if (playerIconsOnly) null else s.episodes,
-                                    active = showEpisodeSheet
+                                    active = showEpisodeSheet,
+                                    contentDescription = s.episodes
                                 ) {
                                     pauseForSheet()
                                     showEpisodeSheet = true
@@ -3514,7 +3522,7 @@ fun PlayerScreen(
                 }
                 items(rankedSources, key = { it.first.url }) { (link, _, quality) ->
                     val isCurrent = link.url == variant.url
-                    val name = link.name.ifBlank { link.source.ifBlank { "Source" } }
+                    val name = link.name.ifBlank { link.source.ifBlank { s.source } }
                     PickerRow(
                         title = name,
                         subtitle = link.source.takeIf { it.isNotBlank() && !name.equals(it, true) },
@@ -4114,7 +4122,9 @@ private fun OptionChip(
         ) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = contentDescription,
+                // The icon carries the name only in icon-only mode; beside a
+                // text label the two would be announced twice.
+                contentDescription = if (iconOnly) contentDescription else null,
                 tint = fg,
                 modifier = Modifier.size(if (iconOnly) 22.dp else 20.dp)
             )
@@ -4510,7 +4520,7 @@ private fun SubtitleDownloadSheet(
                 item(key = "${hit.providerId}:${hit.token}") {
                     SubtitleResultRow(
                         title = hit.release?.takeIf { it.isNotBlank() }
-                            ?: hit.name.ifBlank { "Subtitle" },
+                            ?: hit.name.ifBlank { s.extra2.subtitleTrack },
                         meta = listOfNotNull(
                             hit.providerName,
                             hit.language.takeIf { it.isNotBlank() }?.let { code ->
