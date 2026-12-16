@@ -2098,25 +2098,36 @@ fun PlayerScreen(
         }
     }
 
-    fun enterPip() {
-        val act = activity ?: return
-        // Picture in picture with parameters is Android 8.0+, and that is the only
-        // version the menu item is shown on.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        // Shape the PiP window like the actual video, so a portrait clip or a wide
-        // film is not forced into a 16:9 frame.
+    /** PiP window shape and auto-enter, derived from the current video. */
+    fun pipParams(autoEnter: Boolean): PictureInPictureParams {
         val size = videoSize
         val ratio = if (size != null && size.width > 0 && size.height > 0) {
             Rational(size.width, size.height)
         } else {
             Rational(16, 9)
         }
+        return PictureInPictureParams.Builder()
+            .setAspectRatio(ratio)
+            // Auto-enter is Android 12+, where a swipe home becomes a PiP gesture.
+            .setAutoEnterEnabled(autoEnter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            .build()
+    }
+
+    fun enterPip() {
+        val act = activity ?: return
+        // Picture in picture with parameters is Android 8.0+, and that is the only
+        // version the menu item is shown on.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching { act.enterPictureInPictureMode(pipParams(autoEnter = false)) }
+    }
+
+    // Keep the system's PiP parameters current, so while a video plays a swipe home
+    // enters PiP automatically (Android 12+) instead of leaving the app.
+    LaunchedEffect(isPlaying, videoSize, playbackError) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
+        val act = activity ?: return@LaunchedEffect
         runCatching {
-            act.enterPictureInPictureMode(
-                PictureInPictureParams.Builder()
-                    .setAspectRatio(ratio)
-                    .build()
-            )
+            act.setPictureInPictureParams(pipParams(autoEnter = isPlaying && playbackError == null))
         }
     }
 
