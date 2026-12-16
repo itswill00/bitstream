@@ -55,6 +55,7 @@ import com.bitstream.app.engine.providerNames
 import com.bitstream.app.engine.searchLive
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.ConfirmDialog
+import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
@@ -210,25 +211,12 @@ fun SearchScreen(
                 Spacer(Modifier.height(12.dp))
                 if (typed.isEmpty()) {
                     // Results exist, the filters just exclude all of them.
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        Text(
-                            text = s.extra2.noFilterMatch,
-                            color = CloudMuted,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
+                    EmptyState(s.extra2.noFilterMatch)
                 } else {
                     ResultGrid(typed, onOpenLive)
                 }
             }
-            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Text(
-                    text = s.noResults(query),
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
+            else -> EmptyState(s.noResults(query))
         }
     }
 
@@ -296,25 +284,9 @@ private fun BlankState(
 
         Box(modifier = Modifier.weight(1f)) {
             when {
-                !hasProviders -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        Text(
-                            text = s.preparingProviders,
-                            color = CloudMuted,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
-                }
+                !hasProviders -> EmptyState(s.preparingProviders)
                 trendingLoading -> SkeletonGrid()
-                trending.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Text(
-                        text = s.extra2.emptyTrending,
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
+                trending.isEmpty() -> EmptyState(s.extra2.emptyTrending)
                 else -> ResultGrid(trending, onOpenLive)
             }
         }

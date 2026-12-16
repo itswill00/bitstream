@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.loadSectionPage
+import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -217,16 +219,10 @@ fun CategoryScreen(
                     }
                 } else if (!hasNext && items.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(40.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = s.extra2.emptyCategory,
-                                color = CloudMuted,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
+                        EmptyState(
+                            message = s.extra2.emptyCategory,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp)
+                        )
                     }
                 }
             }

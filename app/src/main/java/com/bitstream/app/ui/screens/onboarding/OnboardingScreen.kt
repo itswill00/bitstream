@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.GlassSearchField
@@ -103,14 +105,16 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
 
-    var step by remember { mutableIntStateOf(STEP_LANGUAGE) }
+    var step by rememberSaveable { mutableIntStateOf(STEP_LANGUAGE) }
 
     // The sources step shows the full catalog grouped by category, so the user can
     // pick by what a provider actually carries instead of seeing only what is
     // already installed (which at first launch is just the two bundled plugins).
     var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
     var catalogLoading by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    var catalogReload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(catalogReload) {
+        catalogLoading = true
         catalog = runCatching { loadProviderCatalog(context) }.getOrDefault(emptyList())
         catalogLoading = false
     }
@@ -186,7 +190,8 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                     STEP_LANGUAGE -> LanguageStep()
                     STEP_SOURCES -> SourcesStep(
                         loading = catalogLoading,
-                        providers = catalog
+                        providers = catalog,
+                        onRetry = { catalogReload++ }
                     )
                     else -> LookStep()
                 }
@@ -305,8 +310,8 @@ private fun LanguageStep() {
                     if (choice.tag != current) {
                         // The locale is read in attachBaseContext, so the activity has
                         // to be recreated for the strings and layout direction to
-                        // switch. The setup state survives because it is remembered
-                        // per composition, and the step is not persisted anyway.
+                        // switch. The step is rememberSaveable, so the wizard stays on
+                        // the step the user was on instead of jumping back to the top.
                         AppLanguage.set(context, choice.tag)
                         context.findActivity()?.recreate()
                     }
@@ -322,7 +327,8 @@ private fun LanguageStep() {
 @Composable
 private fun SourcesStep(
     loading: Boolean,
-    providers: List<AvailableProvider>
+    providers: List<AvailableProvider>,
+    onRetry: () -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -384,13 +390,12 @@ private fun SourcesStep(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
+                    .weight(1f)
             ) {
-                Text(
-                    text = s.extra.setupSourcesNone,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CloudMuted
+                EmptyState(
+                    message = s.extra.setupSourcesNone,
+                    action = s.retry,
+                    onAction = onRetry
                 )
             }
             return@Column

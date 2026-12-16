@@ -57,6 +57,7 @@ import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.ConfirmDialog
+import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.GlassDialog
 import com.bitstream.app.ui.components.GlassDialogActions
 import com.bitstream.app.ui.components.GlassDialogButton
@@ -1381,19 +1382,15 @@ private fun EmptyAction(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Column(
+    EmptyState(
+        message = text,
+        // A bounded height so it reads as a centred message inside the list item.
         modifier = Modifier
             .fillMaxWidth()
-            .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
-            .padding(22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(text, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(12.dp))
-            TinyAction(actionLabel, onAction)
-        }
-    }
+            .heightIn(min = 200.dp),
+        action = actionLabel,
+        onAction = onAction
+    )
 }
 
 @Composable

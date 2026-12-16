@@ -77,7 +77,7 @@ import com.bitstream.app.engine.homeProviders
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.ui.components.BitstreamMark
-import com.bitstream.app.ui.components.GhostButton
+import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.remainingLabel
 import com.bitstream.app.ui.components.timeAgo
@@ -862,19 +862,14 @@ private fun GlassChip(text: String) {
 @Composable
 private fun EmptyFeed(hasSources: Boolean, onOpenSources: () -> Unit, onRetry: () -> Unit) {
     val s = LocalStrings.current
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = if (hasSources) s.emptyHome else s.extra2.emptyNoSources,
-                color = CloudMuted,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Spacer(Modifier.height(14.dp))
-            if (hasSources) {
-                GhostButton(text = s.syncNow) { onRetry() }
-            } else {
-                GhostButton(text = s.navSources) { onOpenSources() }
-            }
-        }
+    if (hasSources) {
+        // Sources exist but nothing loaded: a failed refresh, so offer a retry.
+        EmptyState(message = s.emptyHome, action = s.syncNow, onAction = onRetry)
+    } else {
+        EmptyState(
+            message = s.extra2.emptyNoSources,
+            action = s.navSources,
+            onAction = onOpenSources
+        )
     }
 }
