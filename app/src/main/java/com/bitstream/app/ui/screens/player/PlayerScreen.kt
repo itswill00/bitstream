@@ -29,6 +29,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.annotation.RequiresApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -1903,7 +1904,10 @@ fun PlayerScreen(
         AppLog.i("Subtitles", "Auto subtitle (${picked.second.language}) -> ${file.name}")
         val lang = picked.second.language.ifBlank { wantLang }
         downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
-        chooseSubtitle(url, lang, lang, persist = false)
+        // Persist the downloaded track so reopening the title reuses the file instead
+        // of searching and downloading again; the saved entry is dropped if the file
+        // is pruned later.
+        chooseSubtitle(url, lang, lang)
     }
 
     // Distinct video heights exposed by the stream (adaptive manifests expose many).
@@ -2133,6 +2137,7 @@ fun PlayerScreen(
     }
 
     /** PiP window shape and auto-enter, derived from the current video. */
+    @RequiresApi(Build.VERSION_CODES.O)
     fun pipParams(autoEnter: Boolean): PictureInPictureParams {
         val size = videoSize
         val ratio = if (size != null && size.width > 0 && size.height > 0) {
@@ -2140,11 +2145,12 @@ fun PlayerScreen(
         } else {
             Rational(16, 9)
         }
-        return PictureInPictureParams.Builder()
-            .setAspectRatio(ratio)
-            // Auto-enter is Android 12+, where a swipe home becomes a PiP gesture.
-            .setAutoEnterEnabled(autoEnter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-            .build()
+        val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
+        // Auto-enter is Android 12+, where a swipe home becomes a PiP gesture.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(autoEnter)
+        }
+        return builder.build()
     }
 
     fun enterPip() {
