@@ -755,14 +755,14 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_player_play),
+                        painter = painterResource(R.drawable.ic_info),
                         contentDescription = null,
                         tint = Ink,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = s.watch,
+                        text = s.extra.sectionDetails,
                         color = Ink,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
