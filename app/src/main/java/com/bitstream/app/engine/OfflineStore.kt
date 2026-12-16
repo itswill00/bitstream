@@ -246,7 +246,8 @@ object OfflineStore {
         val state: Int,
         val percent: Int,
         val bytesDownloaded: Long,
-        val totalBytes: Long
+        val totalBytes: Long,
+        val updateTimeMs: Long
     )
 
     /** Live list of every download, most recent first. */
@@ -265,12 +266,15 @@ object OfflineStore {
                         state = d.state,
                         percent = (d.percentDownloaded.coerceIn(0f, 100f)).toInt(),
                         bytesDownloaded = d.bytesDownloaded.coerceAtLeast(0L),
-                        totalBytes = d.contentLength.coerceAtLeast(0L)
+                        totalBytes = d.contentLength.coerceAtLeast(0L),
+                        updateTimeMs = d.updateTimeMs
                     )
                 )
             }
         }
-        out.sortedByDescending { it.percent == 100 }
+        // Most recently touched first, as advertised. media3's own cursor order
+        // is unspecified, and the old sort put completed rows above active ones.
+        out.sortedByDescending { it.updateTimeMs }
     }.getOrDefault(emptyList())
 
     /** media3 MIME type for a provider link type ("M3U8" / "DASH" / other). */
