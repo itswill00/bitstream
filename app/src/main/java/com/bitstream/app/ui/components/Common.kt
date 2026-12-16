@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,10 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -369,39 +373,55 @@ fun RemotePosterCard(
                 }
             }
             if (progress != null) {
-                // Floating play badge: this card is a resume point, not a browse row.
+                // Resume card: a play badge ringed by the watch progress, the way
+                // CloudStream draws it. One element instead of a badge plus a
+                // separate bar, and the poster stays readable underneath.
+                val fraction = progress.coerceIn(0f, 1f)
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .size(34.dp)
-                        .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000)),
+                        .size(48.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_player_play),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                // Inset and rounded: at the very edge the poster's corner radius used
-                // to clip the track, so a low progress could disappear entirely.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 9.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x7A000000))
-                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = 3.dp.toPx()
+                        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                        val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+                        val arcStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        drawArc(
+                            color = Color(0x33FFFFFF),
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = arcStyle
+                        )
+                        if (fraction > 0f) {
+                            drawArc(
+                                color = Color.White,
+                                startAngle = -90f,
+                                sweepAngle = 360f * fraction,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = arcStyle
+                            )
+                        }
+                    }
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(progress.coerceIn(0f, 1f))
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(BitCyan)
-                    )
+                            .size(34.dp)
+                            .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_player_play),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
