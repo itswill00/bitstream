@@ -22,6 +22,7 @@ object SettingsPrefs {
     private const val KEY_AUTO_SKIP = "auto_skip_enabled"
     private const val KEY_AUTO_SKIP_COUNTDOWN = "auto_skip_countdown"
     private const val KEY_VOLUME_BOOST = "volume_boost_db"
+    private const val KEY_SOFTWARE_DECODING = "software_decoding"
     private const val KEY_BUFFER_PROFILE = "buffer_profile"
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
@@ -144,6 +145,17 @@ object SettingsPrefs {
 
     fun setVolumeBoostDb(ctx: Context, value: Int) {
         prefs(ctx).edit().putInt(KEY_VOLUME_BOOST, value).apply()
+    }
+
+    /**
+     * Prefer the device's software decoders and allow decoder fallback, for a
+     * stream whose hardware decoder is broken. Off by default.
+     */
+    fun softwareDecoding(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_SOFTWARE_DECODING, false)
+
+    fun setSoftwareDecoding(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SOFTWARE_DECODING, value).apply()
     }
 
     /** Index into [BUFFER_PROFILES]; 1 = balanced (the previous default). */

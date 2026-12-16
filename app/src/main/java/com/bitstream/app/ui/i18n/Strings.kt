@@ -710,6 +710,9 @@ data class BitStringsExtra2(
         "Count down and skip on its own when community timestamps match. Off by default.",
     val autoSkipCountdownTitle: String = "Auto-skip countdown",
     val autoSkipCountdownDesc: String = "How long the button waits before it skips.",
+    val softwareDecodingTitle: String = "Prefer software decoding",
+    val softwareDecodingDesc: String =
+        "Use the device's software codecs first and fall back when one fails. Helps a stream whose hardware decoder is broken. Applies from the next play. Off by default.",
     val offsetEarlier: (Int) -> String = { ms -> "Earlier by $ms ms" },
     val offsetLater: (Int) -> String = { ms -> "Later by $ms ms" },
     val offsetFieldLabel: String = "Subtitle delay in milliseconds",

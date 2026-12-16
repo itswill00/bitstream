@@ -9,6 +9,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -149,7 +151,21 @@ internal class VolumeBoostProcessor : AudioProcessor {
 
 /** Renderers factory that inserts the [VolumeBoost] processor into the audio sink. */
 @OptIn(UnstableApi::class)
-class BoostRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+class BoostRenderersFactory(
+    context: Context,
+    preferSoftwareDecoding: Boolean = false
+) : DefaultRenderersFactory(context) {
+
+    init {
+        if (preferSoftwareDecoding) {
+            // Software decoding, CloudStream-style: try the device's software
+            // codecs first and fall back to another decoder when one fails, which
+            // is what rescues a stream whose hardware decoder is broken.
+            setEnableDecoderFallback(true)
+            setMediaCodecSelector(SoftwareFirstCodecSelector)
+        }
+    }
+
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
@@ -163,4 +179,18 @@ class BoostRenderersFactory(context: Context) : DefaultRenderersFactory(context)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             .build()
     }
+}
+
+/** Orders the system decoders software first; otherwise the default order is kept. */
+@OptIn(UnstableApi::class)
+private object SoftwareFirstCodecSelector : MediaCodecSelector {
+    override fun getDecoderInfos(
+        mimeType: String,
+        requiresSecureDecoder: Boolean,
+        requiresTunnelingDecoder: Boolean
+    ): List<MediaCodecInfo> =
+        MediaCodecSelector.DEFAULT
+            .getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+            // Boolean is Comparable, so false (software) sorts before true.
+            .sortedBy { it.hardwareAccelerated }
 }

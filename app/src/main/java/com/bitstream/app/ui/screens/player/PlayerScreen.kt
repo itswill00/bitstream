@@ -764,7 +764,9 @@ fun PlayerScreen(
 
     val exo = remember {
         ExoPlayer.Builder(context)
-            .setRenderersFactory(BoostRenderersFactory(context))
+            .setRenderersFactory(
+                BoostRenderersFactory(context, SettingsPrefs.softwareDecoding(context))
+            )
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(liveDataSourceFactory)
                     .setSubtitleParserFactory(subtitleParserFactory)
