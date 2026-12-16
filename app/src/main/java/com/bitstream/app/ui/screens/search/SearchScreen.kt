@@ -63,6 +63,7 @@ import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerGrid
 import com.bitstream.app.ui.components.liveResultActions
+import com.bitstream.app.ui.navigation.SearchRequest
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -81,7 +82,7 @@ fun SearchScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    var query by remember { mutableStateOf(RecentSearches.lastQuery) }
+    var query by remember { mutableStateOf(SearchRequest.consume() ?: RecentSearches.lastQuery) }
     var live by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var recentVersion by remember { mutableStateOf(0) }

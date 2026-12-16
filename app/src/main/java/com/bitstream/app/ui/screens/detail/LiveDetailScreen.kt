@@ -124,6 +124,7 @@ fun LiveDetailScreen(
     url: String,
     onBack: () -> Unit,
     onOpenDetail: (String, String) -> Unit,
+    onSearch: (String) -> Unit,
     onPlay: (PlayRequest) -> Unit
 ) {
     val s = LocalStrings.current
@@ -512,7 +513,11 @@ fun LiveDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     actors.forEach { data ->
-                        CastItem(actor = data.actor, role = data.roleString)
+                        CastItem(
+                            actor = data.actor,
+                            role = data.roleString,
+                            onClick = { onSearch(data.actor.name) }
+                        )
                     }
                 }
             }
@@ -867,9 +872,13 @@ private fun EpisodeRow(
 }
 
 @Composable
-private fun CastItem(actor: Actor, role: String?) {
+private fun CastItem(actor: Actor, role: String?, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.width(86.dp),
+        modifier = Modifier
+            .width(86.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(

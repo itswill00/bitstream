@@ -146,6 +146,25 @@ fun rememberAppNavigator(initialTab: BitTab = BitTab.Home): AppNavigator {
 }
 
 /**
+ * A search the user asked for from elsewhere (for example tapping a cast member
+ * on the detail page). The Search tab consumes it once when it opens, so the
+ * query is filled in and run instead of the previous search resurfacing.
+ */
+object SearchRequest {
+    private var pending: String? = null
+
+    fun request(query: String) {
+        pending = query.takeIf { it.isNotBlank() }
+    }
+
+    fun consume(): String? {
+        val query = pending
+        pending = null
+        return query
+    }
+}
+
+/**
  * One-shot request for which Library tab to show. Home's "See all" actions set
  * this before switching tabs; LibraryScreen consumes it so a normal bottom-nav
  * tap still lands on the default tab.

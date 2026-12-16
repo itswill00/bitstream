@@ -54,6 +54,7 @@ import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.stringsFor
 import com.bitstream.app.ui.navigation.LibraryTabRequest
 import com.bitstream.app.ui.navigation.Route
+import com.bitstream.app.ui.navigation.SearchRequest
 import com.bitstream.app.ui.navigation.rememberAppNavigator
 import com.bitstream.app.ui.navigation.rememberNavFoldState
 import com.bitstream.app.ui.navigation.saveKey
@@ -297,6 +298,10 @@ class MainActivity : ComponentActivity() {
                                         onBack = { nav.back() },
                                         onOpenDetail = { api, detailUrl ->
                                             nav.push(Route.LiveDetail(api, detailUrl))
+                                        },
+                                        onSearch = { query ->
+                                            SearchRequest.request(query)
+                                            nav.selectTab(BitTab.Search)
                                         },
                                         onPlay = { request -> nav.push(request.toRoute()) }
                                     )
