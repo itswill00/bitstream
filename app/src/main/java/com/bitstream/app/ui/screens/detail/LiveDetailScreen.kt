@@ -410,7 +410,7 @@ fun LiveDetailScreen(
                 response.year?.let { Chip(it.toString()) }
                 typeLabel(response.type?.name)?.let { Chip(it) }
                 response.score?.toDouble(10)?.takeIf { it >= 0.1 }
-                    ?.let { Chip("★ " + String.format(Locale.US, "%.1f", it)) }
+                    ?.let { Chip(String.format(Locale.US, "%.1f", it), icon = R.drawable.ic_star) }
             }
 
             Spacer(Modifier.height(18.dp))

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -137,17 +138,31 @@ fun GhostButton(
 }
 
 @Composable
-fun Chip(text: String, modifier: Modifier = Modifier) {
-    Box(
+fun Chip(text: String, modifier: Modifier = Modifier, icon: Int? = null) {
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            // A fixed minimum height keeps every chip on a row the same size, even
+            // when one carries a glyph or icon the font renders taller.
+            .heightIn(min = 34.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (icon != null) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+        }
         Text(
             text = text,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1
         )
     }
 }
