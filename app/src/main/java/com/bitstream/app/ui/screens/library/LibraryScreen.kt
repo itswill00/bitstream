@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
@@ -118,8 +119,9 @@ fun LibraryScreen(
 
     // Search + sort for the saved-list tab. "Last watched" needs the watch store,
     // so it is keyed on that revision too and rebuilt when either store changes.
-    var listQuery by remember { mutableStateOf("") }
-    var listSort by remember { mutableIntStateOf(0) }
+    // rememberSaveable so the query and sort survive a tab switch.
+    var listQuery by rememberSaveable { mutableStateOf("") }
+    var listSort by rememberSaveable { mutableIntStateOf(0) }
     // WatchStore keys by "provider|title", WatchlistEntry by the detail URL, so a
     // direct key join never matched and "Last watched" was a no-op. Match on the
     // title instead, the same way continue watching de-duplicates titles.

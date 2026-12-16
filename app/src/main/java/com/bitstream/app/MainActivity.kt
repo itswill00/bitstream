@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -130,6 +131,11 @@ class MainActivity : ComponentActivity() {
                         val navDirection = nav.direction
                         val appBackdrop = rememberAppBackdrop()
                         val navFold = rememberNavFoldState()
+                        // Keeps each destination's saveable state (scroll position,
+                        // and anything created with rememberSaveable) alive while it
+                        // is off screen. Without it, opening a detail page over Home
+                        // or switching tabs rebuilt the page from the top.
+                        val destinationState = rememberSaveableStateHolder()
                         // Effects can be turned off in Settings; the revision read
                         // makes the nav and the backdrop react without a restart.
                         val interfaceRevision = InterfacePrefs.revision
@@ -217,7 +223,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 label = "route"
                             ) { route ->
-                                when (route) {
+                                destinationState.SaveableStateProvider(route) { when (route) {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
                                         onOpenSearch = { nav.selectTab(BitTab.Search) },
@@ -323,7 +329,7 @@ class MainActivity : ComponentActivity() {
                                         year = route.year,
                                         onBack = { nav.back() }
                                     )
-                                }
+                                } }
                             }
 
                             if (!nav.hasOverlay) {
