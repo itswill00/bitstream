@@ -163,6 +163,8 @@ import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.decodeEpisodes
 import com.bitstream.app.engine.AppLog
+import com.bitstream.app.engine.AudioPrefs
+import com.bitstream.app.engine.AudioTitleState
 import com.bitstream.app.engine.BoostRenderersFactory
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.OfflineStore
@@ -1796,6 +1798,13 @@ fun PlayerScreen(
     }
 
     // ---- Audio tracks ----
+    // The audio track the user chose for this title, remembered so Continue
+    // watching (and any re-open or source switch) resumes with the same track
+    // instead of the stream's default. Kept as state so a manual change in this
+    // session is what the re-assert effect below reapplies.
+    var savedAudioState by remember(watchKeyValue) {
+        mutableStateOf(AudioPrefs.titleState(context, watchKeyValue))
+    }
     val audioGroups = remember(trackInfo) {
         trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_AUDIO } ?: emptyList()
     }
@@ -1809,6 +1818,7 @@ fun PlayerScreen(
                         AudioEntry(
                             key = trackKey(format),
                             label = label,
+                            lang = format.language,
                             selected = group.isSelected && group.isTrackSelected(i)
                         )
                     )
@@ -1818,17 +1828,70 @@ fun PlayerScreen(
     }
     val activeAudio = audioEntries.firstOrNull { it.selected }?.label
 
-    fun selectAudio(key: String) {
+    fun selectAudio(
+        key: String,
+        label: String? = null,
+        lang: String? = null,
+        persist: Boolean = true
+    ) {
         for (group in audioGroups) {
             for (i in 0 until group.length) {
-                if (trackKey(group.getTrackFormat(i)) != key) continue
+                val format = group.getTrackFormat(i)
+                if (trackKey(format) != key) continue
                 exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
                     .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
                     .build()
+                if (persist) {
+                    val state = AudioTitleState(
+                        key = key,
+                        label = label ?: format.label,
+                        lang = lang ?: format.language,
+                        episode = currentData
+                    )
+                    AudioPrefs.saveTitleState(context, watchKeyValue, state)
+                    savedAudioState = state
+                }
                 return
             }
         }
+    }
+
+    // Re-assert the remembered audio track whenever the track list is rebuilt.
+    // Match by the stored key, then label, then language: a source switch builds
+    // new groups and provider keys are not stable, so the key alone is not enough.
+    LaunchedEffect(trackInfo, watchKeyValue) {
+        if (audioGroups.isEmpty()) return@LaunchedEffect
+        val saved = savedAudioState ?: return@LaunchedEffect
+        val wantKey = saved.key
+        val wantLabel = saved.label
+        val wantLang = saved.lang
+        if (wantKey == null && wantLabel == null && wantLang == null) return@LaunchedEffect
+        var group: Tracks.Group? = null
+        var index = -1
+        fun scan(pred: (Format) -> Boolean) {
+            if (group != null) return
+            for (g in audioGroups) {
+                for (i in 0 until g.length) {
+                    if (pred(g.getTrackFormat(i))) {
+                        group = g
+                        index = i
+                        return
+                    }
+                }
+            }
+        }
+        if (wantKey != null) scan { trackKey(it) == wantKey }
+        if (group == null && wantLabel != null) {
+            scan { (it.label ?: "").trim().equals(wantLabel.trim(), ignoreCase = true) }
+        }
+        if (group == null && wantLang != null) scan { it.language?.equals(wantLang, true) == true }
+        val found = group ?: return@LaunchedEffect
+        val i = index
+        // Already active: leave it, so the user's own change is not fought.
+        if (found.isSelected && found.isTrackSelected(i)) return@LaunchedEffect
+        val format = found.getTrackFormat(i)
+        selectAudio(trackKey(format), format.label, format.language, persist = false)
     }
 
     // Restore the subtitle the user picked for this title last time, so Continue
@@ -3379,7 +3442,7 @@ fun PlayerScreen(
                         title = entry.label,
                         selected = entry.selected
                     ) {
-                        selectAudio(entry.key)
+                        selectAudio(entry.key, entry.label, entry.lang)
                         showAudioSheet = false
                         resumeAfterSheetIfNeeded()
                     }
@@ -4076,6 +4139,7 @@ private data class SubtitleEntry(
 private data class AudioEntry(
     val key: String,
     val label: String,
+    val lang: String?,
     val selected: Boolean
 )
 
