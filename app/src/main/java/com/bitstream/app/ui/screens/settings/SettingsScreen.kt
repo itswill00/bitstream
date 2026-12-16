@@ -154,20 +154,32 @@ fun SettingsScreen(
         val searching = query.isNotBlank()
         fun hit(vararg texts: String) =
             !searching || texts.any { foldForSearch(it).contains(foldForSearch(query)) }
+        // One predicate per group, so a search keeps only the groups that match.
         val playbackVisible = hit(
-            s.sectionPlayback, s.sourceProvider, s.sourceProviderDesc,
-            s.player, s.playerDesc, s.subtitleSettings, s.subtitleSettingsDesc,
+            s.sectionPlayback, s.player, s.playerDesc,
+            s.extra2.smoothMotion, s.extra2.smoothMotionDesc,
+            s.subtitleSettings, s.subtitleSettingsDesc,
             s.onlineSubtitles, s.onlineSubtitlesDesc
         )
+        val providersVisible = hit(
+            s.extra2.tabProviders, s.sourceProvider, s.sourceProviderDesc
+        )
         val appVisible = hit(
-            s.sectionApp, s.extra.appLanguage, s.extra.appLanguageDesc,
-            s.extra.network, s.extra.networkDesc,
-            s.extra.interfaceSettings, s.extra.interfaceDesc,
-            s.extra2.connectionsTitle, s.extra2.traktTitle, s.extra2.traktDesc,
-            s.extra.haptics, s.extra.hapticsDesc,
+            s.sectionApp, s.extra.interfaceSettings, s.extra.interfaceDesc,
+            s.extra.appLanguage, s.extra.appLanguageDesc,
+            s.extra.haptics, s.extra.hapticsDesc
+        )
+        val alertsVisible = hit(
+            s.extra2.sectionAlerts,
             s.extra.episodeNotifications, s.extra.episodeNotificationsDesc,
             s.extra.batteryTitle, s.extra.batteryDesc,
+            s.extra2.updateAutoCheck, s.extra2.updateAutoCheckDesc,
             s.checkUpdates, s.checkUpdatesDesc
+        )
+        val networkVisible = hit(
+            s.extra2.sectionNetwork, s.extra.network, s.extra.networkDesc,
+            s.extra2.connectionsTitle, s.extra2.connectionsDesc,
+            s.extra2.traktTitle, s.extra2.traktDesc
         )
         val dataVisible = hit(
             s.dataStorage, s.extra.backupTitle, s.extra.backupDesc,
@@ -229,8 +241,6 @@ fun SettingsScreen(
         if (playbackVisible) {
             Spacer(Modifier.height(24.dp))
             SettingsGroup(s.sectionPlayback) {
-                SettingsRow(s.sourceProvider, s.sourceProviderDesc, onOpenProviders)
-                RowDivider()
                 SettingsRow(s.player, s.playerDesc, onOpenPlayerSettings)
                 RowDivider()
                 SettingsRow(s.extra2.smoothMotion, s.extra2.smoothMotionDesc, onOpenSmoothMotion)
@@ -241,16 +251,19 @@ fun SettingsScreen(
             }
         }
 
+        if (providersVisible) {
+            Spacer(Modifier.height(18.dp))
+            SettingsGroup(s.extra2.tabProviders) {
+                SettingsRow(s.sourceProvider, s.sourceProviderDesc, onOpenProviders)
+            }
+        }
+
         if (appVisible) {
             Spacer(Modifier.height(18.dp))
             SettingsGroup(s.sectionApp) {
-                SettingsRow(s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage)
-                RowDivider()
-                SettingsRow(s.extra.network, s.extra.networkDesc, onOpenNetwork)
-                RowDivider()
                 SettingsRow(s.extra.interfaceSettings, s.extra.interfaceDesc, onOpenInterface)
                 RowDivider()
-                SettingsRow(s.extra2.connectionsTitle, s.extra2.connectionsDesc, onOpenConnections)
+                SettingsRow(s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage)
                 RowDivider()
                 NotificationToggle(
                     title = s.extra.haptics,
@@ -261,7 +274,12 @@ fun SettingsScreen(
                         SettingsPrefs.setHaptics(context, it)
                     }
                 )
-                RowDivider()
+            }
+        }
+
+        if (alertsVisible) {
+            Spacer(Modifier.height(18.dp))
+            SettingsGroup(s.extra2.sectionAlerts) {
                 NotificationToggle(
                     title = s.extra.episodeNotifications,
                     desc = s.extra.episodeNotificationsDesc,
@@ -308,6 +326,15 @@ fun SettingsScreen(
                 )
                 RowDivider()
                 SettingsRow(s.checkUpdates, s.checkUpdatesDesc) { UpdateBus.requestCheck() }
+            }
+        }
+
+        if (networkVisible) {
+            Spacer(Modifier.height(18.dp))
+            SettingsGroup(s.extra2.sectionNetwork) {
+                SettingsRow(s.extra.network, s.extra.networkDesc, onOpenNetwork)
+                RowDivider()
+                SettingsRow(s.extra2.connectionsTitle, s.extra2.connectionsDesc, onOpenConnections)
             }
         }
 
@@ -382,7 +409,9 @@ fun SettingsScreen(
             }
         }
 
-        if (searching && !playbackVisible && !appVisible && !dataVisible && !debugVisible) {
+        if (searching && !playbackVisible && !providersVisible && !appVisible &&
+            !alertsVisible && !networkVisible && !dataVisible && !debugVisible
+        ) {
             Spacer(Modifier.height(24.dp))
             Text(
                 text = s.noResults(query),

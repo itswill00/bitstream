@@ -132,19 +132,6 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             longPressSpeed = it
             SettingsPrefs.setLongPressSpeed(context, it)
         }
-        ToggleCard(s.autoSubtitle, s.autoSubtitleDesc, autoSubtitle) {
-            autoSubtitle = it
-            SettingsPrefs.setAutoSubtitle(context, it)
-        }
-        SegmentedCard(
-            title = s.extra.orientation,
-            desc = s.extra.orientationDesc,
-            options = SettingsPrefs.ORIENTATION_OPTIONS,
-            selected = orientation
-        ) {
-            orientation = it
-            SettingsPrefs.setOrientation(context, it)
-        }
         SegmentedCard(
             title = s.doubleTapSeek,
             desc = s.doubleTapSeekDesc,
@@ -163,6 +150,19 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             timeout = it
             SettingsPrefs.setControlsTimeoutSec(context, it)
         }
+        SegmentedCard(
+            title = s.extra.orientation,
+            desc = s.extra.orientationDesc,
+            options = SettingsPrefs.ORIENTATION_OPTIONS,
+            selected = orientation
+        ) {
+            orientation = it
+            SettingsPrefs.setOrientation(context, it)
+        }
+
+        // ---- Skip ----
+        Spacer(Modifier.height(20.dp))
+        SectionLabel(s.extra2.sectionSkip)
         SegmentedCard(
             title = s.skipIntro,
             desc = s.skipIntroDesc,
@@ -189,6 +189,18 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             autoSkipCountdown = it
             SettingsPrefs.setAutoSkipCountdown(context, it)
         }
+
+        // ---- Subtitles ----
+        Spacer(Modifier.height(20.dp))
+        SectionLabel(s.subtitles)
+        ToggleCard(s.autoSubtitle, s.autoSubtitleDesc, autoSubtitle) {
+            autoSubtitle = it
+            SettingsPrefs.setAutoSubtitle(context, it)
+        }
+
+        // ---- Performance ----
+        Spacer(Modifier.height(20.dp))
+        SectionLabel(s.extra2.sectionPerformance)
         SegmentedCard(
             title = s.extra.bufferTitle,
             desc = s.extra.bufferDesc,

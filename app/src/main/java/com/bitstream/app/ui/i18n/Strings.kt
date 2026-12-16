@@ -720,6 +720,10 @@ data class BitStringsExtra2(
     val offsetLater: (Int) -> String = { ms -> "Later by $ms ms" },
     val offsetFieldLabel: String = "Subtitle delay in milliseconds",
     val copied: String = "Copied",
+    val sectionAlerts: String = "Notifications & updates",
+    val sectionNetwork: String = "Network & accounts",
+    val sectionSkip: String = "Skip intro & credits",
+    val sectionPerformance: String = "Performance",
     val pressBackAgainToExit: String = "Press back again to exit"
 )
 
