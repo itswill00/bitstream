@@ -47,6 +47,14 @@ object EpisodeNotifier {
     /** TMDB air dates are zero-padded ISO, so a strict pattern makes string compare safe. */
     private val AIR_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
+    /** Stored "S{season}E{episode}" position. */
+    private val POSITION = Regex("""S(\d+)E(\d+)""")
+
+    private const val TMDB_TV = "https://api.themoviedb.org/3/tv"
+
+    /** At most this many alerts for one series in a single run. */
+    private const val MAX_PER_RUN = 3
+
     /** TvType names that represent continuing series (not movies / one-offs). */
     private val SERIES_TYPES = setOf(
         "TvSeries", "Anime", "AsianDrama", "Cartoon", "OVA", "Documentary"
@@ -106,16 +114,19 @@ object EpisodeNotifier {
         watchlist
             .filter { isSeries(it) }
             .forEach { entry ->
-                val aired = catchingCancellation { nextEpisode(context, entry) }.getOrNull()
-                    ?: return@forEach
-                if (aired.season > 0 && aired.episode > 0) {
-                    val position = "S${aired.season}E${aired.episode}"
-                    if (position != lastNotified(context, entry.key)) {
-                        if (postNotification(context, entry, aired)) {
-                            markNotified(context, entry.key, position)
-                            posted++
-                        }
-                    }
+                val aired = catchingCancellation { airedSince(context, entry) }
+                    .getOrNull()
+                    .orEmpty()
+                if (aired.isEmpty()) return@forEach
+                // Cap a single run so a long absence cannot post a wall of alerts.
+                val recent = aired.takeLast(MAX_PER_RUN)
+                var anyPosted = false
+                recent.forEach { episode ->
+                    if (postNotification(context, entry, episode)) anyPosted = true
+                }
+                if (anyPosted) {
+                    markNotified(context, entry.key, position(aired.last()))
+                    posted += recent.size
                 }
             }
         posted
@@ -126,27 +137,67 @@ object EpisodeNotifier {
 
     private data class Aired(val season: Int, val episode: Int)
 
-    /** TMDB's next-to-air position for a watchlist entry, resolved by title. */
-    private suspend fun nextEpisode(context: Context, entry: WatchlistEntry): Aired {
-        val id = TmdbMeta.tmdbId(entry.title, null, isTv = true) ?: return Aired(0, 0)
-        val body = app.get(
-            "https://api.themoviedb.org/3/tv/$id",
-            params = mapOf("api_key" to TmdbMeta.API_KEY, "language" to "en-US")
-        ).text
-        val last = JSONObject(body).optJSONObject("last_episode_to_air") ?: return Aired(0, 0)
+    private fun position(aired: Aired): String = "S${aired.season}E${aired.episode}"
+
+    private fun parsePosition(raw: String?): Aired? {
+        val match = POSITION.matchEntire(raw ?: return null) ?: return null
+        val season = match.groupValues[1].toIntOrNull() ?: return null
+        val episode = match.groupValues[2].toIntOrNull() ?: return null
+        return Aired(season, episode)
+    }
+
+    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    private fun tmdbParams() = mapOf("api_key" to TmdbMeta.API_KEY, "language" to "en-US")
+
+    /**
+     * Episodes that aired on or before today and come after the last one the user
+     * was told about. A missed week yields every episode since, so a two-week
+     * absence is not collapsed to the newest alone. TMDB's `next_episode_to_air`
+     * is by definition not aired yet, so `last_episode_to_air` is the anchor.
+     */
+    private suspend fun airedSince(context: Context, entry: WatchlistEntry): List<Aired> {
+        val id = TmdbMeta.tmdbId(entry.title, entry.year, isTv = true) ?: return emptyList()
+        val root = runCatching {
+            JSONObject(app.get("$TMDB_TV/$id", params = tmdbParams()).text)
+        }.getOrNull() ?: return emptyList()
+        val last = root.optJSONObject("last_episode_to_air") ?: return emptyList()
+        val season = last.optInt("season_number", 0)
+        val episode = last.optInt("episode_number", 0)
+        if (season <= 0 || episode <= 0) return emptyList()
+        // ISO dates compare correctly as plain strings, which avoids java.time
+        // (absent below Android 8.0; minSdk is 23).
         val airDate = last.optString("air_date")
-        // TMDB's `next_episode_to_air` is by definition not aired yet, so the old
-        // code rejected almost every weekly show. `last_episode_to_air` is the
-        // episode that just aired, which is what this notification is about.
-        // ISO dates compare correctly as plain strings, and this avoids java.time,
-        // which is absent below Android 8.0 (minSdk is 23).
-        if (!AIR_DATE.matches(airDate)) return Aired(0, 0)
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        if (airDate > today) return Aired(0, 0)
-        return Aired(
-            season = last.optInt("season_number", 0),
-            episode = last.optInt("episode_number", 0)
-        )
+        if (!AIR_DATE.matches(airDate) || airDate > today()) return emptyList()
+
+        val from = parsePosition(lastNotified(context, entry.key))
+        if (from != null) {
+            if (season < from.season || (season == from.season && episode <= from.episode)) {
+                return emptyList()
+            }
+            // Same season: list every episode between the last notified one and the
+            // newest. A season jump just reports the newest, which is what is known.
+            if (season == from.season) {
+                val episodes = runCatching {
+                    JSONObject(
+                        app.get("$TMDB_TV/$id/season/$season", params = tmdbParams()).text
+                    ).optJSONArray("episodes")
+                }.getOrNull()
+                val out = mutableListOf<Aired>()
+                for (i in 0 until (episodes?.length() ?: 0)) {
+                    val e = episodes!!.optJSONObject(i) ?: continue
+                    val number = e.optInt("episode_number", 0)
+                    val date = e.optString("air_date")
+                    if (number > from.episode && number <= episode &&
+                        AIR_DATE.matches(date) && date <= today()
+                    ) {
+                        out.add(Aired(season, number))
+                    }
+                }
+                if (out.isNotEmpty()) return out
+            }
+        }
+        return listOf(Aired(season, episode))
     }
 
     private fun postNotification(
@@ -181,7 +232,7 @@ object EpisodeNotifier {
         }
         val pending = PendingIntent.getActivity(
             context,
-            episodeNotificationId(entry.key),
+            episodeNotificationId(entry.key, aired.season, aired.episode),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -198,7 +249,7 @@ object EpisodeNotifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         // Best effort: a missing or unreachable poster still posts a text alert.
         loadPoster(entry.posterUrl)?.let { builder.setLargeIcon(it) }
-        manager.notify(episodeNotificationId(entry.key), builder.build())
+        manager.notify(episodeNotificationId(entry.key, aired.season, aired.episode), builder.build())
         true
     }.getOrDefault(false)
 
@@ -207,8 +258,8 @@ object EpisodeNotifier {
      * by the playback (0x8B17) and download (0x1E9E) notifications so an episode
      * alert can never replace them.
      */
-    private fun episodeNotificationId(key: String): Int =
-        0x2000_0000 + (key.hashCode() and 0x0FFF_FFFF)
+    private fun episodeNotificationId(key: String, season: Int, episode: Int): Int =
+        0x2000_0000 + ("$key|$season|$episode".hashCode() and 0x0FFF_FFFF)
 
     /** Downloads a small bitmap for the notification; null on any failure. */
     private fun loadPoster(url: String?): Bitmap? {

@@ -12,7 +12,9 @@ data class WatchlistEntry(
     val posterUrl: String?,
     val apiName: String?,
     val type: String?,
-    val addedAt: Long
+    val addedAt: Long,
+    /** Release year, used to resolve the series on TMDB for episode alerts. */
+    val year: Int? = null
 )
 
 /** Local "My list" bookmark store, backed by SharedPreferences (JSON). */
@@ -41,7 +43,8 @@ object WatchlistStore {
                     posterUrl = o.optString("posterUrl").ifBlank { null },
                     apiName = o.optString("apiName").ifBlank { null },
                     type = o.optString("type").ifBlank { null },
-                    addedAt = o.optLong("addedAt")
+                    addedAt = o.optLong("addedAt"),
+                    year = o.optInt("year", -1).takeIf { it > 0 }
                 )
             }.sortedByDescending { it.addedAt }
         }.getOrDefault(emptyList())
@@ -85,6 +88,7 @@ object WatchlistStore {
                     put("apiName", e.apiName ?: "")
                     put("type", e.type ?: "")
                     put("addedAt", e.addedAt)
+                    put("year", e.year ?: -1)
                 }
             )
         }

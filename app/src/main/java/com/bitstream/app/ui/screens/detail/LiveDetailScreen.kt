@@ -443,7 +443,8 @@ fun LiveDetailScreen(
                             posterUrl = response.posterUrl,
                             apiName = apiName,
                             type = response.type?.name,
-                            addedAt = System.currentTimeMillis()
+                            addedAt = System.currentTimeMillis(),
+                            year = response.year
                         )
                     )
                 }
