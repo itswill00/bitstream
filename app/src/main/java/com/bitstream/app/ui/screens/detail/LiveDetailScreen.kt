@@ -58,6 +58,7 @@ import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.EpisodeRef
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
@@ -178,7 +179,7 @@ fun LiveDetailScreen(
     val episodeProgressByData = remember(episodeProgressRevision, watchKeyValue) {
         EpisodeProgressStore.forSeries(context, watchKeyValue)
     }
-    val resumeEntry = savedWatch?.takeIf { it.positionMs >= 10_000 && !it.isFinished }
+    val resumeEntry = savedWatch?.takeIf { it.positionMs >= WatchEntry.RESUME_VISIBLE_MS && !it.isFinished }
     val resumeEpisode = resumeEntry?.let { entry ->
         if (episodes.isEmpty()) null
         else episodes.getOrNull(entry.episodeIndex)

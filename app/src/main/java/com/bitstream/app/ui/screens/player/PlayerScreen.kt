@@ -1438,7 +1438,7 @@ fun PlayerScreen(
             } else {
                 saved.episodeIndex == episodeIdx
             }
-            if (saved != null && sameEpisode && !saved.isFinished && saved.positionMs > 5_000) {
+            if (saved != null && sameEpisode && !saved.isFinished && saved.positionMs > WatchEntry.RESUME_AUTO_MS) {
                 exo.seekTo(saved.positionMs)
                 // Offer a "start over" only when the jump is meaningful.
                 if (saved.positionMs > 30_000) resumeCardPosition = saved.positionMs

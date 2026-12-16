@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.data.EpisodeProgress
+import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.EpisodeRef
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.Haptic
@@ -191,7 +192,7 @@ private fun EpisodeRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                val part = fraction?.takeIf { it > 0.01f && it < 0.95f }
+                val part = fraction?.takeIf { it > 0.01f && it < WatchEntry.WATCHED_FRACTION }
                 if (part != null) {
                     Spacer(Modifier.height(7.dp))
                     Box(

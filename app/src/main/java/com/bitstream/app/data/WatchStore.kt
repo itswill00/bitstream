@@ -32,7 +32,7 @@ data class WatchEntry(
 
     /** Nearly at the end: treat as finished so it leaves "continue watching". */
     val isFinished: Boolean
-        get() = durationMs > 0 && progress >= 0.95f
+        get() = durationMs > 0 && progress >= WATCHED_FRACTION
 
     val remainingMs: Long
         get() = (durationMs - positionMs).coerceAtLeast(0L)
@@ -40,6 +40,17 @@ data class WatchEntry(
     /** True when the player can still list/switch sources for this entry. */
     val canReResolve: Boolean
         get() = !resolveData.isNullOrBlank() || !detailUrl.isNullOrBlank()
+
+    companion object {
+        /** Progress at or past which a title or episode counts as watched. */
+        const val WATCHED_FRACTION = 0.95f
+
+        /** Position from which a title is offered for resume (list visibility). */
+        const val RESUME_VISIBLE_MS = 10_000L
+
+        /** Position from which playback resumes on its own, without asking. */
+        const val RESUME_AUTO_MS = 5_000L
+    }
 
     fun toPlayRequest(): PlayRequest = PlayRequest(
         title = title,
@@ -72,7 +83,7 @@ object WatchStore {
     private const val MAX = 20
 
     /** Below this, a title is considered "not really started". */
-    private const val MIN_PROGRESS_MS = 10_000L
+    private const val MIN_PROGRESS_MS = WatchEntry.RESUME_VISIBLE_MS
 
     private val revisionState = mutableIntStateOf(0)
 

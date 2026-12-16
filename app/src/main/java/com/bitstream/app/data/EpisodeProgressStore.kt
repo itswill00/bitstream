@@ -10,7 +10,7 @@ data class EpisodeProgress(val positionMs: Long, val durationMs: Long) {
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
     /** Almost at the end: treat as watched. Matches [WatchEntry.isFinished]. */
-    val isFinished: Boolean get() = durationMs > 0 && fraction >= 0.95f
+    val isFinished: Boolean get() = durationMs > 0 && fraction >= WatchEntry.WATCHED_FRACTION
 }
 
 /**
