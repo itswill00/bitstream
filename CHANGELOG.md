@@ -3,6 +3,62 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.16-1504
+
+### Added
+- Long-press a poster on Home, Search, the category grid or the Library for
+  quick actions: save to or remove from My list, share a `bitstream://` link, or
+  remove a title from Continue watching.
+- Auto-subtitles can fetch a track when the stream ships none. With the option
+  on, the player searches the enabled providers once per stream, downloads the
+  best match, attaches it, and reuses the file on the next open.
+- Tap a cast member on the detail page to search for them.
+- Picture in picture enters automatically on a swipe home while a video plays
+  (Android 12+), shaped like the video.
+- A "Check for updates automatically" switch in Settings, so background update
+  checks can be turned off.
+- Resume keeps the release year, so a resumed title matches the right subtitles
+  and the right series for episode alerts.
+- Backups include the Sources sort and filter choices.
+
+### Changed
+- Each screen keeps its scroll position when a detail page opens over it or the
+  user switches tabs, and the Library remembers its sub-tab, search and sort.
+- Empty and error states across Home, Search, the category grid, Sources,
+  Library and onboarding share one component; onboarding's empty sources step
+  offers Retry.
+- The loading skeletons match the real grids (adaptive columns, hero height,
+  card width), so content does not reflow when it lands.
+- The subtitle download sheet leads its language chips with the user's
+  preferred or device language.
+- The smooth motion screens no longer describe the automatic step-down and
+  thermal pause that were removed.
+
+### Fixed
+- The player error surface sits above the controls, so Retry and Try another
+  source are reachable, and it copies and opens the stream that actually failed.
+- A live or unknown-duration stream is no longer scrubbed to its start by the
+  seek bar or a horizontal swipe, and shows LIVE instead of a fake progress.
+- Episode alerts report every episode aired since the last one, each with its
+  own notification, and resolve the series by year.
+- Disconnecting Trakt and signing out of a subtitle provider ask first.
+- The search header counts the enabled sources, not every registered provider;
+  filtering to nothing and a failed trending load say so instead of showing a
+  blank grid or an endless skeleton.
+- A failed extension-catalog load says so and offers Retry instead of asking to
+  add a repository.
+- Detail and Library no longer print internal type names (`TvSeries`,
+  `AnimeMovie`); the detail rating uses the same 0 to 10 scale as the cards.
+- The episode picker numbers untitled episodes per season, and hints the
+  long-press that marks one watched.
+- Account sign-in errors are localized.
+- The subtitle sync screen uses symmetric insets, its buttons and offset field
+  have accessible names, and the picker lands on the active language.
+- Icons-only player buttons have accessible names, and the notification
+  permission is requested once.
+- A subtitle link that is not a URL is rejected with a message.
+- A failed Home refresh no longer wipes the last good cache.
+
 ## 2026.12.15-1816
 
 ### Changed
