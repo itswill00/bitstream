@@ -609,11 +609,8 @@ data class BitStringsExtra2(
         "$out fps on a $hz Hz screen can judder. Match screen gives even pacing."
     },
     val smOpenSheet: String = "Open full sheet",
-    val smAutoStepDown: (Int) -> String = { fps ->
-        "Smooth motion is now $fps fps: the phone could not keep more."
-    },
     val smAutoNote: String =
-        "If the phone cannot keep up, the rate steps down to 90, then 60, and stops if even 60 is not enough.",
+        "Smooth motion keeps the rate you pick. If the live stats show out below tgt, drop the cap or the smoothness mode.",
     val smShortSource: String = "src",
     val smShortOutput: String = "out",
     val smShortTarget: String = "tgt",
@@ -632,24 +629,10 @@ data class BitStringsExtra2(
     val smToggleStatsDesc: String = "Show the live readout on top of the video while it plays.",
     val smCapOptionDesc: String =
         "Match screen uses the panel's own rate, which gives the most even pacing. A fixed cap is easier on the GPU.",
-    val smAutoSection: String = "Automatic step down",
-    val smGuardNote: String =
-        "If more than 10% of frames are dropped, the engine pauses instead of showing stutter.",
-    val smPauseSection: String = "When it pauses",
     val smNotesSection: String = "Notes",
     val smBatteryNote: String =
-        "Interpolation uses more battery and can warm the phone. Pausing on battery saver and heat is automatic.",
+        "Interpolation uses more battery and can warm the phone. It never pauses on its own, so switch it off if the phone gets hot.",
     val smEngineNote: (String) -> String = { v -> "Engine built for Media3 $v." },
-    val smAutoOff: String =
-        "Smooth motion is off: this phone could not keep the pace.",
-    val smFallbackLabel: String = "Stop instead of stutter",
-    val smFallbackDesc: String =
-        "When even 60 fps cannot hold, turn interpolation off for this video instead of dropping frames.",
-    val smLearnedLabel: String = "Learned rate",
-    val smLearnedUnknown: String = "Not learned yet",
-    val smLearnedReset: String = "Reset",
-    val smLearnedNote: String =
-        "Match screen starts at the rate this phone held last time, then adapts again.",
     val smPixelHint: String =
         "Interpolation cost grows with the frame size. If even 60 fps stutters, pick a lower video quality in the player.",
     val playerShowTitleLabel: String = "Title and source",

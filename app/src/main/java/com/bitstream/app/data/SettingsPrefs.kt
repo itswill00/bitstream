@@ -23,8 +23,6 @@ object SettingsPrefs {
     private const val KEY_BUFFER_PROFILE = "buffer_profile"
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
-    private const val KEY_SMOOTH_MOTION_FALLBACK = "smooth_motion_fallback_off"
-    private const val KEY_SMOOTH_MOTION_STABLE = "smooth_motion_stable_fps"
     private const val KEY_SMOOTH_MOTION_SMOOTHNESS = "smooth_motion_smoothness"
 
     // Controls
@@ -148,28 +146,6 @@ object SettingsPrefs {
     }
 
     /**
-     * When even 60 fps cannot hold, turn interpolation off for the video instead
-     * of letting it drop frames. On by default: stutter is worse than plain video.
-     */
-    fun smoothMotionFallbackOff(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_SMOOTH_MOTION_FALLBACK, true)
-
-    fun setSmoothMotionFallbackOff(ctx: Context, value: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_SMOOTH_MOTION_FALLBACK, value).apply()
-    }
-
-    /**
-     * The highest rate this phone actually held, learned while playing and used
-     * as the "Match screen" start next time. 0 means nothing learned yet.
-     */
-    fun smoothMotionStableFps(ctx: Context): Int =
-        prefs(ctx).getInt(KEY_SMOOTH_MOTION_STABLE, 0).coerceIn(0, 120)
-
-    fun setSmoothMotionStableFps(ctx: Context, value: Int) {
-        prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_STABLE, value.coerceIn(0, 120)).apply()
-    }
-
-    /**
      * How hard the engine leans toward fluidity on fast motion: 0 keeps
      * upstream's artifact-first tuning, 1 and 2 keep more warped pixels and
      * re-time less, trading artifacts for a steadier pan.
@@ -179,16 +155,6 @@ object SettingsPrefs {
 
     fun setSmoothMotionSmoothness(ctx: Context, value: Int) {
         prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_SMOOTHNESS, value.coerceIn(0, 2)).apply()
-    }
-
-    /**
-     * The cap the engine should be installed with. 0 (match screen) becomes 120,
-     * which the library clamps to the display's rate: 90 on a 90 Hz screen, so the
-     * output equals the panel and every frame is shown for the same time.
-     */
-    fun smoothMotionEngineCap(ctx: Context): Int {
-        val stored = smoothMotionMaxFps(ctx)
-        return if (stored == 0) 120 else stored
     }
 
     fun keepScreenOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_SCREEN_ON, true)

@@ -525,35 +525,25 @@ fun PlayerScreen(
     // display mode lock all read the same values.
     var smoothEnabled by remember { mutableStateOf(SettingsPrefs.smoothMotion(context)) }
     var smoothCap by remember { mutableIntStateOf(SettingsPrefs.smoothMotionMaxFps(context)) }
-    // Highest mode at the current resolution, and the rate this phone actually
-    // held last time. "Match screen" starts at the learned rate so the panel does
-    // not have to switch mode mid-playback once the phone has shown what it can do.
+    // Highest mode at the current resolution. "Match screen" asks for the panel
+    // rate, so the output does not beat against the panel.
     val panelMax = remember { maxDisplayHz(context).roundToInt().coerceAtLeast(60) }
-    val learnedFps = remember { SettingsPrefs.smoothMotionStableFps(context) }
     // A low-RAM device should not open at the panel maximum just to stutter: it
-    // starts at 60 and can be raised by hand. The learned rate wins when present.
+    // starts at 60 and can be raised by hand.
     val lowRam = remember {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
             ?.isLowRamDevice == true
     }
-    val matchTarget = remember(learnedFps, panelMax, lowRam) {
-        when {
-            learnedFps > 0 -> minOf(learnedFps, panelMax)
-            lowRam -> minOf(60, panelMax)
-            else -> panelMax
-        }
+    val matchTarget = remember(panelMax, lowRam) {
+        if (lowRam) minOf(60, panelMax) else panelMax
     }
-    val initialTarget = remember(smoothCap, matchTarget, panelMax) {
-        if (smoothCap != 0) minOf(smoothCap, panelMax) else matchTarget
-    }
-    // Session-only cap after an automatic step-down.
-    var smoothAutoCap by remember { mutableIntStateOf(initialTarget) }
-    LaunchedEffect(smoothCap) {
-        // Read the learned rate fresh: this session may have just written a new
-        // one, and switching back to Match screen should use it immediately.
-        val learned = SettingsPrefs.smoothMotionStableFps(context)
-        val match = if (learned > 0) minOf(learned, panelMax) else panelMax
-        smoothAutoCap = if (smoothCap != 0) minOf(smoothCap, panelMax) else match
+    // The rate the engine is asked to hold: the stored cap clamped to the panel,
+    // or the phone-matched rate when the cap is "Match screen". It changes only
+    // when the user changes the cap.
+    val initialTarget = if (smoothCap != 0) minOf(smoothCap, panelMax) else matchTarget
+    var smoothTargetFps by remember { mutableIntStateOf(initialTarget) }
+    LaunchedEffect(smoothCap, matchTarget, panelMax) {
+        smoothTargetFps = if (smoothCap != 0) minOf(smoothCap, panelMax) else matchTarget
     }
     // Follows the panel's actual mode, so the readout does not lie after a switch.
     val screenHz = rememberDisplayRefreshRate(context)
@@ -823,13 +813,9 @@ fun PlayerScreen(
     // Ask the panel to run in a mode that matches the engine's output. Without
     // this a 120 Hz phone can stay at 90 or 60 and the output beats against the
     // panel, which is exactly the periodic hitch the user feels.
-    LaunchedEffect(smoothEnabled, smoothCap, smoothAutoCap, activity) {
+    LaunchedEffect(smoothEnabled, smoothTargetFps, activity) {
         val maxHz = maxDisplayHz(context)
-        val target = when {
-            !smoothEnabled -> 0f
-            smoothAutoCap == 0 -> maxHz
-            else -> minOf(smoothAutoCap.toFloat(), maxHz)
-        }
+        val target = if (smoothEnabled) minOf(smoothTargetFps.toFloat(), maxHz) else 0f
         applyPreferredMode(activity, target)
     }
     // Interpolation runs until the user switches it off. The old governor also
@@ -3399,9 +3385,7 @@ fun PlayerScreen(
                         ) {
                             ChoicePill(label = s.extra2.smMatchScreen, selected = smoothCap == 0) {
                                 smoothCap = 0
-                                val learned = SettingsPrefs.smoothMotionStableFps(context)
-                                smoothMotion.maxFps =
-                                    if (learned > 0) minOf(learned, panelMax) else panelMax
+                                smoothMotion.maxFps = matchTarget
                                 SettingsPrefs.setSmoothMotionMaxFps(context, 0)
                             }
                             listOf(60, 90, 120).forEach { value ->
