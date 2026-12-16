@@ -377,7 +377,7 @@ data class BitStringsExtra(
     val downloading: (Int) -> String = { pct -> "Downloading $pct%" },
     val moreActions: String = "More",
     val pictureInPicture: String = "Picture in picture",
-    val resumeFrom: (String) -> String = { time -> "Resume from $time" },
+    val resumeFrom: (String) -> String = { time -> "Resumed from $time" },
     val startOver: String = "Start over",
     val nextIn: (Int) -> String = { seconds -> "Next episode in ${seconds}s" },
     val subtitleSearchHint: String = "Search to find subtitles",

@@ -2579,7 +2579,9 @@ fun PlayerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Resume hint: briefly offers to restart instead of continuing.
+            // Resume status: playback already resumed from here, so the text just
+            // states that and the only action is to restart. Phrasing it as a
+            // statement avoids it reading like a second button next to "Start over".
             AnimatedVisibility(
                 visible = resumeCardPosition != null,
                 enter = fadeIn(Motion.fade(Motion.Standard)),
