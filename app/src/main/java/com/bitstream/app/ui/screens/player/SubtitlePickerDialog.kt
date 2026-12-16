@@ -84,7 +84,7 @@ fun SubtitlePickerOverlay(
     LaunchedEffect(tracks, selectedGroupIndex) {
         if (selectedGroupIndex >= 0) {
             // Content: section label, spacer, Off row, then one item per language.
-            val target = (SUBTITLE_FIRST_GROUP_ITEM + selectedGroupIndex - 1).coerceAtLeast(0)
+            val target = (SUBTITLE_FIRST_GROUP_ITEM + selectedGroupIndex).coerceAtLeast(0)
             listState.scrollToItem(target)
         }
     }

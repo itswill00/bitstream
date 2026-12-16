@@ -371,8 +371,13 @@ private class SymmetricHorizontalInsets(private val base: WindowInsets) : Window
     override fun getBottom(density: Density): Int = base.getBottom(density)
 }
 
+/**
+ * Window insets with the larger horizontal inset mirrored to both sides, so
+ * centered content stays centered when the cutout is only on one side
+ * (landscape). Shared by the player overlay and the subtitle sync screen.
+ */
 @Composable
-private fun rememberSymmetricSafeDrawing(): WindowInsets {
+internal fun rememberSymmetricSafeDrawing(): WindowInsets {
     val base = WindowInsets.safeDrawing
     return remember(base) { SymmetricHorizontalInsets(base) }
 }
@@ -2767,7 +2772,7 @@ fun PlayerScreen(
 
                             val total = change.position - startPos
                             if (!longPress && mode == 0 && !inSystemGestureEdge) {
-                                if (gestureSeekEnabled && abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
+                                if (gestureSeekEnabled && exo.duration > 0 && abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
                                     mode = 1
                                     startPositionMs = exo.currentPosition
                                     controlsVisible = false
@@ -4687,9 +4692,14 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
             delay(200)
         }
     }
+    // A live stream, or anything else whose duration is not known yet, cannot be
+    // scrubbed: a seek would drop it back to the start and a fixed bar would lie.
+    // It shows the elapsed time and a LIVE tag instead.
+    val live = duration <= 0L
     PlayerSeekBar(
-        positionMs = position,
+        positionMs = if (live) 0L else position,
         durationMs = duration,
+        enabled = !live,
         contentDescription = s.extra.playbackSeek,
         onSeek = onSeek
     )
@@ -4705,7 +4715,12 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
             fontWeight = FontWeight.Medium,
             style = MaterialTheme.typography.bodySmall
         )
-        Text(formatTime(duration), color = CloudMuted, style = MaterialTheme.typography.bodySmall)
+        Text(
+            text = if (live) s.extra2.liveBadge else formatTime(duration),
+            color = if (live) BitCyan else CloudMuted,
+            fontWeight = if (live) FontWeight.Bold else FontWeight.Normal,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 

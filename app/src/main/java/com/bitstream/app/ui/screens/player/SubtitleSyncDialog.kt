@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -99,7 +101,7 @@ fun SubtitleSyncDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(Ink)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .windowInsetsPadding(rememberSymmetricSafeDrawing())
     ) {
         Row(Modifier.fillMaxSize()) {
             CueList(
@@ -246,11 +248,11 @@ private fun DelayPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SyncIconButton(R.drawable.ic_sync_left) { onOffsetChange(offsetMs - 1000) }
-            SyncIconButton(R.drawable.ic_sync_minus) { onOffsetChange(offsetMs - 100) }
+            SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs - 1000) }
+            SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs - 100) }
             OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
-            SyncIconButton(R.drawable.ic_sync_plus) { onOffsetChange(offsetMs + 100) }
-            SyncIconButton(R.drawable.ic_sync_right) { onOffsetChange(offsetMs + 1000) }
+            SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs + 100) }
+            SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs + 1000) }
         }
 
         Spacer(Modifier.weight(1f))
@@ -279,7 +281,8 @@ private fun OffsetField(
         modifier = modifier
             .height(44.dp)
             .clip(SmoothCornerShape(12.dp))
-            .background(InkSurface),
+            .background(InkSurface)
+            .semantics { contentDescription = s.extra2.offsetFieldLabel },
         contentAlignment = Alignment.Center
     ) {
         if (text.isEmpty()) {
@@ -304,7 +307,7 @@ private fun OffsetField(
 }
 
 @Composable
-private fun SyncIconButton(icon: Int, onClick: () -> Unit) {
+private fun SyncIconButton(icon: Int, contentDescription: String, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
@@ -315,7 +318,7 @@ private fun SyncIconButton(icon: Int, onClick: () -> Unit) {
         ) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = null,
+                contentDescription = contentDescription,
                 tint = Color.White,
                 modifier = Modifier.size(22.dp)
             )

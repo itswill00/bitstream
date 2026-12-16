@@ -37,6 +37,7 @@ fun PlayerSeekBar(
     positionMs: Long,
     durationMs: Long,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     contentDescription: String? = null,
     onSeek: (Long) -> Unit
 ) {
@@ -51,32 +52,39 @@ fun PlayerSeekBar(
             .semantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                setProgress { target ->
-                    onSeek((target.coerceIn(0f, 1f) * duration).toLong())
-                    true
+                if (enabled) {
+                    setProgress { target ->
+                        onSeek((target.coerceIn(0f, 1f) * duration).toLong())
+                        true
+                    }
                 }
             }
-            .pointerInput(duration) {
-                // A plain tap seeks too, like the Material slider it replaced.
-                detectTapGestures { offset ->
-                    onSeek(((offset.x / size.width).coerceIn(0f, 1f) * duration).toLong())
-                }
-            }
-            .pointerInput(duration) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                    },
-                    onDrag = { change, _ ->
-                        dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                    },
-                    onDragEnd = {
-                        dragFraction?.let { onSeek((it * duration).toLong()) }
-                        dragFraction = null
-                    },
-                    onDragCancel = { dragFraction = null }
-                )
-            }
+            .then(
+                // No interactive left: a stream with no known duration must not be
+                // scrubbable, or a tap or drag would jump it back to the start.
+                if (!enabled) Modifier else Modifier
+                    .pointerInput(duration) {
+                        // A plain tap seeks too, like the Material slider it replaced.
+                        detectTapGestures { offset ->
+                            onSeek(((offset.x / size.width).coerceIn(0f, 1f) * duration).toLong())
+                        }
+                    }
+                    .pointerInput(duration) {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            },
+                            onDrag = { change, _ ->
+                                dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                            },
+                            onDragEnd = {
+                                dragFraction?.let { onSeek((it * duration).toLong()) }
+                                dragFraction = null
+                            },
+                            onDragCancel = { dragFraction = null }
+                        )
+                    }
+            )
             .drawBehind {
                 val trackHeight = 4.dp.toPx()
                 val centerY = size.height / 2f

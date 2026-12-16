@@ -683,6 +683,10 @@ data class BitStringsExtra2(
     val subtitleNumber: (Int) -> String = { n -> "Subtitle $n" },
     val audioNumber: (Int) -> String = { n -> "Audio $n" },
     val subtitleTrack: String = "Subtitle",
+    val liveBadge: String = "LIVE",
+    val offsetEarlier: (Int) -> String = { ms -> "Earlier by $ms ms" },
+    val offsetLater: (Int) -> String = { ms -> "Later by $ms ms" },
+    val offsetFieldLabel: String = "Subtitle delay in milliseconds",
     val copied: String = "Copied",
     val pressBackAgainToExit: String = "Press back again to exit"
 )
