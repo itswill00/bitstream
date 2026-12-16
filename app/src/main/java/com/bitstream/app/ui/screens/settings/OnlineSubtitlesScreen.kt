@@ -55,6 +55,7 @@ import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -189,7 +190,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
             busy = false
             if (result.token == null) {
                 AppLog.w("OpenSubtitles", "sign-in rejected: ${result.error}")
-                error = result.error?.takeIf { it.isNotBlank() } ?: s.osLoginFailed
+                error = loginErrorText(s, result.error)
             } else {
                 SubtitleAccountPrefs.saveCredentials(context, username.trim(), password)
                 SubtitleAccountPrefs.saveToken(context, result.token)
@@ -300,7 +301,7 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
             val result = Subdl.login(email.trim(), password)
             busy = false
             if (result.apiKey == null) {
-                error = result.error?.takeIf { it.isNotBlank() } ?: s.osLoginFailed
+                error = loginErrorText(s, result.error)
             } else {
                 SubtitleProviderPrefs.put(context, SubdlSource.id, "email", email)
                 SubtitleProviderPrefs.put(context, SubdlSource.id, "password", password)
@@ -380,6 +381,14 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
             onCancel = { confirmSignOut = false }
         )
     }
+}
+
+/** Maps a provider error sentinel to localized text; server messages pass through. */
+private fun loginErrorText(s: BitStrings, raw: String?): String = when (raw) {
+    OpenSubtitles.ERR_MISSING_KEY, Subdl.ERR_MISSING_CREDENTIALS -> s.extra2.loginMissing
+    OpenSubtitles.ERR_NETWORK, Subdl.ERR_NETWORK -> s.extra2.loginNetwork
+    null, "" -> s.osLoginFailed
+    else -> raw
 }
 
 @Composable

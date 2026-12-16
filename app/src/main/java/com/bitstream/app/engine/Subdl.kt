@@ -32,10 +32,19 @@ object Subdl {
 
     data class LoginResult(val apiKey: String?, val error: String?)
 
+    /**
+     * Error sentinels the settings screen maps to localized text. Anything else
+     * in [LoginResult.error] is a server-supplied message and shown as-is.
+     */
+    const val ERR_MISSING_CREDENTIALS = "Missing email or password"
+    const val ERR_NO_KEY = "No API key in the response"
+    const val ERR_FAILED = "Sign-in failed"
+    const val ERR_NETWORK = "Network error"
+
     /** Signs in with the account's email and password and returns the API key. */
     suspend fun login(email: String, password: String): LoginResult = withContext(Dispatchers.IO) {
         if (email.isBlank() || password.isBlank()) {
-            return@withContext LoginResult(null, "Missing email or password")
+            return@withContext LoginResult(null, ERR_MISSING_CREDENTIALS)
         }
         runCatching {
             val body = app.post(
@@ -47,7 +56,7 @@ object Subdl {
                 ?: return@runCatching LoginResult(
                     null,
                     runCatching { JSONObject(body).optString("message") }.getOrNull()
-                        ?.takeIf { it.isNotBlank() } ?: "Sign-in failed"
+                        ?.takeIf { it.isNotBlank() } ?: ERR_FAILED
                 )
 
             val keyBody = app.get(
@@ -56,11 +65,11 @@ object Subdl {
             ).text
             val key = runCatching { JSONObject(keyBody).optString("api_key") }.getOrNull()
                 ?.takeIf { it.isNotBlank() }
-            if (key == null) LoginResult(null, "No API key in the response")
+            if (key == null) LoginResult(null, ERR_NO_KEY)
             else LoginResult(key, null)
         }.getOrElse { e ->
             AppLog.w("SubDL", "login failed: ${e.javaClass.simpleName} ${e.message}")
-            LoginResult(null, e.message ?: "Network error")
+            LoginResult(null, ERR_NETWORK)
         }
     }
 

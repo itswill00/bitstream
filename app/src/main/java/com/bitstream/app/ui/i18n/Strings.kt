@@ -677,6 +677,9 @@ data class BitStringsExtra2(
         "Could not install this source. Check your connection and try again.",
     val catalogFailed: String =
         "Could not load the extension list. Check your connection and try again.",
+    val loginMissing: String = "Enter your account details or API key first.",
+    val loginNetwork: String =
+        "Could not reach the provider. Check your connection and try again.",
     val updateAutoCheck: String = "Check for updates automatically",
     val updateAutoCheckDesc: String = "Looks for a newer build each time you open the app.",
     val notifEpisodeChannel: String = "New episodes",

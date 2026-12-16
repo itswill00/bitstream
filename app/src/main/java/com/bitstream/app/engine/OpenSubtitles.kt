@@ -147,10 +147,17 @@ object OpenSubtitles {
     /** Result of a sign-in attempt: a token, or the reason it was rejected. */
     data class LoginResult(val token: String?, val error: String?)
 
+    /**
+     * Error sentinels the settings screen maps to localized text. Anything else
+     * in [LoginResult.error] is a server-supplied message and shown as-is.
+     */
+    const val ERR_MISSING_KEY = "Missing API key"
+    const val ERR_NETWORK = "Network error"
+
     /** Returns a bearer token, or the API's message when the login is rejected. */
     suspend fun login(apiKey: String, username: String, password: String): LoginResult =
         withContext(Dispatchers.IO) {
-            if (apiKey.isBlank()) return@withContext LoginResult(null, "Missing API key")
+            if (apiKey.isBlank()) return@withContext LoginResult(null, ERR_MISSING_KEY)
             runCatching {
                 val response = app.post(
                     url = "$HOST/login",
@@ -175,7 +182,7 @@ object OpenSubtitles {
                 }
             }.getOrElse { e ->
                 AppLog.w("OpenSubtitles", "login failed: ${e.javaClass.simpleName} ${e.message}")
-                LoginResult(null, e.message ?: "Network error")
+                LoginResult(null, ERR_NETWORK)
             }
         }
 
