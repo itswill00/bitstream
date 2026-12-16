@@ -44,6 +44,7 @@ import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.UpdatePrefs
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.EpisodeCheckScheduler
@@ -100,6 +101,7 @@ fun SettingsScreen(
     var cacheRev by remember { mutableIntStateOf(0) }
     var episodeNotif by remember { mutableStateOf(SettingsPrefs.episodeNotifications(context)) }
     var hapticsOn by remember { mutableStateOf(SettingsPrefs.haptics(context)) }
+    var autoUpdate by remember { mutableStateOf(UpdatePrefs.autoCheck(context)) }
     // Risky actions ask for confirmation first.
     var confirmTitle by remember { mutableStateOf<String?>(null) }
     var confirmAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -294,6 +296,16 @@ fun SettingsScreen(
                         }
                     }
                 }
+                RowDivider()
+                NotificationToggle(
+                    title = s.extra2.updateAutoCheck,
+                    desc = s.extra2.updateAutoCheckDesc,
+                    checked = autoUpdate,
+                    onChange = {
+                        autoUpdate = it
+                        UpdatePrefs.setAutoCheck(context, it)
+                    }
+                )
                 RowDivider()
                 SettingsRow(s.checkUpdates, s.checkUpdatesDesc) { UpdateBus.requestCheck() }
             }

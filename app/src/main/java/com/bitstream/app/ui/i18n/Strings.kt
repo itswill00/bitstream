@@ -675,6 +675,13 @@ data class BitStringsExtra2(
     val emptyTrending: String = "Nothing to show right now. Check your sources or try again.",
     val providerInstallFailed: String =
         "Could not install this source. Check your connection and try again.",
+    val updateAutoCheck: String = "Check for updates automatically",
+    val updateAutoCheckDesc: String = "Looks for a newer build each time you open the app.",
+    val notifEpisodeChannel: String = "New episodes",
+    val notifEpisodeChannelDesc: String = "Alerts when a series in your list airs a new episode",
+    val notifNewEpisode: (Int, Int) -> String = { sn, ep ->
+        "New episode S${sn}E${ep} is available"
+    },
     val errorNetwork: String =
         "Could not reach the server. Check your connection and try again.",
     val errorHttp: String = "The server refused the stream. Try another source.",

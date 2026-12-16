@@ -68,6 +68,22 @@ object AppLanguage {
     fun tag(ctx: Context): String? =
         prefs(ctx).getString(KEY, null)?.takeIf { it.isNotBlank() }
 
+    /**
+     * The language the app is effectively using: the in-app override, or the
+     * system locale when none is set. Used where strings are needed outside
+     * Compose, such as the episode-status notification.
+     */
+    fun current(ctx: Context): String {
+        tag(ctx)?.let { return it }
+        val config = ctx.resources.configuration
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            config.locales[0].language
+        } else {
+            @Suppress("DEPRECATION")
+            config.locale.language
+        }
+    }
+
     fun set(ctx: Context, tag: String?) {
         prefs(ctx).edit().apply {
             if (tag.isNullOrBlank()) remove(KEY) else putString(KEY, tag)

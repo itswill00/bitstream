@@ -67,7 +67,6 @@ fun UpdateHost() {
             val info = runCatching { Updater.latestRelease() }.getOrNull()
             checking = false
             showChecking = false
-            UpdatePrefs.setLastCheck(context, System.currentTimeMillis())
             when {
                 info == null -> if (force) error = s.updateFailed
                 Updater.isNewer(info.version, BuildConfig.VERSION_NAME) -> {
@@ -105,9 +104,8 @@ fun UpdateHost() {
         }
     }
 
-    // Re-check on every foreground entry. The previous 15 minute throttle meant a
-    // quick reopen skipped the check, so an available update did not come back.
-    // `checking` still prevents two slow checks from overlapping.
+    // Re-check on every foreground entry, unless the user turned the automatic
+    // check off. `checking` still prevents two slow checks from overlapping.
     val foreground by UpdateBus.foreground.collectAsState()
     LaunchedEffect(foreground) {
         if (foreground > 0 && UpdatePrefs.autoCheck(context)) check(force = false)

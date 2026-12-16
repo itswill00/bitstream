@@ -15,8 +15,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.bitstream.app.MainActivity
+import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
+import com.bitstream.app.ui.i18n.stringsFor
 import com.lagradost.cloudstream3.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,13 +81,14 @@ object EpisodeNotifier {
         // NotificationChannel only exists on Android 8.0+, and this runs in a
         // background worker on every device, so the API call must be guarded.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val s = stringsFor(AppLanguage.current(context))
         val nm = context.getSystemService(NotificationManager::class.java)
         nm?.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "New episodes",
+                s.extra2.notifEpisodeChannel,
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Notifies when a series in your list airs a new episode" }
+            ).apply { description = s.extra2.notifEpisodeChannelDesc }
         )
     }
 
@@ -182,7 +185,8 @@ object EpisodeNotifier {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val text = "New episode S${aired.season}E${aired.episode} is available"
+        val text = stringsFor(AppLanguage.current(context))
+            .extra2.notifNewEpisode(aired.season, aired.episode)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(com.bitstream.app.R.drawable.ic_notification)
             .setContentTitle(entry.title)
