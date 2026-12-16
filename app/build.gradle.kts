@@ -30,6 +30,10 @@ fun buildSecret(name: String): String {
     return raw.replace("\\", "\\\\").replace("\"", "\\\"")
 }
 
+// Test builds pass -PbitstreamUniversalOnly=true to produce a single universal
+// APK (one file, faster to upload); release builds keep the per-ABI variants.
+val universalOnly = (findProperty("bitstreamUniversalOnly") as String?)?.toBoolean() == true
+
 android {
     namespace = "com.bitstream.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -117,6 +121,10 @@ android {
         // and the usages follow the media3 samples, so this check only drowns out
         // the defects lint is actually useful for.
         disable += "UnsafeOptInUsageError"
+        // Test builds (-u) run lintVitalRelease on every assemble by default, which
+        // is the slowest part of handing over an APK. They skip it: the full
+        // lintRelease is run separately before a release.
+        checkReleaseBuilds = !universalOnly
     }
 
     packaging {
@@ -124,10 +132,6 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
-
-    // Test builds pass -PbitstreamUniversalOnly=true to produce a single universal
-    // APK (one file, faster to upload); release builds keep the per-ABI variants.
-    val universalOnly = (findProperty("bitstreamUniversalOnly") as String?)?.toBoolean() == true
 
     // One APK per ABI plus a universal APK, so 32-bit and 64-bit devices download
     // only what they need. build.sh renames/signs each output; the in-app updater

@@ -87,16 +87,25 @@ GRADLE_ARGS=(
   "--console=plain"
 )
 [ "$CONFIG_CACHE" = 1 ] && GRADLE_ARGS+=("--configuration-cache")
-[ "$UNIVERSAL_ONLY" = 1 ] && GRADLE_ARGS+=("-PbitstreamUniversalOnly=true")
+if [ "$UNIVERSAL_ONLY" = 1 ]; then
+  GRADLE_ARGS+=("-PbitstreamUniversalOnly=true")
+  # Test builds skip AGP's resource-table optimization. It is not needed for an
+  # internal APK and is one of the release-only tasks that runs every build.
+  GRADLE_ARGS+=("-Pandroid.enableResourceOptimizations=false")
+fi
 
 # --- Dex reference (release only) -------------------------------------------
 # The native guard compares classes*.dex against a digest baked in at build
 # time. That digest depends on the dex, which the build itself produces, so a
 # release build reconciles it in a small loop: build, read the digest from the
 # packaged APK, and rebuild with it embedded when it changed.
+#
+# Test builds (-u) skip this. The version stamp changes every build, so the dex
+# always changes and the loop would always cost a second pass; a test APK is
+# internal, and the native side simply runs without the digest comparison.
 GUARD_REF_FILE="$PROJECT_DIR/build/guard/dexref.txt"
 GUARD_REF=""
-if [ "$TYPE" = "release" ] && [ -f "$GUARD_REF_FILE" ]; then
+if [ "$TYPE" = "release" ] && [ "$UNIVERSAL_ONLY" != 1 ] && [ -f "$GUARD_REF_FILE" ]; then
   GUARD_REF="$(cat "$GUARD_REF_FILE")"
 fi
 
@@ -119,7 +128,7 @@ echo "▶ Building $TYPE  version=$VERSION  code=$VCODE  $([ "$UNIVERSAL_ONLY" =
 START=$(date +%s)
 gradle_build
 
-if [ "$TYPE" = "release" ]; then
+if [ "$TYPE" = "release" ] && [ "$UNIVERSAL_ONLY" != 1 ]; then
   OUTDIR_GUARD="$PROJECT_DIR/app/build/outputs/apk/release"
   pick_guard_apk() {
     local f
