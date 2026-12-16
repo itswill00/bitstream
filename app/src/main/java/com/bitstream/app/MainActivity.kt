@@ -333,6 +333,7 @@ class MainActivity : ComponentActivity() {
                                         season = route.season,
                                         episode = route.episode,
                                         year = route.year,
+                                        malId = route.malId,
                                         onBack = { nav.back() }
                                     )
                                 } }
@@ -415,5 +416,6 @@ private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     episodeIndex = episodeIndex,
     season = season,
     episode = episode,
-    year = year
+    year = year,
+    malId = malId
 )

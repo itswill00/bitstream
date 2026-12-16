@@ -490,6 +490,7 @@ fun PlayerScreen(
     season: Int? = null,
     episode: Int? = null,
     year: Int? = null,
+    malId: Int? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -979,15 +980,24 @@ fun PlayerScreen(
         onDispose { OfflineStore.unobserve(context, listener) }
     }
 
-    // Load TheIntroDB timestamps for the current title/episode (best effort).
-    LaunchedEffect(skipStampsEnabled, title, currentSubSeason, currentSubEpisode) {
+    // Load skip timestamps for the current title/episode: TheIntroDB by TMDB id,
+    // plus AniSkip by MyAnimeList id for anime. Best effort.
+    LaunchedEffect(skipStampsEnabled, title, currentSubSeason, currentSubEpisode, malId) {
         if (!skipStampsEnabled) {
             skipStamps = emptyList()
             return@LaunchedEffect
         }
         val isTv = episodeList.isNotEmpty()
-        val id = TmdbMeta.tmdbId(title, year, isTv) ?: return@LaunchedEffect
-        skipStamps = SkipStamps.load(id, isTv, currentSubSeason, currentSubEpisode)
+        val tmdb = TmdbMeta.tmdbId(title, year, isTv) ?: 0
+        skipStamps = SkipStamps.load(
+            tmdbId = tmdb,
+            isTv = isTv,
+            season = currentSubSeason,
+            episode = currentSubEpisode,
+            malId = malId,
+            episodeNumber = currentSubEpisode,
+            durationMs = exo.duration.coerceAtLeast(0L)
+        )
     }
 
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
@@ -2078,7 +2088,8 @@ fun PlayerScreen(
         // season/episode change when the player auto-advances.
         season = episodeList.getOrNull(episodeIdx)?.season ?: season,
         episode = episodeList.getOrNull(episodeIdx)?.episode ?: episode,
-        year = year
+        year = year,
+        malId = malId
     )
 
     fun persistProgress() {

@@ -108,6 +108,7 @@ import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Actor
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.LoadResponse.Companion.getMalId
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
@@ -256,7 +257,8 @@ fun LiveDetailScreen(
                 episodeIndex = if (epIndex >= 0) epIndex else 0,
                 season = current?.season,
                 episode = current?.episode,
-                year = response.year
+                year = response.year,
+                malId = response.getMalId()?.toIntOrNull()
             )
         )
     }

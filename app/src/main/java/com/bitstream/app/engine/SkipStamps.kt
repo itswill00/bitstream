@@ -18,25 +18,65 @@ object SkipStamps {
     data class Stamp(val kind: Kind, val startMs: Long, val endMs: Long)
 
     private const val HOST = "https://api.theintrodb.org"
+    private const val ANI_HOST = "https://api.aniskip.com"
     private const val MAX_CACHE = 200
     private val cache = ConcurrentHashMap<String, List<Stamp>>()
 
+    /**
+     * Skip timestamps for the current title/episode from both sources, merged and
+     * sorted. [tmdbId] drives TheIntroDB; [malId] plus [episodeNumber] drives
+     * AniSkip for anime. Either source may be missing and is then skipped.
+     */
     suspend fun load(
         tmdbId: Int,
         isTv: Boolean,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        malId: Int? = null,
+        episodeNumber: Int? = null,
+        durationMs: Long = 0L
     ): List<Stamp> = withContext(Dispatchers.IO) {
-        if (tmdbId <= 0) return@withContext emptyList()
+        val introId = tmdbId.takeIf { it > 0 }
+        val aniMal = malId?.takeIf { it > 0 }
+        val aniEp = episodeNumber?.takeIf { it > 0 }
+        val canIntro = introId != null && (!isTv || (season != null && episode != null))
+        val canAni = aniMal != null && aniEp != null
+        if (!canIntro && !canAni) return@withContext emptyList()
+
+        val key = "tmdb=$introId&tv=$isTv&s=$season&e=$episode&mal=$aniMal&an=$aniEp"
+        cache[key]?.let { return@withContext it }
+
+        val stamps = runCatching {
+            buildList {
+                if (canIntro) addAll(theIntroDb(introId!!, isTv, season, episode))
+                if (canAni) addAll(aniSkip(aniMal!!, aniEp!!, durationMs))
+            }
+                // Both sources can carry the same segment; keep one per kind/range,
+                // otherwise the player would stack two identical buttons.
+                .distinctBy { it.kind to it.startMs }
+                .sortedBy { it.startMs }
+        }.getOrDefault(emptyList())
+
+        // Bound the in-memory cache; a long session across many episodes would
+        // otherwise keep every result until the process dies.
+        if (cache.size >= MAX_CACHE && !cache.containsKey(key)) cache.clear()
+        cache[key] = stamps
+        stamps
+    }
+
+    /** TheIntroDB (theintrodb.org), keyed by TMDB id. */
+    private suspend fun theIntroDb(
+        tmdbId: Int,
+        isTv: Boolean,
+        season: Int?,
+        episode: Int?
+    ): List<Stamp> {
         val query = if (isTv) {
-            if (season == null || episode == null) return@withContext emptyList()
             "tmdb_id=$tmdbId&season=$season&episode=$episode"
         } else {
             "tmdb_id=$tmdbId"
         }
-        cache[query]?.let { return@withContext it }
-
-        val stamps = runCatching {
+        return runCatching {
             val root = JSONObject(app.get("$HOST/v4/media?$query").text)
             fun read(key: String, kind: Kind): List<Stamp> {
                 val arr = root.optJSONArray(key) ?: return emptyList()
@@ -54,11 +94,35 @@ object SkipStamps {
                 addAll(read("preview", Kind.Preview))
             }.sortedBy { it.startMs }
         }.getOrDefault(emptyList())
+    }
 
-        // Bound the in-memory cache; a long session across many episodes would
-        // otherwise keep every result until the process dies.
-        if (cache.size >= MAX_CACHE && !cache.containsKey(query)) cache.clear()
-        cache[query] = stamps
-        stamps
+    /**
+     * AniSkip (api.aniskip.com), the anime community database CloudStream also
+     * queries. Needs the MyAnimeList id, which extensions hand over through the
+     * load response. `episodeLength` is sent only when it is known, since a zero
+     * would be wrong.
+     */
+    private suspend fun aniSkip(malId: Int, episode: Int, durationMs: Long): List<Stamp> {
+        val length = if (durationMs > 0) "&episodeLength=${durationMs / 1000L}" else ""
+        val url = "$ANI_HOST/v2/skip-times/$malId/$episode" +
+            "?types[]=op&types[]=ed&types[]=recap&types[]=mixed-op&types[]=mixed-ed$length"
+        return runCatching {
+            val root = JSONObject(app.get(url).text)
+            if (!root.optBoolean("found", false)) return@runCatching emptyList()
+            val results = root.optJSONArray("results") ?: return@runCatching emptyList()
+            (0 until results.length()).mapNotNull { i ->
+                val obj = results.optJSONObject(i) ?: return@mapNotNull null
+                val kind = when (obj.optString("skipType")) {
+                    "op", "mixed-op" -> Kind.Intro
+                    "ed", "mixed-ed" -> Kind.Credits
+                    "recap" -> Kind.Recap
+                    else -> return@mapNotNull null
+                }
+                val interval = obj.optJSONObject("interval") ?: return@mapNotNull null
+                val start = (interval.optDouble("startTime", -1.0) * 1000.0).toLong()
+                val end = (interval.optDouble("endTime", -1.0) * 1000.0).toLong()
+                if (start < 0 || end <= start) null else Stamp(kind, start, end)
+            }.sortedBy { it.startMs }
+        }.getOrDefault(emptyList())
     }
 }

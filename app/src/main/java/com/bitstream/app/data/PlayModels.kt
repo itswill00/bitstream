@@ -68,5 +68,7 @@ data class PlayRequest(
     val season: Int? = null,
     val episode: Int? = null,
     /** Release year, for accurate subtitle search. */
-    val year: Int? = null
+    val year: Int? = null,
+    /** MyAnimeList id when the provider exposes one, for AniSkip. */
+    val malId: Int? = null
 )

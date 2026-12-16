@@ -14,6 +14,7 @@ import com.bitstream.app.engine.EpisodeCheckScheduler
 import com.bitstream.app.engine.Network
 import com.bitstream.app.security.TamperGuard
 import com.lagradost.cloudstream3.CloudStreamApp
+import com.lagradost.cloudstream3.LoadResponse
 import okio.Path.Companion.toPath
 
 class BitstreamApp : Application(), SingletonImageLoader.Factory {
@@ -52,6 +53,11 @@ class BitstreamApp : Application(), SingletonImageLoader.Factory {
         CrashLog.install(this)
         AppLog.i("App", "Bitstream ${BuildConfig.VERSION_NAME} started")
         CloudStreamApp.init(this)
+        // Extensions hand the MyAnimeList id to the host through the load response,
+        // keyed by malIdPrefix. CloudStream points it at the MAL service's prefix,
+        // and AniSkip needs it to find anime skip times; left empty, every anime
+        // response would key the id under an empty string.
+        LoadResponse.malIdPrefix = "mal"
         Network.apply(this)
         EpisodeCheckScheduler.schedule(this)
         TamperGuard.start(this)
