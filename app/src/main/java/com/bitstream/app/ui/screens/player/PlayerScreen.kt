@@ -209,6 +209,7 @@ import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
+import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.BitStringsExtra
 import com.bitstream.app.ui.i18n.BitStringsExtra2
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -1361,13 +1362,15 @@ fun PlayerScreen(
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                Engine.note("Player error: ${error.errorCodeName} ${error.message} @ $url")
+                Engine.note(
+                    "Player error: ${error.errorCodeName} ${error.message} @ ${variant.url}"
+                )
                 val next = if (autoNextSource) nextUntriedSource() else null
                 if (next != null) {
                     buffering = true
                     switchVariant(next)
                 } else {
-                    playbackError = "${error.errorCodeName}: ${error.message}"
+                    playbackError = friendlyPlaybackError(error, s)
                 }
             }
 
@@ -2889,49 +2892,58 @@ fun PlayerScreen(
 
         PlayerNotices()
 
+        // An error is its own layer. The normal chrome is hidden while one is up,
+        // so the Retry and Try-another-source buttons can neither be covered nor
+        // have their taps stolen by the play/pause button that shares their spot.
+        if (playbackError == null) {
+            PlayerLockHint()
+
+            // Top bar + title + resolution.
+            PlayerTopBand()
+
+            // Live telemetry while a video plays. It sits outside the controls, so
+            // it can be watched with the chrome hidden, and taps through to the
+            // full sheet.
+            if (showStatsOverlay && smoothMotion != null) {
+                TelemetryOverlay(
+                    smoothMotion = smoothMotion,
+                    screenHz = screenHz,
+                    onOpen = {
+                        pauseForSheet()
+                        showSmoothSheet = true
+                    }
+                )
+            }
+
+            PlayerTransport()
+
+            // Bottom bar: seek plus the action chips, all in one row.
+            PlayerBottomBand()
+        }
+
+        // The stream that actually failed is variant.url, not the route's original
+        // url, which is stale after a source switch. Copy, open and the log line
+        // all use the live stream.
         playbackError?.let { message ->
             PlayerError(
                 message = message,
-                url = url,
+                url = variant.url,
                 canNextSource = apiName != null && !currentData.isNullOrBlank(),
                 onRetry = { retryPlayback() },
                 onNextSource = { tryAnotherSource() },
                 onCopy = {
                     runCatching {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("link", url))
+                        cm.setPrimaryClip(ClipData.newPlainText("link", variant.url))
                     }
                 },
                 onOpen = {
                     runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(variant.url)))
                     }
                 }
             )
         }
-
-        PlayerLockHint()
-
-        // Top bar + title + resolution.
-        PlayerTopBand()
-
-        // Live telemetry while a video plays. It sits outside the controls, so it
-        // can be watched with the chrome hidden, and taps through to the full sheet.
-        if (showStatsOverlay && smoothMotion != null) {
-            TelemetryOverlay(
-                smoothMotion = smoothMotion,
-                screenHz = screenHz,
-                onOpen = {
-                    pauseForSheet()
-                    showSmoothSheet = true
-                }
-            )
-        }
-
-        PlayerTransport()
-
-        // Bottom bar: seek plus the action chips, all in one row.
-        PlayerBottomBand()
 
         // Track and playback controls now live in the bottom action bar and the
         // settings gear, so the two side rails are gone and the video stays clear.
@@ -4153,6 +4165,18 @@ private fun SheetSection(title: String) {
         modifier = Modifier.padding(bottom = 10.dp)
     )
 }
+
+/** Turns an ExoPlayer error code into a message a person can act on. */
+private fun friendlyPlaybackError(error: PlaybackException, s: BitStrings): String =
+    when (error.errorCode) {
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> s.extra2.errorNetwork
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> s.extra2.errorHttp
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> s.extra2.errorNotFound
+        PlaybackException.ERROR_CODE_DECODING_FAILED,
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> s.extra2.errorDecode
+        else -> s.extra2.errorGeneric
+    }
 
 @Composable
 private fun PlayerError(
