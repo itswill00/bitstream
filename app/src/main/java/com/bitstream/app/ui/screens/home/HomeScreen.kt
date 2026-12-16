@@ -77,7 +77,6 @@ import com.bitstream.app.engine.homeProviders
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.ui.components.BitstreamMark
-import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.remainingLabel
@@ -104,7 +103,6 @@ import kotlin.math.absoluteValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -120,6 +118,7 @@ private sealed interface FeedState {
 fun HomeScreen(
     onOpenLive: (String, String) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSources: () -> Unit,
     onResumePlay: (PlayRequest) -> Unit,
     onOpenCategory: (apiName: String, requestIndex: Int, sourceName: String, title: String) -> Unit,
     onSeeAllContinue: () -> Unit,
@@ -179,7 +178,13 @@ fun HomeScreen(
             // provider on each tab switch.
             loadHomeFeed(context, provider = selectedProvider, force = reload > 0)
         }.getOrDefault(emptyList())
-        value = if (sections.isEmpty()) FeedState.Empty else FeedState.Ready(sections)
+        // A failed refresh must not wipe what is already on screen: keep the last
+        // good cache instead of collapsing Home to its empty state.
+        value = when {
+            sections.isNotEmpty() -> FeedState.Ready(sections)
+            cached.isNotEmpty() -> FeedState.Ready(cached)
+            else -> FeedState.Empty
+        }
         refreshing = false
     }
 
@@ -216,7 +221,11 @@ fun HomeScreen(
             when (val state = feed) {
                 FeedState.Loading -> ShimmerHomeFeed()
                 FeedState.Empty -> if (continueEntries.isEmpty() || !showContinue) {
-                    EmptyFeed(onRetry = { reload++ })
+                    EmptyFeed(
+                        hasSources = providers.isNotEmpty(),
+                        onOpenSources = onOpenSources,
+                        onRetry = { reload++ }
+                    )
                 } else {
                     FeedContent(
                         emptyList(),
@@ -851,13 +860,21 @@ private fun GlassChip(text: String) {
 }
 
 @Composable
-private fun EmptyFeed(onRetry: () -> Unit) {
+private fun EmptyFeed(hasSources: Boolean, onOpenSources: () -> Unit, onRetry: () -> Unit) {
     val s = LocalStrings.current
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = s.emptyHome, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = if (hasSources) s.emptyHome else s.extra2.emptyNoSources,
+                color = CloudMuted,
+                style = MaterialTheme.typography.bodyLarge
+            )
             Spacer(Modifier.height(14.dp))
-            GhostButton(text = s.syncNow) { onRetry() }
+            if (hasSources) {
+                GhostButton(text = s.syncNow) { onRetry() }
+            } else {
+                GhostButton(text = s.navSources) { onOpenSources() }
+            }
         }
     }
 }

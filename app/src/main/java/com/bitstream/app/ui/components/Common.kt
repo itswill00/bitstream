@@ -191,8 +191,6 @@ fun SectionHeader(
     }
 }
 
-/** Simple divider-ish spacer element kept here to avoid repetition. */
-
 /**
  * Text whose trailing edge fades out when it overflows, instead of ending in a
  * hard ellipsis. The fade only appears when the text actually runs past its

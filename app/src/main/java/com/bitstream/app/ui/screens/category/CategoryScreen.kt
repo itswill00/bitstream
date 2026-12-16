@@ -222,7 +222,7 @@ fun CategoryScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = s.noPlayableLink,
+                                text = s.extra2.emptyCategory,
                                 color = CloudMuted,
                                 style = MaterialTheme.typography.bodyMedium
                             )

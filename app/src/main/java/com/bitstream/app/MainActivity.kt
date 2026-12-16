@@ -221,6 +221,7 @@ class MainActivity : ComponentActivity() {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
                                         onOpenSearch = { nav.selectTab(BitTab.Search) },
+                                        onOpenSources = { nav.selectTab(BitTab.Sources) },
                                         onResumePlay = { request -> nav.push(request.toRoute()) },
                                         onOpenCategory = { api, idx, source, title ->
                                             nav.push(Route.Category(api, idx, source, title))

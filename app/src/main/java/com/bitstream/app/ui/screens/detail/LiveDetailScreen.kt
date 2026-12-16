@@ -88,6 +88,7 @@ import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerDetail
+import com.bitstream.app.ui.components.typeLabel
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
@@ -112,6 +113,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -223,7 +225,7 @@ fun LiveDetailScreen(
         val epIndex = episodes.indexOfFirst { it.data == data }
         val current = episodes.getOrNull(epIndex)
         val epList = episodes.map { e ->
-            EpisodeRef(e.name ?: "Episode ${e.episode ?: 0}", e.data, e.season, e.episode)
+            EpisodeRef(e.name ?: "${s.extra2.episodeTag} ${e.episode ?: 0}", e.data, e.season, e.episode)
         }
         onPlay(
             PlayRequest(
@@ -403,8 +405,9 @@ fun LiveDetailScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chip(apiName)
                 response.year?.let { Chip(it.toString()) }
-                response.type?.name?.let { Chip(it) }
-                response.score?.let { Chip("★ ${it.toInt(100)}") }
+                typeLabel(response.type?.name)?.let { Chip(it) }
+                response.score?.toDouble(10)?.takeIf { it >= 0.1 }
+                    ?.let { Chip("★ " + String.format(Locale.US, "%.1f", it)) }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -555,7 +558,7 @@ fun LiveDetailScreen(
                     }
                     EpisodeRow(
                         number = episode.episode ?: (i + 1),
-                        name = episode.name ?: "Episode ${i + 1}",
+                        name = episode.name ?: "${s.extra2.episodeTag} ${i + 1}",
                         duration = formatRuntime(episode.runTime),
                         posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
                             ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
@@ -652,7 +655,7 @@ fun LiveDetailScreen(
             // heavier than the in-player one.
             items(rankedLinks, key = { it.url }) { link ->
                 PickerRow(
-                    title = link.name.ifBlank { link.source.ifBlank { "Source" } },
+                    title = link.name.ifBlank { link.source.ifBlank { s.source } },
                     subtitle = link.source.takeIf { it.isNotBlank() },
                     leading = { PickerBadge(declaredQualityLabel(link), accent = false) },
                     showChevron = true
@@ -690,7 +693,7 @@ private fun DetailError(onBack: () -> Unit, onRetry: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GhostButton(text = s.back) { onBack() }
-                GhostButton(text = s.syncNow) { onRetry() }
+                GhostButton(text = s.retry) { onRetry() }
             }
         }
     }

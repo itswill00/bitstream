@@ -78,6 +78,7 @@ import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.SwipeToRemove
 import com.bitstream.app.ui.components.foldForSearch
 import com.bitstream.app.ui.components.RemotePosterCard
+import com.bitstream.app.ui.components.typeLabel
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.BitStringsExtra
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -936,7 +937,7 @@ private fun ListCard(
                     .background(BitCyan.copy(alpha = 0.18f))
             )
         }
-        entry.type?.takeIf { it.isNotBlank() }?.let { type ->
+        typeLabel(entry.type)?.let { type ->
             Text(
                 text = type.uppercase(),
                 color = Color.White,

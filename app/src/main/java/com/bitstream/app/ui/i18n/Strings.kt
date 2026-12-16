@@ -440,6 +440,7 @@ data class BitStringsExtra(
     val typeMovies: String = "Movies",
     val typeSeries: String = "Series",
     val typeAnime: String = "Anime",
+    val typeMovie: String = "Movie",
     val episodeLongPressHint: String = "Long-press an episode to mark it watched or unwatched.",
     val subtitleVariants: (Int) -> String = { n -> if (n == 1) "1 source" else "$n sources" },
     val haptics: String = "Haptic feedback",
@@ -665,6 +666,12 @@ data class BitStringsExtra2(
     val smSmoothnessApplyNote: String = "Applies the next time a video opens.",
     val smStaysOnNote: String =
         "Interpolation stays on until you switch it off. It is skipped only when the video already plays at the output rate or the GPU cannot run it.",
+    val emptyCategory: String = "No titles in this category yet.",
+    val emptyNoSources: String = "No sources enabled yet. Turn one on to get started.",
+    val episodeTag: String = "Episode",
+    val subtitleNumber: (Int) -> String = { n -> "Subtitle $n" },
+    val audioNumber: (Int) -> String = { n -> "Audio $n" },
+    val copied: String = "Copied",
     val pressBackAgainToExit: String = "Press back again to exit"
 )
 
