@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,11 +22,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.rememberPosterMinWidth
 
 /**
- * Skeleton pieces that mirror the real layouts one-to-one, so loading states
- * never look "misaligned". Cards share the available width with weights instead
- * of fixed sizes, which keeps them tidy on any screen.
+ * Skeleton pieces that mirror the real layouts, so a loading state does not
+ * reflow when the content lands: the same adaptive grid columns (from the poster
+ * size setting), the same hero height and the same fixed card width the real
+ * rows use.
  */
 
 @Composable
@@ -39,7 +40,7 @@ fun ShimmerPosterRow(count: Int = 3) {
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         repeat(count) {
-            ShimmerPosterCard(modifier = Modifier.weight(1f))
+            ShimmerPosterCard(modifier = Modifier.width(132.dp))
         }
     }
 }
@@ -68,7 +69,7 @@ fun ShimmerHomeFeed() {
             modifier = Modifier
                 .padding(horizontal = 20.dp)
                 .fillMaxWidth()
-                .aspectRatio(16f / 10f),
+                .height(500.dp),
             corner = 26.dp
         )
         repeat(3) {
@@ -80,11 +81,11 @@ fun ShimmerHomeFeed() {
     }
 }
 
-/** Mirrors the search / library result grids. */
+/** Mirrors the search / library result grids, including their adaptive columns. */
 @Composable
-fun ShimmerGrid(count: Int = 6, columns: Int = 3, bottomPadding: Dp = 24.dp) {
+fun ShimmerGrid(count: Int = 12, bottomPadding: Dp = 120.dp) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
+        columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
         contentPadding = PaddingValues(bottom = bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
