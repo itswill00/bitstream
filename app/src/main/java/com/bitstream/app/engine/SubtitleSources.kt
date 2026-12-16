@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 
@@ -92,6 +93,31 @@ object SubtitleSources {
                 }
             }.awaitAll().flatten()
         }
+
+    /**
+     * Searches the enabled providers and downloads the best match, for the
+     * automatic pick when a stream carries no track in the wanted language.
+     * Returns the downloaded file and the hit, or null when nothing usable is
+     * found. Success is not guaranteed, so callers must handle null.
+     */
+    suspend fun autoDownload(
+        context: Context,
+        request: SubtitleRequest
+    ): Pair<File, SubtitleHit>? = withContext(Dispatchers.IO) {
+        val candidates = searchAll(context, request)
+            .filter { it.token.isNotBlank() }
+            .sortedWith(
+                compareByDescending<SubtitleHit> { it.downloads }
+                    .thenBy { it.hearingImpaired }
+            )
+        // Try the few most downloaded, so one bad provider does not sink the pick.
+        for (hit in candidates.take(3)) {
+            val source = byId(hit.providerId) ?: continue
+            val file = runCatching { source.download(context, hit) }.getOrNull() ?: continue
+            return@withContext file to hit
+        }
+        null
+    }
 }
 
 // ---------------------------------------------------------------------------

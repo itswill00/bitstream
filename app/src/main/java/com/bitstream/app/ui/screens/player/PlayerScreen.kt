@@ -1851,7 +1851,8 @@ fun PlayerScreen(
     }
 
     // Auto-select a subtitle matching the device language, once per stream, when
-    // enabled and the user has not chosen one.
+    // enabled and the user has not chosen one. If the stream carries no matching
+    // track, fetch one from the enabled providers instead.
     val autoSubtitle = remember { SettingsPrefs.autoSubtitle(context) }
     var autoSubtitleAppliedFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(trackInfo, autoSubtitle) {
@@ -1865,11 +1866,44 @@ fun PlayerScreen(
             val lang = entry.lang ?: return@firstOrNull false
             lang.equals(wantLang, true) || lang.startsWith("$base-", true) ||
                 lang.substringBefore('-').equals(base, true)
-        } ?: return@LaunchedEffect
+        }
+        if (match != null) {
+            autoSubtitleAppliedFor = mediaId
+            // Not persisted: an auto pick is derived from the device language, so it
+            // should follow a language change rather than freeze for this title.
+            chooseSubtitle(match.key, match.label, match.lang, persist = false)
+            return@LaunchedEffect
+        }
+        // No embedded track in the wanted language. A download is a network round
+        // trip, so it only happens when a provider is configured and enabled.
+        if (SubtitleSources.enabled(context).isEmpty()) return@LaunchedEffect
         autoSubtitleAppliedFor = mediaId
-        // Not persisted: an auto pick is derived from the device language, so it
-        // should follow a language change rather than freeze for this title.
-        chooseSubtitle(match.key, match.label, match.lang, persist = false)
+        val isTv = episodeList.isNotEmpty()
+        val imdb = runCatching { TmdbMeta.imdbId(title, year, isTv) }.getOrNull()
+        val picked = SubtitleSources.autoDownload(
+            context,
+            SubtitleRequest(
+                query = title,
+                language = wantLang,
+                imdbId = imdb?.removePrefix("tt")?.toIntOrNull(),
+                year = if (isTv) null else year,
+                season = currentSubSeason,
+                episode = currentSubEpisode,
+                isTv = isTv
+            )
+        ) ?: return@LaunchedEffect
+        val file = picked.first
+        val url = runCatching {
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            ).toString()
+        }.getOrElse { Uri.fromFile(file).toString() }
+        AppLog.i("Subtitles", "Auto subtitle (${picked.second.language}) -> ${file.name}")
+        val lang = picked.second.language.ifBlank { wantLang }
+        downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
+        chooseSubtitle(url, lang, lang, persist = false)
     }
 
     // Distinct video heights exposed by the stream (adaptive manifests expose many).
