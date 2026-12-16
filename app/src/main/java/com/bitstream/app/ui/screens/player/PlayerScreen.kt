@@ -2261,11 +2261,27 @@ fun PlayerScreen(
 
     // Keep the system's PiP parameters current, so while a video plays a swipe home
     // enters PiP automatically (Android 12+) instead of leaving the app.
+    val pipEnabled = remember { SettingsPrefs.pipEnabled(context) }
     LaunchedEffect(isPlaying, videoSize, playbackError) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
         runCatching {
-            act.setPictureInPictureParams(pipParams(autoEnter = isPlaying && playbackError == null))
+            act.setPictureInPictureParams(
+                pipParams(autoEnter = pipEnabled && isPlaying && playbackError == null)
+            )
+        }
+    }
+
+    // Leaving the player must turn auto-enter back off. The parameters live on the
+    // Activity, so leaving them enabled let a later swipe home from Home enter PiP
+    // with nothing playing.
+    DisposableEffect(Unit) {
+        onDispose {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching {
+                    activity?.setPictureInPictureParams(pipParams(autoEnter = false))
+                }
+            }
         }
     }
 
@@ -4061,7 +4077,7 @@ fun PlayerScreen(
                     showSettingsSheet = false
                     showSleepSheet = true
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (pipEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     Spacer(Modifier.height(8.dp))
                     MoreActionRow(R.drawable.ic_player_pip, s.extra.pictureInPicture) {
                         showSettingsSheet = false

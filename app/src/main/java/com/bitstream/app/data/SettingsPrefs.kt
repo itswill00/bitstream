@@ -24,6 +24,7 @@ object SettingsPrefs {
     private const val KEY_VOLUME_BOOST = "volume_boost_db"
     private const val KEY_SOFTWARE_DECODING = "software_decoding"
     private const val KEY_PREVIEW_SEEK = "preview_seek_bar"
+    private const val KEY_PIP_ENABLED = "pip_enabled"
     private const val KEY_BUFFER_PROFILE = "buffer_profile"
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
@@ -164,6 +165,16 @@ object SettingsPrefs {
 
     fun setPreviewSeekBar(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_PREVIEW_SEEK, value).apply()
+    }
+
+    /**
+     * Picture in picture: enter the floating window when leaving the app while a
+     * video plays, and show the manual button. On by default, like CloudStream.
+     */
+    fun pipEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_PIP_ENABLED, true)
+
+    fun setPipEnabled(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_PIP_ENABLED, value).apply()
     }
 
     /** Index into [BUFFER_PROFILES]; 1 = balanced (the previous default). */

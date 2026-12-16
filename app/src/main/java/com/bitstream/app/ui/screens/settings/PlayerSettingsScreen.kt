@@ -66,6 +66,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var bufferProfile by remember { mutableIntStateOf(SettingsPrefs.bufferProfile(context)) }
     var softwareDecoding by remember { mutableStateOf(SettingsPrefs.softwareDecoding(context)) }
     var previewSeek by remember { mutableStateOf(SettingsPrefs.previewSeekBar(context)) }
+    var pip by remember { mutableStateOf(SettingsPrefs.pipEnabled(context)) }
     var gestureSeek by remember { mutableStateOf(SettingsPrefs.gestureSeek(context)) }
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
@@ -158,6 +159,10 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ) {
             orientation = it
             SettingsPrefs.setOrientation(context, it)
+        }
+        ToggleCard(s.extra.pictureInPicture, s.extra2.pipDesc, pip) {
+            pip = it
+            SettingsPrefs.setPipEnabled(context, it)
         }
 
         // ---- Skip ----
