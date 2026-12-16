@@ -1690,6 +1690,15 @@ fun PlayerScreen(
     fun importSubtitleLink(raw: String) {
         val link = raw.trim()
         if (link.isBlank()) return
+        // Only an actual URL can be fetched later; anything else would become a
+        // selected track that renders nothing, so reject it up front.
+        val looksLikeUrl = link.startsWith("http://") || link.startsWith("https://") ||
+            link.startsWith("content://") || link.startsWith("file://")
+        if (!looksLikeUrl) {
+            Toast.makeText(context, s.extra.subtitleImportFailed, Toast.LENGTH_SHORT).show()
+            resumeAfterSheetIfNeeded()
+            return
+        }
         downloadedSubs = downloadedSubs + SubtitleFile(s.extra.subtitleImported, link)
         chooseSubtitle(link, s.extra.subtitleImported, null)
         resumeAfterSheetIfNeeded()
@@ -1946,7 +1955,8 @@ fun PlayerScreen(
         // the first composition: this runs from long-lived effects, and the
         // season/episode change when the player auto-advances.
         season = episodeList.getOrNull(episodeIdx)?.season ?: season,
-        episode = episodeList.getOrNull(episodeIdx)?.episode ?: episode
+        episode = episodeList.getOrNull(episodeIdx)?.episode ?: episode,
+        year = year
     )
 
     fun persistProgress() {

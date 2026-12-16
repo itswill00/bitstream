@@ -24,7 +24,8 @@ data class WatchEntry(
     val episodes: String? = null,
     val episodeIndex: Int = 0,
     val season: Int? = null,
-    val episode: Int? = null
+    val episode: Int? = null,
+    val year: Int? = null
 ) {
     val progress: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -58,7 +59,9 @@ data class WatchEntry(
         // Keep the exact season/episode so a resumed title still auto-matches
         // subtitles by position instead of falling back to the title text.
         season = season,
-        episode = episode
+        episode = episode,
+        // Year is what makes the subtitle search exact, so it survives a resume.
+        year = year
     )
 }
 
@@ -148,6 +151,7 @@ object WatchStore {
         put("episodeIndex", episodeIndex)
         put("season", season ?: -1)
         put("episode", episode ?: -1)
+        put("year", year ?: -1)
     }
 
     private fun JSONObject.toEntry(): WatchEntry = WatchEntry(
@@ -169,6 +173,7 @@ object WatchStore {
         episodes = optString("episodes").ifBlank { null },
         episodeIndex = optInt("episodeIndex"),
         season = optInt("season", -1).takeIf { it > 0 },
-        episode = optInt("episode", -1).takeIf { it > 0 }
+        episode = optInt("episode", -1).takeIf { it > 0 },
+        year = optInt("year", -1).takeIf { it > 0 }
     )
 }
