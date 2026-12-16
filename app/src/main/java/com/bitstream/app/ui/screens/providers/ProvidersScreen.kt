@@ -359,7 +359,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 Spacer(Modifier.height(16.dp))
             }
             Text(
-                text = s.extra2.extensionsTitle,
+                text = s.providersTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold
