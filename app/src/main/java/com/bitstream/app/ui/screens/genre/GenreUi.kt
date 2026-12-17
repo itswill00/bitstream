@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -27,8 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,34 +73,32 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * The genre control on the search page. Browsing adds the media type, a clear
- * button and the sort menu; otherwise it is a single pill that opens the picker.
+ * The compact genre control that sits beside the search field. When a genre is
+ * active it shows that name and a cross to drop back to discovery; the sort
+ * order lives in the picker sheet so this row stays on one line.
  */
 @Composable
-internal fun GenreBar(
+internal fun GenrePill(
     browsing: Boolean,
     selectedName: String,
-    mediaLabel: String,
-    sort: TmdbGenres.Sort,
     onOpenPicker: () -> Unit,
-    onClear: () -> Unit,
-    onSort: (TmdbGenres.Sort) -> Unit
+    onClear: () -> Unit
 ) {
     val s = LocalStrings.current
-    var sortMenu by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (browsing) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Pressable(
-            onClick = onOpenPicker,
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
+        Pressable(onClick = onOpenPicker) {
             Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (browsing) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant)
-                    .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.padding(
+                    start = 10.dp,
+                    end = if (browsing) 2.dp else 8.dp,
+                    top = 9.dp,
+                    bottom = 9.dp
+                ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -110,32 +107,31 @@ internal fun GenreBar(
                     tint = if (browsing) BitCyan else CloudMuted,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (browsing) "$selectedName · $mediaLabel" else s.extra3.genresTitle,
+                    text = if (browsing) selectedName else s.extra3.genresEntry,
                     color = if (browsing) BitCyan else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = if (browsing) 88.dp else 76.dp)
                 )
-                Spacer(Modifier.width(4.dp))
-                Icon(
-                    painter = painterResource(R.drawable.ic_set_expand),
-                    contentDescription = null,
-                    tint = CloudMuted,
-                    modifier = Modifier.size(16.dp)
-                )
+                if (!browsing) {
+                    Spacer(Modifier.width(3.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_set_expand),
+                        contentDescription = null,
+                        tint = CloudMuted,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
         }
         if (browsing) {
-            Spacer(Modifier.width(8.dp))
             Pressable(onClick = onClear) {
                 Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(InkSurfaceVariant),
+                    modifier = Modifier.size(30.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -145,43 +141,7 @@ internal fun GenreBar(
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Box {
-                Pressable(onClick = { sortMenu = true }) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(InkSurfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_set_sort),
-                            contentDescription = s.extra3.genreSort,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                DropdownMenu(
-                    expanded = sortMenu,
-                    onDismissRequest = { sortMenu = false }
-                ) {
-                    TmdbGenres.Sort.values().forEach { option ->
-                        SortMenuItem(
-                            label = when (option) {
-                                TmdbGenres.Sort.Popular -> s.extra3.genreSortPopular
-                                TmdbGenres.Sort.TopRated -> s.extra3.genreSortTopRated
-                                TmdbGenres.Sort.Newest -> s.extra3.genreSortNewest
-                            },
-                            selected = sort == option
-                        ) {
-                            onSort(option)
-                            sortMenu = false
-                        }
-                    }
-                }
-            }
+            Spacer(Modifier.width(2.dp))
         }
     }
 }
@@ -361,6 +321,8 @@ internal fun GenrePickerSheet(
     onRetry: () -> Unit,
     selectedGenreId: Int,
     onSelectGenre: (Int?) -> Unit,
+    sort: TmdbGenres.Sort,
+    onSelectSort: (TmdbGenres.Sort) -> Unit,
     onDismiss: () -> Unit
 ) {
     val s = LocalStrings.current
@@ -424,6 +386,32 @@ internal fun GenrePickerSheet(
                                 selected = selectedGenreId == genre.id
                             ) { onSelectGenre(genre.id) }
                         }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = s.extra3.genreSort,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = CloudMuted,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PickerChoiceChip(
+                            label = s.extra3.genreSortPopular,
+                            selected = sort == TmdbGenres.Sort.Popular
+                        ) { onSelectSort(TmdbGenres.Sort.Popular) }
+                        PickerChoiceChip(
+                            label = s.extra3.genreSortTopRated,
+                            selected = sort == TmdbGenres.Sort.TopRated
+                        ) { onSelectSort(TmdbGenres.Sort.TopRated) }
+                        PickerChoiceChip(
+                            label = s.extra3.genreSortNewest,
+                            selected = sort == TmdbGenres.Sort.Newest
+                        ) { onSelectSort(TmdbGenres.Sort.Newest) }
                     }
                     when {
                         loading && genres.isEmpty() -> {
@@ -607,19 +595,4 @@ private fun PickerTab(
             )
         }
     }
-}
-
-@Composable
-private fun SortMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                color = if (selected) BitCyan else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
-        },
-        onClick = onClick
-    )
 }

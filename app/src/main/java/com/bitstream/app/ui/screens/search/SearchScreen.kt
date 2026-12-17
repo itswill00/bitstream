@@ -85,7 +85,7 @@ import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.navigation.GenreRequest
 import com.bitstream.app.ui.navigation.SearchRequest
-import com.bitstream.app.ui.screens.genre.GenreBar
+import com.bitstream.app.ui.screens.genre.GenrePill
 import com.bitstream.app.ui.screens.genre.GenrePickerSheet
 import com.bitstream.app.ui.screens.genre.GenreResults
 import com.bitstream.app.ui.screens.genre.ProviderMatchSheet
@@ -108,6 +108,7 @@ fun SearchScreen(
     val s = LocalStrings.current
     val context = LocalContext.current
     val lang = remember { AppLanguage.current(context) }
+    val focusManager = LocalFocusManager.current
     var query by remember { mutableStateOf(SearchRequest.consume() ?: RecentSearches.lastQuery) }
     var live by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -266,28 +267,36 @@ fun SearchScreen(
             )
         }
         Spacer(Modifier.height(12.dp))
-        SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
         val searching = query.trim().length >= 2
-        if (!searching) {
-            Spacer(Modifier.height(12.dp))
-            val selectedName = if (selectedGenreId == 0) {
-                s.all
-            } else {
-                genreList.firstOrNull { it.id == selectedGenreId }?.name ?: s.all
+        val selectedName = if (selectedGenreId == 0) {
+            s.all
+        } else {
+            genreList.firstOrNull { it.id == selectedGenreId }?.name ?: s.all
+        }
+        // The genre control shares the search row: one tidy line for both ways
+        // into the catalog, and the results get the rest of the screen.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
             }
-            val mediaLabel = if (genreIsTv) s.extra3.genreSeries else s.extra3.genreMovies
-            GenreBar(
+            Spacer(Modifier.width(8.dp))
+            GenrePill(
                 browsing = browsingGenre,
                 selectedName = selectedName,
-                mediaLabel = mediaLabel,
-                sort = sort,
-                onOpenPicker = { pickerOpen = true },
+                onOpenPicker = {
+                    focusManager.clearFocus()
+                    pickerOpen = true
+                },
                 onClear = {
                     browsingGenre = false
                     selectedGenreId = 0
-                },
-                onSort = { sortOrdinal = it.ordinal }
+                }
             )
+        }
+        if (!searching) {
             Spacer(Modifier.height(12.dp))
             when {
                 pendingGenreName != null -> Box(
@@ -424,7 +433,13 @@ fun SearchScreen(
                 selectedGenreId = id ?: 0
                 browsingGenre = true
                 pickerOpen = false
+                // Picking a genre is a browse intent, so a leftover query must
+                // not keep covering the genre results.
+                query = ""
+                focusManager.clearFocus()
             },
+            sort = sort,
+            onSelectSort = { sortOrdinal = it.ordinal },
             onDismiss = { pickerOpen = false }
         )
     }
