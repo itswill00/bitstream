@@ -80,7 +80,14 @@ object TmdbMeta {
     ): Enrichment = withContext(Dispatchers.IO) {
         val clean = title.trim()
         if (clean.isBlank()) return@withContext Enrichment()
-        val cacheKey = "$clean|$year|$isTv|$includeStills"
+        // Stills are fetched per season, so a title opened once with fewer
+        // known seasons must not be served that partial result forever.
+        val seasonKey = if (includeStills) {
+            seasons.distinct().sorted().joinToString(",")
+        } else {
+            ""
+        }
+        val cacheKey = "$clean|$year|$isTv|$includeStills|$seasonKey"
         cache[cacheKey]?.let { return@withContext it }
 
         val match = runCatching { findBestMatch(clean, isTv, year) }.getOrNull()
