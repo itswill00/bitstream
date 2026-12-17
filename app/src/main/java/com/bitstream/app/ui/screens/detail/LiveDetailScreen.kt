@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -80,7 +79,6 @@ import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
-import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.PickerBadge
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.PickerOverlayLazy
@@ -99,6 +97,7 @@ import com.bitstream.app.ui.components.ShimmerDetail
 import com.bitstream.app.ui.components.shareTitle
 import com.bitstream.app.ui.components.typeLabel
 import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.i18n.BitStringsExtra2
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.Motion
@@ -124,9 +123,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.graphicsLayer
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
+import coil3.request.ImageRequest
+import com.lagradost.cloudstream3.DubStatus
+import com.lagradost.cloudstream3.EpisodeResponse
+import com.lagradost.cloudstream3.ShowStatus
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LiveDetailScreen(
     apiName: String,
@@ -174,10 +192,30 @@ fun LiveDetailScreen(
     }
     var resolveJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    // Long synopses stay collapsed until the reader asks for the rest.
+    var synopsisExpanded by remember(response.url) { mutableStateOf(false) }
+    var sortOpen by remember(response.url) { mutableStateOf(false) }
+    var episodeSort by remember(response.url) { mutableStateOf(EpisodeSort.Number) }
 
-    val episodes: List<Episode> = when (response) {
+    // Anime ships one list per dub status. Keeping them apart stops the same
+    // episode from showing twice and gives the page a Sub/Dub selector; every
+    // other response has a single list.
+    val sourceEpisodes: List<Episode> = when (response) {
         is TvSeriesLoadResponse -> response.episodes
         is AnimeLoadResponse -> response.episodes.values.flatten()
+        else -> emptyList()
+    }
+    val animeTracks: Map<DubStatus, List<Episode>> = (response as? AnimeLoadResponse)
+        ?.episodes
+        ?.filterValues { it.isNotEmpty() }
+        .orEmpty()
+    var selectedDub by remember(response.url) { mutableStateOf<DubStatus?>(null) }
+    val activeDub = selectedDub
+        ?: animeTracks.keys.firstOrNull { it == DubStatus.Subbed }
+        ?: animeTracks.keys.firstOrNull()
+    val episodes: List<Episode> = when (response) {
+        is TvSeriesLoadResponse -> response.episodes
+        is AnimeLoadResponse -> activeDub?.let { animeTracks[it] }.orEmpty()
         else -> emptyList()
     }
     val movieData = (response as? MovieLoadResponse)?.dataUrl
@@ -201,18 +239,19 @@ fun LiveDetailScreen(
                 entry.episode != null && e.season == entry.season && e.episode == entry.episode
             }
     }
-    // Enrich with TMDB (episode stills + cast) when the provider omits them,
-    // like CloudStream does with its bundled meta provider.
+    // Enrich with TMDB (stills, cast, synopsis, genres, related titles) when the
+    // provider omits them, like CloudStream does with its bundled meta provider.
     var enrichment by remember(response.url) { mutableStateOf(TmdbMeta.Enrichment()) }
     LaunchedEffect(response.url) {
-        val needActors = response.actors.isNullOrEmpty()
-        val needStills = episodes.any { it.posterUrl.isNullOrBlank() }
-        if (!needActors && !needStills) return@LaunchedEffect
+        // Always ask: TMDB also fills a missing synopsis and the related titles a
+        // provider often does not send. Stills are only fetched when the provider
+        // left episode art missing.
         enrichment = TmdbMeta.enrich(
             title = response.name,
             year = response.year,
-            isTv = episodes.isNotEmpty(),
-            seasons = episodes.mapNotNull { it.season }.distinct().sorted()
+            isTv = sourceEpisodes.isNotEmpty(),
+            seasons = sourceEpisodes.mapNotNull { it.season }.distinct().sorted(),
+            includeStills = sourceEpisodes.any { it.posterUrl.isNullOrBlank() }
         )
     }
 
@@ -228,8 +267,8 @@ fun LiveDetailScreen(
     val currentEpisodes = seasonGroups.firstOrNull { it.first == selectedSeason }?.second
         ?: seasonGroups.firstOrNull()?.second
         ?: emptyList()
-    // Stripping every episode's HTML runs a regex, and the whole list is composed
-    // eagerly, so do it once per season rather than on each recomposition.
+    // Stripping every episode's HTML runs a regex, so do it once per season
+    // rather than on each recomposition of a row.
     val episodeDescriptions = remember(currentEpisodes) {
         currentEpisodes.map { ep ->
             ep.description?.let { stripHtml(it) }?.takeIf { it.isNotBlank() }
@@ -359,267 +398,531 @@ fun LiveDetailScreen(
     val accent = posterAccent?.let { lerp(Ink, Color(it), 0.35f) }
         ?: listOf(Color(0xFF1E2129), Color(0xFF23262F), Color(0xFF2A2E3A))[apiName.hashCode().mod(3)]
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Ink)
-            .verticalScroll(rememberScrollState())
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(320.dp)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0xFF171B2C), accent.copy(alpha = 0.85f)),
-                        start = Offset.Zero,
-                        end = Offset.Infinite
-                    )
-                )
-        ) {
-            val image = response.backgroundPosterUrl ?: response.posterUrl
-            if (!image.isNullOrBlank()) {
-                AsyncImage(
-                    model = image,
-                    contentDescription = response.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0x66000000), Color.Transparent, Ink)
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .systemBarsPadding()
-                    .padding(start = 16.dp, top = 8.dp)
-                    .size(40.dp)
-                    .glassSurface(RoundedCornerShape(50), tint = Color(0x66000000))
-                    .clickable { onBack() }
-                    .semantics { contentDescription = s.back },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "‹", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            }
+    // ---- Values the new header and sections are built from ----
+    val isEpisodeBased = response is TvSeriesLoadResponse || response is AnimeLoadResponse
+    val alternateTitle = (response as? AnimeLoadResponse)?.let { anime ->
+        listOfNotNull(anime.engName, anime.japName, anime.synonyms?.firstOrNull())
+            .map { it.trim() }
+            .firstOrNull { it.isNotBlank() && !it.equals(response.name, ignoreCase = true) }
+    }
+    val runtimeText = response.duration?.takeIf { it > 0 }?.let { formatRuntime(it) }
+    val statusText = (response as? EpisodeResponse)?.showStatus?.let { showStatus ->
+        when (showStatus) {
+            ShowStatus.Ongoing -> s.extra2.statusOngoing
+            ShowStatus.Completed -> s.extra2.statusCompleted
         }
-
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = response.name,
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
+    }
+    val ratingValue = response.score?.toDouble(10)?.takeIf { it >= 0.1 }
+    val ratingText = ratingValue?.let { String.format(Locale.US, "%.1f", it) }
+    val genreChips = remember(response, enrichment) {
+        val fromProvider = response.tags.orEmpty().filter { it.isNotBlank() }
+        (if (fromProvider.isNotEmpty()) fromProvider else enrichment.genres)
+            .distinct()
+            .take(8)
+    }
+    val plotText = response.plot?.takeIf { it.isNotBlank() }
+        ?: enrichment.overview?.takeIf { it.isNotBlank() }
+    val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
+    val trailerUrl = response.trailers.firstOrNull { it.extractorUrl.isNotBlank() }?.extractorUrl
+    val nextAiringText = (response as? EpisodeResponse)?.nextAiring?.let { airing ->
+        val waitMs = airing.unixTime * 1000L - System.currentTimeMillis()
+        if (waitMs <= 0) null else s.extra2.nextEpisodeIn(formatAiring(waitMs))
+    }
+    val watchLabel = when {
+        response.comingSoon -> s.extra2.comingSoon
+        resumeEntry != null -> s.extra.resumeBtn
+        else -> s.btnWatch
+    }
+    val displayEpisodes = remember(currentEpisodes, episodeSort) {
+        when (episodeSort) {
+            EpisodeSort.Number -> currentEpisodes
+            EpisodeSort.Newest -> currentEpisodes.sortedByDescending { it.date ?: 0L }
+            EpisodeSort.Oldest -> currentEpisodes.sortedBy { it.date ?: 0L }
+            EpisodeSort.Rating -> currentEpisodes.sortedByDescending { it.score?.toDouble(10) ?: 0.0 }
+        }
+    }
+    // The provider's own recommendations win; without them, TMDB's related titles
+    // are shown and open as a search, since the app has no TMDB provider to open.
+    val similarItems = remember(response, enrichment) {
+        val fromProvider = response.recommendations.orEmpty()
+            .filter { it.url.isNotBlank() && it.name.isNotBlank() }
+            .distinctBy { it.apiName + "|" + it.url }
+            .take(20)
+            .map { item ->
+                SimilarItem(
+                    name = item.name,
+                    subtitle = item.apiName,
+                    posterUrl = item.posterUrl,
+                    rating = item.rating10(),
+                    open = { onOpenDetail(item.apiName, item.url) }
+                )
+            }
+        if (fromProvider.isNotEmpty()) return@remember fromProvider
+        enrichment.suggestions.take(20).map { suggestion ->
+            SimilarItem(
+                name = suggestion.name,
+                subtitle = "",
+                posterUrl = suggestion.posterUrl,
+                rating = suggestion.rating,
+                open = { onSearch(suggestion.name) }
             )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Chip(apiName)
-                response.year?.let { Chip(it.toString()) }
-                typeLabel(response.type?.name)?.let { Chip(it) }
-                response.score?.toDouble(10)?.takeIf { it >= 0.1 }
-                    ?.let { Chip(String.format(Locale.US, "%.1f", it), icon = R.drawable.ic_star) }
-            }
+        }
+    }
 
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassButton(
-                    text = "▶  " + if (resumeEntry != null) s.extra.resumeBtn else s.btnWatch,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    val entry = resumeEntry
-                    if (entry != null) {
-                        // Resume straight from the saved position, like Home's
-                        // continue-watching, instead of asking for a source again.
-                        onPlay(entry.toPlayRequest())
-                    } else {
-                        val data = movieData
-                            ?: episodes.firstOrNull()?.data
-                            ?: response.url
-                        resolve(data, response.name)
+    Box(modifier = Modifier.fillMaxSize().background(Ink)) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 32.dp)
+        ) {
+            // ---- Hero: backdrop, poster, title/logo and metadata ----
+            item(key = "hero") {
+                val logo = response.logoUrl?.takeIf { it.isNotBlank() }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(244.dp)
+                                .align(Alignment.TopStart)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFF171B2C), accent.copy(alpha = 0.85f)),
+                                        start = Offset.Zero,
+                                        end = Offset.Infinite
+                                    )
+                                )
+                        ) {
+                            ArtworkImage(
+                                url = response.backgroundPosterUrl?.takeIf { it.isNotBlank() },
+                                headers = response.posterHeaders,
+                                contentDescription = response.name,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color(0x99000000), Color(0x33000000), Ink)
+                                        )
+                                    )
+                            )
+                        }
+
+                        // The poster and the title sit on top of the backdrop's lower
+                        // edge, so the key art is never the crop that fills the banner.
+                        Spacer(Modifier.height(172.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            PosterCard(
+                                url = response.posterUrl ?: response.backgroundPosterUrl,
+                                headers = response.posterHeaders,
+                                name = response.name
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (logo != null) {
+                                    ArtworkImage(
+                                        url = logo,
+                                        headers = response.posterHeaders,
+                                        contentDescription = response.name,
+                                        modifier = Modifier
+                                            .heightIn(max = 44.dp)
+                                            .fillMaxWidth(),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                } else {
+                                    Text(
+                                        text = response.name,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                alternateTitle?.let { alt ->
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(
+                                        text = alt,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CloudMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
-                CircleIconButton(
-                    icon = if (inList) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
-                    tint = if (inList) BitCyan else MaterialTheme.colorScheme.onSurface,
-                    contentDescription = if (inList) s.extra.removeFromList else s.addToList
-                ) {
-                    inList = WatchlistStore.toggle(
-                        context,
-                        WatchlistEntry(
-                            key = response.url,
-                            title = response.name,
-                            url = response.url,
-                            posterUrl = response.posterUrl,
-                            apiName = apiName,
-                            type = response.type?.name,
-                            addedAt = System.currentTimeMillis(),
-                            year = response.year
-                        )
-                    )
-                }
-                CircleIconButton(
-                    icon = R.drawable.ic_share,
-                    contentDescription = s.btnShare
-                ) {
-                    shareTitle(context, response.name, apiName, response.url, s.btnShare)
-                }
-            }
-            if (resumeEntry != null) {
-                Spacer(Modifier.height(10.dp))
-                val remainingMin = ((resumeEntry.remainingMs + 59_999L) / 60_000L).toInt()
-                val resumeSeason = resumeEpisode?.season
-                val resumeNumber = resumeEpisode?.episode
-                val hint = if (resumeSeason != null && resumeNumber != null) {
-                    "${s.extra.episodeLabel(resumeSeason, resumeNumber)} · " +
-                        s.resumeLeft(remainingMin)
-                } else {
-                    s.resumeLeft(remainingMin)
-                }
-                Text(
-                    text = hint,
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            if (resolving || status.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (resolving) {
-                        CircularProgressIndicator(
-                            color = BitCyan,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = if (resolving) s.findingLink else status,
-                        color = BitCyan,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
 
-            response.plot?.takeIf { it.isNotBlank() }?.let { plot ->
-                Spacer(Modifier.height(20.dp))
-                SectionHeader(title = s.synopsis)
-                Spacer(Modifier.height(8.dp))
-                Text(text = plot, style = MaterialTheme.typography.bodyLarge, color = CloudMuted)
-            }
-
-            // Cast first, so series (with long episode lists) show it up top.
-            val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
-            if (showCast && actors.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                SectionHeader(title = s.cast)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    actors.forEach { data ->
-                        CastItem(
-                            actor = data.actor,
-                            role = data.roleString,
-                            onClick = { onSearch(data.actor.name) }
-                        )
-                    }
-                }
-            }
-
-            if (episodes.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                SectionHeader(title = s.episodes, action = s.totalEpisodes(episodes.size))
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = s.extra.episodeLongPressHint,
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                if (seasonGroups.size > 1) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        seasonGroups.forEach { (season, list) ->
-                            SeasonChip(
-                                label = "${s.season(season)} · ${list.size}",
-                                selected = season == selectedSeason
-                            ) { selectedSeason = season }
+                        Chip(apiName)
+                        typeLabel(response.type?.name)?.let { Chip(it) }
+                        response.year?.let { Chip(it.toString()) }
+                        runtimeText?.let { Chip(it) }
+                        statusText?.let { Chip(it) }
+                        response.contentRating?.takeIf { it.isNotBlank() }?.let { Chip(it) }
+                        ratingText?.let { Chip(it, icon = R.drawable.ic_star) }
+                    }
+
+                    if (genreChips.isNotEmpty()) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            genreChips.forEach { genre -> Chip(genre) }
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                currentEpisodes.forEachIndexed { i, episode ->
-                    val savedProgress = episodeProgressByData[episode.data]
-                    val isResumeEpisode = resumeEpisode != null && episode.data == resumeEpisode.data
-                    val watched = savedProgress?.isFinished == true
-                    val progress = if (watched) {
-                        null
-                    } else {
-                        savedProgress?.fraction
-                            ?: if (isResumeEpisode) resumeEntry?.progress else null
-                    }
-                    EpisodeRow(
-                        number = episode.episode ?: (i + 1),
-                        name = episode.name ?: "${s.extra2.episodeTag} ${i + 1}",
-                        duration = formatRuntime(episode.runTime),
-                        posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
-                            ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
-                        description = episodeDescriptions.getOrNull(i),
-                        progress = progress,
-                        watched = watched,
-                        onClick = { resolve(episode.data, response.name) },
-                        onLongClick = {
-                            // CloudStream exposes watched options on long-press; the
-                            // sheet offers this episode or everything up to it.
-                            episodeAction = episode
+            }
+
+            // ---- Watch, list, share, trailer ----
+            item(key = "actions") {
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        WatchButton(
+                            label = watchLabel,
+                            busy = resolving && !response.comingSoon,
+                            enabled = !response.comingSoon,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            val entry = resumeEntry
+                            if (entry != null) {
+                                // Resume from the saved position instead of asking for
+                                // a source again, like Home's continue-watching row.
+                                onPlay(entry.toPlayRequest())
+                            } else {
+                                val data = movieData
+                                    ?: episodes.firstOrNull()?.data
+                                    ?: response.url
+                                resolve(data, response.name)
+                            }
                         }
-                    )
-                }
-            }
-            val similarItems = remember(response) {
-                response.recommendations.orEmpty()
-                    .filter { it.url.isNotBlank() && it.name.isNotBlank() }
-                    .distinctBy { it.apiName + "|" + it.url }
-                    .take(20)
-            }
-            if (showSimilar && similarItems.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                SectionHeader(title = s.similar)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    similarItems.forEachIndexed { i, item ->
-                        Pressable(onClick = { onOpenDetail(item.apiName, item.url) }) {
-                            RemotePosterCard(
-                                title = item.name,
-                                subtitle = item.apiName,
-                                posterUrl = item.posterUrl,
-                                index = i,
-                                width = posterWidth,
-                                rating = item.rating10()
+                        CircleIconButton(
+                            icon = if (inList) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
+                            tint = if (inList) BitCyan else MaterialTheme.colorScheme.onSurface,
+                            contentDescription = if (inList) s.extra.removeFromList else s.addToList
+                        ) {
+                            inList = WatchlistStore.toggle(
+                                context,
+                                WatchlistEntry(
+                                    key = response.url,
+                                    title = response.name,
+                                    url = response.url,
+                                    posterUrl = response.posterUrl,
+                                    apiName = apiName,
+                                    type = response.type?.name,
+                                    addedAt = System.currentTimeMillis(),
+                                    year = response.year
+                                )
+                            )
+                        }
+                        CircleIconButton(
+                            icon = R.drawable.ic_share,
+                            contentDescription = s.btnShare
+                        ) {
+                            shareTitle(context, response.name, apiName, response.url, s.btnShare)
+                        }
+                    }
+
+                    trailerUrl?.let { link ->
+                        Spacer(Modifier.height(10.dp))
+                        GhostButton(
+                            text = "${s.extra2.trailer}  ›",
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                            }
+                        }
+                    }
+
+                    if (resumeEntry != null) {
+                        Spacer(Modifier.height(10.dp))
+                        val remainingMin = ((resumeEntry.remainingMs + 59_999L) / 60_000L).toInt()
+                        val resumeSeason = resumeEpisode?.season
+                        val resumeNumber = resumeEpisode?.episode
+                        val hint = if (resumeSeason != null && resumeNumber != null) {
+                            "${s.extra.episodeLabel(resumeSeason, resumeNumber)} · " +
+                                s.resumeLeft(remainingMin)
+                        } else {
+                            s.resumeLeft(remainingMin)
+                        }
+                        Text(
+                            text = hint,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    if (resolving || status.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (resolving) {
+                                CircularProgressIndicator(
+                                    color = BitCyan,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(
+                                text = if (resolving) s.findingLink else status,
+                                color = BitCyan,
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(32.dp))
+
+            // ---- Synopsis ----
+            item(key = "synopsis") {
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Spacer(Modifier.height(22.dp))
+                    SectionHeader(title = s.synopsis)
+                    Spacer(Modifier.height(8.dp))
+                    if (plotText == null) {
+                        Text(
+                            text = s.extra2.noSynopsis,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = CloudMuted
+                        )
+                    } else {
+                        Text(
+                            text = plotText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = CloudMuted,
+                            maxLines = if (synopsisExpanded) Int.MAX_VALUE else SYNOPSIS_COLLAPSED_LINES,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (plotText.length > SYNOPSIS_TOGGLE_LENGTH) {
+                            Spacer(Modifier.height(6.dp))
+                            Pressable(onClick = { synopsisExpanded = !synopsisExpanded }) {
+                                Text(
+                                    text = if (synopsisExpanded) s.extra2.readLess else s.extra2.readMore,
+                                    color = BitCyan,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- Cast ----
+            if (showCast && actors.isNotEmpty()) {
+                item(key = "cast") {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Spacer(Modifier.height(24.dp))
+                        SectionHeader(title = s.cast)
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            actors.forEach { data ->
+                                CastItem(
+                                    actor = data.actor,
+                                    role = data.roleString,
+                                    onClick = { onSearch(data.actor.name) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- Episodes ----
+            if (isEpisodeBased) {
+                item(key = "episodes") {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Spacer(Modifier.height(24.dp))
+                        SectionHeader(
+                            title = s.episodes,
+                            action = if (episodes.isEmpty()) null else s.totalEpisodes(episodes.size)
+                        )
+                        nextAiringText?.let { airing ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = airing,
+                                color = BitCyan,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (animeTracks.size > 1) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                animeTracks.keys.forEach { dub ->
+                                    SeasonChip(
+                                        label = if (dub == DubStatus.Dubbed) s.extra2.dubbed else s.extra2.subbed,
+                                        selected = dub == activeDub
+                                    ) { selectedDub = dub }
+                                }
+                            }
+                        }
+                        if (seasonGroups.size > 1) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                seasonGroups.forEach { (season, list) ->
+                                    SeasonChip(
+                                        label = "${s.season(season)} · ${list.size}",
+                                        selected = season == selectedSeason
+                                    ) { selectedSeason = season }
+                                }
+                            }
+                        }
+                        if (episodes.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = s.extra.episodeLongPressHint,
+                                    color = CloudMuted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                SortChip(label = sortLabel(s.extra2, episodeSort)) { sortOpen = true }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isEpisodeBased && episodes.isEmpty()) {
+                item(key = "noEpisodes") {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = s.extra2.noEpisodesFound,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+
+            itemsIndexed(
+                displayEpisodes,
+                key = { index, episode -> "$index|${episode.data}" }
+            ) { index, episode ->
+                val savedProgress = episodeProgressByData[episode.data]
+                val isResumeEpisode = resumeEpisode != null && episode.data == resumeEpisode.data
+                val watched = savedProgress?.isFinished == true
+                val progress = if (watched) {
+                    null
+                } else {
+                    savedProgress?.fraction
+                        ?: if (isResumeEpisode) resumeEntry?.progress else null
+                }
+                EpisodeRow(
+                    number = episode.episode ?: (index + 1),
+                    name = episode.name ?: "${s.extra2.episodeTag} ${index + 1}",
+                    duration = formatRuntime(episode.runTime),
+                    airDate = formatAirDate(episode.date),
+                    rating = episode.score?.toDouble(10)?.takeIf { it >= 0.1 },
+                    posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
+                        ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
+                    headers = response.posterHeaders,
+                    description = episodeDescriptions.getOrNull(index),
+                    progress = progress,
+                    watched = watched,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    onClick = { resolve(episode.data, response.name) },
+                    onLongClick = {
+                        // CloudStream exposes watched options on long-press; the
+                        // sheet offers this episode or everything up to it.
+                        episodeAction = episode
+                    }
+                )
+            }
+
+            // ---- Similar ----
+            if (showSimilar && similarItems.isNotEmpty()) {
+                item(key = "similar") {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Spacer(Modifier.height(24.dp))
+                        SectionHeader(title = s.similar)
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            similarItems.forEachIndexed { i, item ->
+                                Pressable(onClick = item.open) {
+                                    RemotePosterCard(
+                                        title = item.name,
+                                        subtitle = item.subtitle,
+                                        posterUrl = item.posterUrl,
+                                        index = i,
+                                        width = posterWidth,
+                                        rating = item.rating
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Always-reachable back: the header scrolls, this does not.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .systemBarsPadding()
+                .padding(start = 16.dp, top = 8.dp)
+                .size(40.dp)
+                .glassSurface(RoundedCornerShape(50), tint = Color(0x66000000))
+                .clickable { onBack() }
+                .semantics { contentDescription = s.back },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_player_back),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 
@@ -783,6 +1086,32 @@ fun LiveDetailScreen(
             onDismiss = { episodeAction = null }
         )
     }
+
+    if (sortOpen) {
+        MediaActionSheet(
+            title = s.extra2.sortEpisodes,
+            subtitle = null,
+            actions = listOf(
+                MediaAction(s.extra2.sortNumber) {
+                    episodeSort = EpisodeSort.Number
+                    sortOpen = false
+                },
+                MediaAction(s.extra2.sortNewest) {
+                    episodeSort = EpisodeSort.Newest
+                    sortOpen = false
+                },
+                MediaAction(s.extra2.sortOldest) {
+                    episodeSort = EpisodeSort.Oldest
+                    sortOpen = false
+                },
+                MediaAction(s.extra2.sortRating) {
+                    episodeSort = EpisodeSort.Rating
+                    sortOpen = false
+                }
+            ),
+            onDismiss = { sortOpen = false }
+        )
+    }
 }
 
 private sealed interface DetailState {
@@ -863,6 +1192,10 @@ private fun EpisodeRow(
     name: String,
     duration: String,
     posterUrl: String?,
+    modifier: Modifier = Modifier,
+    headers: Map<String, String>? = null,
+    airDate: String = "",
+    rating: Double? = null,
     description: String? = null,
     progress: Float? = null,
     watched: Boolean = false,
@@ -873,7 +1206,7 @@ private fun EpisodeRow(
     Pressable(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+        modifier = modifier.fillMaxWidth().padding(vertical = 5.dp)
     ) {
         Row(
             modifier = Modifier
@@ -893,10 +1226,10 @@ private fun EpisodeRow(
             ) {
                 val thumb = posterUrl?.takeIf { it.isNotBlank() }
                 if (thumb != null) {
-                    AsyncImage(
-                        model = thumb,
+                    ArtworkImage(
+                        url = thumb,
+                        headers = headers,
                         contentDescription = name,
-                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
                     Box(
@@ -957,9 +1290,36 @@ private fun EpisodeRow(
                         )
                     }
                 }
-                if (duration.isNotBlank()) {
+                val meta = listOf(duration, airDate).filter { it.isNotBlank() }.joinToString(" · ")
+                if (meta.isNotBlank() || rating != null) {
                     if (watching) Spacer(Modifier.height(6.dp))
-                    Text(text = duration, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (rating != null) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_star),
+                                contentDescription = null,
+                                tint = CloudMuted,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = String.format(Locale.US, "%.1f", rating),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CloudMuted,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (meta.isNotBlank()) Spacer(Modifier.width(10.dp))
+                        }
+                        if (meta.isNotBlank()) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CloudMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
             if (watched) {
@@ -970,7 +1330,12 @@ private fun EpisodeRow(
                     fontWeight = FontWeight.Bold
                 )
             } else {
-                Text(text = "▶", color = if (watching) BitCyan else CloudMuted)
+                Icon(
+                    painter = painterResource(R.drawable.ic_player_play),
+                    contentDescription = null,
+                    tint = if (watching) BitCyan else CloudMuted,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -1055,3 +1420,173 @@ private fun CircleIconButton(
         }
     }
 }
+/**
+ * Draws a remote image, carrying the provider's poster headers through Coil.
+ * Some providers serve their artwork only when the request repeats their Referer
+ * or User-Agent, so a bare URL load silently fails.
+ */
+@Composable
+private fun ArtworkImage(
+    url: String?,
+    headers: Map<String, String>?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val context = LocalContext.current
+    val model = remember(url, headers) {
+        when {
+            url.isNullOrBlank() -> null
+            headers.isNullOrEmpty() -> url
+            else -> ImageRequest.Builder(context)
+                .data(url)
+                .httpHeaders(
+                    NetworkHeaders.Builder().apply {
+                        headers.forEach { (key, value) -> set(key, value) }
+                    }.build()
+                )
+                .build()
+        }
+    }
+    if (model != null) {
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    }
+}
+
+/** The 2:3 key art at the start of the header. */
+@Composable
+private fun PosterCard(url: String?, headers: Map<String, String>?, name: String) {
+    val shape = SmoothCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .width(104.dp)
+            .height(156.dp)
+            .clip(shape)
+            .background(InkSurfaceVariant)
+            .border(1.dp, Color(0x1FFFFFFF), shape)
+    ) {
+        ArtworkImage(
+            url = url,
+            headers = headers,
+            contentDescription = name,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/** The primary play action: the play glyph, a label and a busy state. */
+@Composable
+private fun WatchButton(
+    label: String,
+    busy: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Pressable(
+        onClick = { if (enabled && !busy) onClick() },
+        modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
+            .glassSurface(RoundedCornerShape(50), tint = Color.White.copy(alpha = 0.92f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 15.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    color = Ink,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_player_play),
+                    contentDescription = null,
+                    tint = Ink,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    text = label,
+                    color = Ink,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+/** Small pill that opens the episode sort menu. */
+@Composable
+private fun SortChip(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(InkSurfaceVariant)
+                .padding(horizontal = 12.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Episode order on the detail page; mirrors CloudStream's EpisodeSortType. */
+private enum class EpisodeSort { Number, Newest, Oldest, Rating }
+
+private fun sortLabel(extra: BitStringsExtra2, sort: EpisodeSort): String = when (sort) {
+    EpisodeSort.Number -> extra.sortNumber
+    EpisodeSort.Newest -> extra.sortNewest
+    EpisodeSort.Oldest -> extra.sortOldest
+    EpisodeSort.Rating -> extra.sortRating
+}
+
+/** A poster in the Similar row: provider hits open the detail, TMDB ones search. */
+private data class SimilarItem(
+    val name: String,
+    val subtitle: String,
+    val posterUrl: String?,
+    val rating: Double?,
+    val open: () -> Unit
+)
+
+/** Providers write `date` as seconds or milliseconds; accept both. */
+private fun formatAirDate(date: Long?): String {
+    if (date == null || date <= 0L) return ""
+    val millis = if (date > 10_000_000_000L) date else date * 1000L
+    return runCatching {
+        SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(millis))
+    }.getOrDefault("")
+}
+
+/** "3d 4h", "5h 10m" or "42m" until the next episode airs. */
+private fun formatAiring(waitMs: Long): String {
+    val totalMinutes = (waitMs + 59_999L) / 60_000L
+    val days = totalMinutes / (60L * 24L)
+    val hours = (totalMinutes % (60L * 24L)) / 60L
+    val minutes = totalMinutes % 60L
+    return when {
+        days > 0 -> "${days}d ${hours}h"
+        hours > 0 -> "${hours}h ${minutes}m"
+        else -> "${minutes}m"
+    }
+}
+
+/** How many lines a collapsed synopsis shows, and when the toggle appears. */
+private const val SYNOPSIS_COLLAPSED_LINES = 4
+private const val SYNOPSIS_TOGGLE_LENGTH = 240
