@@ -1,7 +1,6 @@
 package com.bitstream.app.ui.screens.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +58,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.RecentSearches
@@ -70,12 +73,14 @@ import com.bitstream.app.engine.searchLive
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.MediaActionSheet
+import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerGrid
 import com.bitstream.app.ui.components.liveResultActions
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.navigation.GenreRequest
 import com.bitstream.app.ui.navigation.SearchRequest
 import com.bitstream.app.ui.screens.genre.GenreBar
@@ -182,8 +187,10 @@ fun SearchScreen(
     // broad search readable, matching CloudStream's provider filter.
     var selectedApi by remember { mutableStateOf<String?>(null) }
     var selectedType by remember { mutableStateOf<String?>(null) }
+    // The provider list is chosen from a sheet; it can be long with a megarepo.
+    var providerSheet by remember { mutableStateOf(false) }
     val providerOptions = remember(live) {
-        live.map { it.apiName }.filter { it.isNotBlank() }.distinct()
+        live.map { it.apiName }.filter { it.isNotBlank() }.distinct().sorted()
     }
     val shown = remember(live, selectedApi) {
         if (selectedApi == null) live else live.filter { it.apiName == selectedApi }
@@ -238,19 +245,25 @@ fun SearchScreen(
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = s.searchTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (hasProviders) s.providersActive(activeProviders) else s.preparingProviders,
-            color = CloudMuted,
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Spacer(Modifier.height(14.dp))
+        // The provider count shares the title row; it does not need a line of
+        // its own above the field the user came for.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = s.searchTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (hasProviders) s.providersActive(activeProviders) else s.preparingProviders,
+                color = CloudMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
         val searching = query.trim().length >= 2
         if (!searching) {
@@ -313,32 +326,32 @@ fun SearchScreen(
             when {
                 loading -> SkeletonGrid()
                 live.isNotEmpty() -> {
-                    Text(
-                        text = s.resultsProviders(typed.size),
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (providerOptions.size > 1) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilterChip(s.all, selectedApi == null) { selectedApi = null }
-                            providerOptions.forEach { api ->
-                                FilterChip(api, selectedApi == api) { selectedApi = api }
-                            }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = s.resultsProviders(typed.size),
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (providerOptions.size > 1) {
+                            Spacer(Modifier.width(10.dp))
+                            ProviderFilterPill(
+                                label = selectedApi ?: s.extra3.allProviders,
+                                onClick = { providerSheet = true }
+                            )
                         }
                     }
                     if (typeBuckets.size > 1) {
                         Spacer(Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FilterChip(s.all, selectedType == null) { selectedType = null }
                             typeBuckets.forEach { bucket ->
@@ -426,6 +439,18 @@ fun SearchScreen(
                 matchTitle = null
                 query = title
             }
+        )
+    }
+
+    if (providerSheet) {
+        ProviderFilterSheet(
+            providers = providerOptions,
+            selected = selectedApi,
+            onSelect = { api ->
+                selectedApi = api
+                providerSheet = false
+            },
+            onDismiss = { providerSheet = false }
         )
     }
 }
@@ -548,6 +573,106 @@ private fun RecentChip(
                     color = CloudMuted,
                     style = MaterialTheme.typography.titleMedium
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The compact provider filter. A sheet holds the list instead of a sideways
+ * row, which would be hidden once a megarepo enables a dozen providers.
+ */
+@Composable
+private fun ProviderFilterPill(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(InkSurfaceVariant)
+                .padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_set_layers),
+                contentDescription = null,
+                tint = CloudMuted,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 150.dp)
+            )
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                painter = painterResource(R.drawable.ic_set_expand),
+                contentDescription = null,
+                tint = CloudMuted,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderFilterSheet(
+    providers: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val s = LocalStrings.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+                    .navigationBarsPadding()
+                    .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
+                    .padding(vertical = 16.dp)
+            ) {
+                Text(
+                    text = s.extra.filterProviders,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PickerChoiceChip(
+                            label = s.extra3.allProviders,
+                            selected = selected == null
+                        ) { onSelect(null) }
+                        providers.forEach { provider ->
+                            PickerChoiceChip(
+                                label = provider,
+                                selected = selected == provider
+                            ) { onSelect(provider) }
+                        }
+                    }
+                }
             }
         }
     }

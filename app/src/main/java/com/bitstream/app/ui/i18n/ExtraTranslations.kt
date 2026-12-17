@@ -69,7 +69,8 @@ private val EXTRA3_ID = BitStringsExtra3(
     navAutoHideDesc = "Bilah navigasi menyingkir saat kamu menggulir ke bawah dan kembali saat menggulir ke atas.",
     genreMatchTitle = "Tersedia di provider",
     genreMatchEmpty = "Tidak ada provider aktif yang menemukan judul ini.",
-    genreMatchSearch = "Cari di semua provider"
+    genreMatchSearch = "Cari di semua provider",
+    allProviders = "Semua provider"
 )
 
 private val EXTRA3_ES = BitStringsExtra3(
@@ -90,7 +91,8 @@ private val EXTRA3_ES = BitStringsExtra3(
     navAutoHideDesc = "La barra inferior se aparta al desplazarte hacia abajo y vuelve al desplazarte hacia arriba.",
     genreMatchTitle = "En tus proveedores",
     genreMatchEmpty = "Ningún proveedor activo devolvió este título.",
-    genreMatchSearch = "Buscar en todos los proveedores"
+    genreMatchSearch = "Buscar en todos los proveedores",
+    allProviders = "Todos los proveedores"
 )
 
 private val EXTRA3_PT = BitStringsExtra3(
@@ -111,7 +113,8 @@ private val EXTRA3_PT = BitStringsExtra3(
     navAutoHideDesc = "A barra inferior se afasta ao rolar para baixo e volta ao rolar para cima.",
     genreMatchTitle = "Nos seus provedores",
     genreMatchEmpty = "Nenhum provedor ativo retornou este título.",
-    genreMatchSearch = "Buscar em todos os provedores"
+    genreMatchSearch = "Buscar em todos os provedores",
+    allProviders = "Todos os provedores"
 )
 
 private val EXTRA3_FR = BitStringsExtra3(
@@ -132,7 +135,8 @@ private val EXTRA3_FR = BitStringsExtra3(
     navAutoHideDesc = "La barre du bas s'efface quand vous faites défiler vers le bas et revient quand vous remontez.",
     genreMatchTitle = "Chez vos fournisseurs",
     genreMatchEmpty = "Aucun fournisseur actif n'a renvoyé ce titre.",
-    genreMatchSearch = "Chercher chez tous les fournisseurs"
+    genreMatchSearch = "Chercher chez tous les fournisseurs",
+    allProviders = "Tous les fournisseurs"
 )
 
 private val EXTRA3_BY_LANG: Map<String, BitStringsExtra3> = mapOf(

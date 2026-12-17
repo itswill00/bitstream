@@ -777,7 +777,9 @@ data class BitStringsExtra3(
 
     val genreMatchTitle: String = "On your providers",
     val genreMatchEmpty: String = "No enabled provider returned this title.",
-    val genreMatchSearch: String = "Search all providers"
+    val genreMatchSearch: String = "Search all providers",
+
+    val allProviders: String = "All providers"
 )
 
 val EnglishStrings = BitStrings(
