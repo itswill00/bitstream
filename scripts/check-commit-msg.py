@@ -25,7 +25,8 @@ TYPES = ("feat", "fix", "refactor", "chore", "test", "docs", "build", "ci", "per
 
 SCOPES = (
     "app", "player", "home", "detail", "library", "search", "sources", "settings",
-    "subtitles", "engine", "i18n", "theme", "build", "ci", "docs", "security", "release",
+    "subtitles", "engine", "i18n", "theme", "build", "ci", "docs", "changelog",
+    "security", "release",
 )
 
 SUBJECT_RE = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[a-z0-9-]+)\))?!?: (?P<subject>.+)$")

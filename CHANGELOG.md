@@ -3,6 +3,61 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.17-1633
+
+### Added
+- Every settings entry has its own icon on a frosted tile, and each group and
+  page header has one too, so a settings page reads by shape as well as by
+  label.
+- The detail page shows the key art: a poster beside the title, or the title's
+  own logo when the provider sends one, with the runtime, the airing status, the
+  content rating, the rating and the genres on one compact line, plus the
+  alternate anime title.
+- The detail page also gained a trailer button, a Sub and Dub selector for
+  anime, a "next episode airs in" line for ongoing series, a collapsible
+  synopsis, an episode sort menu, and each episode's air date and rating.
+- Related titles fall back to TMDB when the provider sends none; picking one
+  runs a search, because the app has no TMDB provider to open.
+- Picture in picture shows only the video, adds Play/Pause and Next as window
+  actions, sizes itself to the video and subtitles to the window, and can enter
+  on its own when you leave a playing video.
+- Community skip data now includes AniSkip next to TheIntroDB.
+- The seek bar can show a frame thumbnail while scrubbing (Settings, Player,
+  Performance).
+- A "prefer software decoding" switch for streams whose hardware decoder is
+  broken.
+- The source picker filters by resolution and shows whether a source answers and
+  how fast.
+- The chosen audio track is remembered per title, and the detail page can mark a
+  whole range of episodes watched.
+
+### Changed
+- The poster size setting now drives the Home rows and the detail page's similar
+  row, not only the grids.
+- The settings hub is grouped into themed sections, and Player settings is split
+  into Playback, Controls, Skip, Subtitles, Performance and Gestures.
+- Home's Continue watching row uses a progress ring instead of the remaining
+  time, the percentage and the age, and its hero action is labelled "Details".
+- The detail metadata is one dense line instead of a row of chips, and the
+  trailer is a compact button in the action row.
+- Picker overlays draw edge to edge behind the system bars.
+
+### Fixed
+- The detail poster sits below the backdrop instead of under it, and the
+  metadata no longer runs across the art.
+- The Logs action row wraps instead of pushing Clear off the screen.
+- The subtitle picker no longer crashes when a provider returns the same link
+  twice.
+- The resolution badge shows the real value instead of spinning, and the scrub
+  thumbnail loads again.
+- Picture in picture no longer reopens after the player is closed.
+- Signing out of OpenSubtitles clears the saved credentials.
+- A failed extension now reports why in the app log, and the tamper guard no
+  longer reads a proc file that SELinux always denies.
+- The Sources page is titled after the tab, and the resume notice reads as a
+  status.
+- Every info chip on the detail page has the same height.
+
 ## 2026.12.16-1504
 
 ### Added

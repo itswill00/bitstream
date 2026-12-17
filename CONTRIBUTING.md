@@ -42,7 +42,8 @@ Refs: #123
   `ci`, `perf`, `style`.
 - **scope** names the area, one of `app`, `player`, `home`, `detail`, `library`,
   `search`, `sources`, `settings`, `subtitles`, `engine`, `i18n`, `theme`, `build`,
-  `ci`, `docs`, `security`, `release`. Leave it out when the change spans areas.
+  `ci`, `docs`, `changelog`, `security`, `release`. Leave it out when the change
+  spans areas.
 - **subject** is imperative, lowercase, at most 72 characters, no trailing period.
 - **body** is required for a `feat`, `fix`, `refactor` or `perf`: say what the
   change does and why it is the right shape. A one-line typo fix does not need one.
