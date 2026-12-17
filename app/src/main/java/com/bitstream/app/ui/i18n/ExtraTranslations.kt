@@ -47,6 +47,74 @@ internal fun extraFor(lang: String): BitStringsExtra = when (lang) {
 internal fun extra2For(lang: String): BitStringsExtra2 =
     EXTRA2_BY_LANG[lang] ?: BitStringsExtra2()
 
+/** Overrides for the third extras bucket, looked up by language code. */
+internal fun extra3For(lang: String): BitStringsExtra3 =
+    EXTRA3_BY_LANG[lang] ?: BitStringsExtra3()
+
+private val EXTRA3_ID = BitStringsExtra3(
+    genresTitle = "Jelajahi per genre",
+    genresEntry = "Genre",
+    genreMovies = "Film",
+    genreSeries = "Serial",
+    genreSortPopular = "Populer",
+    genreSortTopRated = "Rating tertinggi",
+    genreSortNewest = "Terbaru",
+    genreHint = "Judul berasal dari TMDB. Ketuk satu untuk mencarinya di provider kamu.",
+    genreEmpty = "Belum ada judul di genre ini.",
+    genreLoadFailed = "Gagal memuat judul. Cek koneksi lalu coba lagi.",
+    genreListFailed = "Gagal memuat daftar genre. Cek koneksi lalu coba lagi."
+)
+
+private val EXTRA3_ES = BitStringsExtra3(
+    genresTitle = "Explorar por género",
+    genresEntry = "Géneros",
+    genreMovies = "Películas",
+    genreSeries = "Series",
+    genreSortPopular = "Populares",
+    genreSortTopRated = "Mejor valoradas",
+    genreSortNewest = "Recientes",
+    genreHint = "Los títulos vienen de TMDB. Toca uno para buscarlo en tus proveedores.",
+    genreEmpty = "Todavía no hay títulos en este género.",
+    genreLoadFailed = "No se pudieron cargar los títulos. Revisa tu conexión e inténtalo de nuevo.",
+    genreListFailed = "No se pudo cargar la lista de géneros. Revisa tu conexión e inténtalo de nuevo."
+)
+
+private val EXTRA3_PT = BitStringsExtra3(
+    genresTitle = "Explorar por gênero",
+    genresEntry = "Gêneros",
+    genreMovies = "Filmes",
+    genreSeries = "Séries",
+    genreSortPopular = "Populares",
+    genreSortTopRated = "Mais bem avaliados",
+    genreSortNewest = "Recentes",
+    genreHint = "Os títulos vêm do TMDB. Toque em um para procurá-lo nos seus provedores.",
+    genreEmpty = "Ainda não há títulos neste gênero.",
+    genreLoadFailed = "Não foi possível carregar os títulos. Verifique sua conexão e tente de novo.",
+    genreListFailed = "Não foi possível carregar a lista de gêneros. Verifique sua conexão e tente de novo."
+)
+
+private val EXTRA3_FR = BitStringsExtra3(
+    genresTitle = "Parcourir par genre",
+    genresEntry = "Genres",
+    genreMovies = "Films",
+    genreSeries = "Séries",
+    genreSortPopular = "Populaires",
+    genreSortTopRated = "Mieux notés",
+    genreSortNewest = "Récents",
+    genreHint = "Les titres viennent de TMDB. Touchez-en un pour le chercher chez vos fournisseurs.",
+    genreEmpty = "Aucun titre dans ce genre pour le moment.",
+    genreLoadFailed = "Impossible de charger les titres. Vérifiez votre connexion et réessayez.",
+    genreListFailed = "Impossible de charger la liste des genres. Vérifiez votre connexion et réessayez."
+)
+
+private val EXTRA3_BY_LANG: Map<String, BitStringsExtra3> = mapOf(
+    "in" to EXTRA3_ID,
+    "id" to EXTRA3_ID,
+    "es" to EXTRA3_ES,
+    "pt" to EXTRA3_PT,
+    "fr" to EXTRA3_FR
+)
+
 private val EXTRA2_ID = BitStringsExtra2(
     navExtensions = "Ekstensi",
     extensionsTitle = "Ekstensi",

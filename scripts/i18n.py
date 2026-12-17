@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """i18n workbench for Bitstream.
 
-The app keeps its strings in three typed Kotlin buckets because one class would
+The app keeps its strings in four typed Kotlin buckets because one class would
 hit the dex 255-argument limit:
 
   base    BitStrings        English + one file per language
   extra   BitStringsExtra    optional strings, all languages in ExtraTranslations.kt
   extra2  BitStringsExtra2   newest strings, currently only Indonesian
+  extra3  BitStringsExtra3   genre browse strings
 
 Missing fields fall back to the English default, which is why the UI can show
 English in a translated language. This tool makes that visible and fixable:
@@ -43,7 +44,7 @@ I18N = ROOT / "app/src/main/java/com/bitstream/app/ui/i18n"
 STRINGS = I18N / "Strings.kt"
 EXTRA = I18N / "ExtraTranslations.kt"
 CACHE = ROOT / "build" / "i18n-cache.json"
-BUCKETS = ("base", "extra", "extra2")
+BUCKETS = ("base", "extra", "extra2", "extra3")
 
 
 @dataclass(frozen=True)
@@ -126,6 +127,7 @@ NEUTRAL = {
     "base": set(),
     "extra": {"setupCategoryName", "setupContentName"},
     "extra2": set(),
+    "extra3": set(),
 }
 
 
@@ -178,14 +180,16 @@ def load_fields() -> dict[str, dict[str, Field]]:
     base = parse_decls(class_body(text, "data class BitStrings(", "data class BitStringsExtra"))
     base.pop("extra", None)
     base.pop("extra2", None)
+    base.pop("extra3", None)
     # BitStrings has required fields, so the English text lives in EnglishStrings.
     english = parse_assignments(text, "val EnglishStrings = BitStrings(")
     for name, field in list(base.items()):
         if not field.expr and name in english:
             base[name] = Field(name, field.type, english[name])
     extra = parse_decls(class_body(text, "data class BitStringsExtra(", "data class BitStringsExtra2"))
-    extra2 = parse_decls(class_body(text, "data class BitStringsExtra2(", "val EnglishStrings"))
-    return {"base": base, "extra": extra, "extra2": extra2}
+    extra2 = parse_decls(class_body(text, "data class BitStringsExtra2(", "data class BitStringsExtra3"))
+    extra3 = parse_decls(class_body(text, "data class BitStringsExtra3(", "val EnglishStrings"))
+    return {"base": base, "extra": extra, "extra2": extra2, "extra3": extra3}
 
 
 def block_for(lang: Lang, bucket: str) -> tuple[Path, str] | None:
@@ -200,6 +204,11 @@ def block_for(lang: Lang, bucket: str) -> tuple[Path, str] | None:
         if f"private val {marker} = BitStringsExtra2(" not in EXTRA.read_text():
             return None
         return EXTRA, f"private val {marker} = BitStringsExtra2("
+    if bucket == "extra3":
+        marker = f"EXTRA3_{lang.code.upper()}"
+        if f"private val {marker} = BitStringsExtra3(" not in EXTRA.read_text():
+            return None
+        return EXTRA, f"private val {marker} = BitStringsExtra3("
     raise ValueError(bucket)
 
 
@@ -428,6 +437,7 @@ def cmd_audit(args: argparse.Namespace) -> None:
             "base": cov["base"],
             "extra": cov["extra"],
             "extra2": cov["extra2"],
+            "extra3": cov["extra3"],
             "assigned": assigned,
             "total": total,
             "pct": round(100 * assigned / total, 1),
@@ -435,13 +445,14 @@ def cmd_audit(args: argparse.Namespace) -> None:
     if args.json:
         print(json.dumps(rows, indent=2, ensure_ascii=False))
         return
-    print(f"{'lang':12} {'base':>11} {'extra':>11} {'extra2':>11} {'total':>13}")
+    print(f"{'lang':12} {'base':>11} {'extra':>11} {'extra2':>11} {'extra3':>11} {'total':>13}")
     for row in rows:
         def cell(pair):
             return f"{pair[0]}/{pair[1]}"
         print(
             f"{row['lang']:12} {cell(row['base']):>11} {cell(row['extra']):>11} "
-            f"{cell(row['extra2']):>11} {row['assigned']:>5}/{row['total']:<5} {row['pct']:>5}%"
+            f"{cell(row['extra2']):>11} {cell(row['extra3']):>11} "
+            f"{row['assigned']:>5}/{row['total']:<5} {row['pct']:>5}%"
         )
 
 

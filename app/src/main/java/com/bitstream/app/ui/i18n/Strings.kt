@@ -201,10 +201,12 @@ data class BitStrings(
     val autoSubtitle: String,
     val autoSubtitleDesc: String,
 
-    // Optional / newer strings live in [extra] and [extra2] so no single
-    // constructor gets near the Dex 255 argument limit (see BitStringsExtra).
+    // Optional / newer strings live in [extra], [extra2] and [extra3] so no
+    // single constructor gets near the Dex 255 argument limit (see
+    // BitStringsExtra).
     val extra: BitStringsExtra = BitStringsExtra(),
-    val extra2: BitStringsExtra2 = BitStringsExtra2()
+    val extra2: BitStringsExtra2 = BitStringsExtra2(),
+    val extra3: BitStringsExtra3 = BitStringsExtra3()
 )
 
 /**
@@ -748,6 +750,27 @@ data class BitStringsExtra2(
     val sortRating: String = "Highest rated"
 )
 
+/**
+ * The third bucket of optional strings.
+ *
+ * [BitStringsExtra2] is already at 234 parameters, one step from the same Dex
+ * argument limit that forced it out of [BitStringsExtra], so the genre browse
+ * strings get their own bucket instead of pushing it over.
+ */
+data class BitStringsExtra3(
+    val genresTitle: String = "Browse by genre",
+    val genresEntry: String = "Genres",
+    val genreMovies: String = "Movies",
+    val genreSeries: String = "Series",
+    val genreSortPopular: String = "Popular",
+    val genreSortTopRated: String = "Top rated",
+    val genreSortNewest: String = "Newest",
+    val genreHint: String = "Titles come from TMDB. Tap one to search your providers for it.",
+    val genreEmpty: String = "No titles in this genre yet.",
+    val genreLoadFailed: String = "Could not load titles. Check your connection and try again.",
+    val genreListFailed: String = "Could not load the genre list. Check your connection and try again."
+)
+
 val EnglishStrings = BitStrings(
     appName = "BitStream",
     tagline = "Install. Watch. Done.",
@@ -1254,4 +1277,8 @@ private fun baseStrings(lang: String): BitStrings = when (lang) {
  * [BitStringsExtra] strings (see ExtraTranslations.kt).
  */
 fun stringsFor(lang: String): BitStrings =
-    baseStrings(lang).copy(extra = extraFor(lang), extra2 = extra2For(lang))
+    baseStrings(lang).copy(
+        extra = extraFor(lang),
+        extra2 = extra2For(lang),
+        extra3 = extra3For(lang)
+    )
