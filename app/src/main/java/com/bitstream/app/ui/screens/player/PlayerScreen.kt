@@ -14,6 +14,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
@@ -2315,6 +2316,22 @@ fun PlayerScreen(
             Rational(16, 9)
         }
         val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
+        // The window grows out of the video rectangle instead of the whole
+        // activity, which is what the system uses for the transition.
+        playerView?.let { view ->
+            if (view.width > 0 && view.height > 0) {
+                val location = IntArray(2)
+                view.getLocationOnScreen(location)
+                builder.setSourceRectHint(
+                    Rect(
+                        location[0],
+                        location[1],
+                        location[0] + view.width,
+                        location[1] + view.height
+                    )
+                )
+            }
+        }
         // Auto-enter is Android 12+, where a swipe home becomes a PiP gesture.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoEnter)
@@ -3438,8 +3455,8 @@ fun PlayerScreen(
         // out between frames while the dialog pickers slid in.
         AnimatedVisibility(
             visible = showSubtitleSheet,
-            enter = Motion.pageEnter(),
-            exit = Motion.pageExit()
+            enter = Motion.sheetEnter(),
+            exit = Motion.sheetExit()
         ) {
             val resume = { resumeAfterSheetIfNeeded() }
             // Tell tracks that share a language apart by their source and format.
@@ -3528,8 +3545,8 @@ fun PlayerScreen(
 
         AnimatedVisibility(
             visible = showDownloadSheet,
-            enter = Motion.pageEnter(),
-            exit = Motion.pageExit()
+            enter = Motion.sheetEnter(),
+            exit = Motion.sheetExit()
         ) {
             SubtitleDownloadSheet(
                 title = title,
@@ -3647,8 +3664,8 @@ fun PlayerScreen(
 
         AnimatedVisibility(
             visible = showEpisodeSheet,
-            enter = Motion.pageEnter(),
-            exit = Motion.pageExit()
+            enter = Motion.sheetEnter(),
+            exit = Motion.sheetExit()
         ) {
             val progressRevision = EpisodeProgressStore.revision
             val episodeProgress = remember(watchKeyValue, progressRevision) {
@@ -4345,12 +4362,12 @@ private fun GhostPill(label: String, onClick: () -> Unit) {
 private fun LangChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(
         targetValue = if (selected) BitCyan else InkSurfaceVariant,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "langChipBg"
     )
     val fg by animateColorAsState(
         targetValue = if (selected) Ink else Color.White,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "langChipFg"
     )
     Pressable(onClick = onClick) {
@@ -4386,12 +4403,12 @@ private data class AudioEntry(
 private fun SubtitleRow(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(
         targetValue = if (selected) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant.copy(alpha = 0.5f),
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "rowBg"
     )
     val fg by animateColorAsState(
         targetValue = if (selected) BitCyan else Color.White,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "rowFg"
     )
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
@@ -4452,7 +4469,7 @@ private fun SeekHoldButton(
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = tween(120),
+        animationSpec = tween(Motion.Fast),
         label = "seekHoldScale"
     )
     Box(
@@ -4512,7 +4529,7 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // Buffering shows on the button itself (like CloudStream) so the
             // control reads as one element instead of a separate floating spinner.
-            Crossfade(targetState = buffering, animationSpec = tween(160), label = "bufferState") { busy ->
+            Crossfade(targetState = buffering, animationSpec = tween(Motion.Standard), label = "bufferState") { busy ->
                 if (busy) {
                     androidx.compose.material3.CircularProgressIndicator(
                         color = Color.White,
@@ -4520,7 +4537,7 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
                         modifier = Modifier.size(34.dp)
                     )
                 } else {
-                    Crossfade(targetState = isPlaying, animationSpec = tween(160), label = "playPause") { playing ->
+                    Crossfade(targetState = isPlaying, animationSpec = tween(Motion.Standard), label = "playPause") { playing ->
                         Icon(
                             painter = painterResource(
                                 if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play
@@ -4585,12 +4602,12 @@ private fun OptionChip(
             iconOnly -> Color(0x73000000)
             else -> Color(0x40000000)
         },
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "chipBg"
     )
     val fg by animateColorAsState(
         targetValue = if (active) BitCyan else Color.White,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "chipFg"
     )
     Pressable(

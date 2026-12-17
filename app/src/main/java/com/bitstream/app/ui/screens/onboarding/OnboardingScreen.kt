@@ -181,7 +181,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 targetState = step,
                 transitionSpec = {
                     val forward = targetState > initialState
-                    Motion.pageEnter(forward) togetherWith Motion.pageExit(forward)
+                    Motion.stepEnter(forward) togetherWith Motion.stepExit(forward)
                 },
                 label = "setupStep",
                 modifier = Modifier.weight(1f)
@@ -746,7 +746,10 @@ private fun SetupFooter(step: Int, onBack: () -> Unit, onNext: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         AnimatedContent(
             targetState = step > 0,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            transitionSpec = {
+                fadeIn(Motion.fade(Motion.Standard)) togetherWith
+                    fadeOut(Motion.fade(Motion.Fast))
+            },
             label = "setupBack"
         ) { showBack ->
             if (showBack) {

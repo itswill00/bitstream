@@ -14,9 +14,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -33,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -61,7 +59,6 @@ import com.bitstream.app.ui.navigation.LibraryTabRequest
 import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.SearchRequest
 import com.bitstream.app.ui.navigation.rememberAppNavigator
-import com.bitstream.app.ui.navigation.isTabRoot
 import com.bitstream.app.ui.navigation.rememberNavFoldState
 import com.bitstream.app.ui.navigation.saveKey
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
@@ -219,39 +216,43 @@ class MainActivity : ComponentActivity() {
                                 targetState = nav.current,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    // The page background must be recorded by the
-                                    // backdrop layer. With .background(Ink) before the
-                                    // recorder, Home and Search sampled a transparent
-                                    // layer: the glass only tinted the sharp text
-                                    // behind it instead of blurring it.
-                                    .then(
-                                        if (nav.hasOverlay || !glassEnabled) Modifier
-                                        else Modifier.appBackdrop(appBackdrop)
-                                    )
                                     .then(
                                         if (navAutoHide) Modifier.nestedScroll(navFold)
                                         else Modifier
                                     )
+                                    .clipToBounds()
                                     .background(Ink),
-                                // The shared page push: forward enters from the
-                                // right, back from the left, so the direction matches the tab
-                                // the pill moved to or the page pushed on top.
+                                // One shared page push for every route: a tab change,
+                                // a detail page and a player all slide in the direction
+                                // the user moved. The backdrop is attached to the
+                                // incoming page only (below), so a tab switch no longer
+                                // records both full screens into the glass layer on
+                                // every frame, which is what made it stutter before.
                                 transitionSpec = {
-                                    val transform = if (initialState.isTabRoot && targetState.isTabRoot) {
-                                        // A bottom-tab switch is immediate: sliding two
-                                        // full screens at once re-composes and records
-                                        // both pages, and that is what made the tab
-                                        // switch stutter. Pushed pages still slide.
-                                        ContentTransform(EnterTransition.None, ExitTransition.None)
-                                    } else {
-                                        Motion.pageEnter(navDirection >= 0) togetherWith
-                                            Motion.pageExit(navDirection >= 0)
-                                    }
-                                    transform
+                                    Motion.pageEnter(navDirection >= 0) togetherWith
+                                        Motion.pageExit(navDirection >= 0)
                                 },
                                 label = "route"
                             ) { route ->
-                                destinationState.SaveableStateProvider(route.saveKey) { when (route) {
+                                destinationState.SaveableStateProvider(route.saveKey) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            // Only the incoming page is recorded by the
+                                            // glass backdrop. The outgoing page is not,
+                                            // and a full-screen overlay records nothing
+                                            // because the nav bar is hidden then.
+                                            .then(
+                                                if (!nav.hasOverlay && glassEnabled &&
+                                                    route == nav.current
+                                                ) {
+                                                    Modifier.appBackdrop(appBackdrop)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                    ) {
+                                        when (route) {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
                                         onOpenSearch = { nav.selectTab(BitTab.Search) },
@@ -371,7 +372,9 @@ class MainActivity : ComponentActivity() {
                                         inPip = pipMode.value,
                                         onBack = { nav.back() }
                                     )
-                                } }
+                                        }
+                                    }
+                                }
                             }
 
                             if (!nav.hasOverlay) {

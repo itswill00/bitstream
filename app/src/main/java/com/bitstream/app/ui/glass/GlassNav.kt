@@ -391,7 +391,7 @@ private fun GlassNavItem(
     val haptics = rememberHaptics()
     val color by animateColorAsState(
         targetValue = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(Motion.Standard),
         label = "glassNavColor"
     )
     val scale by animateFloatAsState(
@@ -430,13 +430,13 @@ private fun GlassNavItem(
                 // slides as one compact object and then wraps the label instead
                 // of a label expanding at a destination the pill has not reached.
                 enter = expandHorizontally(
-                    animationSpec = tween(durationMillis = 190, delayMillis = 90),
+                    animationSpec = tween(Motion.Standard, delayMillis = 90),
                     expandFrom = Alignment.Start
-                ) + fadeIn(tween(durationMillis = 140, delayMillis = 90)),
+                ) + fadeIn(tween(Motion.Fast, delayMillis = 90)),
                 exit = shrinkHorizontally(
-                    animationSpec = tween(durationMillis = 140),
+                    animationSpec = tween(Motion.Fast),
                     shrinkTowards = Alignment.Start
-                ) + fadeOut(tween(durationMillis = 110))
+                ) + fadeOut(tween(Motion.Fast))
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(8.dp))

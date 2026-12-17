@@ -106,7 +106,7 @@ private fun PickerFrame(
                     // The sheet pushes in from the same side, and by the same
                     // fraction, as a page change, so a picker and a pushed screen
                     // are the same movement.
-                    translationX = size.width * (1f - p) / Motion.PageTravel
+                    translationX = size.width * (1f - p) / Motion.SheetTravel
                     val scale = 0.96f + 0.04f * p
                     scaleX = scale
                     scaleY = scale
@@ -297,12 +297,12 @@ fun PickerRow(
 ) {
     val bg by animateColorAsState(
         targetValue = if (selected) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0.45f),
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "optionBg"
     )
     val fg by animateColorAsState(
         targetValue = if (selected) BitCyan else Color.White,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "optionFg"
     )
     val haptics = rememberHaptics()
@@ -368,12 +368,12 @@ fun PickerRow(
 fun PickerChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(
         targetValue = if (selected) BitCyan.copy(alpha = 0.22f) else InkSurfaceVariant.copy(alpha = 0.6f),
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "chipBg"
     )
     val fg by animateColorAsState(
         targetValue = if (selected) BitCyan else Color.White,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "chipFg"
     )
     Pressable(onClick = onClick) {
@@ -409,12 +409,12 @@ fun PickerBadge(text: String?, accent: Boolean) {
     val has = !text.isNullOrBlank()
     val bg by animateColorAsState(
         targetValue = if (accent && has) BitCyan.copy(alpha = 0.16f) else InkSurfaceVariant,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "badgeBg"
     )
     val fg by animateColorAsState(
         targetValue = if (accent && has) BitCyan else CloudMuted,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "badgeFg"
     )
     Box(

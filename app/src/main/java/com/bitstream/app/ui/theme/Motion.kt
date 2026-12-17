@@ -8,6 +8,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -21,23 +23,35 @@ import androidx.compose.animation.core.tween
  * together, a page and the pill that selected it finish together, and a
  * dismissal is shorter than the entrance because the user has already decided.
  *
- * The durations match the values the app already used most, so adopting a token
- * does not change the feel for its own sake: [Standard] is the 180 ms that most
- * state changes ran on, and [Emphasized] is the travel a full-screen surface
- * needed.
+ * Page changes use eased tweens rather than springs so the incoming and outgoing
+ * halves of a transition always finish on the same frame. Springs stay on the
+ * things that should feel physical: the navigation pill, press feedback and the
+ * dialog surfaces.
  */
 object Motion {
     /** A small state change inside a surface: a colour, a tick, a label. */
     const val Fast = 120
 
-    /** The standard transition: a selection, a row, a page. */
-    const val Standard = 180
+    /** The standard transition: a selection, a row, a fade. */
+    const val Standard = 220
 
-    /** A larger surface moving further, such as a full-screen sheet. */
-    const val Emphasized = 260
+    /** A larger surface moving further, such as a full-screen page or sheet. */
+    const val Emphasized = 300
 
     /** Dismissals: quicker than the entrance, because the choice is made. */
-    const val Exit = 160
+    const val Exit = 180
+
+    /** How far an incoming page travels, as a fraction of its width. */
+    const val PageTravel = 2
+
+    /** How far the page being covered travels, slightly less than the newcomer. */
+    const val PageCoverTravel = 5
+
+    /** How far a full-screen picker travels, as a fraction of its width. */
+    const val SheetTravel = 3
+
+    /** How far a wizard step travels. Steps are shorter than full pages. */
+    const val StepTravel = 3
 
     /** Travel: quick, softly damped, no visible bounce. */
     fun <T> travel(): FiniteAnimationSpec<T> = spring(
@@ -61,33 +75,81 @@ object Motion {
     fun fade(durationMillis: Int = Standard): FiniteAnimationSpec<Float> =
         tween(durationMillis = durationMillis)
 
-    /** How far a page travels, as a fraction of its width. */
-    const val PageTravel = 3
-
-    /** How far the page being covered travels, slightly less than the newcomer. */
-    const val PageCoverTravel = 4
-
     /**
-     * The push used by every screen change and every full-screen sheet: the
-     * incoming page comes from the side it belongs to while easing up from a hair
-     * smaller, and the outgoing page leaves the other way while dimming. The
-     * small scale is what makes the two read as depth instead of a strip of the
-     * same picture sliding past. One definition, so a tab change, a pushed
-     * detail page and a picker sheet all move alike.
+     * The shared page transition used for a bottom-tab change and for a pushed
+     * route: the incoming page slides from the side it belongs to while easing up
+     * from a hair smaller, and the outgoing page leaves the other way while
+     * dimming. The scale gives the pair depth instead of making them read as one
+     * flat strip of the same picture sliding past.
      */
     fun pageEnter(forward: Boolean = true): EnterTransition =
-        fadeIn(fade(Standard)) +
-            slideInHorizontally(travel()) { width ->
+        fadeIn(tween(Standard, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(tween(Emphasized, easing = FastOutSlowInEasing)) { width ->
                 if (forward) width / PageTravel else -width / PageTravel
             } +
-            scaleIn(initialScale = 0.96f, animationSpec = travel())
+            scaleIn(
+                initialScale = 0.94f,
+                animationSpec = tween(Emphasized, easing = FastOutSlowInEasing)
+            )
 
     fun pageExit(forward: Boolean = true): ExitTransition =
-        fadeOut(fade(Exit)) +
-            slideOutHorizontally(settle()) { width ->
+        fadeOut(tween(Exit, easing = FastOutLinearInEasing)) +
+            slideOutHorizontally(tween(Emphasized, easing = FastOutLinearInEasing)) { width ->
                 if (forward) -width / PageCoverTravel else width / PageCoverTravel
             } +
-            scaleOut(targetScale = 0.98f, animationSpec = settle())
+            scaleOut(
+                targetScale = 0.97f,
+                animationSpec = tween(Emphasized, easing = FastOutLinearInEasing)
+            )
+
+    /**
+     * A wizard step changes inside the same page, so it travels less than a full
+     * route. The direction still follows the step, forward or back.
+     */
+    fun stepEnter(forward: Boolean = true): EnterTransition =
+        fadeIn(tween(Standard, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(tween(Emphasized, easing = FastOutSlowInEasing)) { width ->
+                if (forward) width / StepTravel else -width / StepTravel
+            } +
+            scaleIn(
+                initialScale = 0.97f,
+                animationSpec = tween(Emphasized, easing = FastOutSlowInEasing)
+            )
+
+    fun stepExit(forward: Boolean = true): ExitTransition =
+        fadeOut(tween(Exit, easing = FastOutLinearInEasing)) +
+            slideOutHorizontally(tween(Emphasized, easing = FastOutLinearInEasing)) { width ->
+                if (forward) -width / (StepTravel * 2) else width / (StepTravel * 2)
+            } +
+            scaleOut(
+                targetScale = 0.99f,
+                animationSpec = tween(Emphasized, easing = FastOutLinearInEasing)
+            )
+
+    /**
+     * A player or picker sheet enters from the right and leaves back to the right,
+     * so it reads as a panel that was pulled over the video rather than a page
+     * that keeps travelling through it.
+     */
+    fun sheetEnter(): EnterTransition =
+        fadeIn(tween(Standard, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(tween(Emphasized, easing = FastOutSlowInEasing)) { width ->
+                width / SheetTravel
+            } +
+            scaleIn(
+                initialScale = 0.97f,
+                animationSpec = tween(Emphasized, easing = FastOutSlowInEasing)
+            )
+
+    fun sheetExit(): ExitTransition =
+        fadeOut(tween(Exit, easing = FastOutLinearInEasing)) +
+            slideOutHorizontally(tween(Emphasized, easing = FastOutLinearInEasing)) { width ->
+                width / SheetTravel
+            } +
+            scaleOut(
+                targetScale = 0.98f,
+                animationSpec = tween(Emphasized, easing = FastOutLinearInEasing)
+            )
 
     /** A popup or a centered card: a small pop, no travel. */
     fun popupEnter(): EnterTransition =

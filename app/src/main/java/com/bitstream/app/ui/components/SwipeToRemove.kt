@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.theme.Motion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -61,7 +62,7 @@ fun SwipeToRemove(
 
     fun settle(target: Float, then: (() -> Unit)? = null) {
         scope.launch {
-            animate(dx, target, animationSpec = tween(150)) { value, _ -> dx = value }
+            animate(dx, target, animationSpec = tween(Motion.Standard)) { value, _ -> dx = value }
             then?.invoke()
         }
     }

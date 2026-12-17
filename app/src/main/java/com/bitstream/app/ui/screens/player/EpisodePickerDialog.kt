@@ -44,6 +44,7 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.theme.Motion
 
 /**
  * Episode picker laid out left/right: the seasons sit in a fixed panel on the
@@ -147,12 +148,12 @@ private fun EpisodeRow(
     val haptics = rememberHaptics()
     val bg by animateColorAsState(
         targetValue = if (isCurrent) BitCyan.copy(alpha = 0.14f) else InkSurfaceVariant.copy(alpha = 0.45f),
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "episodeBg"
     )
     val fg by animateColorAsState(
         targetValue = if (isCurrent) BitCyan else Color.White,
-        animationSpec = tween(180),
+        animationSpec = tween(Motion.Standard),
         label = "episodeFg"
     )
     Pressable(
