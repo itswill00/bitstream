@@ -68,6 +68,7 @@ import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.LiveResult
+import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.TmdbGenres
 import com.bitstream.app.engine.catchingCancellation
 import com.bitstream.app.engine.loadHomeFeed
@@ -220,13 +221,18 @@ fun SearchScreen(
     }
 
     val engineState by Engine.state.collectAsState()
+    // Read the provider revision too: toggling a source changes which providers
+    // are enabled without changing engineState.providers (the total registered).
+    val providerVersion = ProviderPrefs.version
     // The header counts the providers that are actually enabled. engineState
     // .providers is every registered API, enabled or not, so it lied after the
     // user turned sources off.
-    val activeProviders = remember(engineState.providers) { providerNames().size }
+    val activeProviders = remember(engineState.providers, providerVersion) {
+        providerNames().size
+    }
     val hasProviders = activeProviders > 0
 
-    LaunchedEffect(query, hasProviders) {
+    LaunchedEffect(query, hasProviders, providerVersion) {
         val trimmed = query.trim()
         if (trimmed.length >= 2 && hasProviders) {
             loading = true
@@ -324,6 +330,7 @@ fun SearchScreen(
                 else -> BlankState(
                     recentVersion = recentVersion,
                     hasProviders = hasProviders,
+                    providerVersion = providerVersion,
                     onPickQuery = { query = it },
                     onClearRecents = { confirmClearRecents = true },
                     onRemoveRecent = { q ->
@@ -479,6 +486,7 @@ fun SearchScreen(
 private fun BlankState(
     recentVersion: Int,
     hasProviders: Boolean,
+    providerVersion: Int,
     onPickQuery: (String) -> Unit,
     onClearRecents: () -> Unit,
     onRemoveRecent: (String) -> Unit,
@@ -489,8 +497,8 @@ private fun BlankState(
     val context = LocalContext.current
     val recents = remember(recentVersion) { RecentSearches.all(context) }
 
-    var trendingLoading by remember(hasProviders) { mutableStateOf(hasProviders) }
-    val trending by produceState<List<LiveResult>>(emptyList(), hasProviders) {
+    var trendingLoading by remember(hasProviders, providerVersion) { mutableStateOf(hasProviders) }
+    val trending by produceState<List<LiveResult>>(emptyList(), hasProviders, providerVersion) {
         if (!hasProviders) {
             trendingLoading = false
             value = emptyList()
