@@ -176,7 +176,7 @@ object Updater {
             // a crafted name with "../" would otherwise write outside updates/.
             val safeVersion = info.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val target = File(dir, "bitstream-$safeVersion.apk")
-            val body = app.get(info.apkUrl).okhttpResponse.body ?: return@runCatching null
+            val body = app.get(info.apkUrl).okhttpResponse.body
             val total = body.contentLength().takeIf { it > 0 } ?: info.apkSize
 
             body.byteStream().use { input ->
