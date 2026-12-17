@@ -7,7 +7,7 @@
 
 ## Key facts
 
-- Platform: Android 6.0+ (API 23). The liquid-glass blur needs Android 12+, with a solid fallback on older devices.
+- Platform: Android 7.0+ (API 24). The liquid-glass blur needs Android 12+, with a solid fallback on older devices.
 - Built with: Kotlin, Jetpack/Compose, and Media3 (ExoPlayer) with HLS/DASH.
 - Extension API: CloudStream-compatible (`.cs3`), through a vendored API and a host-compatibility layer.
 - Distribution: signed, per-ABI APKs on GitHub Releases, plus an in-app updater.

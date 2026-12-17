@@ -310,9 +310,11 @@ The most delicate area. Key facts:
   (`^\d+:`). Do not compare raw ids.
 - `SubtitleSyncDialog.kt` is the CloudStream-style sync screen (cue list,
   millisecond nudges).
-- Only OpenSubtitles is implemented, and its **download requires a logged-in
-  account plus a user-provided API key** (never bundled). A login-free subtitle
-  provider and import-from-URL are known gaps.
+- Four online subtitle sources ship: **OpenSubtitles** (a user-provided API key
+  plus an account for downloads), **SubDL** (an account or API key), and the
+  keyless **SubSource** and **subtitles.website**. Local-file import and
+  import-from-URL are implemented too. Credentials are never bundled and are
+  excluded from cloud backup and device transfer.
 
 ### Internationalization (`ui/i18n/`)
 - `BitStrings` is one large data class; `EnglishStrings` (in `Strings.kt`) is the
