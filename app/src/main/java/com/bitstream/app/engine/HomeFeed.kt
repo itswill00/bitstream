@@ -43,6 +43,9 @@ object HomeFeedCache {
     private const val KEY_FEEDS = "home_feeds"
     const val TTL_MS = 30 * 60 * 1000L // 30 minutes
 
+    /** Provider-specific feeds kept on disk; the merged feed is always kept. */
+    private const val MAX_FEEDS = 16
+
     private val writeLock = Any()
 
     // Memoized peek so returning to Home does not re-parse the whole feed blob.
@@ -144,6 +147,14 @@ object HomeFeedCache {
                         put("sections", arr)
                     }
                 )
+                if (feeds.length() > MAX_FEEDS) {
+                    // Switching between many providers used to leave one full
+                    // feed behind per provider, in one ever-growing blob.
+                    val oldest = feeds.keys().asSequence()
+                        .filter { it != ALL_PROVIDERS }
+                        .minByOrNull { feeds.optJSONObject(it)?.optLong("at", 0L) ?: 0L }
+                    if (oldest != null) feeds.remove(oldest)
+                }
                 prefs(ctx).edit().putString(KEY_FEEDS, feeds.toString()).apply()
             }
         }
