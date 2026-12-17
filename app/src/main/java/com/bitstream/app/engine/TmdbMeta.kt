@@ -25,13 +25,35 @@ object TmdbMeta {
     const val API_KEY = TmdbProvider.API_KEY
     private const val STILL_BASE = "https://image.tmdb.org/t/p/w300"
     private const val PROFILE_BASE = "https://image.tmdb.org/t/p/w185"
+    private const val POSTER_BASE = "https://image.tmdb.org/t/p/w342"
     private const val MAX_CAST = 20
     private const val MAX_CACHE = 300
 
     data class Enrichment(
         /** (season, episode) -> still image URL. */
         val stills: Map<Pair<Int, Int>, String> = emptyMap(),
-        val actors: List<ActorData> = emptyList()
+        val actors: List<ActorData> = emptyList(),
+        /** Provider-omitted synopsis, filled from TMDB. */
+        val overview: String? = null,
+        val genres: List<String> = emptyList(),
+        /** Titles TMDB considers related, used when the provider sends none. */
+        val suggestions: List<Suggestion> = emptyList()
+    )
+
+    /** A related title from TMDB. There is no TMDB provider in the app, so tapping
+     * one runs a search for its name rather than opening a provider page. */
+    data class Suggestion(
+        val name: String,
+        val posterUrl: String?,
+        val rating: Double?,
+        val year: Int?
+    )
+
+    private data class Details(
+        val cast: List<ActorData>,
+        val overview: String?,
+        val genres: List<String>,
+        val suggestions: List<Suggestion>
     )
 
     private val cache = ConcurrentHashMap<String, Enrichment>()
@@ -45,32 +67,40 @@ object TmdbMeta {
     }
 
     /**
-     * Resolves [title] on TMDB and returns the episode stills and cast. Safe to
-     * call on every detail open: results are cached and all failures are swallowed.
+     * Resolves [title] on TMDB and returns the episode stills, cast, synopsis,
+     * genres and related titles. Safe to call on every detail open: results are
+     * cached and all failures are swallowed.
      */
     suspend fun enrich(
         title: String,
         year: Int?,
         isTv: Boolean,
-        seasons: List<Int>
+        seasons: List<Int>,
+        includeStills: Boolean = true
     ): Enrichment = withContext(Dispatchers.IO) {
         val clean = title.trim()
         if (clean.isBlank()) return@withContext Enrichment()
-        val cacheKey = "$clean|$year|$isTv"
+        val cacheKey = "$clean|$year|$isTv|$includeStills"
         cache[cacheKey]?.let { return@withContext it }
 
         val match = runCatching { findBestMatch(clean, isTv, year) }.getOrNull()
             ?: return@withContext Enrichment()
         val (id, tv) = match
 
-        val actors = runCatching { fetchCast(id, tv) }.getOrDefault(emptyList())
-        val stills = if (tv) {
+        val details = runCatching { fetchDetails(id, tv) }.getOrNull()
+        val stills = if (tv && includeStills) {
             runCatching { fetchStills(id, seasons.ifEmpty { listOf(1) }) }.getOrDefault(emptyMap())
         } else {
             emptyMap()
         }
 
-        Enrichment(stills, actors).also { cache.boundedPut(cacheKey, it) }
+        Enrichment(
+            stills = stills,
+            actors = details?.cast.orEmpty(),
+            overview = details?.overview,
+            genres = details?.genres.orEmpty(),
+            suggestions = details?.suggestions.orEmpty()
+        ).also { cache.boundedPut(cacheKey, it) }
     }
 
     /** IMDb id for a title, resolved through TMDB (used for exact subtitle search). */
@@ -153,34 +183,60 @@ object TmdbMeta {
         return best
     }
 
-    private suspend fun fetchCast(id: Int, tv: Boolean): List<ActorData> {
+    private suspend fun fetchDetails(id: Int, tv: Boolean): Details {
         val kind = if (tv) "tv" else "movie"
         val json = app.get(
             "$HOST/$kind/$id",
             params = mapOf(
                 "api_key" to API_KEY,
                 "language" to "en-US",
-                "append_to_response" to "credits"
+                "append_to_response" to "credits,recommendations"
             )
         ).text
-        val cast = JSONObject(json).optJSONObject("credits")?.optJSONArray("cast")
-            ?: return emptyList()
+        val root = JSONObject(json)
 
-        val out = mutableListOf<ActorData>()
-        for (i in 0 until cast.length()) {
-            if (out.size >= MAX_CAST) break
-            val member = cast.optJSONObject(i) ?: continue
-            val name = member.optString("name").takeIf { it.isNotBlank() } ?: continue
-            val profile = member.optString("profile_path").takeIf { it.isNotBlank() }
-            val role = member.optString("character").takeIf { it.isNotBlank() }
-            out.add(
-                ActorData(
-                    actor = Actor(name, profile?.let { "$PROFILE_BASE$it" }),
-                    roleString = role
+        val cast = root.optJSONObject("credits")?.optJSONArray("cast")
+        val actors = mutableListOf<ActorData>()
+        if (cast != null) {
+            for (i in 0 until cast.length()) {
+                if (actors.size >= MAX_CAST) break
+                val member = cast.optJSONObject(i) ?: continue
+                val name = member.optString("name").takeIf { it.isNotBlank() } ?: continue
+                val profile = member.optString("profile_path").takeIf { it.isNotBlank() }
+                val role = member.optString("character").takeIf { it.isNotBlank() }
+                actors.add(
+                    ActorData(
+                        actor = Actor(name, profile?.let { "$PROFILE_BASE$it" }),
+                        roleString = role
+                    )
                 )
-            )
+            }
         }
-        return out
+
+        val genres = root.optJSONArray("genres")?.let { array ->
+            (0 until array.length()).mapNotNull {
+                array.optJSONObject(it)?.optString("name")?.takeIf { name -> name.isNotBlank() }
+            }
+        }.orEmpty()
+
+        val suggestions = root.optJSONObject("recommendations")?.optJSONArray("results")?.let { array ->
+            (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val name = item.optString("title").ifBlank { item.optString("name") }
+                    .takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val poster = item.optString("poster_path").takeIf { it.isNotBlank() }
+                val date = item.optString("release_date").ifBlank { item.optString("first_air_date") }
+                Suggestion(
+                    name = name,
+                    posterUrl = poster?.let { "$POSTER_BASE$it" },
+                    rating = item.optDouble("vote_average", 0.0).takeIf { it > 0.0 },
+                    year = date.take(4).toIntOrNull()
+                )
+            }
+        }.orEmpty()
+
+        val overview = root.optString("overview").takeIf { it.isNotBlank() }
+        return Details(actors, overview, genres, suggestions)
     }
 
     private suspend fun fetchStills(id: Int, seasons: List<Int>): Map<Pair<Int, Int>, String> {
