@@ -41,7 +41,8 @@ The full rules live in `CONTRIBUTING.md`; this is the summary an agent must foll
     `ci`, `perf`, `style`.
   - `scope` is one of `app`, `player`, `home`, `detail`, `library`, `search`,
     `sources`, `settings`, `subtitles`, `engine`, `i18n`, `theme`, `build`, `ci`,
-    `docs`, `security`, `release`. Omit it when the change spans several areas.
+    `docs`, `changelog`, `security`, `release`. Omit it when the change spans
+    several areas.
   - `subject` is imperative, lowercase, at most 72 characters, no trailing period.
   - `body` is required for a `feat`, `fix`, `refactor` or `perf`: say what the
     change does and why, wrap at 100, and add a `Testing:` line for what was
