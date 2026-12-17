@@ -161,7 +161,7 @@ fun LiveDetailScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    var reload by remember { mutableStateOf(0) }
+    var reload by remember { mutableIntStateOf(0) }
     val state by produceState<DetailState>(DetailState.Loading, apiName, url, reload) {
         value = DetailState.Loading
         val loaded = loadLive(apiName, url)

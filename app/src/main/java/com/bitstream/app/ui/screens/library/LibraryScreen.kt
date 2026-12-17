@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -152,7 +153,7 @@ fun LibraryScreen(
     // Downloads refresh every second while the tab is shown; the byte delta
     // between samples gives the live download speed.
     var downloads by remember { mutableStateOf<List<OfflineStore.DownloadRow>>(emptyList()) }
-    var freeBytes by remember { mutableStateOf(0L) }
+    var freeBytes by remember { mutableLongStateOf(0L) }
     var confirmRemoveDownload by remember { mutableStateOf<OfflineStore.DownloadRow?>(null) }
     var confirmRemoveFinished by remember { mutableStateOf(false) }
     // Multi-select for the saved list: tap cards to pick, then remove together.

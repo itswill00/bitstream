@@ -115,7 +115,7 @@ fun SearchScreen(
     var query by remember { mutableStateOf(SearchRequest.consume() ?: RecentSearches.lastQuery) }
     var live by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    var recentVersion by remember { mutableStateOf(0) }
+    var recentVersion by remember { mutableIntStateOf(0) }
     var confirmClearRecents by remember { mutableStateOf(false) }
     // The poster whose long-press action sheet is open.
     var actionItem by remember { mutableStateOf<LiveResult?>(null) }

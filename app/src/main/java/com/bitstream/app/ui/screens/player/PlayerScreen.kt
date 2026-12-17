@@ -259,6 +259,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
@@ -653,7 +654,7 @@ fun PlayerScreen(
     var selectedSubtitleLang by remember { mutableStateOf<String?>(null) }
     var subtitlesOff by remember { mutableStateOf(false) }
     // Subtitle sync screen state (CloudStream-style cue list + offset editor).
-    var syncEditMs by remember { mutableStateOf(0L) }
+    var syncEditMs by remember { mutableLongStateOf(0L) }
     var syncCues by remember { mutableStateOf<List<SubtitleCue>>(emptyList()) }
     var syncLoading by remember { mutableStateOf(false) }
     var syncPosition by remember { mutableLongStateOf(0L) }
@@ -1005,15 +1006,21 @@ fun PlayerScreen(
             downloadState = state
             downloadPercent = percent
         }
-        // Snapshot the current index once so the chip is right before the first
-        // listener callback arrives.
-        OfflineStore.listDownloads(context)
-            .firstOrNull { it.url == OfflineStore.cacheKey(url) }
-            ?.let { row ->
-                downloadState = row.state
-                downloadPercent = row.percent
-            }
         onDispose { OfflineStore.unobserve(context, listener) }
+    }
+
+    // Snapshot the current index once so the chip is right before the first
+    // listener callback arrives. The download index is a disk database, so this
+    // read must not run on the main thread while the player is opening.
+    LaunchedEffect(variant.url) {
+        val row = withContext(Dispatchers.IO) {
+            OfflineStore.listDownloads(context)
+                .firstOrNull { it.url == OfflineStore.cacheKey(variant.url) }
+        }
+        row?.let {
+            downloadState = it.state
+            downloadPercent = it.percent
+        }
     }
 
     // Load skip timestamps for the current title/episode: TheIntroDB by TMDB id,
