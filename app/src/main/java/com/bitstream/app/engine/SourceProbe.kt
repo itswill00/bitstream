@@ -32,6 +32,7 @@ object SourceProbe {
     private const val VIDEO_SAMPLE_BYTES = 96 * 1024
     private const val MANIFEST_MAX_BYTES = 512 * 1024
     private const val TIMEOUT_MS = 6_000L
+    private const val MAX_CACHE = 200
 
     private val cache = ConcurrentHashMap<String, SourceHealth>()
     private val gate = Semaphore(4)
@@ -49,6 +50,7 @@ object SourceProbe {
                     SourceHealth(playable = false, latencyMs = 0L, bytesPerSec = null)
                 }
             }
+            if (cache.size >= MAX_CACHE && !cache.containsKey(link.url)) cache.clear()
             cache[link.url] = health
             health
         }

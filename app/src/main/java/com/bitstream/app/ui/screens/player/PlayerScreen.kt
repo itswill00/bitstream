@@ -3795,6 +3795,13 @@ fun PlayerScreen(
             // which quality they want.
             val resolutionChoices = remember(sourceLinks) { resolutionOptions(sourceLinks) }
             var sourceResolution by remember { mutableStateOf<Int?>(null) }
+            // A reload can drop the resolution the filter points at; fall back to All
+            // instead of showing an empty list with no explanation.
+            LaunchedEffect(resolutionChoices) {
+                if (sourceResolution != null && sourceResolution !in resolutionChoices) {
+                    sourceResolution = null
+                }
+            }
             val shownSources = if (sourceResolution == null) {
                 rankedSources
             } else {
