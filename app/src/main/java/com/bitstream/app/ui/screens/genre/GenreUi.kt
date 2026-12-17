@@ -88,22 +88,24 @@ internal fun GenrePill(
     val s = LocalStrings.current
     Row(
         modifier = Modifier
-            // Fixed width: browsing must not resize the search field next to it.
+            // Same height and corner as the search field, and a fixed width so
+            // browsing never resizes it.
             .width(132.dp)
-            .clip(RoundedCornerShape(50))
+            .height(48.dp)
+            .clip(SmoothCornerShape(18.dp))
             .background(if (browsing) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Pressable(onClick = onOpenPicker, modifier = Modifier.weight(1f)) {
+        Pressable(
+            onClick = onOpenPicker,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 10.dp,
-                        end = if (browsing) 2.dp else 8.dp,
-                        top = 9.dp,
-                        bottom = 9.dp
-                    ),
+                    .fillMaxSize()
+                    .padding(start = 12.dp, end = if (browsing) 2.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(

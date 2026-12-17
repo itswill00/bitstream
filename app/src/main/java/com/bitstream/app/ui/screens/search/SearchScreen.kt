@@ -823,9 +823,10 @@ private fun SearchBar(query: String, placeholder: String, onQueryChange: (String
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(48.dp)
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurfaceVariant)
-            .padding(start = 16.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SearchGlyph(size = 20.dp, color = CloudMuted)
