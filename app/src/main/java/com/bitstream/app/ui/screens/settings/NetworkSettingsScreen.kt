@@ -34,11 +34,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.NetworkPrefs
 import com.bitstream.app.engine.Network
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -82,17 +85,10 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.extra.network,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(s.extra.networkDesc, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+        SettingsPageHeader(R.drawable.ic_set_wifi, s.extra.network, s.extra.networkDesc)
 
         Spacer(Modifier.height(22.dp))
-        SectionLabel(s.extra.dnsOverHttps)
+        SectionLabel(s.extra.dnsOverHttps, R.drawable.ic_set_shield)
         DNS_LABELS.forEachIndexed { index, label ->
             ChoiceRow(
                 label = if (index == 0) s.extra.dnsOff else label,
@@ -105,14 +101,16 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionLabel(s.extra.proxy)
+        SectionLabel(s.extra.proxy, R.drawable.ic_set_route)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            SettingsIcon(R.drawable.ic_set_route)
+            Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = s.extra.proxy,

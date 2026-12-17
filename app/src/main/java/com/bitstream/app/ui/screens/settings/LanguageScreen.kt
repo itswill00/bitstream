@@ -20,14 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.findActivity
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
-import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.SmoothCornerShape
@@ -49,18 +50,7 @@ fun LanguageScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.extra.appLanguage,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = s.extra.appLanguageDesc,
-            style = MaterialTheme.typography.bodyMedium,
-            color = CloudMuted
-        )
+        SettingsPageHeader(R.drawable.ic_set_language, s.extra.appLanguage, s.extra.appLanguageDesc)
         Spacer(Modifier.height(20.dp))
 
         AppLanguage.choices.forEach { choice ->

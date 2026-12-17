@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.annotation.DrawableRes
+import com.bitstream.app.R
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.data.SettingsPrefs
@@ -41,6 +43,8 @@ import com.bitstream.app.ui.components.PickerOverlay
 import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -70,18 +74,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.subtitleSettings,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = s.subtitleSettingsDesc,
-            style = MaterialTheme.typography.bodyMedium,
-            color = CloudMuted
-        )
+        SettingsPageHeader(R.drawable.ic_set_captions, s.subtitleSettings, s.subtitleSettingsDesc)
         Spacer(Modifier.height(16.dp))
 
         SubtitlePreview(style)
@@ -97,6 +90,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(18.dp))
         SubtitleLangRow(
+            icon = R.drawable.ic_set_language,
             title = s.extra.preferredSubtitleLang,
             desc = s.extra.preferredSubtitleLangDesc,
             value = preferredLang?.let { subtitleLanguageName(it) } ?: s.extra.deviceLanguage,
@@ -151,6 +145,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
  */
 @Composable
 private fun SubtitleLangRow(
+    @DrawableRes icon: Int,
     title: String,
     desc: String,
     value: String,
@@ -161,9 +156,11 @@ private fun SubtitleLangRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .glassSurface(SmoothCornerShape(16.dp), tint = InkSurfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            SettingsIcon(icon)
+            Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,

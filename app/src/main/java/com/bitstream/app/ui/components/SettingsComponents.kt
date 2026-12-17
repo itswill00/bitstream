@@ -3,19 +3,24 @@ package com.bitstream.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.ui.glass.glassSurface
@@ -69,17 +76,30 @@ fun BackPill(label: String, onClick: () -> Unit) {
     }
 }
 
-/** Group heading above a settings card. */
+/** Group heading above a settings card, with an optional leading glyph. */
 @Composable
-fun SettingsGroupLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = CloudMuted,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
-    )
+fun SettingsGroupLabel(text: String, @DrawableRes icon: Int? = null) {
+    Row(
+        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = CloudMuted,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(Modifier.width(7.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = CloudMuted,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp
+        )
+    }
 }
 
 /**
@@ -87,13 +107,160 @@ fun SettingsGroupLabel(text: String) {
  * Lighter than [SettingsGroupLabel], which sits above a card.
  */
 @Composable
-fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = CloudMuted,
-        modifier = Modifier.padding(vertical = 8.dp)
-    )
+fun SectionLabel(text: String, @DrawableRes icon: Int? = null) {
+    Row(
+        modifier = Modifier.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = CloudMuted,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = CloudMuted
+        )
+    }
+}
+
+/**
+ * The leading icon of a settings row: a line glyph on a soft frosted tile.
+ *
+ * The tile is a plain gradient with a hairline edge rather than the real glass
+ * surface, so a screen with a dozen rows does not stack a dozen blur layers.
+ */
+@Composable
+fun SettingsIcon(
+    @DrawableRes icon: Int,
+    modifier: Modifier = Modifier,
+    size: Dp = 38.dp,
+    tint: Color? = null
+) {
+    val shape = SmoothCornerShape(size * 0.31f)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF262B37), Color(0xFF15171E))))
+            .border(1.dp, Color(0x14FFFFFF), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = tint ?: MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(size * 0.56f)
+        )
+    }
+}
+
+/** A settings row that opens another screen, with a leading icon. */
+@Composable
+fun SettingsRow(
+    @DrawableRes icon: Int,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIcon(icon)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted,
+                    maxLines = 2
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+/** A settings row that ends in an on/off switch, with a leading icon. */
+@Composable
+fun SettingsToggleRow(
+    @DrawableRes icon: Int,
+    title: String,
+    desc: String?,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIcon(icon)
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (!desc.isNullOrBlank()) {
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted,
+                    maxLines = 2
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        BitToggle(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+/** The large icon and title at the top of a settings screen. */
+@Composable
+fun SettingsPageHeader(
+    @DrawableRes icon: Int,
+    title: String,
+    desc: String? = null,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SettingsIcon(icon, size = 46.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold
+            )
+            if (!desc.isNullOrBlank()) {
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CloudMuted
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -163,11 +330,11 @@ fun BitToggle(
     }
 }
 
-/** A titled group of rows sharing one glass card. */
+/** A titled group of rows sharing one glass card, with an optional header icon. */
 @Composable
-fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+fun SettingsGroup(title: String, @DrawableRes icon: Int? = null, content: @Composable () -> Unit) {
     Column {
-        SettingsGroupLabel(title)
+        SettingsGroupLabel(title, icon)
         Column(
             modifier = Modifier
                 .fillMaxWidth()

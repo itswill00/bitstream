@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
@@ -43,6 +44,8 @@ import com.bitstream.app.engine.DeviceInfo
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.NoticeBus
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -87,14 +90,7 @@ fun BugReportScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.reportBug,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(s.bugReportHint, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+        SettingsPageHeader(R.drawable.ic_set_bug, s.reportBug, s.bugReportHint)
 
         Spacer(Modifier.height(16.dp))
         Box(
@@ -133,6 +129,8 @@ fun BugReportScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            SettingsIcon(R.drawable.ic_set_terminal)
+            Spacer(Modifier.width(13.dp))
             Text(
                 text = s.bugReportIncludeLogs,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -167,18 +165,18 @@ fun BugReportScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionPill(s.copy) {
+            ActionPill(s.copy, R.drawable.ic_set_copy) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("bug report", buildReport()))
                 NoticeBus.show(s.extra2.copied)
             }
-            ActionPill(s.btnShare) {
+            ActionPill(s.btnShare, R.drawable.ic_set_share) {
                 share(context, "Bitstream bug report", buildReport())
             }
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionPill(s.openGithub) {
+            ActionPill(s.openGithub, R.drawable.ic_set_code) {
                 val body = buildReport()
                 val title = description.lineSequence()
                     .firstOrNull { it.isNotBlank() }

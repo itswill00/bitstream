@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,10 +30,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.annotation.DrawableRes
 import coil3.compose.AsyncImage
 import com.bitstream.app.BuildConfig
+import com.bitstream.app.R
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.BackPill
@@ -96,8 +100,8 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
 
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(s.openRepository) { openUrl(AppInfo.GITHUB_REPO_URL) }
-            PillButton(s.shareApp) {
+            PillButton(s.openRepository, R.drawable.ic_set_code) { openUrl(AppInfo.GITHUB_REPO_URL) }
+            PillButton(s.shareApp, R.drawable.ic_set_share) {
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, "Bitstream · ${AppInfo.GITHUB_REPO_URL}")
@@ -114,7 +118,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
 
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(s.replayOnboarding) { onReplayOnboarding() }
+            PillButton(s.replayOnboarding, R.drawable.ic_set_refresh) { onReplayOnboarding() }
         }
 
         Spacer(Modifier.height(20.dp))
@@ -290,14 +294,29 @@ internal fun CreditLine(text: String) {
 }
 
 @Composable
-internal fun PillButton(text: String, onClick: () -> Unit) {
+internal fun PillButton(text: String, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
-        Box(
+        Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(InkSurfaceVariant)
-                .padding(horizontal = 18.dp, vertical = 10.dp)
+                .padding(
+                    start = if (icon == null) 18.dp else 14.dp,
+                    end = 18.dp,
+                    top = 10.dp,
+                    bottom = 10.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            if (icon != null) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+            }
             Text(
                 text = text,
                 color = MaterialTheme.colorScheme.onSurface,

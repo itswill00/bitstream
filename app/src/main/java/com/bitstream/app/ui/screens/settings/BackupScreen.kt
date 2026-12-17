@@ -20,16 +20,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.annotation.DrawableRes
+import com.bitstream.app.R
 import com.bitstream.app.data.BackupManager
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.findActivity
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.CloudMuted
@@ -80,26 +86,17 @@ fun BackupScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.extra.backupTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = s.extra.backupDesc,
-            style = MaterialTheme.typography.bodyMedium,
-            color = CloudMuted
-        )
+        SettingsPageHeader(R.drawable.ic_set_archive, s.extra.backupTitle, s.extra.backupDesc)
         Spacer(Modifier.height(20.dp))
 
         BackupAction(
+            icon = R.drawable.ic_set_upload,
             title = s.extra.backupExport,
             subtitle = s.extra.backupExportDesc
         ) { exportLauncher.launch("bitstream-backup.json") }
 
         BackupAction(
+            icon = R.drawable.ic_set_download,
             title = s.extra.backupImport,
             subtitle = s.extra.backupImportDesc
         ) { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
@@ -137,21 +134,31 @@ fun BackupScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun BackupAction(title: String, subtitle: String, onClick: () -> Unit) {
+private fun BackupAction(
+    @DrawableRes icon: Int,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
     Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SmoothCornerShape(18.dp))
                 .background(InkSurface)
-                .padding(16.dp)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+            SettingsIcon(icon)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+            }
         }
     }
 }

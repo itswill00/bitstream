@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -32,9 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.SectionLabel
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -85,35 +89,29 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.playerTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(s.playerDesc, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+        SettingsPageHeader(R.drawable.ic_set_play_circle, s.playerTitle, s.playerDesc)
 
         // ---- Playback ----
         Spacer(Modifier.height(20.dp))
-        SectionLabel(s.sectionPlayback)
-        ToggleCard(s.resumePlayback, null, resume) {
+        SectionLabel(s.sectionPlayback, R.drawable.ic_set_play_circle)
+        ToggleCard(R.drawable.ic_set_progress, s.resumePlayback, null, resume) {
             resume = it
             SettingsPrefs.setResume(context, it)
         }
-        ToggleCard(s.autoPlayFirst, null, autoPlay) {
+        ToggleCard(R.drawable.ic_set_bolt, s.autoPlayFirst, null, autoPlay) {
             autoPlay = it
             SettingsPrefs.setAutoPlay(context, it)
         }
-        ToggleCard(s.autoPlayNextSource, null, autoNextSource) {
+        ToggleCard(R.drawable.ic_set_swap, s.autoPlayNextSource, null, autoNextSource) {
             autoNextSource = it
             SettingsPrefs.setAutoPlayNextSource(context, it)
         }
-        ToggleCard(s.autoNextEpisode, null, autoNextEpisode) {
+        ToggleCard(R.drawable.ic_set_next, s.autoNextEpisode, null, autoNextEpisode) {
             autoNextEpisode = it
             SettingsPrefs.setAutoNextEpisode(context, it)
         }
         SegmentedCard(
+            icon = R.drawable.ic_set_quality,
             title = s.defaultQuality,
             desc = s.defaultQualityDesc,
             options = SettingsPrefs.QUALITY_OPTIONS,
@@ -125,16 +123,17 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
 
         // ---- Controls ----
         Spacer(Modifier.height(20.dp))
-        SectionLabel(s.sectionControls)
-        ToggleCard(s.keepScreenOn, s.keepScreenOnDesc, keepScreenOn) {
+        SectionLabel(s.sectionControls, R.drawable.ic_set_tap)
+        ToggleCard(R.drawable.ic_set_screen, s.keepScreenOn, s.keepScreenOnDesc, keepScreenOn) {
             keepScreenOn = it
             SettingsPrefs.setKeepScreenOn(context, it)
         }
-        ToggleCard(s.longPressSpeed, s.longPressSpeedDesc, longPressSpeed) {
+        ToggleCard(R.drawable.ic_set_speed, s.longPressSpeed, s.longPressSpeedDesc, longPressSpeed) {
             longPressSpeed = it
             SettingsPrefs.setLongPressSpeed(context, it)
         }
         SegmentedCard(
+            icon = R.drawable.ic_set_tap,
             title = s.doubleTapSeek,
             desc = s.doubleTapSeekDesc,
             options = SettingsPrefs.SEEK_OPTIONS_MS,
@@ -144,6 +143,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             SettingsPrefs.setDoubleTapSeekMs(context, it)
         }
         SegmentedCard(
+            icon = R.drawable.ic_set_timer,
             title = s.controlsTimeout,
             desc = s.controlsTimeoutDesc,
             options = SettingsPrefs.TIMEOUT_OPTIONS_S,
@@ -153,6 +153,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             SettingsPrefs.setControlsTimeoutSec(context, it)
         }
         SegmentedCard(
+            icon = R.drawable.ic_set_rotate,
             title = s.extra.orientation,
             desc = s.extra.orientationDesc,
             options = SettingsPrefs.ORIENTATION_OPTIONS,
@@ -161,11 +162,12 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             orientation = it
             SettingsPrefs.setOrientation(context, it)
         }
-        ToggleCard(s.extra.pictureInPicture, s.extra2.pipDesc, pip) {
+        ToggleCard(R.drawable.ic_set_pip, s.extra.pictureInPicture, s.extra2.pipDesc, pip) {
             pip = it
             SettingsPrefs.setPipEnabled(context, it)
         }
         ToggleCard(
+            icon = R.drawable.ic_set_pip_auto,
             title = s.extra2.autoPipTitle,
             desc = s.extra2.autoPipDesc,
             checked = autoPip,
@@ -177,8 +179,9 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
 
         // ---- Skip ----
         Spacer(Modifier.height(20.dp))
-        SectionLabel(s.extra2.sectionSkip)
+        SectionLabel(s.extra2.sectionSkip, R.drawable.ic_set_skip)
         SegmentedCard(
+            icon = R.drawable.ic_set_skip,
             title = s.skipIntro,
             desc = s.skipIntroDesc,
             options = SettingsPrefs.SKIP_INTRO_OPTIONS_S,
@@ -187,15 +190,16 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             skipIntro = it
             SettingsPrefs.setSkipIntroSeconds(context, it)
         }
-        ToggleCard(s.extra.skipStamps, s.extra.skipStampsDesc, skipStampsEnabled) {
+        ToggleCard(R.drawable.ic_set_scissors, s.extra.skipStamps, s.extra.skipStampsDesc, skipStampsEnabled) {
             skipStampsEnabled = it
             SettingsPrefs.setSkipStamps(context, it)
         }
-        ToggleCard(s.extra2.autoSkipTitle, s.extra2.autoSkipDesc, autoSkip) {
+        ToggleCard(R.drawable.ic_set_bolt, s.extra2.autoSkipTitle, s.extra2.autoSkipDesc, autoSkip) {
             autoSkip = it
             SettingsPrefs.setAutoSkip(context, it)
         }
         SegmentedCard(
+            icon = R.drawable.ic_set_hourglass,
             title = s.extra2.autoSkipCountdownTitle,
             desc = s.extra2.autoSkipCountdownDesc,
             options = SettingsPrefs.AUTO_SKIP_OPTIONS_S,
@@ -207,16 +211,17 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
 
         // ---- Subtitles ----
         Spacer(Modifier.height(20.dp))
-        SectionLabel(s.subtitles)
-        ToggleCard(s.autoSubtitle, s.autoSubtitleDesc, autoSubtitle) {
+        SectionLabel(s.subtitles, R.drawable.ic_set_captions)
+        ToggleCard(R.drawable.ic_set_captions, s.autoSubtitle, s.autoSubtitleDesc, autoSubtitle) {
             autoSubtitle = it
             SettingsPrefs.setAutoSubtitle(context, it)
         }
 
         // ---- Performance ----
         Spacer(Modifier.height(20.dp))
-        SectionLabel(s.extra2.sectionPerformance)
+        SectionLabel(s.extra2.sectionPerformance, R.drawable.ic_set_gauge)
         SegmentedCard(
+            icon = R.drawable.ic_set_gauge,
             title = s.extra.bufferTitle,
             desc = s.extra.bufferDesc,
             options = SettingsPrefs.BUFFER_PROFILES.indices.toList(),
@@ -225,27 +230,27 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             bufferProfile = it
             SettingsPrefs.setBufferProfile(context, it)
         }
-        ToggleCard(s.extra2.softwareDecodingTitle, s.extra2.softwareDecodingDesc, softwareDecoding) {
+        ToggleCard(R.drawable.ic_set_chip, s.extra2.softwareDecodingTitle, s.extra2.softwareDecodingDesc, softwareDecoding) {
             softwareDecoding = it
             SettingsPrefs.setSoftwareDecoding(context, it)
         }
-        ToggleCard(s.extra2.previewSeekBarTitle, s.extra2.previewSeekBarDesc, previewSeek) {
+        ToggleCard(R.drawable.ic_set_preview, s.extra2.previewSeekBarTitle, s.extra2.previewSeekBarDesc, previewSeek) {
             previewSeek = it
             SettingsPrefs.setPreviewSeekBar(context, it)
         }
 
         // ---- Gestures ----
         Spacer(Modifier.height(20.dp))
-        SectionLabel(s.sectionGestures)
-        ToggleCard(s.gestureSeek, null, gestureSeek) {
+        SectionLabel(s.sectionGestures, R.drawable.ic_set_swipe)
+        ToggleCard(R.drawable.ic_set_swipe, s.gestureSeek, null, gestureSeek) {
             gestureSeek = it
             SettingsPrefs.setGestureSeek(context, it)
         }
-        ToggleCard(s.gestureBrightness, null, gestureBrightness) {
+        ToggleCard(R.drawable.ic_set_sun, s.gestureBrightness, null, gestureBrightness) {
             gestureBrightness = it
             SettingsPrefs.setGestureBrightness(context, it)
         }
-        ToggleCard(s.gestureVolume, null, gestureVolume) {
+        ToggleCard(R.drawable.ic_set_volume, s.gestureVolume, null, gestureVolume) {
             gestureVolume = it
             SettingsPrefs.setGestureVolume(context, it)
         }
@@ -256,6 +261,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun ToggleCard(
+    @DrawableRes icon: Int,
     title: String,
     desc: String?,
     checked: Boolean,
@@ -269,10 +275,11 @@ private fun ToggleCard(
             .padding(vertical = 5.dp)
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        SettingsIcon(icon)
+        Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -290,6 +297,7 @@ private fun ToggleCard(
 
 @Composable
 private fun SegmentedCard(
+    @DrawableRes icon: Int,
     title: String,
     desc: String?,
     options: List<Int>,
@@ -303,15 +311,21 @@ private fun SegmentedCard(
             .padding(vertical = 5.dp)
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
-            .padding(16.dp)
+            .padding(14.dp)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (!desc.isNullOrBlank()) {
-            Text(text = desc, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsIcon(icon)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!desc.isNullOrBlank()) {
+                    Text(text = desc, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Row(

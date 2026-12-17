@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.SubtitleAccountPrefs
 import com.bitstream.app.data.SubtitleProviderPrefs
 import com.bitstream.app.engine.AppLog
@@ -54,6 +55,8 @@ import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -87,14 +90,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.onlineSubtitles,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(s.extra2.subtitleProvidersHint, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+        SettingsPageHeader(R.drawable.ic_set_cloud_cc, s.onlineSubtitles, s.extra2.subtitleProvidersHint)
 
         Spacer(Modifier.height(20.dp))
         SubtitleSources.all.forEach { provider ->
@@ -121,6 +117,8 @@ private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () ->
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsIcon(R.drawable.ic_set_cloud_cc)
+            Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = provider.name,

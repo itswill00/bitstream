@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,9 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.annotation.DrawableRes
+import com.bitstream.app.R
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.LogcatReader
@@ -45,6 +50,7 @@ import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -106,6 +112,8 @@ fun LogsScreen(onBack: () -> Unit) {
         ) {
             BackPill(label = "‹ ${s.back}", onClick = onBack)
             Spacer(Modifier.width(14.dp))
+            SettingsIcon(R.drawable.ic_set_terminal, size = 34.dp)
+            Spacer(Modifier.width(12.dp))
             Text(
                 text = s.settingsLogs,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -132,23 +140,23 @@ fun LogsScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (tab == 0) {
-                ActionPill(s.copy) {
+                ActionPill(s.copy, R.drawable.ic_set_copy) {
                     copyText(buildString {
                         crash?.let { append(it).append("\n\n") }
                         append(AppLog.text())
                     })
                 }
-                ActionPill(s.btnShare) {
+                ActionPill(s.btnShare, R.drawable.ic_set_share) {
                     share(context, "$s.settingsLogs (Bitstream)", AppLog.text())
                 }
-                ActionPill(s.clear) { confirmClear = true }
+                ActionPill(s.clear, R.drawable.ic_set_trash) { confirmClear = true }
             } else {
-                ActionPill(s.copy) { copyText(systemLines.joinToString("\n")) }
-                ActionPill(s.btnShare) {
+                ActionPill(s.copy, R.drawable.ic_set_copy) { copyText(systemLines.joinToString("\n")) }
+                ActionPill(s.btnShare, R.drawable.ic_set_share) {
                     share(context, "$s.settingsLogs (Bitstream)", systemLines.joinToString("\n"))
                 }
-                ActionPill(s.refresh) { loadSystem() }
-                ActionPill(s.clear) { confirmClear = true }
+                ActionPill(s.refresh, R.drawable.ic_set_refresh) { loadSystem() }
+                ActionPill(s.clear, R.drawable.ic_set_trash) { confirmClear = true }
             }
         }
 
@@ -320,14 +328,29 @@ private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun ActionPill(label: String, onClick: () -> Unit) {
+internal fun ActionPill(label: String, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
-        Box(
+        Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(InkSurface)
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .padding(
+                    start = if (icon == null) 14.dp else 11.dp,
+                    end = 14.dp,
+                    top = 8.dp,
+                    bottom = 8.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            if (icon != null) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+            }
             Text(
                 text = label,
                 color = MaterialTheme.colorScheme.onSurface,

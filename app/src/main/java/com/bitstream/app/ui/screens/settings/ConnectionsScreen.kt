@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitstream.app.R
 import com.bitstream.app.data.TraktPrefs
 import com.bitstream.app.engine.Trakt
 import com.bitstream.app.ui.components.BackPill
@@ -43,6 +44,8 @@ import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.SectionLabel
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -150,21 +153,10 @@ fun ConnectionsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.extra2.connectionsTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = s.extra2.connectionsDesc,
-            style = MaterialTheme.typography.bodyMedium,
-            color = CloudMuted
-        )
+        SettingsPageHeader(R.drawable.ic_set_link, s.extra2.connectionsTitle, s.extra2.connectionsDesc)
 
         Spacer(Modifier.height(22.dp))
-        SectionLabel(s.extra2.traktTitle)
+        SectionLabel(s.extra2.traktTitle, R.drawable.ic_set_refresh)
 
         if (!Trakt.isConfigured) {
             Card {
@@ -180,6 +172,8 @@ fun ConnectionsScreen(onBack: () -> Unit) {
 
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                SettingsIcon(R.drawable.ic_set_link)
+                Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = s.extra2.traktTitle,
@@ -202,6 +196,8 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             if (signedIn) {
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    SettingsIcon(R.drawable.ic_set_refresh)
+                    Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = s.extra2.traktScrobble,

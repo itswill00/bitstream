@@ -27,17 +27,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.ui.glass.GlassPolicy
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
+import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.components.Pressable
-import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
-import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.SmoothCornerShape
@@ -80,31 +82,28 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.extra.interfaceSettings,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(s.extra.interfaceDesc, style = MaterialTheme.typography.bodyMedium, color = CloudMuted)
+        SettingsPageHeader(R.drawable.ic_set_layout, s.extra.interfaceSettings, s.extra.interfaceDesc)
 
         Spacer(Modifier.height(22.dp))
-        SettingsGroup(s.extra2.sectionEffects) {
-            ToggleRow(s.extra2.glassEffects, s.extra2.glassEffectsDesc, glassEffects) { on ->
+        SettingsGroup(s.extra2.sectionEffects, R.drawable.ic_set_sparkles) {
+            SettingsToggleRow(R.drawable.ic_set_sparkles, s.extra2.glassEffects, s.extra2.glassEffectsDesc, glassEffects) { on ->
                 glassEffects = on
                 InterfacePrefs.setEffectsMode(context, if (on) 1 else 2)
             }
         }
 
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra.sectionPosters) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(
-                    text = s.extra.posterSize,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+        SettingsGroup(s.extra.sectionPosters, R.drawable.ic_set_poster) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SettingsIcon(R.drawable.ic_set_poster)
+                    Spacer(Modifier.width(13.dp))
+                    Text(
+                        text = s.extra.posterSize,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -125,66 +124,67 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
                 }
             }
             RowDivider()
-            ToggleRow(s.extra.showPosterTitle, s.extra.showPosterTitleDesc, showTitle) {
+            SettingsToggleRow(R.drawable.ic_set_text, s.extra.showPosterTitle, s.extra.showPosterTitleDesc, showTitle) {
                 showTitle = it
                 InterfacePrefs.setShowPosterTitle(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra.showPosterProvider, s.extra.showPosterProviderDesc, showProvider) {
+            SettingsToggleRow(R.drawable.ic_set_tag, s.extra.showPosterProvider, s.extra.showPosterProviderDesc, showProvider) {
                 showProvider = it
                 InterfacePrefs.setShowPosterProvider(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra.showPosterRating, s.extra.showPosterRatingDesc, showRating) {
+            SettingsToggleRow(R.drawable.ic_set_star, s.extra.showPosterRating, s.extra.showPosterRatingDesc, showRating) {
                 showRating = it
                 InterfacePrefs.setShowPosterRating(context, it)
             }
         }
 
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra.sectionHome) {
-            ToggleRow(s.extra.heroAutoRotate, null, heroRotate) {
+        SettingsGroup(s.extra.sectionHome, R.drawable.ic_set_progress) {
+            SettingsToggleRow(R.drawable.ic_set_rotate, s.extra.heroAutoRotate, null, heroRotate) {
                 heroRotate = it
                 InterfacePrefs.setHeroAutoRotate(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra.showContinueWatching, null, showContinue) {
+            SettingsToggleRow(R.drawable.ic_set_progress, s.extra.showContinueWatching, null, showContinue) {
                 showContinue = it
                 InterfacePrefs.setShowContinueWatching(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra.showMyList, s.extra.showMyListDesc, showMyList) {
+            SettingsToggleRow(R.drawable.ic_set_bookmark, s.extra.showMyList, s.extra.showMyListDesc, showMyList) {
                 showMyList = it
                 InterfacePrefs.setShowMyList(context, it)
             }
         }
 
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra.sectionDetails) {
-            ToggleRow(s.extra.showCast, null, showCast) {
+        SettingsGroup(s.extra.sectionDetails, R.drawable.ic_set_layers) {
+            SettingsToggleRow(R.drawable.ic_set_people, s.extra.showCast, null, showCast) {
                 showCast = it
                 InterfacePrefs.setShowCast(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra.showSimilar, null, showSimilar) {
+            SettingsToggleRow(R.drawable.ic_set_layers, s.extra.showSimilar, null, showSimilar) {
                 showSimilar = it
                 InterfacePrefs.setShowSimilar(context, it)
             }
         }
 
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra.sectionPlayer) {
-            ToggleRow(s.extra.playerShowSource, s.extra.playerShowSourceDesc, playerSource) {
+        SettingsGroup(s.extra.sectionPlayer, R.drawable.ic_set_play_circle) {
+            SettingsToggleRow(R.drawable.ic_set_film, s.extra.playerShowSource, s.extra.playerShowSourceDesc, playerSource) {
                 playerSource = it
                 InterfacePrefs.setPlayerShowSource(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra.playerShowEpisode, s.extra.playerShowEpisodeDesc, playerEpisode) {
+            SettingsToggleRow(R.drawable.ic_set_list, s.extra.playerShowEpisode, s.extra.playerShowEpisodeDesc, playerEpisode) {
                 playerEpisode = it
                 InterfacePrefs.setPlayerShowEpisode(context, it)
             }
             RowDivider()
-            ToggleRow(
+            SettingsToggleRow(
+                R.drawable.ic_set_quality,
                 s.extra.playerShowResolution,
                 s.extra.playerShowResolutionDesc,
                 playerResolution
@@ -193,7 +193,8 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
                 InterfacePrefs.setPlayerShowResolution(context, it)
             }
             RowDivider()
-            ToggleRow(
+            SettingsToggleRow(
+                R.drawable.ic_set_progress,
                 s.extra.playerShowProgress,
                 s.extra.playerShowProgressDesc,
                 playerProgress
@@ -202,66 +203,43 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
                 InterfacePrefs.setPlayerShowProgress(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra2.playerActionBarLabel, s.extra2.playerActionBarDesc, playerChips) {
+            SettingsToggleRow(R.drawable.ic_set_chips, s.extra2.playerActionBarLabel, s.extra2.playerActionBarDesc, playerChips) {
                 playerChips = it
                 InterfacePrefs.setPlayerShowChips(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra2.playerShowTitleLabel, s.extra2.playerShowTitleDesc, playerTitle) {
+            SettingsToggleRow(R.drawable.ic_set_text, s.extra2.playerShowTitleLabel, s.extra2.playerShowTitleDesc, playerTitle) {
                 playerTitle = it
                 InterfacePrefs.setPlayerShowTitle(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra2.playerShowLockLabel, s.extra2.playerShowLockDesc, playerLock) {
+            SettingsToggleRow(R.drawable.ic_set_lock, s.extra2.playerShowLockLabel, s.extra2.playerShowLockDesc, playerLock) {
                 playerLock = it
                 InterfacePrefs.setPlayerShowLock(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra2.playerShowGearLabel, s.extra2.playerShowGearDesc, playerMore) {
+            SettingsToggleRow(R.drawable.ic_set_gear, s.extra2.playerShowGearLabel, s.extra2.playerShowGearDesc, playerMore) {
                 playerMore = it
                 InterfacePrefs.setPlayerShowMore(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc, playerIconsOnly) {
+            SettingsToggleRow(R.drawable.ic_set_dots, s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc, playerIconsOnly) {
                 playerIconsOnly = it
                 InterfacePrefs.setPlayerIconsOnly(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra2.playerStatsLabel, s.extra2.playerStatsDesc, playerStats) {
+            SettingsToggleRow(R.drawable.ic_set_stats, s.extra2.playerStatsLabel, s.extra2.playerStatsDesc, playerStats) {
                 playerStats = it
                 InterfacePrefs.setPlayerShowStats(context, it)
             }
             RowDivider()
-            ToggleRow(s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc, playerSmooth) {
+            SettingsToggleRow(R.drawable.ic_set_motion, s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc, playerSmooth) {
                 playerSmooth = it
                 InterfacePrefs.setPlayerShowSmooth(context, it)
             }
         }
 
         Spacer(Modifier.height(120.dp))
-    }
-}
-
-@Composable
-private fun ToggleRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        BitToggle(checked = checked, onCheckedChange = onChange)
     }
 }
 

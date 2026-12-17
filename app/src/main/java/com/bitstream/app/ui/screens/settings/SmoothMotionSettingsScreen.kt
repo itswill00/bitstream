@@ -33,16 +33,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.ui.components.BackPill
-import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
+import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
@@ -97,35 +101,27 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = s.extra2.smoothMotion,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = s.extra2.smoothMotionDesc,
-            style = MaterialTheme.typography.bodyMedium,
-            color = CloudMuted
-        )
+        SettingsPageHeader(R.drawable.ic_set_motion, s.extra2.smoothMotion, s.extra2.smoothMotionDesc)
 
         // ---- Status ----
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra2.smStatusSection) {
+        SettingsGroup(s.extra2.smStatusSection, R.drawable.ic_set_screen) {
             InfoRow(
+                icon = R.drawable.ic_set_bolt,
                 label = s.extra2.smoothMotion,
                 value = if (supported) s.extra2.smSupportedDevice else s.extra2.smoothMotionUnsupported,
                 accent = supported
             )
             RowDivider()
             InfoRow(
+                icon = R.drawable.ic_set_screen,
                 label = s.extra2.smScreen,
                 value = s.extra2.smPanelNow(panelHz.roundToInt().toString()) +
                     "  ·  " + s.extra2.smPanelMax(maxRounded.toString())
             )
             RowDivider()
             InfoRow(
+                icon = R.drawable.ic_set_gauge,
                 label = s.extra2.smRateCap,
                 value = s.extra2.smCapEffective(effective)
             )
@@ -133,8 +129,9 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
 
         // ---- Interpolation ----
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra2.smInterpolationSection) {
-            ToggleRow(
+        SettingsGroup(s.extra2.smInterpolationSection, R.drawable.ic_set_motion) {
+            SettingsToggleRow(
+                icon = R.drawable.ic_set_motion,
                 title = s.extra2.smoothMotion,
                 desc = if (supported) {
                     s.extra2.smToggleDesc
@@ -148,7 +145,8 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                 SettingsPrefs.setSmoothMotion(context, it)
             }
             RowDivider()
-            ToggleRow(
+            SettingsToggleRow(
+                icon = R.drawable.ic_set_stats,
                 title = s.extra2.smShowStats,
                 desc = s.extra2.smToggleStatsDesc,
                 checked = showStats,
@@ -161,7 +159,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
 
         // ---- Frame rate ----
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra2.smRateCap) {
+        SettingsGroup(s.extra2.smRateCap, R.drawable.ic_set_gauge) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -209,7 +207,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
 
         // ---- Smoothness on fast motion ----
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra2.smSmoothnessSection) {
+        SettingsGroup(s.extra2.smSmoothnessSection, R.drawable.ic_set_sparkles) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -243,7 +241,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
 
         // ---- Notes ----
         Spacer(Modifier.height(18.dp))
-        SettingsGroup(s.extra2.smNotesSection) {
+        SettingsGroup(s.extra2.smNotesSection, R.drawable.ic_set_info) {
             SectionText(s.extra2.smStaysOnNote)
             RowDivider()
             SectionText(s.extra2.smPixelHint)
@@ -258,13 +256,15 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, accent: Boolean = false) {
+private fun InfoRow(@DrawableRes icon: Int, label: String, value: String, accent: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        SettingsIcon(icon)
+        Spacer(Modifier.width(13.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.titleMedium,
@@ -278,35 +278,6 @@ private fun InfoRow(label: String, value: String, accent: Boolean = false) {
             color = if (accent) BitCyan else CloudMuted,
             fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal
         )
-    }
-}
-
-@Composable
-private fun ToggleRow(
-    title: String,
-    desc: String?,
-    checked: Boolean,
-    enabled: Boolean,
-    onChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (!desc.isNullOrBlank()) {
-                Text(text = desc, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        BitToggle(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 

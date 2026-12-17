@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.bitstream.app.BuildConfig
+import com.bitstream.app.R
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
@@ -53,7 +54,6 @@ import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.foldForSearch
-import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.GlassDialog
@@ -64,6 +64,10 @@ import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
+import com.bitstream.app.ui.components.SettingsRow
+import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -143,12 +147,7 @@ fun SettingsScreen(
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(16.dp))
-        Text(
-            text = s.settingsTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
-        )
+        SettingsPageHeader(R.drawable.ic_set_gear, s.settingsTitle)
 
         Spacer(Modifier.height(16.dp))
         val searching = query.isNotBlank()
@@ -211,9 +210,11 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    SettingsIcon(R.drawable.ic_set_heart)
+                    Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = s.extra.support,
@@ -240,32 +241,54 @@ fun SettingsScreen(
 
         if (playbackVisible) {
             Spacer(Modifier.height(24.dp))
-            SettingsGroup(s.sectionPlayback) {
-                SettingsRow(s.player, s.playerDesc, onOpenPlayerSettings)
+            SettingsGroup(s.sectionPlayback, R.drawable.ic_set_play_circle) {
+                SettingsRow(
+                    R.drawable.ic_set_play_circle,
+                    s.player, s.playerDesc, onOpenPlayerSettings
+                )
                 RowDivider()
-                SettingsRow(s.extra2.smoothMotion, s.extra2.smoothMotionDesc, onOpenSmoothMotion)
+                SettingsRow(
+                    R.drawable.ic_set_motion,
+                    s.extra2.smoothMotion, s.extra2.smoothMotionDesc, onOpenSmoothMotion
+                )
                 RowDivider()
-                SettingsRow(s.subtitleSettings, s.subtitleSettingsDesc, onOpenSubtitleSettings)
+                SettingsRow(
+                    R.drawable.ic_set_captions,
+                    s.subtitleSettings, s.subtitleSettingsDesc, onOpenSubtitleSettings
+                )
                 RowDivider()
-                SettingsRow(s.onlineSubtitles, s.onlineSubtitlesDesc, onOpenOnlineSubtitles)
+                SettingsRow(
+                    R.drawable.ic_set_cloud_cc,
+                    s.onlineSubtitles, s.onlineSubtitlesDesc, onOpenOnlineSubtitles
+                )
             }
         }
 
         if (providersVisible) {
             Spacer(Modifier.height(18.dp))
-            SettingsGroup(s.extra2.tabProviders) {
-                SettingsRow(s.sourceProvider, s.sourceProviderDesc, onOpenProviders)
+            SettingsGroup(s.extra2.tabProviders, R.drawable.ic_set_extensions) {
+                SettingsRow(
+                    R.drawable.ic_set_extensions,
+                    s.sourceProvider, s.sourceProviderDesc, onOpenProviders
+                )
             }
         }
 
         if (appVisible) {
             Spacer(Modifier.height(18.dp))
-            SettingsGroup(s.sectionApp) {
-                SettingsRow(s.extra.interfaceSettings, s.extra.interfaceDesc, onOpenInterface)
+            SettingsGroup(s.sectionApp, R.drawable.ic_set_layout) {
+                SettingsRow(
+                    R.drawable.ic_set_layout,
+                    s.extra.interfaceSettings, s.extra.interfaceDesc, onOpenInterface
+                )
                 RowDivider()
-                SettingsRow(s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage)
+                SettingsRow(
+                    R.drawable.ic_set_language,
+                    s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage
+                )
                 RowDivider()
-                NotificationToggle(
+                SettingsToggleRow(
+                    icon = R.drawable.ic_set_vibrate,
                     title = s.extra.haptics,
                     desc = s.extra.hapticsDesc,
                     checked = hapticsOn,
@@ -279,8 +302,9 @@ fun SettingsScreen(
 
         if (alertsVisible) {
             Spacer(Modifier.height(18.dp))
-            SettingsGroup(s.extra2.sectionAlerts) {
-                NotificationToggle(
+            SettingsGroup(s.extra2.sectionAlerts, R.drawable.ic_set_bell) {
+                SettingsToggleRow(
+                    icon = R.drawable.ic_set_bell,
                     title = s.extra.episodeNotifications,
                     desc = s.extra.episodeNotificationsDesc,
                     checked = episodeNotif,
@@ -299,7 +323,10 @@ fun SettingsScreen(
                 )
                 if (!batteryExempt) {
                     RowDivider()
-                    SettingsRow(s.extra.batteryTitle, s.extra.batteryDesc) {
+                    SettingsRow(
+                        R.drawable.ic_set_battery,
+                        s.extra.batteryTitle, s.extra.batteryDesc
+                    ) {
                         // Some TV/OEM builds do not expose the direct request screen.
                         // Fall back to the battery optimization list instead of crashing.
                         val ok = runCatching {
@@ -315,7 +342,8 @@ fun SettingsScreen(
                     }
                 }
                 RowDivider()
-                NotificationToggle(
+                SettingsToggleRow(
+                    icon = R.drawable.ic_set_download,
                     title = s.extra2.updateAutoCheck,
                     desc = s.extra2.updateAutoCheckDesc,
                     checked = autoUpdate,
@@ -325,25 +353,40 @@ fun SettingsScreen(
                     }
                 )
                 RowDivider()
-                SettingsRow(s.checkUpdates, s.checkUpdatesDesc) { UpdateBus.requestCheck() }
+                SettingsRow(
+                    R.drawable.ic_set_refresh,
+                    s.checkUpdates, s.checkUpdatesDesc
+                ) { UpdateBus.requestCheck() }
             }
         }
 
         if (networkVisible) {
             Spacer(Modifier.height(18.dp))
-            SettingsGroup(s.extra2.sectionNetwork) {
-                SettingsRow(s.extra.network, s.extra.networkDesc, onOpenNetwork)
+            SettingsGroup(s.extra2.sectionNetwork, R.drawable.ic_set_wifi) {
+                SettingsRow(
+                    R.drawable.ic_set_wifi,
+                    s.extra.network, s.extra.networkDesc, onOpenNetwork
+                )
                 RowDivider()
-                SettingsRow(s.extra2.connectionsTitle, s.extra2.connectionsDesc, onOpenConnections)
+                SettingsRow(
+                    R.drawable.ic_set_link,
+                    s.extra2.connectionsTitle, s.extra2.connectionsDesc, onOpenConnections
+                )
             }
         }
 
         if (dataVisible) {
             Spacer(Modifier.height(18.dp))
-            SettingsGroup(s.dataStorage) {
-                SettingsRow(s.extra.backupTitle, s.extra.backupDesc, onOpenBackup)
+            SettingsGroup(s.dataStorage, R.drawable.ic_set_storage) {
+                SettingsRow(
+                    R.drawable.ic_set_archive,
+                    s.extra.backupTitle, s.extra.backupDesc, onOpenBackup
+                )
                 RowDivider()
-                SettingsRow(s.clearWatchHistory, s.clearWatchHistoryDesc) {
+                SettingsRow(
+                    R.drawable.ic_set_history,
+                    s.clearWatchHistory, s.clearWatchHistoryDesc
+                ) {
                     confirmTitle = s.clearWatchHistory
                     confirmAction = {
                         WatchStore.clear(context)
@@ -352,7 +395,10 @@ fun SettingsScreen(
                     }
                 }
                 RowDivider()
-                SettingsRow(s.clearSearches, s.clearSearchesDesc) {
+                SettingsRow(
+                    R.drawable.ic_set_search,
+                    s.clearSearches, s.clearSearchesDesc
+                ) {
                     confirmTitle = s.clearSearches
                     confirmAction = {
                         RecentSearches.clear(context)
@@ -361,6 +407,7 @@ fun SettingsScreen(
                 }
                 RowDivider()
                 SettingsRow(
+                    R.drawable.ic_set_trash,
                     s.clearCache,
                     if (cacheLabel.isBlank()) s.clearCacheDesc
                     else "${s.clearCacheDesc} · ${s.cacheUsage(cacheLabel)}"
@@ -390,7 +437,10 @@ fun SettingsScreen(
                     }
                 }
                 RowDivider()
-                SettingsRow(s.clearMyList, s.clearMyListDesc) {
+                SettingsRow(
+                    R.drawable.ic_set_bookmark,
+                    s.clearMyList, s.clearMyListDesc
+                ) {
                     confirmTitle = s.clearMyList
                     confirmAction = {
                         WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
@@ -402,10 +452,16 @@ fun SettingsScreen(
 
         if (debugVisible) {
             Spacer(Modifier.height(18.dp))
-            SettingsGroup(s.sectionDebug) {
-                SettingsRow(s.settingsLogs, s.settingsLogsDesc, onOpenLogs)
+            SettingsGroup(s.sectionDebug, R.drawable.ic_set_terminal) {
+                SettingsRow(
+                    R.drawable.ic_set_terminal,
+                    s.settingsLogs, s.settingsLogsDesc, onOpenLogs
+                )
                 RowDivider()
-                SettingsRow(s.reportBug, s.reportBugDesc, onOpenBugReport)
+                SettingsRow(
+                    R.drawable.ic_set_bug,
+                    s.reportBug, s.reportBugDesc, onOpenBugReport
+                )
             }
         }
 
@@ -503,74 +559,12 @@ private fun AboutCard(onOpenAbout: () -> Unit) {
     }
 }
 
-/** A small letter-spaced label over one grouped card of rows. */
-@Composable
-private fun SettingsRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CloudMuted,
-                    maxLines = 2
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
-        }
-    }
-}
-
-
 /** Total size of a directory tree, used for the "cache" figure in Data & storage. */
 private fun dirSize(dir: File?): Long {
     if (dir == null || !dir.exists()) return 0L
     return runCatching {
         dir.walkTopDown().filter { it.isFile }.map { it.length() }.sum()
     }.getOrDefault(0L)
-}
-
-/** A settings row that ends in an on/off toggle instead of a chevron. */
-@Composable
-private fun NotificationToggle(
-    title: String,
-    desc: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = desc,
-                style = MaterialTheme.typography.bodySmall,
-                color = CloudMuted,
-                maxLines = 2
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        BitToggle(checked = checked, onCheckedChange = onChange)
-    }
 }
 
 private fun formatBytes(bytes: Long): String {
