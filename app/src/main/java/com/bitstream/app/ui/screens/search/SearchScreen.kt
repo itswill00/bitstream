@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -79,6 +80,7 @@ import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerGrid
+import com.bitstream.app.ui.components.ShimmerPosterCard
 import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.navigation.GenreRequest
@@ -483,42 +485,86 @@ private fun BlankState(
         trendingLoading = false
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    // The recents live in the same scrolling grid as the trending titles, so a
+    // long list pushes the section down instead of squeezing or covering it.
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
+        contentPadding = PaddingValues(bottom = 120.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
         if (recents.isNotEmpty()) {
-            SectionHeader(
-                title = s.recentSearch,
-                action = s.extra.searchClear,
-                onAction = onClearRecents
-            )
-            Spacer(Modifier.height(10.dp))
-            // Wrapping chips show every recent query at once, without the
-            // sideways swipe a single row needed, and each chip can be dropped
-            // without clearing the whole list.
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                recents.forEach { recent ->
-                    RecentChip(
-                        text = recent,
-                        onClick = { onPickQuery(recent) },
-                        onRemove = { onRemoveRecent(recent) }
-                    )
+            item(span = { GridItemSpan(maxLineSpan) }, key = "recent-header") {
+                SectionHeader(
+                    title = s.recentSearch,
+                    action = s.extra.searchClear,
+                    onAction = onClearRecents
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }, key = "recent-chips") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    recents.forEach { recent ->
+                        RecentChip(
+                            text = recent,
+                            onClick = { onPickQuery(recent) },
+                            onRemove = { onRemoveRecent(recent) }
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(20.dp))
         }
 
-        SectionHeader(title = s.trending)
-        Spacer(Modifier.height(12.dp))
+        item(span = { GridItemSpan(maxLineSpan) }, key = "trending-header") {
+            SectionHeader(title = s.trending)
+        }
 
-        Box(modifier = Modifier.weight(1f)) {
-            when {
-                !hasProviders -> EmptyState(s.preparingProviders)
-                trendingLoading -> SkeletonGrid()
-                trending.isEmpty() -> EmptyState(s.extra2.emptyTrending)
-                else -> ResultGrid(trending, onOpenLive, onLongPress)
+        when {
+            !hasProviders -> item(span = { GridItemSpan(maxLineSpan) }, key = "no-providers") {
+                EmptyState(
+                    message = s.preparingProviders,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                )
+            }
+
+            trendingLoading -> repeat(6) {
+                item(key = "trending-skeleton-$it") {
+                    ShimmerPosterCard(modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            trending.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "trending-empty") {
+                EmptyState(
+                    message = s.extra2.emptyTrending,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                )
+            }
+
+            else -> itemsIndexed(
+                items = trending,
+                key = { index, item -> "$index|${item.apiName}|${item.url}" }
+            ) { index, item ->
+                Pressable(
+                    onClick = { onOpenLive(item.apiName, item.url) },
+                    onLongClick = { onLongPress(item) }
+                ) {
+                    RemotePosterCard(
+                        title = item.name,
+                        subtitle = item.apiName,
+                        posterUrl = item.posterUrl,
+                        index = index,
+                        fillWidth = true,
+                        rating = item.rating
+                    )
+                }
             }
         }
     }
