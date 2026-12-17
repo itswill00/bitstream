@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
 import com.bitstream.app.data.RecentSearches
@@ -167,36 +168,6 @@ fun SearchScreen(
         )
         Spacer(Modifier.height(14.dp))
         SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
-        Spacer(Modifier.height(12.dp))
-        Pressable(onClick = onOpenGenres) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(SmoothCornerShape(18.dp))
-                    .background(InkSurfaceVariant)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_set_genre),
-                    contentDescription = null,
-                    tint = BitCyan,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = s.extra3.genresEntry,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "›",
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.titleLarge
-                )
-            }
-        }
         Spacer(Modifier.height(20.dp))
 
         when {
@@ -206,6 +177,7 @@ fun SearchScreen(
                 onPickQuery = { query = it },
                 onClearRecents = { confirmClearRecents = true },
                 onOpenLive = onOpenLive,
+                onOpenGenres = onOpenGenres,
                 onLongPress = { actionItem = it }
             )
             loading -> SkeletonGrid()
@@ -292,6 +264,7 @@ private fun BlankState(
     onPickQuery: (String) -> Unit,
     onClearRecents: () -> Unit,
     onOpenLive: (String, String) -> Unit,
+    onOpenGenres: () -> Unit,
     onLongPress: (LiveResult) -> Unit
 ) {
     val s = LocalStrings.current
@@ -312,6 +285,9 @@ private fun BlankState(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        GenreDiscoveryCard(onClick = onOpenGenres)
+        Spacer(Modifier.height(20.dp))
+
         if (recents.isNotEmpty()) {
             SectionHeader(
                 title = s.recentSearch,
@@ -339,6 +315,64 @@ private fun BlankState(
                 trending.isEmpty() -> EmptyState(s.extra2.emptyTrending)
                 else -> ResultGrid(trending, onOpenLive, onLongPress)
             }
+        }
+    }
+}
+
+/**
+ * Discovery entry for the genre browser. It sits in the search blank state
+ * instead of above the results, so a running query keeps the whole screen and
+ * the entry does not compete with what the user typed.
+ */
+@Composable
+private fun GenreDiscoveryCard(onClick: () -> Unit) {
+    val s = LocalStrings.current
+    Pressable(onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SmoothCornerShape(20.dp))
+                .background(InkSurfaceVariant)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(BitCyan.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_set_genre),
+                    contentDescription = null,
+                    tint = BitCyan,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = s.extra3.genresEntry,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = s.extra3.genreHint,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "›",
+                color = CloudMuted,
+                style = MaterialTheme.typography.titleLarge
+            )
         }
     }
 }

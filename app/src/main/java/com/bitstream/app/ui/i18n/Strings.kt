@@ -762,10 +762,11 @@ data class BitStringsExtra3(
     val genresEntry: String = "Genres",
     val genreMovies: String = "Movies",
     val genreSeries: String = "Series",
+    val genreSort: String = "Sort",
     val genreSortPopular: String = "Popular",
     val genreSortTopRated: String = "Top rated",
     val genreSortNewest: String = "Newest",
-    val genreHint: String = "Titles come from TMDB. Tap one to search your providers for it.",
+    val genreHint: String = "Browse titles from TMDB, then tap one to search your providers.",
     val genreEmpty: String = "No titles in this genre yet.",
     val genreLoadFailed: String = "Could not load titles. Check your connection and try again.",
     val genreListFailed: String = "Could not load the genre list. Check your connection and try again."
