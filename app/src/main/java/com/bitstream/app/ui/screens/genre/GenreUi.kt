@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.genre
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -333,7 +335,14 @@ internal fun GenrePickerSheet(
             decorFitsSystemWindows = false
         )
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Tapping the empty area above the sheet dismisses it.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -472,7 +481,14 @@ internal fun ProviderMatchSheet(
             decorFitsSystemWindows = false
         )
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Tapping the empty area above the sheet dismisses it.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
