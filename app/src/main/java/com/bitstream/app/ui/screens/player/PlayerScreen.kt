@@ -56,6 +56,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
@@ -292,7 +293,7 @@ private fun fixedSubtitleUrl(url: String): String =
     if (url.startsWith("//")) "https:$url" else url
 
 /** Applies the user's subtitle appearance to a [PlayerView]'s subtitle view. */
-private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
+private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle, inPip: Boolean = false) {
     val subtitleView = view.subtitleView ?: return
     val edgeType = if (style.outline) {
         CaptionStyleCompat.EDGE_TYPE_OUTLINE
@@ -318,7 +319,13 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle) {
     )
     subtitleView.setApplyEmbeddedStyles(false)
     subtitleView.setApplyEmbeddedFontSizes(false)
-    subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSizeSp)
+    if (inPip) {
+        // A fixed sp is enormous in the small window, so size the caption as a
+        // fraction of the window height, which is what actually scales.
+        subtitleView.setFractionalTextSize(0.06f)
+    } else {
+        subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSizeSp)
+    }
     subtitleView.setBottomPaddingFraction(0f)
 }
 
@@ -2223,20 +2230,22 @@ fun PlayerScreen(
 
     // Subtitle appearance is driven by an effect: AndroidView's update block is
     // not reliably re-run for style-only changes, which is why it "did nothing".
-    LaunchedEffect(subStyle, playerView) {
-        playerView?.let { applySubtitleStyle(it, subStyle) }
+    LaunchedEffect(subStyle, playerView, inPip) {
+        playerView?.let { applySubtitleStyle(it, subStyle, inPip) }
     }
     // Position and cutout insets are applied without a Compose style rebuild, and
     // the lift is animated, so showing/hiding the controls stays smooth.
-    LaunchedEffect(subStyle, playerView) {
-        subtitleLayout.elevationDp = subStyle.elevationDp
+    LaunchedEffect(subStyle, playerView, inPip) {
+        // The full-size lift would push captions across the whole PiP window.
+        subtitleLayout.elevationDp = if (inPip) 4 else subStyle.elevationDp
         playerView?.let { applySubtitleLayout(it, subtitleLayout) }
     }
     // Watch the controls through snapshotFlow rather than reading the flag in
     // composition, so toggling them does not recompose the whole screen body.
-    LaunchedEffect(playerView) {
+    // Controls are hidden in PiP, so captions never raise there.
+    LaunchedEffect(playerView, inPip) {
         val view = playerView ?: return@LaunchedEffect
-        snapshotFlow { controlsVisible }.collect { raised ->
+        snapshotFlow { controlsVisible && !inPip }.collect { raised ->
             subtitleLayout.raised = raised
             applySubtitleLayout(view, subtitleLayout)
         }
@@ -3017,7 +3026,7 @@ fun PlayerScreen(
                             )
                         )
                     }
-                    applySubtitleStyle(this, subStyle)
+                    applySubtitleStyle(this, subStyle, inPip)
                     // Keep the caption clear of the cutout and lift it when the
                     // controls are up, driven by the View insets so it does not
                     // recompose the screen while the system bars animate.
@@ -3061,6 +3070,7 @@ fun PlayerScreen(
                 offsetMs = overlayOffsetMs,
                 style = subStyle,
                 controlsVisible = controlsVisible,
+                inPip = inPip,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
@@ -5258,6 +5268,8 @@ private fun PlayerSubtitleOverlay(
     offsetMs: Long,
     style: SubtitleStyle,
     controlsVisible: Boolean,
+    /** True in the PiP window, where captions are sized to the window. */
+    inPip: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var positionMs by remember { mutableLongStateOf(0L) }
@@ -5275,37 +5287,55 @@ private fun PlayerSubtitleOverlay(
     }
 
     if (line != null) {
+        // In the small PiP window the full-screen lift would push captions across
+        // the whole window, so it shrinks there.
         val bottomPad by animateDpAsState(
-            targetValue = style.elevationDp.dp + if (controlsVisible) SUBTITLE_RAISED_LIFT.dp else 0.dp,
+            targetValue = if (inPip) {
+                4.dp
+            } else {
+                style.elevationDp.dp + if (controlsVisible) SUBTITLE_RAISED_LIFT.dp else 0.dp
+            },
             label = "subtitleBottomPad"
         )
-        Box(
+        BoxWithConstraints(
             modifier = modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = if (inPip) 8.dp else 24.dp)
                 .padding(bottom = bottomPad),
             contentAlignment = Alignment.Center
         ) {
+            // A fixed sp is huge in the PiP window, so the size follows the window
+            // height there instead of the user's full-screen setting.
+            val fontSize = if (inPip) {
+                (maxHeight.value * 0.06f).coerceIn(6f, 13f).sp
+            } else {
+                style.fontSizeSp.sp
+            }
             Box(
                 modifier = Modifier
-                    .clip(SmoothCornerShape(8.dp))
+                    .clip(SmoothCornerShape(if (inPip) 4.dp else 8.dp))
                     .background(
                         if (style.background) Color.Black.copy(alpha = 0.55f) else Color.Transparent
                     )
                     .padding(
-                        horizontal = if (style.background) 12.dp else 0.dp,
-                        vertical = if (style.background) 5.dp else 0.dp
+                        horizontal = if (style.background) (if (inPip) 5.dp else 12.dp) else 0.dp,
+                        vertical = if (style.background) (if (inPip) 2.dp else 5.dp) else 0.dp
                     )
             ) {
                 Text(
                     text = if (style.uppercase) line.uppercase() else line,
                     color = Color(style.textColor),
-                    fontSize = style.fontSizeSp.sp,
+                    fontSize = fontSize,
                     fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
                     textAlign = TextAlign.Center,
                     style = TextStyle(
-                        shadow = if (style.outline) Shadow(Color.Black, Offset(2f, 2f), 5f) else null
+                        shadow = if (style.outline) {
+                            val radius = if (inPip) 2f else 5f
+                            Shadow(Color.Black, Offset(radius * 0.4f, radius * 0.4f), radius)
+                        } else {
+                            null
+                        }
                     )
                 )
             }
