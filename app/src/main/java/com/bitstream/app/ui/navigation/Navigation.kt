@@ -28,10 +28,6 @@ sealed interface Route {
     data object About : Route
     data object Logs : Route
     data object BugReport : Route
-    data class Genres(
-        val genreName: String? = null,
-        val isTv: Boolean = false
-    ) : Route
     data class LiveDetail(val apiName: String, val url: String) : Route
 
     data class Play(
@@ -87,7 +83,6 @@ val Route.saveKey: String
         Route.About -> "about"
         Route.Logs -> "logs"
         Route.BugReport -> "bug-report"
-        is Route.Genres -> "genres:${genreName ?: ""}:$isTv"
         is Route.LiveDetail -> "live:$apiName:$url"
         is Route.Category -> "category:$apiName:$requestIndex:$sourceName:$title"
         is Route.Play -> "play:${key ?: url}"
@@ -167,6 +162,35 @@ object SearchRequest {
         val query = pending
         pending = null
         return query
+    }
+}
+
+/**
+ * One-shot request to open the search tab in genre mode. Home's genre button
+ * asks for the picker, and a genre tag on a detail page asks for that genre's
+ * results; Search consumes it once when it opens.
+ */
+object GenreRequest {
+    data class Request(
+        val genreName: String?,
+        val isTv: Boolean,
+        val openPicker: Boolean
+    )
+
+    private var pending: Request? = null
+
+    fun browse(genreName: String?, isTv: Boolean = false) {
+        pending = Request(genreName = genreName, isTv = isTv, openPicker = false)
+    }
+
+    fun openPicker() {
+        pending = Request(genreName = null, isTv = false, openPicker = true)
+    }
+
+    fun consume(): Request? {
+        val request = pending
+        pending = null
+        return request
     }
 }
 

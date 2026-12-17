@@ -44,25 +44,6 @@ object TmdbGenres {
     private val genreCache = ConcurrentHashMap<String, List<Genre>>()
     private val pageCache = ConcurrentHashMap<String, Page>()
 
-    // Known popular genres, in the order a shortcut row should offer them. TMDB
-    // returns the list in its own alphabetical order, which puts Documentary
-    // ahead of Horror and Romance.
-    private val FEATURED_MOVIE_IDS = listOf(28, 35, 18, 27, 10749, 53)
-    private val FEATURED_TV_IDS = listOf(10759, 35, 18, 9648, 80, 10764)
-
-    /**
-     * The first [limit] genres for quick shortcuts: the featured ids first, then
-     * whatever else the list has. Unknown ids are skipped, so a language with a
-     * shorter list still gets its own entries.
-     */
-    internal fun featured(genres: List<Genre>, isTv: Boolean, limit: Int): List<Genre> {
-        if (genres.isEmpty() || limit <= 0) return emptyList()
-        val order = if (isTv) FEATURED_TV_IDS else FEATURED_MOVIE_IDS
-        val picked = order.mapNotNull { id -> genres.firstOrNull { it.id == id } }
-        val rest = genres.filter { genre -> picked.none { it.id == genre.id } }
-        return (picked + rest).take(limit)
-    }
-
     /** Maps the app's language code to the tag TMDB expects. */
     fun tmdbLanguage(appLang: String): String = when (appLang.lowercase()) {
         "in", "id" -> "id-ID"

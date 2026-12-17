@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.animateColorAsState
@@ -33,9 +34,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +49,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.RecentSearches
@@ -67,7 +69,12 @@ import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerGrid
 import com.bitstream.app.ui.components.liveResultActions
+import com.bitstream.app.ui.navigation.GenreRequest
 import com.bitstream.app.ui.navigation.SearchRequest
+import com.bitstream.app.ui.screens.genre.GenreBar
+import com.bitstream.app.ui.screens.genre.GenrePickerSheet
+import com.bitstream.app.ui.screens.genre.GenreResults
+import com.bitstream.app.ui.screens.genre.ProviderMatchSheet
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudFaint
@@ -82,12 +89,11 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun SearchScreen(
-    onOpenLive: (String, String) -> Unit,
-    onOpenGenres: () -> Unit,
-    onOpenGenre: (String) -> Unit
+    onOpenLive: (String, String) -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val lang = remember { AppLanguage.current(context) }
     var query by remember { mutableStateOf(SearchRequest.consume() ?: RecentSearches.lastQuery) }
     var live by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -95,6 +101,76 @@ fun SearchScreen(
     var confirmClearRecents by remember { mutableStateOf(false) }
     // The poster whose long-press action sheet is open.
     var actionItem by remember { mutableStateOf<LiveResult?>(null) }
+
+    // Genre browsing lives on this screen instead of a separate route: one
+    // selector, one result area, and the search box stays in reach.
+    val genreRequest = remember { GenreRequest.consume() }
+    var browsingGenre by rememberSaveable { mutableStateOf(false) }
+    var genreIsTv by rememberSaveable { mutableStateOf(false) }
+    var selectedGenreId by rememberSaveable { mutableIntStateOf(0) }
+    var sortOrdinal by rememberSaveable { mutableIntStateOf(0) }
+    val sort = TmdbGenres.Sort.values().getOrElse(sortOrdinal) { TmdbGenres.Sort.Popular }
+    var pickerOpen by remember { mutableStateOf(false) }
+    // Name of a genre requested from a detail page, waiting for the list to
+    // resolve it to an id.
+    var pendingGenreName by remember { mutableStateOf<String?>(null) }
+    var genreList by remember { mutableStateOf<List<TmdbGenres.Genre>>(emptyList()) }
+    var genreLoading by remember { mutableStateOf(true) }
+    var genreFailed by remember { mutableStateOf(false) }
+    var genreReload by remember { mutableIntStateOf(0) }
+    // The TMDB title whose provider matches are open in the sheet.
+    var matchTitle by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(genreRequest) {
+        val request = genreRequest ?: return@LaunchedEffect
+        if (request.openPicker) {
+            pickerOpen = true
+        } else {
+            genreIsTv = request.isTv
+            browsingGenre = true
+            pendingGenreName = request.genreName?.takeIf { it.isNotBlank() }
+            if (pendingGenreName == null) selectedGenreId = 0
+        }
+    }
+
+    val needGenres = browsingGenre || pickerOpen || pendingGenreName != null
+    LaunchedEffect(needGenres, genreIsTv, genreReload) {
+        if (!needGenres) return@LaunchedEffect
+        genreLoading = true
+        genreFailed = false
+        // Drop the old list so chips from the other media type cannot be picked
+        // while the new list is on its way.
+        genreList = emptyList()
+        val list = catchingCancellation { TmdbGenres.genres(genreIsTv, lang) }.getOrNull()
+        if (list == null) {
+            genreFailed = true
+        } else {
+            genreList = list
+        }
+        genreLoading = false
+    }
+
+    // Resolve a genre tapped on a title to a TMDB id once the list is loaded.
+    LaunchedEffect(genreList, genreFailed, pendingGenreName) {
+        val target = pendingGenreName?.trim()?.lowercase() ?: return@LaunchedEffect
+        if (genreList.isNotEmpty()) {
+            var match = genreList.firstOrNull { it.name.lowercase() == target }
+            if (match == null) {
+                // Provider tags are usually English while the list is localized.
+                // Genre ids do not depend on the language.
+                val english = catchingCancellation { TmdbGenres.genres(genreIsTv, "en") }
+                    .getOrNull()
+                    .orEmpty()
+                val id = english.firstOrNull { it.name.lowercase() == target }?.id
+                if (id != null) match = genreList.firstOrNull { it.id == id }
+            }
+            selectedGenreId = match?.id ?: 0
+            pendingGenreName = null
+        } else if (genreFailed) {
+            // Nothing to match against, so fall back to browsing everything.
+            pendingGenreName = null
+        }
+    }
     // Results come from every enabled provider; provider and type filters keep a
     // broad search readable, matching CloudStream's provider filter.
     var selectedApi by remember { mutableStateOf<String?>(null) }
@@ -169,68 +245,111 @@ fun SearchScreen(
         )
         Spacer(Modifier.height(14.dp))
         SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
-        Spacer(Modifier.height(20.dp))
-
-        when {
-            query.trim().length < 2 -> BlankState(
-                recentVersion = recentVersion,
-                hasProviders = hasProviders,
-                onPickQuery = { query = it },
-                onClearRecents = { confirmClearRecents = true },
-                onOpenLive = onOpenLive,
-                onOpenGenres = onOpenGenres,
-                onOpenGenre = onOpenGenre,
-                onLongPress = { actionItem = it }
-            )
-            loading -> SkeletonGrid()
-            live.isNotEmpty() -> {
-                Text(
-                    text = s.resultsProviders(typed.size),
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                if (providerOptions.size > 1) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(s.all, selectedApi == null) { selectedApi = null }
-                        providerOptions.forEach { api ->
-                            FilterChip(api, selectedApi == api) { selectedApi = api }
-                        }
-                    }
-                }
-                if (typeBuckets.size > 1) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(s.all, selectedType == null) { selectedType = null }
-                        typeBuckets.forEach { bucket ->
-                            val label = when (bucket) {
-                                "movie" -> s.extra.typeMovies
-                                "series" -> s.extra.typeSeries
-                                else -> s.extra.typeAnime
-                            }
-                            FilterChip(label, selectedType == bucket) { selectedType = bucket }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                if (typed.isEmpty()) {
-                    // Results exist, the filters just exclude all of them.
-                    EmptyState(s.extra2.noFilterMatch)
-                } else {
-                    ResultGrid(typed, onOpenLive) { actionItem = it }
-                }
+        val searching = query.trim().length >= 2
+        if (!searching) {
+            Spacer(Modifier.height(12.dp))
+            val selectedName = if (selectedGenreId == 0) {
+                s.all
+            } else {
+                genreList.firstOrNull { it.id == selectedGenreId }?.name ?: s.all
             }
-            else -> EmptyState(s.noResults(query))
+            val mediaLabel = if (genreIsTv) s.extra3.genreSeries else s.extra3.genreMovies
+            GenreBar(
+                browsing = browsingGenre,
+                selectedName = selectedName,
+                mediaLabel = mediaLabel,
+                sort = sort,
+                onOpenPicker = { pickerOpen = true },
+                onClear = {
+                    browsingGenre = false
+                    selectedGenreId = 0
+                },
+                onSort = { sortOrdinal = it.ordinal }
+            )
+            Spacer(Modifier.height(12.dp))
+            when {
+                pendingGenreName != null -> Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                browsingGenre -> GenreResults(
+                    isTv = genreIsTv,
+                    genreId = selectedGenreId.takeIf { it > 0 },
+                    sort = sort,
+                    lang = lang,
+                    onOpenTitle = { matchTitle = it },
+                    modifier = Modifier.weight(1f)
+                )
+                else -> BlankState(
+                    recentVersion = recentVersion,
+                    hasProviders = hasProviders,
+                    onPickQuery = { query = it },
+                    onClearRecents = { confirmClearRecents = true },
+                    onOpenLive = onOpenLive,
+                    onLongPress = { actionItem = it }
+                )
+            }
+        } else {
+            Spacer(Modifier.height(20.dp))
+            when {
+                loading -> SkeletonGrid()
+                live.isNotEmpty() -> {
+                    Text(
+                        text = s.resultsProviders(typed.size),
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (providerOptions.size > 1) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(s.all, selectedApi == null) { selectedApi = null }
+                            providerOptions.forEach { api ->
+                                FilterChip(api, selectedApi == api) { selectedApi = api }
+                            }
+                        }
+                    }
+                    if (typeBuckets.size > 1) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(s.all, selectedType == null) { selectedType = null }
+                            typeBuckets.forEach { bucket ->
+                                val label = when (bucket) {
+                                    "movie" -> s.extra.typeMovies
+                                    "series" -> s.extra.typeSeries
+                                    else -> s.extra.typeAnime
+                                }
+                                FilterChip(label, selectedType == bucket) { selectedType = bucket }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (typed.isEmpty()) {
+                        // Results exist, the filters just exclude all of them.
+                        EmptyState(s.extra2.noFilterMatch)
+                    } else {
+                        ResultGrid(typed, onOpenLive) { actionItem = it }
+                    }
+                }
+                else -> EmptyState(s.noResults(query))
+            }
         }
     }
 
@@ -257,6 +376,47 @@ fun SearchScreen(
             onDismiss = { actionItem = null }
         )
     }
+
+    if (pickerOpen) {
+        GenrePickerSheet(
+            isTv = genreIsTv,
+            onSelectType = { selected ->
+                if (selected != genreIsTv) {
+                    genreIsTv = selected
+                    // Genre ids differ between movies and series, so the sheet
+                    // falls back to All on the new list.
+                    selectedGenreId = 0
+                    pendingGenreName = null
+                }
+            },
+            genres = genreList,
+            loading = genreLoading,
+            failed = genreFailed,
+            onRetry = { genreReload++ },
+            selectedGenreId = selectedGenreId,
+            onSelectGenre = { id ->
+                selectedGenreId = id ?: 0
+                browsingGenre = true
+                pickerOpen = false
+            },
+            onDismiss = { pickerOpen = false }
+        )
+    }
+
+    matchTitle?.let { title ->
+        ProviderMatchSheet(
+            title = title,
+            onDismiss = { matchTitle = null },
+            onOpen = { result ->
+                matchTitle = null
+                onOpenLive(result.apiName, result.url)
+            },
+            onOpenSearch = {
+                matchTitle = null
+                query = title
+            }
+        )
+    }
 }
 
 @Composable
@@ -266,24 +426,11 @@ private fun BlankState(
     onPickQuery: (String) -> Unit,
     onClearRecents: () -> Unit,
     onOpenLive: (String, String) -> Unit,
-    onOpenGenres: () -> Unit,
-    onOpenGenre: (String) -> Unit,
     onLongPress: (LiveResult) -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val recents = remember(recentVersion) { RecentSearches.all(context) }
-    val lang = remember { AppLanguage.current(context) }
-
-    var genreShortcuts by remember { mutableStateOf<List<TmdbGenres.Genre>>(emptyList()) }
-    var shortcutLoading by remember { mutableStateOf(true) }
-    LaunchedEffect(lang) {
-        val list = catchingCancellation { TmdbGenres.genres(isTv = false, appLang = lang) }
-            .getOrNull()
-            .orEmpty()
-        genreShortcuts = TmdbGenres.featured(list, isTv = false, limit = 4)
-        shortcutLoading = false
-    }
 
     var trendingLoading by remember(hasProviders) { mutableStateOf(hasProviders) }
     val trending by produceState<List<LiveResult>>(emptyList(), hasProviders) {
@@ -316,14 +463,6 @@ private fun BlankState(
             Spacer(Modifier.height(20.dp))
         }
 
-        GenreShortcuts(
-            genres = genreShortcuts,
-            loading = shortcutLoading,
-            onOpenGenre = onOpenGenre,
-            onSeeAll = onOpenGenres
-        )
-        Spacer(Modifier.height(20.dp))
-
         SectionHeader(title = s.trending)
         Spacer(Modifier.height(12.dp))
 
@@ -334,114 +473,6 @@ private fun BlankState(
                 trending.isEmpty() -> EmptyState(s.extra2.emptyTrending)
                 else -> ResultGrid(trending, onOpenLive, onLongPress)
             }
-        }
-    }
-}
-
-/**
- * Quick genre shortcuts for the search blank state. Four tiles open a genre
- * directly in one tap, and "See all" opens the full browser with its selector.
- * The popular genres come first; if the list cannot be loaded a single tile
- * still leads to the browser.
- */
-@Composable
-private fun GenreShortcuts(
-    genres: List<TmdbGenres.Genre>,
-    loading: Boolean,
-    onOpenGenre: (String) -> Unit,
-    onSeeAll: () -> Unit
-) {
-    val s = LocalStrings.current
-    SectionHeader(
-        title = s.extra3.genresTitle,
-        action = s.seeAll,
-        onAction = onSeeAll
-    )
-    Spacer(Modifier.height(10.dp))
-    when {
-        loading && genres.isEmpty() -> ShortcutPlaceholders()
-        genres.isEmpty() -> GenreTile(
-            label = s.extra3.genresEntry,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onSeeAll
-        )
-        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            genres.chunked(2).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    row.forEach { genre ->
-                        GenreTile(
-                            label = genre.name,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onOpenGenre(genre.name) }
-                        )
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShortcutPlaceholders() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        repeat(2) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                repeat(2) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(54.dp)
-                            .clip(SmoothCornerShape(16.dp))
-                            .background(InkSurfaceVariant.copy(alpha = 0.55f))
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GenreTile(
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Pressable(onClick = onClick, modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .clip(SmoothCornerShape(16.dp))
-                .background(InkSurfaceVariant),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            // A faint monogram makes the tile read as a small card instead of a
-            // plain button, while the label stays clear on the left.
-            Text(
-                text = label.trim().take(1).uppercase(),
-                color = BitCyan.copy(alpha = 0.16f),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 12.dp)
-            )
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 14.dp, end = 34.dp)
-            )
         }
     }
 }
