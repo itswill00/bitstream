@@ -86,8 +86,9 @@ object SubSource {
                 val token = detail.optJSONObject("subtitle")?.optString("download_token")
                     ?.takeIf { it.isNotBlank() }
                     ?: return@runCatching null
-                val bytes = app.get("$API/subtitle/download/$token").okhttpResponse.body?.bytes()
-                    ?: return@runCatching null
+                val bytes = SubtitleFiles.readLimited(
+                    app.get("$API/subtitle/download/$token").okhttpResponse.body
+                ) ?: return@runCatching null
                 val file = SubtitleFiles.savePayload(context, "subsrc", language, bytes)
                 if (file == null) AppLog.w("SubSource", "download did not return a subtitle")
                 file

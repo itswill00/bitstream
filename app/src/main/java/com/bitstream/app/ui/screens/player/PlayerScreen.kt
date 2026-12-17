@@ -1747,8 +1747,9 @@ fun PlayerScreen(
             // cache sanitize then deleted it as a mismatch. Detect the format from
             // the payload and write it with the matching extension.
             val dir = SubtitleFiles.dir(context)
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: error("no input stream")
+            val bytes = context.contentResolver.openInputStream(uri)?.use {
+                SubtitleFiles.readLimited(it)
+            } ?: error("no input stream")
             val ext = SubtitleFiles.extensionFor(String(bytes, Charsets.UTF_8))
                 ?: error("not a subtitle")
             val file = File(dir, "imported_${System.currentTimeMillis()}.$ext")

@@ -141,7 +141,8 @@ object Subdl {
             runCatching {
                 if (path.isBlank()) return@runCatching null
                 val url = if (path.startsWith("http")) path else "$DOWNLOAD$path"
-                val bytes = app.get(url).okhttpResponse.body?.bytes() ?: return@runCatching null
+                val bytes = SubtitleFiles.readLimited(app.get(url).okhttpResponse.body)
+                    ?: return@runCatching null
                 val file = SubtitleFiles.savePayload(context, "subdl", language, bytes)
                 if (file == null) AppLog.w("SubDL", "download did not return a subtitle")
                 file

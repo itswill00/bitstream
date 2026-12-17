@@ -2,7 +2,10 @@ package com.bitstream.app.engine
 
 import android.content.Context
 import android.net.Uri
+import okhttp3.ResponseBody
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 
 /**
  * Helpers shared by the subtitle downloaders and the player for the side-loaded
@@ -17,6 +20,39 @@ import java.io.File
 object SubtitleFiles {
     private const val SNIFF_BYTES = 8 * 1024
     private const val MAX_CACHED = 20
+
+    /** Upper bound for one downloaded or imported subtitle payload. */
+    const val MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024
+
+    /**
+     * Reads at most [maxBytes] from [input], or returns null when the payload is
+     * larger. A broken or hostile provider can otherwise stream an unbounded body
+     * (or a zip bomb) straight into memory.
+     */
+    fun readLimited(input: InputStream, maxBytes: Int = MAX_DOWNLOAD_BYTES): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    fun readLimited(body: ResponseBody, maxBytes: Int = MAX_DOWNLOAD_BYTES): ByteArray? =
+        body.byteStream().use { readLimited(it, maxBytes) }
+
+    /** A filesystem-safe name component for a language tag or prefix. */
+    fun safeName(value: String, fallback: String = "xx", maxLength: Int = 24): String =
+        value.trim()
+            .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .trim('_')
+            .take(maxLength)
+            .ifBlank { fallback }
 
     fun dir(context: Context): File = File(context.cacheDir, "subs").apply { mkdirs() }
 
@@ -89,7 +125,7 @@ object SubtitleFiles {
      * detection, naming and cache pruning.
      */
     fun savePayload(context: Context, prefix: String, language: String, bytes: ByteArray?): File? {
-        if (bytes == null || bytes.isEmpty()) return null
+        if (bytes == null || bytes.isEmpty() || bytes.size > MAX_DOWNLOAD_BYTES) return null
         val text = if (bytes.size > 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
             OpenSubtitles.unzipFirstSubtitle(bytes)
         } else {
@@ -99,7 +135,7 @@ object SubtitleFiles {
         val extension = extensionFor(text) ?: return null
         val file = File(
             dir(context),
-            "${prefix}_${System.currentTimeMillis()}_${language.ifBlank { "xx" }}.$extension"
+            "${safeName(prefix, "sub")}_${System.currentTimeMillis()}_${safeName(language)}.$extension"
         )
         return runCatching {
             file.writeText(text)

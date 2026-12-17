@@ -101,7 +101,8 @@ object WebSubtitles {
         withContext(Dispatchers.IO) {
             runCatching {
                 if (url.isBlank()) return@runCatching null
-                val bytes = app.get(url).okhttpResponse.body?.bytes() ?: return@runCatching null
+                val bytes = SubtitleFiles.readLimited(app.get(url).okhttpResponse.body)
+                    ?: return@runCatching null
                 val text = if (bytes.size > 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
                     OpenSubtitles.unzipFirstSubtitle(bytes)
                 } else {
@@ -116,7 +117,7 @@ object WebSubtitles {
                 }
                 val file = File(
                     SubtitleFiles.dir(context),
-                    "web_${System.currentTimeMillis()}_${language.ifBlank { "xx" }}.$extension"
+                    "web_${System.currentTimeMillis()}_${SubtitleFiles.safeName(language)}.$extension"
                 )
                 file.writeText(text)
                 // Same cap as the OpenSubtitles cache: web downloads used to add a
