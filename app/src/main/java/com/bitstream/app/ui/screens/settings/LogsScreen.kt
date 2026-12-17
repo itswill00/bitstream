@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +62,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LogsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
@@ -132,12 +135,12 @@ fun LogsScreen(onBack: () -> Unit) {
             TabPill(label = s.logsSystemTab, selected = tab == 1) { tab = 1 }
         }
 
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (tab == 0) {
                 ActionPill(s.copy, R.drawable.ic_set_copy) {
