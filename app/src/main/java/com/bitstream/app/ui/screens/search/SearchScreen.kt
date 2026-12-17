@@ -823,8 +823,8 @@ private fun SearchBar(query: String, placeholder: String, onQueryChange: (String
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(SmoothCornerShape(18.dp))
+            .height(44.dp)
+            .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
