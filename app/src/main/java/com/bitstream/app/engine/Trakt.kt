@@ -106,7 +106,7 @@ object Trakt {
             builder.get()
         }
         app.baseClient.newCall(builder.build()).execute().use { response ->
-            HttpResult(response.code, response.body?.string().orEmpty())
+            HttpResult(response.code, response.body.string())
         }
     }
 
@@ -132,7 +132,7 @@ object Trakt {
             )
         }.getOrNull() ?: return null
         if (res.code != 200) {
-            AppLog.w(TAG, "device code HTTP ${res.code}: ${res.body.take(200)}")
+            AppLog.w(TAG, "device code HTTP ${res.code}")
             return null
         }
         return runCatching {
@@ -179,7 +179,7 @@ object Trakt {
             418 -> PollResult.Denied
             429 -> PollResult.SlowDown
             else -> {
-                AppLog.w(TAG, "device token HTTP ${res.code}: ${res.body.take(200)}")
+                AppLog.w(TAG, "device token HTTP ${res.code}")
                 PollResult.Error
             }
         }
@@ -210,7 +210,7 @@ object Trakt {
                 )
             }.getOrNull() ?: return@withLock null
             if (res.code != 200) {
-                AppLog.w(TAG, "refresh HTTP ${res.code}: ${res.body.take(200)}")
+                AppLog.w(TAG, "refresh HTTP ${res.code}")
                 return@withLock null
             }
             val tokens = runCatching { parseTokens(JSONObject(res.body)) }.getOrNull()

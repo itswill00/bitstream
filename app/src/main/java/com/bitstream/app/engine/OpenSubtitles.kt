@@ -165,7 +165,8 @@ object OpenSubtitles {
                     json = mapOf("username" to username, "password" to password)
                 )
                 val body = response.text
-                AppLog.d("OpenSubtitles", "login HTTP ${response.code}: ${body.take(300)}")
+                // Never log the body: a successful login response carries the bearer token.
+                AppLog.d("OpenSubtitles", "login HTTP ${response.code}")
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 val token = json?.optString("token")?.takeIf { it.isNotBlank() }
                 if (token != null) {
@@ -221,11 +222,12 @@ object OpenSubtitles {
             val body = response.text
             val link = JSONObject(body).optString("link")
             if (link.isBlank()) {
-                AppLog.w("OpenSubtitles", "download refused: ${body.take(200)}")
+                AppLog.w("OpenSubtitles", "download refused: HTTP ${response.code}")
                 return@runCatching null
             }
 
-            val bytes = app.get(link).okhttpResponse.body?.bytes() ?: return@runCatching null
+            val bytes = SubtitleFiles.readLimited(app.get(link).okhttpResponse.body)
+                ?: return@runCatching null
             val text = if (bytes.size > 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
                 unzipFirstSubtitle(bytes)
             } else {
@@ -242,7 +244,7 @@ object OpenSubtitles {
 
             val file = File(
                 SubtitleFiles.dir(context),
-                "sub_${fileId}_${language.ifBlank { "xx" }}.$extension"
+                "sub_${fileId}_${SubtitleFiles.safeName(language)}.$extension"
             )
             file.writeText(text)
             // Prune the cache without touching what may still be attached.
@@ -254,12 +256,14 @@ object OpenSubtitles {
     internal fun unzipFirstSubtitle(bytes: ByteArray): String? {
         ZipInputStream(bytes.inputStream()).use { zip ->
             var entry = zip.nextEntry
-            while (entry != null) {
+            var seen = 0
+            while (entry != null && seen < 512) {
+                seen++
                 val name = entry.name.lowercase()
                 if (name.endsWith(".srt") || name.endsWith(".vtt") ||
                     name.endsWith(".ass") || name.endsWith(".ssa")
                 ) {
-                    return zip.readBytes().toString(Charsets.UTF_8)
+                    return SubtitleFiles.readLimited(zip)?.toString(Charsets.UTF_8)
                 }
                 entry = zip.nextEntry
             }

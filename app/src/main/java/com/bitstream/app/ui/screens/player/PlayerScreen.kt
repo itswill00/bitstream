@@ -1717,7 +1717,7 @@ fun PlayerScreen(
         selectedSubtitleLang = lang
         val applied = applySubtitleOverride(key, label, lang)
         if (persist) persistSubtitleState()
-        AppLog.i("Subtitles", "Selected '$label' key=$key (${if (applied) "applied" else "pending"})")
+        AppLog.i("Subtitles", "Selected '$label' (${if (applied) "applied" else "pending"})")
     }
 
     fun disableSubtitles(persist: Boolean = true) {
@@ -1803,7 +1803,7 @@ fun PlayerScreen(
                     if (!isFile) {
                         AppLog.w(
                             "Subtitles",
-                            "Selected track not present yet ($key); ${textGroups.size} text groups available"
+                            "Selected embedded track not present yet; ${textGroups.size} text groups available"
                         )
                     }
                 }
@@ -1979,7 +1979,7 @@ fun PlayerScreen(
                     // The remembered file is gone or unreadable (for example a
                     // download that failed). Drop the reference so it is not
                     // re-attached on every resume.
-                    AppLog.w("Subtitles", "Not restoring an unusable subtitle: ${saved.key}")
+                    AppLog.w("Subtitles", "Not restoring an unusable saved subtitle")
                     SubtitlePrefs.saveTitleState(
                         context,
                         watchKeyValue,
