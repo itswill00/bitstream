@@ -127,6 +127,7 @@ private sealed interface HomePoster {
 fun HomeScreen(
     onOpenLive: (String, String) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenGenres: () -> Unit,
     onOpenSources: () -> Unit,
     onResumePlay: (PlayRequest) -> Unit,
     onOpenCategory: (apiName: String, requestIndex: Int, sourceName: String, title: String) -> Unit,
@@ -202,6 +203,7 @@ fun HomeScreen(
         val readySections = (feed as? FeedState.Ready)?.sections
         TopBar(
             onOpenSearch = onOpenSearch,
+            onOpenGenres = onOpenGenres,
             onRandom = {
                 val pool = readySections?.flatMap { it.items }.orEmpty()
                 pool.randomOrNull()?.let { onOpenLive(it.apiName, it.url) }
@@ -335,6 +337,7 @@ private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) 
 @Composable
 private fun TopBar(
     onOpenSearch: () -> Unit,
+    onOpenGenres: () -> Unit,
     onRandom: () -> Unit,
     randomEnabled: Boolean
 ) {
@@ -378,6 +381,26 @@ private fun TopBar(
             }
             Spacer(Modifier.width(8.dp))
         }
+        Pressable(
+            onClick = onOpenGenres,
+            modifier = Modifier.semantics { contentDescription = s.extra3.genresEntry }
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(InkSurfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_set_genre),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
         Pressable(
             onClick = onOpenSearch,
             modifier = Modifier.semantics { contentDescription = s.searchTitle }
