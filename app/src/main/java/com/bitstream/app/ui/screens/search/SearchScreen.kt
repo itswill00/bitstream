@@ -833,7 +833,13 @@ private fun SearchBar(query: String, placeholder: String, onQueryChange: (String
         Spacer(Modifier.width(12.dp))
         Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                Text(text = placeholder, color = CloudFaint, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = placeholder,
+                    color = CloudFaint,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             BasicTextField(
                 value = query,

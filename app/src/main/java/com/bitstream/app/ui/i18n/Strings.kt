@@ -810,7 +810,7 @@ val EnglishStrings = BitStrings(
     watch = "Watch",
 
     searchTitle = "Search",
-    searchPlaceholder = "Search movies, series, anime…",
+    searchPlaceholder = "Search titles…",
     recentSearch = "Recent searches",
     trending = "Trending",
     resultsProviders = { n -> "$n results from providers" },
@@ -1010,7 +1010,7 @@ val IndonesianStrings = BitStrings(
     watch = "Tonton",
 
     searchTitle = "Cari",
-    searchPlaceholder = "Cari film, series, anime…",
+    searchPlaceholder = "Cari judul…",
     recentSearch = "Pencarian terakhir",
     trending = "Trending",
     resultsProviders = { n -> "$n hasil dari provider" },
