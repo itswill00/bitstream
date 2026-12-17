@@ -149,11 +149,16 @@ class MainActivity : ComponentActivity() {
                         val glassEnabled = remember(interfaceRevision) {
                             GlassPolicy.effectsEnabled(context)
                         }
+                        // The bar can be told to stay put instead of folding away
+                        // while the page scrolls.
+                        val navAutoHide = remember(interfaceRevision) {
+                            InterfacePrefs.navAutoHide(context)
+                        }
                         // A folded bar always comes back on a tab change, so the
                         // new page never starts with the nav out of reach.
-                        LaunchedEffect(nav.tab) { navFold.reset() }
+                        LaunchedEffect(nav.tab, navAutoHide) { navFold.reset() }
                         val foldFraction by animateFloatAsState(
-                            targetValue = if (navFold.isFolded) 1f else 0f,
+                            targetValue = if (navAutoHide && navFold.isFolded) 1f else 0f,
                             animationSpec = Motion.settle(),
                             label = "navFold"
                         )
@@ -219,7 +224,10 @@ class MainActivity : ComponentActivity() {
                                         if (nav.hasOverlay || !glassEnabled) Modifier
                                         else Modifier.appBackdrop(appBackdrop)
                                     )
-                                    .nestedScroll(navFold)
+                                    .then(
+                                        if (navAutoHide) Modifier.nestedScroll(navFold)
+                                        else Modifier
+                                    )
                                     .background(Ink),
                                 // The shared page push: forward enters from the
                                 // right, back from the left, so the direction matches the tab

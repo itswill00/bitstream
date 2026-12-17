@@ -769,7 +769,11 @@ data class BitStringsExtra3(
     val genreHint: String = "Browse titles from TMDB, then tap one to search your providers.",
     val genreEmpty: String = "No titles in this genre yet.",
     val genreLoadFailed: String = "Could not load titles. Check your connection and try again.",
-    val genreListFailed: String = "Could not load the genre list. Check your connection and try again."
+    val genreListFailed: String = "Could not load the genre list. Check your connection and try again.",
+
+    val sectionNavigation: String = "Navigation",
+    val navAutoHide: String = "Hide on scroll",
+    val navAutoHideDesc: String = "Slide the bottom bar away when you scroll down and bring it back when you scroll up."
 )
 
 val EnglishStrings = BitStrings(

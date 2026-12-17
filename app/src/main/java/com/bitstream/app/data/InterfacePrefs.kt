@@ -34,6 +34,7 @@ object InterfacePrefs {
     private const val KEY_STATS_X = "stats_x"
     private const val KEY_STATS_Y = "stats_y"
     private const val KEY_EFFECTS = "effects_mode"
+    private const val KEY_NAV_AUTO_HIDE = "nav_auto_hide"
 
     /** Minimum poster width in dp, from compact to large. */
     val POSTER_SIZES_DP = listOf(84, 96, 112)
@@ -212,6 +213,14 @@ object InterfacePrefs {
 
     fun setStatsY(ctx: Context, value: Float) {
         prefs(ctx).edit().putFloat(KEY_STATS_Y, value).apply()
+    }
+
+    /** The bottom bar tucks away while scrolling down. Off keeps it always shown. */
+    fun navAutoHide(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_NAV_AUTO_HIDE, true)
+
+    fun setNavAutoHide(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_NAV_AUTO_HIDE, value).apply()
+        revisionState.intValue++
     }
 
     /**

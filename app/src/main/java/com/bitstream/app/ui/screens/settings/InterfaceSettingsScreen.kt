@@ -51,6 +51,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
 
     var posterSize by remember { mutableIntStateOf(InterfacePrefs.posterSize(context)) }
     var glassEffects by remember { mutableStateOf(GlassPolicy.effectsEnabled(context)) }
+    var navAutoHide by remember { mutableStateOf(InterfacePrefs.navAutoHide(context)) }
     var showTitle by remember { mutableStateOf(InterfacePrefs.showPosterTitle(context)) }
     var showProvider by remember { mutableStateOf(InterfacePrefs.showPosterProvider(context)) }
     var showRating by remember { mutableStateOf(InterfacePrefs.showPosterRating(context)) }
@@ -85,6 +86,19 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
         SettingsPageHeader(R.drawable.ic_set_layout, s.extra.interfaceSettings, s.extra.interfaceDesc)
 
         Spacer(Modifier.height(22.dp))
+        SettingsGroup(s.extra3.sectionNavigation, R.drawable.ic_set_swipe) {
+            SettingsToggleRow(
+                R.drawable.ic_set_swipe,
+                s.extra3.navAutoHide,
+                s.extra3.navAutoHideDesc,
+                navAutoHide
+            ) { on ->
+                navAutoHide = on
+                InterfacePrefs.setNavAutoHide(context, on)
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
         SettingsGroup(s.extra2.sectionEffects, R.drawable.ic_set_sparkles) {
             SettingsToggleRow(R.drawable.ic_set_sparkles, s.extra2.glassEffects, s.extra2.glassEffectsDesc, glassEffects) { on ->
                 glassEffects = on
