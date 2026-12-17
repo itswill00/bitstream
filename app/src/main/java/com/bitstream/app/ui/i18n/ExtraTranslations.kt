@@ -66,7 +66,10 @@ private val EXTRA3_ID = BitStringsExtra3(
     genreListFailed = "Gagal memuat daftar genre. Cek koneksi lalu coba lagi.",
     sectionNavigation = "Navigasi",
     navAutoHide = "Sembunyikan saat digulir",
-    navAutoHideDesc = "Bilah navigasi menyingkir saat kamu menggulir ke bawah dan kembali saat menggulir ke atas."
+    navAutoHideDesc = "Bilah navigasi menyingkir saat kamu menggulir ke bawah dan kembali saat menggulir ke atas.",
+    genreMatchTitle = "Tersedia di provider",
+    genreMatchEmpty = "Tidak ada provider aktif yang menemukan judul ini.",
+    genreMatchSearch = "Cari di semua provider"
 )
 
 private val EXTRA3_ES = BitStringsExtra3(
@@ -84,7 +87,10 @@ private val EXTRA3_ES = BitStringsExtra3(
     genreListFailed = "No se pudo cargar la lista de géneros. Revisa tu conexión e inténtalo de nuevo.",
     sectionNavigation = "Navegación",
     navAutoHide = "Ocultar al desplazar",
-    navAutoHideDesc = "La barra inferior se aparta al desplazarte hacia abajo y vuelve al desplazarte hacia arriba."
+    navAutoHideDesc = "La barra inferior se aparta al desplazarte hacia abajo y vuelve al desplazarte hacia arriba.",
+    genreMatchTitle = "En tus proveedores",
+    genreMatchEmpty = "Ningún proveedor activo devolvió este título.",
+    genreMatchSearch = "Buscar en todos los proveedores"
 )
 
 private val EXTRA3_PT = BitStringsExtra3(
@@ -102,7 +108,10 @@ private val EXTRA3_PT = BitStringsExtra3(
     genreListFailed = "Não foi possível carregar a lista de gêneros. Verifique sua conexão e tente de novo.",
     sectionNavigation = "Navegação",
     navAutoHide = "Ocultar ao rolar",
-    navAutoHideDesc = "A barra inferior se afasta ao rolar para baixo e volta ao rolar para cima."
+    navAutoHideDesc = "A barra inferior se afasta ao rolar para baixo e volta ao rolar para cima.",
+    genreMatchTitle = "Nos seus provedores",
+    genreMatchEmpty = "Nenhum provedor ativo retornou este título.",
+    genreMatchSearch = "Buscar em todos os provedores"
 )
 
 private val EXTRA3_FR = BitStringsExtra3(
@@ -120,7 +129,10 @@ private val EXTRA3_FR = BitStringsExtra3(
     genreListFailed = "Impossible de charger la liste des genres. Vérifiez votre connexion et réessayez.",
     sectionNavigation = "Navigation",
     navAutoHide = "Masquer au défilement",
-    navAutoHideDesc = "La barre du bas s'efface quand vous faites défiler vers le bas et revient quand vous remontez."
+    navAutoHideDesc = "La barre du bas s'efface quand vous faites défiler vers le bas et revient quand vous remontez.",
+    genreMatchTitle = "Chez vos fournisseurs",
+    genreMatchEmpty = "Aucun fournisseur actif n'a renvoyé ce titre.",
+    genreMatchSearch = "Chercher chez tous les fournisseurs"
 )
 
 private val EXTRA3_BY_LANG: Map<String, BitStringsExtra3> = mapOf(

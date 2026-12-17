@@ -314,6 +314,9 @@ class MainActivity : ComponentActivity() {
                                         onSearch = { query ->
                                             SearchRequest.request(query)
                                             nav.selectTab(BitTab.Search)
+                                        },
+                                        onOpenLive = { api, url ->
+                                            nav.push(Route.LiveDetail(api, url))
                                         }
                                     )
 

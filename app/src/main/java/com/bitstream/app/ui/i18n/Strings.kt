@@ -773,7 +773,11 @@ data class BitStringsExtra3(
 
     val sectionNavigation: String = "Navigation",
     val navAutoHide: String = "Hide on scroll",
-    val navAutoHideDesc: String = "Slide the bottom bar away when you scroll down and bring it back when you scroll up."
+    val navAutoHideDesc: String = "Slide the bottom bar away when you scroll down and bring it back when you scroll up.",
+
+    val genreMatchTitle: String = "On your providers",
+    val genreMatchEmpty: String = "No enabled provider returned this title.",
+    val genreMatchSearch: String = "Search all providers"
 )
 
 val EnglishStrings = BitStrings(

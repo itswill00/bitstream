@@ -4,11 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,11 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -37,27 +40,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
+import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.TmdbGenres
 import com.bitstream.app.engine.catchingCancellation
+import com.bitstream.app.engine.searchLive
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
+import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -68,23 +79,25 @@ import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
  * Genre browser: pick Movies or Series, then a genre and a sort order, and page
- * through TMDB's discover results. Tapping a title runs a provider search for
- * its name, because the app has no TMDB provider to open.
+ * through TMDB's discover results.
  *
- * The tabs and the genre chips live in the grid's first item instead of a fixed
- * header, so the full genre list is visible without permanently taking the top
- * of the screen from the results: they scroll away as soon as the user scrolls.
- * The sort control sits in the title bar, where a single icon replaces a whole
- * row of chips.
+ * Genre switching is a single horizontal strip of chips next to the media
+ * switch, so it stays in one row and never scrolls out of reach. The results
+ * sit in a horizontal pager: swiping left or right moves to the next genre,
+ * tapping a chip jumps to it, and each genre keeps its own page of results.
+ * Tapping a title opens a sheet with the matches from the enabled providers
+ * instead of leaving for the search tab, so back returns to the same genre page.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GenreScreen(
     onBack: () -> Unit,
     onSearch: (String) -> Unit,
+    onOpenLive: (String, String) -> Unit,
     initialGenreName: String? = null,
     initialIsTv: Boolean = false
 ) {
@@ -92,31 +105,22 @@ fun GenreScreen(
     val context = LocalContext.current
     val lang = remember { AppLanguage.current(context) }
 
-    var isTv by remember { mutableStateOf(initialIsTv) }
-    var sort by remember { mutableStateOf(TmdbGenres.Sort.Popular) }
+    var isTv by rememberSaveable { mutableStateOf(initialIsTv) }
+    var sortOrdinal by rememberSaveable { mutableIntStateOf(0) }
+    val sort = TmdbGenres.Sort.values().getOrElse(sortOrdinal) { TmdbGenres.Sort.Popular }
     var sortMenu by remember { mutableStateOf(false) }
-    var selectedGenre by remember { mutableStateOf<Int?>(null) }
-    // Set when the screen was opened from a title's genre tag; the name is matched
-    // to an id once the genre list arrives.
-    var initialPending by remember { mutableStateOf(!initialGenreName.isNullOrBlank()) }
-    var firstTabEffect by remember { mutableStateOf(true) }
 
     var genreList by remember { mutableStateOf<List<TmdbGenres.Genre>>(emptyList()) }
     var genreLoading by remember { mutableStateOf(true) }
     var genreFailed by remember { mutableStateOf(false) }
     var genreReload by remember { mutableIntStateOf(0) }
 
-    var items by remember { mutableStateOf<List<TmdbGenres.Item>>(emptyList()) }
-    var page by remember { mutableIntStateOf(0) }
-    var hasNext by remember { mutableStateOf(true) }
-    var loading by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var refreshing by remember { mutableStateOf(false) }
-    var reload by remember { mutableIntStateOf(0) }
-    // Bumped on every reset so a cancelled in-flight page cannot clear the flag
-    // the new load owns, or append to the fresh list.
-    var generation by remember { mutableIntStateOf(0) }
-    val gridState = rememberLazyGridState()
+    // Set when the screen was opened from a title's genre tag. The name is
+    // matched to a genre once the list arrives, and the pager starts on it.
+    var initialPending by rememberSaveable { mutableStateOf(!initialGenreName.isNullOrBlank()) }
+    var startIndex by rememberSaveable { mutableIntStateOf(0) }
+    // The title whose provider matches are shown in the sheet.
+    var matchTitle by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(isTv, genreReload) {
         genreLoading = true
@@ -130,20 +134,8 @@ fun GenreScreen(
         genreLoading = false
     }
 
-    // A genre id means something different for movies and series, so switching
-    // the tab returns to "All" instead of reusing an id from the other list. The
-    // first run is skipped so it does not clear the genre this screen was opened
-    // with.
-    LaunchedEffect(isTv) {
-        if (firstTabEffect) {
-            firstTabEffect = false
-        } else {
-            selectedGenre = null
-            initialPending = false
-        }
-    }
-
-    // Match the genre the user tapped on a title to an id in the loaded list.
+    // Match the tapped genre to a page index once the list is loaded. Page 0 is
+    // "All", so a genre at index i sits on page i + 1.
     LaunchedEffect(genreList, genreFailed, initialPending) {
         if (!initialPending) return@LaunchedEffect
         val target = initialGenreName?.trim()?.lowercase()
@@ -152,17 +144,18 @@ fun GenreScreen(
             return@LaunchedEffect
         }
         if (genreList.isNotEmpty()) {
-            val match = genreList.firstOrNull { it.name.lowercase() == target }
-                ?: run {
-                    // Provider tags are usually English while the list is
-                    // localized. Genre ids do not depend on the language, so the
-                    // English names still resolve to the right chip.
-                    val english = catchingCancellation { TmdbGenres.genres(isTv, "en") }
-                        .getOrNull()
-                        .orEmpty()
-                    english.firstOrNull { it.name.lowercase() == target }
-                }
-            match?.let { selectedGenre = it.id }
+            var index = genreList.indexOfFirst { it.name.lowercase() == target }
+            if (index < 0) {
+                // Provider tags are usually English while the list is localized.
+                // Genre ids do not depend on the language, so the English names
+                // still resolve to the right chip.
+                val english = catchingCancellation { TmdbGenres.genres(isTv, "en") }
+                    .getOrNull()
+                    .orEmpty()
+                val id = english.firstOrNull { it.name.lowercase() == target }?.id
+                if (id != null) index = genreList.indexOfFirst { it.id == id }
+            }
+            if (index >= 0) startIndex = index + 1
             initialPending = false
         } else if (genreFailed) {
             // Nothing to match against, so fall back to browsing everything.
@@ -170,65 +163,7 @@ fun GenreScreen(
         }
     }
 
-    suspend fun loadPage(gen: Int) {
-        try {
-            val nextPage = page + 1
-            val result = TmdbGenres.browse(isTv, selectedGenre, sort, nextPage, lang)
-            if (gen != generation) return
-            if (result.items.isNotEmpty()) {
-                items = (items + result.items).distinctBy { it.name + "|" + it.year }
-                page = nextPage
-            }
-            hasNext = result.hasNext && result.items.isNotEmpty()
-        } catch (c: CancellationException) {
-            throw c
-        } catch (t: Throwable) {
-            if (gen == generation) failed = true
-        } finally {
-            if (gen == generation) loading = false
-        }
-    }
-
-    suspend fun loadNext() {
-        if (loading || !hasNext) return
-        loading = true
-        failed = false
-        loadPage(generation)
-    }
-
-    LaunchedEffect(isTv, selectedGenre, sort, reload, initialPending) {
-        // Do not fetch the unfiltered page while the tapped genre is still being
-        // matched; it would flash "All" before the filtered results.
-        if (initialPending) {
-            items = emptyList()
-            page = 0
-            hasNext = true
-            failed = false
-            loading = true
-            return@LaunchedEffect
-        }
-        generation++
-        val gen = generation
-        items = emptyList()
-        page = 0
-        hasNext = true
-        failed = false
-        loading = true
-        // A new filter set starts at the top, so the tabs and the chips the user
-        // just used come back into view.
-        gridState.scrollToItem(0)
-        loadPage(gen)
-        refreshing = false
-    }
-
-    // Load the next page when the last row comes into view.
-    LaunchedEffect(gridState, items.size, hasNext) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            .distinctUntilChanged()
-            .collect { last ->
-                if (last >= 0 && hasNext && last >= items.size - 5) loadNext()
-            }
-    }
+    val waiting = initialPending || (genreLoading && genreList.isEmpty() && !genreFailed)
 
     Column(
         modifier = Modifier
@@ -289,69 +224,330 @@ fun GenreScreen(
                     expanded = sortMenu,
                     onDismissRequest = { sortMenu = false }
                 ) {
-                    SortMenuItem(s.extra3.genreSortPopular, sort == TmdbGenres.Sort.Popular) {
-                        sort = TmdbGenres.Sort.Popular
-                        sortMenu = false
-                    }
-                    SortMenuItem(s.extra3.genreSortTopRated, sort == TmdbGenres.Sort.TopRated) {
-                        sort = TmdbGenres.Sort.TopRated
-                        sortMenu = false
-                    }
-                    SortMenuItem(s.extra3.genreSortNewest, sort == TmdbGenres.Sort.Newest) {
-                        sort = TmdbGenres.Sort.Newest
-                        sortMenu = false
+                    TmdbGenres.Sort.values().forEach { option ->
+                        SortMenuItem(
+                            label = when (option) {
+                                TmdbGenres.Sort.Popular -> s.extra3.genreSortPopular
+                                TmdbGenres.Sort.TopRated -> s.extra3.genreSortTopRated
+                                TmdbGenres.Sort.Newest -> s.extra3.genreSortNewest
+                            },
+                            selected = sort == option
+                        ) {
+                            sortOrdinal = option.ordinal
+                            sortMenu = false
+                        }
                     }
                 }
             }
         }
 
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = {
-                refreshing = true
-                reload++
+        if (waiting) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = BitCyan,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        } else {
+            GenreBody(
+                isTv = isTv,
+                onSelectType = { selected ->
+                    if (selected != isTv) {
+                        isTv = selected
+                        // Genre ids differ between movies and series, so a tab
+                        // change starts again from All.
+                        startIndex = 0
+                        initialPending = false
+                    }
+                },
+                genreList = genreList,
+                genreLoading = genreLoading,
+                genreFailed = genreFailed,
+                onRetryGenres = { genreReload++ },
+                sort = sort,
+                lang = lang,
+                startIndex = startIndex,
+                onSettledPage = { startIndex = it },
+                onOpenTitle = { matchTitle = it }
+            )
+        }
+    }
+
+    matchTitle?.let { title ->
+        ProviderMatchSheet(
+            title = title,
+            onDismiss = { matchTitle = null },
+            onOpen = { result ->
+                matchTitle = null
+                onOpenLive(result.apiName, result.url)
             },
-            modifier = Modifier.weight(1f)
+            onOpenSearch = {
+                matchTitle = null
+                onSearch(title)
+            }
+        )
+    }
+}
+
+/**
+ * The media switch, the genre strip and the swipeable results pager.
+ *
+ * Every genre page owns its loading and paging state, so swiping to the next
+ * genre is instant once its first page is cached, and the page the user came
+ * from keeps its place.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GenreBody(
+    isTv: Boolean,
+    onSelectType: (Boolean) -> Unit,
+    genreList: List<TmdbGenres.Genre>,
+    genreLoading: Boolean,
+    genreFailed: Boolean,
+    onRetryGenres: () -> Unit,
+    sort: TmdbGenres.Sort,
+    lang: String,
+    startIndex: Int,
+    onSettledPage: (Int) -> Unit,
+    onOpenTitle: (String) -> Unit
+) {
+    val s = LocalStrings.current
+    val pages = remember(genreList) { listOf<Int?>(null) + genreList.map { it.id } }
+    val pagerState = rememberPagerState(
+        initialPage = startIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0)),
+        pageCount = { pages.size }
+    )
+    val chipState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val selectedPage = pagerState.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+
+    // The first run is skipped so returning to the screen keeps the page the
+    // user left on; a real media switch starts from All.
+    var firstType by remember { mutableStateOf(true) }
+    LaunchedEffect(isTv) {
+        if (firstType) {
+            firstType = false
+        } else {
+            pagerState.scrollToPage(0)
+            chipState.scrollToItem(0)
+        }
+    }
+
+    // Keep the active chip on screen when the page changes by swipe or tap.
+    LaunchedEffect(pagerState.settledPage, pages.size) {
+        val settled = pagerState.settledPage
+        if (settled in pages.indices) {
+            chipState.animateScrollToItem(settled)
+            onSettledPage(settled)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            LazyVerticalGrid(
+            CompactMediaSwitch(
+                moviesLabel = s.extra3.genreMovies,
+                seriesLabel = s.extra3.genreSeries,
+                isTv = isTv,
+                onSelect = onSelectType
+            )
+            Spacer(Modifier.width(10.dp))
+            LazyRow(
+                state = chipState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(pages.size) { index ->
+                    val label = if (index == 0) s.all else genreList.getOrNull(index - 1)?.name.orEmpty()
+                    PickerChoiceChip(label = label, selected = selectedPage == index) {
+                        scope.launch { pagerState.animateScrollToPage(index) }
+                    }
+                }
+                if (genreLoading && genreList.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = BitCyan,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else if (genreFailed && genreList.isEmpty()) {
+                    item {
+                        PickerChoiceChip(label = s.retry, selected = false) { onRetryGenres() }
+                    }
+                }
+            }
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            key = { index -> pages.getOrNull(index)?.let { "genre-$it" } ?: "genre-all" }
+        ) { page ->
+            GenreResultPage(
+                isTv = isTv,
+                genreId = pages.getOrNull(page),
+                sort = sort,
+                lang = lang,
+                onOpenTitle = onOpenTitle
+            )
+        }
+    }
+}
+
+/** One genre's results, with its own paging and pull-to-refresh state. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GenreResultPage(
+    isTv: Boolean,
+    genreId: Int?,
+    sort: TmdbGenres.Sort,
+    lang: String,
+    onOpenTitle: (String) -> Unit
+) {
+    val s = LocalStrings.current
+    var items by remember { mutableStateOf<List<TmdbGenres.Item>>(emptyList()) }
+    var page by remember { mutableIntStateOf(0) }
+    var hasNext by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
+    // Bumped on every reset so a cancelled in-flight page cannot clear the flag
+    // the new load owns, or append to the fresh list.
+    var generation by remember { mutableIntStateOf(0) }
+    val gridState = rememberLazyGridState()
+
+    suspend fun loadPage(gen: Int) {
+        try {
+            val nextPage = page + 1
+            val result = TmdbGenres.browse(isTv, genreId, sort, nextPage, lang)
+            if (gen != generation) return
+            if (result.items.isNotEmpty()) {
+                items = (items + result.items).distinctBy { it.name + "|" + it.year }
+                page = nextPage
+            }
+            hasNext = result.hasNext && result.items.isNotEmpty()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            if (gen == generation) failed = true
+        } finally {
+            if (gen == generation) loading = false
+        }
+    }
+
+    suspend fun loadNext() {
+        if (loading || !hasNext) return
+        loading = true
+        failed = false
+        loadPage(generation)
+    }
+
+    LaunchedEffect(isTv, genreId, sort, reload) {
+        generation++
+        val gen = generation
+        items = emptyList()
+        page = 0
+        hasNext = true
+        failed = false
+        loading = true
+        loadPage(gen)
+        refreshing = false
+    }
+
+    // Load the next page when the last row comes into view.
+    LaunchedEffect(gridState, items.size, hasNext) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .distinctUntilChanged()
+            .collect { last ->
+                if (last >= 0 && hasNext && last >= items.size - 5) loadNext()
+            }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            reload++
+        },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        when {
+            items.isEmpty() && loading -> Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = BitCyan,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            items.isEmpty() && failed -> EmptyState(
+                message = s.extra3.genreLoadFailed,
+                action = s.retry,
+                onAction = { reload++ }
+            )
+
+            items.isEmpty() -> EmptyState(message = s.extra3.genreEmpty)
+
+            else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 4.dp,
+                    top = 8.dp,
                     bottom = 40.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "genre-header") {
-                    GenreHeader(
-                        moviesLabel = s.extra3.genreMovies,
-                        seriesLabel = s.extra3.genreSeries,
-                        allLabel = s.all,
-                        isTv = isTv,
-                        onSelectType = { isTv = it },
-                        genres = genreList,
-                        listLoading = genreLoading,
-                        listFailed = genreFailed,
-                        selectedGenre = selectedGenre,
-                        onSelectGenre = { initialPending = false; selectedGenre = it },
-                        retryLabel = s.retry,
-                        onRetryList = { genreReload++ }
-                    )
+                itemsIndexed(
+                    items = items,
+                    key = { index, item -> "$index|${item.name}|${item.year}" }
+                ) { index, item ->
+                    Pressable(onClick = { onOpenTitle(item.name) }) {
+                        RemotePosterCard(
+                            title = item.name,
+                            subtitle = item.year?.toString().orEmpty(),
+                            posterUrl = item.posterUrl,
+                            index = index,
+                            fillWidth = true,
+                            rating = item.rating
+                        )
+                    }
                 }
-
-                when {
-                    items.isEmpty() && loading -> item(
-                        span = { GridItemSpan(maxLineSpan) },
-                        key = "genre-loading"
-                    ) {
+                if (loading) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(200.dp),
+                                .navigationBarsPadding()
+                                .padding(20.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
@@ -361,77 +557,16 @@ fun GenreScreen(
                             )
                         }
                     }
-
-                    items.isEmpty() && failed -> item(
-                        span = { GridItemSpan(maxLineSpan) },
-                        key = "genre-failed"
-                    ) {
-                        EmptyState(
-                            message = s.extra3.genreLoadFailed,
+                } else if (failed) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(240.dp),
-                            action = s.retry,
-                            onAction = { reload++ }
-                        )
-                    }
-
-                    items.isEmpty() -> item(
-                        span = { GridItemSpan(maxLineSpan) },
-                        key = "genre-empty"
-                    ) {
-                        EmptyState(
-                            message = s.extra3.genreEmpty,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(240.dp)
-                        )
-                    }
-
-                    else -> {
-                        itemsIndexed(
-                            items = items,
-                            key = { index, item -> "$index|${item.name}|${item.year}" }
-                        ) { index, item ->
-                            Pressable(onClick = { onSearch(item.name) }) {
-                                RemotePosterCard(
-                                    title = item.name,
-                                    subtitle = item.year?.toString().orEmpty(),
-                                    posterUrl = item.posterUrl,
-                                    index = index,
-                                    fillWidth = true,
-                                    rating = item.rating
-                                )
-                            }
-                        }
-                        if (loading) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "genre-more") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .navigationBarsPadding()
-                                        .padding(20.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = BitCyan,
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                        } else if (failed) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "genre-more-retry") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .navigationBarsPadding()
-                                        .padding(16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    GhostButton(text = s.retry) { reload++ }
-                                }
-                            }
+                                .navigationBarsPadding()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            GhostButton(text = s.retry) { reload++ }
                         }
                     }
                 }
@@ -440,71 +575,125 @@ fun GenreScreen(
     }
 }
 
-/** The Movie/Series tabs and the genre chips, used as the grid's first item. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The matches for a tapped title across the enabled providers. It replaces the
+ * old jump to the search tab: the user stays on the genre page, opens the
+ * detail straight from here, and back returns to where they were.
+ */
 @Composable
-private fun GenreHeader(
-    moviesLabel: String,
-    seriesLabel: String,
-    allLabel: String,
-    isTv: Boolean,
-    onSelectType: (Boolean) -> Unit,
-    genres: List<TmdbGenres.Genre>,
-    listLoading: Boolean,
-    listFailed: Boolean,
-    selectedGenre: Int?,
-    onSelectGenre: (Int?) -> Unit,
-    retryLabel: String,
-    onRetryList: () -> Unit
+private fun ProviderMatchSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    onOpen: (LiveResult) -> Unit,
+    onOpenSearch: () -> Unit
 ) {
     val s = LocalStrings.current
-    Column {
-        MediaTypeTabs(
-            moviesLabel = moviesLabel,
-            seriesLabel = seriesLabel,
-            isTv = isTv,
-            onSelect = onSelectType
+    var results by remember(title) { mutableStateOf<List<LiveResult>?>(null) }
+
+    LaunchedEffect(title) {
+        results = catchingCancellation { searchLive(title) }.getOrNull().orEmpty()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            // The sheet must reach the real bottom edge; with the default the
+            // window is already inset and navigationBarsPadding double-pads it.
+            decorFitsSystemWindows = false
         )
-        Spacer(Modifier.height(14.dp))
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PickerChoiceChip(label = allLabel, selected = selectedGenre == null) {
-                onSelectGenre(null)
-            }
-            genres.forEach { genre ->
-                PickerChoiceChip(
-                    label = genre.name,
-                    selected = selectedGenre == genre.id
-                ) { onSelectGenre(genre.id) }
-            }
-        }
-
-        when {
-            listLoading && genres.isEmpty() -> {
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        color = BitCyan,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.78f)
+                    .padding(12.dp)
+                    .navigationBarsPadding()
+                    .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
+                    .padding(top = 16.dp)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Text(
+                        text = s.extra3.genreMatchTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CloudMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-            listFailed && genres.isEmpty() -> {
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = s.extra3.genreListFailed,
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
+                val found = results
+                when {
+                    found == null -> Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = BitCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    found.isEmpty() -> EmptyState(
+                        message = s.extra3.genreMatchEmpty,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        action = s.extra3.genreMatchSearch,
+                        onAction = onOpenSearch
                     )
-                    Spacer(Modifier.width(10.dp))
-                    GhostButton(text = retryLabel, onClick = onRetryList)
+
+                    else -> {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 4.dp,
+                                bottom = 12.dp
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            itemsIndexed(
+                                items = found,
+                                key = { index, item -> "$index|${item.apiName}|${item.url}" }
+                            ) { index, item ->
+                                Pressable(onClick = { onOpen(item) }) {
+                                    RemotePosterCard(
+                                        title = item.name,
+                                        subtitle = item.apiName,
+                                        posterUrl = item.posterUrl,
+                                        index = index,
+                                        fillWidth = true,
+                                        rating = item.rating
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            GhostButton(text = s.extra3.genreMatchSearch, onClick = onOpenSearch)
+                        }
+                    }
                 }
             }
         }
@@ -527,7 +716,7 @@ private fun SortMenuItem(label: String, selected: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun MediaTypeTabs(
+private fun CompactMediaSwitch(
     moviesLabel: String,
     seriesLabel: String,
     isTv: Boolean,
@@ -535,39 +724,31 @@ private fun MediaTypeTabs(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(SmoothCornerShape(50.dp))
+            .clip(RoundedCornerShape(50))
             .background(InkSurface)
-            .padding(4.dp)
+            .padding(3.dp)
     ) {
-        MediaTypeTab(moviesLabel, selected = !isTv, Modifier.weight(1f)) { onSelect(false) }
-        MediaTypeTab(seriesLabel, selected = isTv, Modifier.weight(1f)) { onSelect(true) }
+        SwitchTab(moviesLabel, selected = !isTv) { onSelect(false) }
+        SwitchTab(seriesLabel, selected = isTv) { onSelect(true) }
     }
 }
 
 @Composable
-private fun MediaTypeTab(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Pressable(onClick = onClick, modifier = modifier) {
+private fun SwitchTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) BitCyan else InkSurface)
-                .padding(vertical = 10.dp),
+                .background(if (selected) BitCyan else Color.Transparent)
+                .padding(horizontal = 11.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 color = if (selected) Ink else CloudMuted,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1
             )
         }
     }
