@@ -494,7 +494,7 @@ fun LiveDetailScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(244.dp)
+                                .height(DetailHeroHeight)
                                 .align(Alignment.TopStart)
                                 .background(
                                     Brush.linearGradient(
@@ -521,13 +521,15 @@ fun LiveDetailScreen(
                             )
                         }
 
-                        // The poster and the title sit on top of the backdrop's lower
-                        // edge, so the key art is never the crop that fills the banner.
-                        Spacer(Modifier.height(172.dp))
+                        // The poster and the title sit on the backdrop's lower edge, so
+                        // the key art is never the stretched crop that fills the banner.
+                        // A Box stacks its children, so the offset has to be padding on
+                        // the Row itself; a Spacer here would not move it.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = 20.dp)
+                                .padding(top = DetailHeroHeight - DetailHeroOverlap),
                             verticalAlignment = Alignment.Top
                         ) {
                             PosterCard(
@@ -572,7 +574,9 @@ fun LiveDetailScreen(
                                     Text(
                                         text = metaLine,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = CloudMuted
+                                        color = CloudMuted,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 if (genreLine.isNotBlank()) {
@@ -706,14 +710,20 @@ fun LiveDetailScreen(
                             color = CloudMuted
                         )
                     } else {
+                        // Only offer the toggle when the collapsed text actually
+                        // overflows, so it never promises more and shows nothing.
+                        var synopsisOverflows by remember(plotText) { mutableStateOf(false) }
                         Text(
                             text = plotText,
                             style = MaterialTheme.typography.bodyLarge,
                             color = CloudMuted,
                             maxLines = if (synopsisExpanded) Int.MAX_VALUE else SYNOPSIS_COLLAPSED_LINES,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { layout ->
+                                if (!synopsisExpanded) synopsisOverflows = layout.hasVisualOverflow
+                            }
                         )
-                        if (plotText.length > SYNOPSIS_TOGGLE_LENGTH) {
+                        if (synopsisOverflows || synopsisExpanded) {
                             Spacer(Modifier.height(6.dp))
                             Pressable(onClick = { synopsisExpanded = !synopsisExpanded }) {
                                 Text(
@@ -1460,8 +1470,8 @@ private fun PosterCard(url: String?, headers: Map<String, String>?, name: String
     val shape = SmoothCornerShape(14.dp)
     Box(
         modifier = Modifier
-            .width(104.dp)
-            .height(156.dp)
+            .width(112.dp)
+            .height(168.dp)
             .clip(shape)
             .background(InkSurfaceVariant)
             .border(1.dp, Color(0x1FFFFFFF), shape)
@@ -1583,6 +1593,9 @@ private fun formatAiring(waitMs: Long): String {
     }
 }
 
-/** How many lines a collapsed synopsis shows, and when the toggle appears. */
+/** Header geometry: the backdrop height and how far the poster overlaps it. */
+private val DetailHeroHeight = 216.dp
+private val DetailHeroOverlap = 60.dp
+
+/** How many lines a collapsed synopsis shows. */
 private const val SYNOPSIS_COLLAPSED_LINES = 4
-private const val SYNOPSIS_TOGGLE_LENGTH = 240
