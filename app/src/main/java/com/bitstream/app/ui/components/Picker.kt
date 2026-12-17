@@ -355,6 +355,36 @@ fun PickerRow(
     }
 }
 
+/** A selectable chip for the picker's filter rows (resolution, language). */
+@Composable
+fun PickerChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) BitCyan.copy(alpha = 0.22f) else InkSurfaceVariant.copy(alpha = 0.6f),
+        animationSpec = tween(180),
+        label = "chipBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) BitCyan else Color.White,
+        animationSpec = tween(180),
+        label = "chipFg"
+    )
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(bg)
+                .padding(horizontal = 16.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
 @Composable
 fun PickerSectionLabel(text: String) {
     Text(

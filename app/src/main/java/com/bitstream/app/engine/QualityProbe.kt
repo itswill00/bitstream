@@ -35,11 +35,19 @@ fun linkHeight(link: ExtractorLink): Int {
 }
 
 /** Formats a pixel height as a short label ("1080p", "4K"). */
-private fun heightToLabel(height: Int): String? = when {
-    height <= 0 -> null
+fun heightLabel(height: Int): String = when {
+    height <= 0 -> "-"
     height >= 2160 -> "4K"
     else -> "${height}p"
 }
+
+/**
+ * Distinct resolutions present in a source list, highest first. Used by the
+ * source picker's filter row so a user can jump straight to the resolution they
+ * want instead of reading every row.
+ */
+fun resolutionOptions(links: List<ExtractorLink>): List<Int> =
+    links.map { linkHeight(it) }.filter { it > 0 }.distinct().sortedDescending()
 
 /**
  * Probes an HLS/DASH manifest for its highest declared video height.
@@ -72,5 +80,5 @@ suspend fun probeResolution(link: ExtractorLink): String? {
             .mapNotNull { it.groupValues[1].toIntOrNull() }
     }.toList()
 
-    return heights.maxOrNull()?.let { heightToLabel(it) }
+    return heights.maxOrNull()?.let { heightLabel(it) }
 }

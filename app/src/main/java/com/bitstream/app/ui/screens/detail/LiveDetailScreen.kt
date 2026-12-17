@@ -71,7 +71,9 @@ import com.bitstream.app.engine.TmdbMeta
 import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
+import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
+import com.bitstream.app.engine.resolutionOptions
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
@@ -79,6 +81,7 @@ import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.PickerBadge
+import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.PickerOverlayLazy
 import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.Pressable
@@ -625,6 +628,14 @@ fun LiveDetailScreen(
                 .sortedByDescending { it.second }
                 .map { it.first }
         }
+        // Resolution filter, same as the in-player source picker.
+        val resolutionChoices = remember(sheetLinks) { resolutionOptions(sheetLinks) }
+        var sheetResolution by remember { mutableStateOf<Int?>(null) }
+        val shownLinks = if (sheetResolution == null) {
+            rankedLinks
+        } else {
+            rankedLinks.filter { linkHeight(it) == sheetResolution }
+        }
         PickerOverlayLazy(
             title = s.source,
             subtitle = sheetTitle.takeIf { it.isNotBlank() },
@@ -649,10 +660,28 @@ fun LiveDetailScreen(
                     }
                 }
             }
+            if (resolutionChoices.size > 1) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PickerChoiceChip(s.all, sheetResolution == null) { sheetResolution = null }
+                        resolutionChoices.forEach { h ->
+                            PickerChoiceChip(heightLabel(h), sheetResolution == h) {
+                                sheetResolution = h
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                }
+            }
             // Best resolution first, same order and labels as the player's source
             // picker. Probing each manifest here made opening this sheet noticeably
             // heavier than the in-player one.
-            items(rankedLinks, key = { it.url }) { link ->
+            items(shownLinks, key = { it.url }) { link ->
                 PickerRow(
                     title = link.name.ifBlank { link.source.ifBlank { s.source } },
                     subtitle = link.source.takeIf { it.isNotBlank() },

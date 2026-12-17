@@ -197,7 +197,9 @@ import com.bitstream.app.engine.SubtitleTrack
 import com.bitstream.app.engine.decodeHeaders
 import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
+import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
+import com.bitstream.app.engine.resolutionOptions
 import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.subtitleDisplayLabel
@@ -205,6 +207,7 @@ import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.PickerBadge
+import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.PickerOverlay
 import com.bitstream.app.ui.components.PickerOverlayLazy
@@ -3786,6 +3789,15 @@ fun PlayerScreen(
                     .map { Triple(it, linkHeight(it), declaredQualityLabel(it)) }
                     .sortedByDescending { it.second }
             }
+            // Resolution filter: the list is often long and the user already knows
+            // which quality they want.
+            val resolutionChoices = remember(sourceLinks) { resolutionOptions(sourceLinks) }
+            var sourceResolution by remember { mutableStateOf<Int?>(null) }
+            val shownSources = if (sourceResolution == null) {
+                rankedSources
+            } else {
+                rankedSources.filter { it.second == sourceResolution }
+            }
             PickerOverlayLazy(
                     windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.source,
@@ -3816,7 +3828,27 @@ fun PlayerScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                 }
-                items(rankedSources, key = { it.first.url }) { (link, _, quality) ->
+                if (resolutionChoices.size > 1) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PickerChoiceChip(s.all, sourceResolution == null) {
+                                sourceResolution = null
+                            }
+                            resolutionChoices.forEach { h ->
+                                PickerChoiceChip(heightLabel(h), sourceResolution == h) {
+                                    sourceResolution = h
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                    }
+                }
+                items(shownSources, key = { it.first.url }) { (link, _, quality) ->
                     val isCurrent = link.url == variant.url
                     val name = link.name.ifBlank { link.source.ifBlank { s.source } }
                     PickerRow(
