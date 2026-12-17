@@ -74,6 +74,7 @@ import com.bitstream.app.engine.declaredQualityLabel
 import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
 import com.bitstream.app.engine.resolutionOptions
+import com.bitstream.app.engine.SourceProbe
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
@@ -84,6 +85,7 @@ import com.bitstream.app.ui.components.PickerBadge
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.PickerOverlayLazy
 import com.bitstream.app.ui.components.PickerRow
+import com.bitstream.app.ui.components.SourceHealthBadge
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.Haptic
@@ -682,10 +684,20 @@ fun LiveDetailScreen(
             // picker. Probing each manifest here made opening this sheet noticeably
             // heavier than the in-player one.
             items(shownLinks, key = { it.url }) { link ->
+                // Probe only while the row is visible; the result upgrades the
+                // badge when the link does not declare a quality, and flags a source
+                // that cannot be reached at all.
+                var health by remember(link.url) { mutableStateOf(SourceProbe.cached(link.url)) }
+                LaunchedEffect(link.url) {
+                    if (health == null) health = SourceProbe.probe(link)
+                }
                 PickerRow(
                     title = link.name.ifBlank { link.source.ifBlank { s.source } },
                     subtitle = link.source.takeIf { it.isNotBlank() },
-                    leading = { PickerBadge(declaredQualityLabel(link), accent = false) },
+                    leading = {
+                        PickerBadge(declaredQualityLabel(link) ?: health?.resolution, accent = false)
+                    },
+                    trailing = { SourceHealthBadge(health) },
                     showChevron = true
                 ) {
                     showSheet = false

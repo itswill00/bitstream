@@ -72,13 +72,17 @@ suspend fun probeResolution(link: ExtractorLink): String? {
         runCatching { app.get(link.url, headers = link.getAllHeaders()).text }.getOrNull()
     } ?: return null
 
-    val heights = if (link.isM3u8) {
+    return manifestResolution(text, link.isM3u8)
+}
+
+/** Highest declared height in an already-fetched playlist or manifest text. */
+fun manifestResolution(text: String, isM3u8: Boolean): String? {
+    val heights = if (isM3u8) {
         Regex("""RESOLUTION=\d+x(\d+)""").findAll(text)
             .mapNotNull { it.groupValues[1].toIntOrNull() }
     } else {
         Regex("""height="(\d+)"""").findAll(text)
             .mapNotNull { it.groupValues[1].toIntOrNull() }
     }.toList()
-
     return heights.maxOrNull()?.let { heightLabel(it) }
 }

@@ -200,6 +200,7 @@ import com.bitstream.app.engine.declaredQualityLabel
 import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
 import com.bitstream.app.engine.resolutionOptions
+import com.bitstream.app.engine.SourceProbe
 import com.bitstream.app.engine.encodeHeaders
 import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.subtitleDisplayLabel
@@ -213,6 +214,7 @@ import com.bitstream.app.ui.components.PickerOverlay
 import com.bitstream.app.ui.components.PickerOverlayLazy
 import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.PickerSectionLabel
+import com.bitstream.app.ui.components.SourceHealthBadge
 import com.bitstream.app.ui.components.PickerSplitOverlay
 import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
@@ -3851,11 +3853,18 @@ fun PlayerScreen(
                 items(shownSources, key = { it.first.url }) { (link, _, quality) ->
                     val isCurrent = link.url == variant.url
                     val name = link.name.ifBlank { link.source.ifBlank { s.source } }
+                    // Probe only while the row is on screen, so a long list does not
+                    // fire a request for every source at once.
+                    var health by remember(link.url) { mutableStateOf(SourceProbe.cached(link.url)) }
+                    LaunchedEffect(link.url) {
+                        if (health == null) health = SourceProbe.probe(link)
+                    }
                     PickerRow(
                         title = name,
                         subtitle = link.source.takeIf { it.isNotBlank() && !name.equals(it, true) },
                         selected = isCurrent,
-                        leading = { PickerBadge(quality, accent = isCurrent) }
+                        leading = { PickerBadge(quality ?: health?.resolution, accent = isCurrent) },
+                        trailing = { SourceHealthBadge(health) }
                     ) { if (!isCurrent) switchVariant(link) }
                     Spacer(Modifier.height(8.dp))
                 }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.bitstream.app.engine.SourceHealth
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -54,6 +56,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * The shared window and motion for the picker overlays: one opaque surface that
@@ -289,6 +292,7 @@ fun PickerRow(
     selected: Boolean = false,
     showChevron: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val bg by animateColorAsState(
@@ -337,6 +341,10 @@ fun PickerRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                trailing()
             }
             if (selected) {
                 Spacer(Modifier.width(10.dp))
@@ -425,4 +433,44 @@ fun PickerBadge(text: String?, accent: Boolean) {
             maxLines = 1
         )
     }
+}
+
+/**
+ * Compact result of a source probe, shown at the end of a source row: a spinner
+ * while checking, the measured speed when it works, or a red cross when the
+ * source could not be reached at all.
+ */
+@Composable
+fun SourceHealthBadge(health: SourceHealth?) {
+    if (health == null) {
+        CircularProgressIndicator(
+            color = CloudMuted,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(14.dp)
+        )
+        return
+    }
+    if (!health.playable) {
+        Text(
+            text = "✗",
+            color = Color(0xFFE57373),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold
+        )
+        return
+    }
+    Text(
+        text = health.bytesPerSec?.let { speedLabel(it) } ?: "${health.latencyMs} ms",
+        color = CloudMuted,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1
+    )
+}
+
+/** Bytes per second as a short human label ("1.4 MB/s", "820 KB/s"). */
+fun speedLabel(bytesPerSec: Long): String = when {
+    bytesPerSec >= 1_000_000 -> String.format(Locale.US, "%.1f MB/s", bytesPerSec / 1_000_000.0)
+    bytesPerSec >= 1_000 -> "${bytesPerSec / 1_000} KB/s"
+    else -> "$bytesPerSec B/s"
 }
