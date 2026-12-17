@@ -1,10 +1,12 @@
 package com.bitstream.app.engine
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 /**
  * The detected extension picks the parser media3 uses and the name the file is
@@ -62,6 +64,26 @@ class SubtitleFilesTest {
     fun `looksLikeSubtitle agrees with the detection`() {
         assertTrue(SubtitleFiles.looksLikeSubtitle("1\n00:00:01,000 --> 00:00:02,000\nHi\n"))
         assertFalse(SubtitleFiles.looksLikeSubtitle("<html><body>404</body></html>"))
+    }
+
+    @Test
+    fun `bounded reads reject an oversized payload`() {
+        val small = ByteArray(8) { it.toByte() }
+        assertArrayEquals(small, SubtitleFiles.readLimited(ByteArrayInputStream(small), 8))
+
+        val oversized = ByteArray(9) { it.toByte() }
+        assertNull(SubtitleFiles.readLimited(ByteArrayInputStream(oversized), 8))
+    }
+
+    @Test
+    fun `cache names cannot contain a path separator`() {
+        val name = SubtitleFiles.safeName("../../etc/passwd")
+        assertFalse(name.contains('/'))
+        assertFalse(name.contains('.'))
+        assertTrue(name.isNotBlank())
+
+        assertEquals("xx", SubtitleFiles.safeName(""))
+        assertEquals("pt-BR", SubtitleFiles.safeName("pt-BR"))
     }
 
     @Test
