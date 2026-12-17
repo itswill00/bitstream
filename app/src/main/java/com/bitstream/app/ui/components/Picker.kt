@@ -87,7 +87,12 @@ private fun PickerFrame(
 
     Dialog(
         onDismissRequest = { hide() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            // Without this the dialog window is inset to the safe area, so the
+            // status bar and navigation bar show whatever is behind the picker.
+            decorFitsSystemWindows = false
+        )
     ) {
         Box(
             modifier = Modifier

@@ -51,7 +51,12 @@ fun MediaActionSheet(
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            // The sheet must reach the real bottom edge; with the default the
+            // window is already inset and navigationBarsPadding double-pads it.
+            decorFitsSystemWindows = false
+        )
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Column(
