@@ -106,7 +106,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, "Bitstream · ${AppInfo.GITHUB_REPO_URL}")
                 }
-                context.startActivity(Intent.createChooser(intent, s.shareApp))
+                runCatching { context.startActivity(Intent.createChooser(intent, s.shareApp)) }
             }
         }
 

@@ -369,5 +369,5 @@ internal fun share(context: Context, subject: String, text: String) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(intent, subject))
+    runCatching { context.startActivity(Intent.createChooser(intent, subject)) }
 }
