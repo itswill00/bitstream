@@ -9,8 +9,8 @@
 //  * signing certificate SHA-256 compared to an XOR-obfuscated reference,
 //  * every classes*.dex validated (header, Adler-32, SHA-1) and combined into a
 //    digest compared to an obfuscated per-build reference,
-//  * Frida / Xposed / LSPosed / Zygisk indicators from /proc/self/maps, the
-//    /proc/net/tcp{,6} listener list and the class-loader chain,
+//  * Frida / Xposed / LSPosed / Zygisk indicators from /proc/self/maps and the
+//    class-loader chain,
 //  * basic root signals (su binaries, a writable /system, test-keys, ro.debuggable).
 //
 // Root alone cannot trip the verdict: it only adds a small amount to the score.
@@ -194,13 +194,14 @@ bool dexAdd(const uint8_t* dex, size_t len) {
 // ---------------------------------------------------------------------------
 // Signal collection
 // ---------------------------------------------------------------------------
-int fridaScore(const std::string& maps, const std::string& tcp) {
+int fridaScore(const std::string& maps) {
     static const std::vector<const char*> kMaps = {
         "frida", "gum-js-loop", "gum-js", "linjector",
     };
     if (anyIndicator(maps, kMaps)) return kScoreFrida;
-    // Frida's default listeners: 27042 (0x69A2) and 27043 (0x69A3).
-    if (containsFold(tcp, ":69A2") || containsFold(tcp, ":69A3")) return kScoreFrida;
+    // /proc/net/tcp{,6} used to be read here for Frida's default ports, but
+    // Android 10+ denies that file to untrusted apps (SELinux), so the check
+    // could never fire and only produced audit noise.
     return 0;
 }
 
@@ -326,11 +327,7 @@ Java_com_bitstream_app_security_NativeGuard_nativeEvaluate(
     score += dexScore(isDebug);
 
     std::string maps = readFile("/proc/self/maps");
-    std::string tcp = readFile("/proc/net/tcp");
-    std::string tcp6 = readFile("/proc/net/tcp6");
-    tcp += tcp6;
-
-    score += fridaScore(maps, tcp);
+    score += fridaScore(maps);
 
     std::string loaderChain;
     if (loader != nullptr) {
