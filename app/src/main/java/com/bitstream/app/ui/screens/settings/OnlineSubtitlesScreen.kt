@@ -280,7 +280,7 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
         mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "api_key").isNotBlank())
     }
     var email by remember(version) { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "email")) }
-    var password by remember { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "password")) }
+    var password by remember(version) { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "password")) }
     var apiKey by remember(version) { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "api_key")) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
