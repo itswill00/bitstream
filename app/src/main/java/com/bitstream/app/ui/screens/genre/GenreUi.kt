@@ -91,7 +91,7 @@ internal fun GenrePill(
             // Same height and corner as the search field, and a fixed width so
             // browsing never resizes it.
             .width(132.dp)
-            .height(44.dp)
+            .height(38.dp)
             .clip(RoundedCornerShape(50))
             .background(if (browsing) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant),
         verticalAlignment = Alignment.CenterVertically

@@ -823,7 +823,7 @@ private fun SearchBar(query: String, placeholder: String, onQueryChange: (String
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(38.dp)
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
             .padding(start = 16.dp, end = 8.dp),
