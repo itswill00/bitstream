@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
                                         onOpenSearch = { nav.selectTab(BitTab.Search) },
-                                        onOpenGenres = { nav.push(Route.Genres) },
+                                        onOpenGenres = { nav.push(Route.Genres()) },
                                         onOpenSources = { nav.selectTab(BitTab.Sources) },
                                         onResumePlay = { request -> nav.push(request.toRoute()) },
                                         onOpenCategory = { api, idx, source, title ->
@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
 
                                     Route.Search -> SearchScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
-                                        onOpenGenres = { nav.push(Route.Genres) }
+                                        onOpenGenres = { nav.push(Route.Genres()) }
                                     )
 
                                     Route.Library -> LibraryScreen(
@@ -299,7 +299,9 @@ class MainActivity : ComponentActivity() {
                                     Route.Logs -> LogsScreen(onBack = { nav.back() })
                                     Route.BugReport -> BugReportScreen(onBack = { nav.back() })
 
-                                    Route.Genres -> GenreScreen(
+                                    is Route.Genres -> GenreScreen(
+                                        initialGenreName = route.genreName,
+                                        initialIsTv = route.isTv,
                                         onBack = { nav.back() },
                                         onSearch = { query ->
                                             SearchRequest.request(query)
@@ -317,6 +319,9 @@ class MainActivity : ComponentActivity() {
                                         onSearch = { query ->
                                             SearchRequest.request(query)
                                             nav.selectTab(BitTab.Search)
+                                        },
+                                        onOpenGenre = { name, isTv ->
+                                            nav.push(Route.Genres(name, isTv))
                                         },
                                         onPlay = { request -> nav.push(request.toRoute()) }
                                     )

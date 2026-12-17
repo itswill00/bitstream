@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,9 +47,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -150,6 +156,7 @@ fun LiveDetailScreen(
     onBack: () -> Unit,
     onOpenDetail: (String, String) -> Unit,
     onSearch: (String) -> Unit,
+    onOpenGenre: (String, Boolean) -> Unit,
     onPlay: (PlayRequest) -> Unit
 ) {
     val s = LocalStrings.current
@@ -429,7 +436,24 @@ fun LiveDetailScreen(
         response.contentRating?.takeIf { it.isNotBlank() }?.let { add(it) }
         ratingText?.let { add("★ $it") }
     }.joinToString("  ·  ")
-    val genreLine = genres.joinToString("  ·  ")
+    // Each genre opens the browser filtered to it. The names stay on the dense
+    // metadata line as links instead of a chip row, so the hero does not grow to
+    // fit them.
+    val openGenre by rememberUpdatedState(onOpenGenre)
+    val genreText = remember(genres, isEpisodeBased) {
+        buildAnnotatedString {
+            genres.forEachIndexed { index, name ->
+                if (index > 0) append("  ·  ")
+                withLink(
+                    LinkAnnotation.Clickable(
+                        tag = name,
+                        styles = TextLinkStyles(style = SpanStyle(color = BitCyan)),
+                        linkInteractionListener = { openGenre(name, isEpisodeBased) }
+                    )
+                ) { append(name) }
+            }
+        }
+    }
     val plotText = response.plot?.takeIf { it.isNotBlank() }
         ?: enrichment.overview?.takeIf { it.isNotBlank() }
     val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
@@ -579,10 +603,10 @@ fun LiveDetailScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                if (genreLine.isNotBlank()) {
+                                if (genres.isNotEmpty()) {
                                     Spacer(Modifier.height(3.dp))
                                     Text(
-                                        text = genreLine,
+                                        text = genreText,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = CloudMuted,
                                         maxLines = 2,

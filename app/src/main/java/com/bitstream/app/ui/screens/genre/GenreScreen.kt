@@ -84,16 +84,22 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 @Composable
 fun GenreScreen(
     onBack: () -> Unit,
-    onSearch: (String) -> Unit
+    onSearch: (String) -> Unit,
+    initialGenreName: String? = null,
+    initialIsTv: Boolean = false
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val lang = remember { AppLanguage.current(context) }
 
-    var isTv by remember { mutableStateOf(false) }
+    var isTv by remember { mutableStateOf(initialIsTv) }
     var sort by remember { mutableStateOf(TmdbGenres.Sort.Popular) }
     var sortMenu by remember { mutableStateOf(false) }
     var selectedGenre by remember { mutableStateOf<Int?>(null) }
+    // Set when the screen was opened from a title's genre tag; the name is matched
+    // to an id once the genre list arrives.
+    var initialPending by remember { mutableStateOf(!initialGenreName.isNullOrBlank()) }
+    var firstTabEffect by remember { mutableStateOf(true) }
 
     var genreList by remember { mutableStateOf<List<TmdbGenres.Genre>>(emptyList()) }
     var genreLoading by remember { mutableStateOf(true) }
@@ -125,8 +131,44 @@ fun GenreScreen(
     }
 
     // A genre id means something different for movies and series, so switching
-    // the tab returns to "All" instead of reusing an id from the other list.
-    LaunchedEffect(isTv) { selectedGenre = null }
+    // the tab returns to "All" instead of reusing an id from the other list. The
+    // first run is skipped so it does not clear the genre this screen was opened
+    // with.
+    LaunchedEffect(isTv) {
+        if (firstTabEffect) {
+            firstTabEffect = false
+        } else {
+            selectedGenre = null
+            initialPending = false
+        }
+    }
+
+    // Match the genre the user tapped on a title to an id in the loaded list.
+    LaunchedEffect(genreList, genreFailed, initialPending) {
+        if (!initialPending) return@LaunchedEffect
+        val target = initialGenreName?.trim()?.lowercase()
+        if (target.isNullOrEmpty()) {
+            initialPending = false
+            return@LaunchedEffect
+        }
+        if (genreList.isNotEmpty()) {
+            val match = genreList.firstOrNull { it.name.lowercase() == target }
+                ?: run {
+                    // Provider tags are usually English while the list is
+                    // localized. Genre ids do not depend on the language, so the
+                    // English names still resolve to the right chip.
+                    val english = catchingCancellation { TmdbGenres.genres(isTv, "en") }
+                        .getOrNull()
+                        .orEmpty()
+                    english.firstOrNull { it.name.lowercase() == target }
+                }
+            match?.let { selectedGenre = it.id }
+            initialPending = false
+        } else if (genreFailed) {
+            // Nothing to match against, so fall back to browsing everything.
+            initialPending = false
+        }
+    }
 
     suspend fun loadPage(gen: Int) {
         try {
@@ -154,7 +196,17 @@ fun GenreScreen(
         loadPage(generation)
     }
 
-    LaunchedEffect(isTv, selectedGenre, sort, reload) {
+    LaunchedEffect(isTv, selectedGenre, sort, reload, initialPending) {
+        // Do not fetch the unfiltered page while the tapped genre is still being
+        // matched; it would flash "All" before the filtered results.
+        if (initialPending) {
+            items = emptyList()
+            page = 0
+            hasNext = true
+            failed = false
+            loading = true
+            return@LaunchedEffect
+        }
         generation++
         val gen = generation
         items = emptyList()
@@ -285,7 +337,7 @@ fun GenreScreen(
                         listLoading = genreLoading,
                         listFailed = genreFailed,
                         selectedGenre = selectedGenre,
-                        onSelectGenre = { selectedGenre = it },
+                        onSelectGenre = { initialPending = false; selectedGenre = it },
                         retryLabel = s.retry,
                         onRetryList = { genreReload++ }
                     )
