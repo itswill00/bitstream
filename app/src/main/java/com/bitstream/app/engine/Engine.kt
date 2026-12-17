@@ -134,7 +134,15 @@ object Engine {
         try {
             // Fast, local path: bundled + installed plugins.
             installBundled(context)
-            PluginManager.loadAllInstalled(context)
+            val failedExtensions = PluginManager.loadAllInstalled(context)
+            if (failedExtensions.isNotEmpty()) {
+                // Surface the reason in the in-app log; otherwise a failed extension
+                // is only visible in logcat.
+                log("Failed extensions: ${failedExtensions.joinToString()}")
+                PluginManager.lastError?.let { err ->
+                    log(err.lineSequence().take(5).joinToString("\n"))
+                }
+            }
             // Extensions subscribe to this hook once their load() ran, but the
             // host never fired it, so their post-load setup was skipped.
             runCatching {

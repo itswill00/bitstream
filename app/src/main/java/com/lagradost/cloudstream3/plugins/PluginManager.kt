@@ -197,15 +197,20 @@ object PluginManager {
         }
     }
 
-    suspend fun loadAllInstalled(context: Context) {
+    suspend fun loadAllInstalled(context: Context): List<String> {
         val root = File(context.filesDir, ONLINE_PLUGINS_FOLDER)
-        if (!root.exists()) return
+        if (!root.exists()) return emptyList()
+        val failed = mutableListOf<String>()
         root.walkTopDown()
             .filter { it.isFile && it.extension.equals("cs3", ignoreCase = true) }
             .forEach { file ->
                 val already = synchronized(plugins) { plugins.containsKey(file.absolutePath) }
-                if (!already) loadPlugin(context, file, internalNameOf(file), null)
+                if (!already) {
+                    val name = internalNameOf(file)
+                    if (!loadPlugin(context, file, name, null)) failed.add(name)
+                }
             }
+        return failed
     }
 
     /**
