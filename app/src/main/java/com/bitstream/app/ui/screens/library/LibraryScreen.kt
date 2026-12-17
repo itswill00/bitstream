@@ -178,8 +178,7 @@ fun LibraryScreen(
             // is live. Otherwise back off so an idle Library is not polled hard.
             val busy = tab == 2 || downloads.any {
                 it.state == Download.STATE_DOWNLOADING ||
-                    it.state == Download.STATE_QUEUED ||
-                    it.state == Download.STATE_STOPPED
+                    it.state == Download.STATE_QUEUED
             }
             delay(if (busy) 1_000 else 5_000)
             val now = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context) }
