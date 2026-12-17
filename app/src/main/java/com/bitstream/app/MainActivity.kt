@@ -3,6 +3,7 @@ package com.bitstream.app
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -88,6 +89,9 @@ import com.lagradost.cloudstream3.CommonActivity
 class MainActivity : ComponentActivity() {
     /** Set from a `bitstream://` link and consumed once the navigator exists. */
     private val deepLink = mutableStateOf<Uri?>(null)
+
+    /** True while the activity is shown as a picture in picture window. */
+    private val pipMode = mutableStateOf(false)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -334,6 +338,7 @@ class MainActivity : ComponentActivity() {
                                         episode = route.episode,
                                         year = route.year,
                                         malId = route.malId,
+                                        inPip = pipMode.value,
                                         onBack = { nav.back() }
                                     )
                                 } }
@@ -374,6 +379,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipMode.value = isInPictureInPictureMode
     }
 
     override fun onResume() {

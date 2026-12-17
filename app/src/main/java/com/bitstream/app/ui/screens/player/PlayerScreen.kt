@@ -3,7 +3,10 @@ package com.bitstream.app.ui.screens.player
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AppOpsManager
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,6 +15,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.net.Uri
@@ -457,6 +461,23 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
+/**
+ * The OS can block picture in picture for the app, on top of the app's own switch
+ * (some OEMs disable it, or the user turned it off in the system settings). When
+ * it is blocked, requesting it throws, so the player checks first.
+ */
+private fun pipAllowedBySystem(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+    val ops = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return true
+    return runCatching {
+        ops.checkOpNoThrow(
+            AppOpsManager.OPSTR_PICTURE_IN_PICTURE,
+            android.os.Process.myUid(),
+            context.packageName
+        ) == AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(true)
+}
+
 private data class StreamVariant(
     val url: String,
     val referer: String?,
@@ -497,6 +518,8 @@ fun PlayerScreen(
     episode: Int? = null,
     year: Int? = null,
     malId: Int? = null,
+    /** True while the activity is shown as a picture in picture window. */
+    inPip: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1393,6 +1416,18 @@ fun PlayerScreen(
         }
     }
 
+    // Expanding the PiP window brings the activity back to full screen, which can
+    // reveal the system bars; hide them again without the show-on-dispose of the
+    // effect above (that would flash the bars during the transition).
+    LaunchedEffect(inPip) {
+        if (inPip) return@LaunchedEffect
+        val window = activity?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -2215,7 +2250,7 @@ fun PlayerScreen(
     }
 
     // Back: close an open sheet first, then unlock, reveal the controls, leave.
-    PlayerBackHandler(enabled = true) {
+    PlayerBackHandler(enabled = !inPip) {
         when {
             anySheetOpen -> {
                 showSubtitleSheet = false
@@ -2240,12 +2275,25 @@ fun PlayerScreen(
         }
     }
 
-    /** PiP window shape and auto-enter, derived from the current video. */
+    // PiP must be available to the OS as well as switched on in the app.
+    val pipPossible = remember(context) {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+            pipAllowedBySystem(context)
+    }
+
+    /** PiP window shape, actions and auto-enter, derived from the current video. */
     @RequiresApi(Build.VERSION_CODES.O)
     fun pipParams(autoEnter: Boolean): PictureInPictureParams {
-        val size = videoSize
+        // The interpolation effect reports a 0x0 video size, so the selected track's
+        // format is the fallback, exactly like the resolution badge.
+        val size = videoSize?.takeIf { it.width > 0 && it.height > 0 } ?: trackVideoSize
         val ratio = if (size != null && size.width > 0 && size.height > 0) {
-            Rational(size.width, size.height)
+            // The system rejects an aspect ratio outside [0.41841, 2.39] with an
+            // IllegalArgumentException, which would leave the window unshaped.
+            val raw = size.width.toFloat() / size.height.toFloat()
+            val clamped = raw.coerceIn(0.41841f, 2.39f)
+            Rational((clamped * 100_000f).roundToInt(), 100_000)
         } else {
             Rational(16, 9)
         }
@@ -2253,12 +2301,54 @@ fun PlayerScreen(
         // Auto-enter is Android 12+, where a swipe home becomes a PiP gesture.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoEnter)
+            // A smooth transition while the window is resized instead of a jump.
+            builder.setSeamlessResizeEnabled(true)
+        }
+        // Window buttons: play/pause, and next episode when there is one. They are
+        // dispatched through PipActionReceiver so the window does not need the UI.
+        runCatching {
+            val playPauseLabel = if (isPlaying) s.extra.playerPause else s.extra.playerPlay
+            val actions = mutableListOf(
+                RemoteAction(
+                    Icon.createWithResource(
+                        context,
+                        if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play
+                    ),
+                    playPauseLabel,
+                    playPauseLabel,
+                    PendingIntent.getBroadcast(
+                        context,
+                        1,
+                        Intent(context, PipActionReceiver::class.java)
+                            .setAction(PipActionReceiver.ACTION_PLAY_PAUSE),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                )
+            )
+            if (episodeList.size > 1 && episodeIdx < episodeList.size - 1) {
+                actions.add(
+                    RemoteAction(
+                        Icon.createWithResource(context, R.drawable.ic_player_next),
+                        s.nextEpisode,
+                        s.nextEpisode,
+                        PendingIntent.getBroadcast(
+                            context,
+                            2,
+                            Intent(context, PipActionReceiver::class.java)
+                                .setAction(PipActionReceiver.ACTION_NEXT),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                        )
+                    )
+                )
+            }
+            builder.setActions(actions)
         }
         return builder.build()
     }
 
     fun enterPip() {
         val act = activity ?: return
+        if (!pipPossible) return
         // Picture in picture with parameters is Android 8.0+, and that is the only
         // version the menu item is shown on.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -2268,14 +2358,38 @@ fun PlayerScreen(
     // Keep the system's PiP parameters current, so while a video plays a swipe home
     // enters PiP automatically (Android 12+) instead of leaving the app.
     val pipEnabled = remember { SettingsPrefs.pipEnabled(context) }
-    LaunchedEffect(isPlaying, videoSize, playbackError) {
+    val autoPip = remember { SettingsPrefs.autoPip(context) }
+    LaunchedEffect(isPlaying, buffering, videoSize, trackVideoSize, playbackError, anySheetOpen) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
         runCatching {
             act.setPictureInPictureParams(
-                pipParams(autoEnter = pipEnabled && isPlaying && playbackError == null)
+                pipParams(
+                    // A dialog would break the PiP transition, so do not enter while
+                    // a picker is open. Buffering counts as active, like CloudStream.
+                    autoEnter = pipPossible && pipEnabled && autoPip &&
+                        (isPlaying || buffering) && playbackError == null && !anySheetOpen
+                )
             )
         }
+    }
+
+    // The PiP window's buttons act on this player. Cleared on dispose so nothing
+    // outlives the screen.
+    DisposableEffect(exo, s) {
+        PipActions.onPlayPause = {
+            runCatching { if (exo.isPlaying) exo.pause() else exo.play() }
+        }
+        PipActions.onNext = { runCatching { playNextEpisode() } }
+        onDispose { PipActions.clear() }
+    }
+
+    // Coming back from the window (the user tapped to expand) should greet them
+    // with the controls instead of a bare video.
+    var wasInPip by remember { mutableStateOf(inPip) }
+    LaunchedEffect(inPip) {
+        if (wasInPip && !inPip) bumpControls()
+        wasInPip = inPip
     }
 
     // Leaving the player must turn auto-enter back off. The parameters live on the
@@ -2956,9 +3070,11 @@ fun PlayerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(locked, anySheetOpen) {
+                .pointerInput(locked, anySheetOpen, inPip) {
                     // A sheet is open: leave the taps to the sheet, not the video.
-                    if (anySheetOpen) return@pointerInput
+                    // In the PiP window the taps belong to the system (drag, expand),
+                    // so the player must not consume them.
+                    if (anySheetOpen || inPip) return@pointerInput
                     if (locked) {
                         // Locked: a tap only reveals the unlock hint for a moment.
                         detectTapGestures { lockHintEpoch++ }
@@ -3110,7 +3226,7 @@ fun PlayerScreen(
         // Fallback spinner while the controls are hidden or locked (the button
         // itself is off screen then); with the controls up the buffering shows on
         // the play/pause button instead, so it never reads as a second element.
-        if (buffering && playbackError == null && (!controlsVisible || locked)) {
+        if (buffering && playbackError == null && (!controlsVisible || locked || inPip)) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -3130,6 +3246,9 @@ fun PlayerScreen(
         // Gesture HUD: speed boost / brightness / volume. The values are read
         // through lambdas inside the layer, so a volume or brightness slide only
         // recomposes the HUD, not the whole overlay.
+        // Everything below is the player chrome. It is hidden while the activity is
+        // a PiP window, where only the video (and the buffering spinner) should show.
+        if (!inPip) {
         GestureHudLayer(
             speedBoost = { speedBoost },
             brightness = { hudBrightness },
@@ -3253,6 +3372,7 @@ fun PlayerScreen(
                 }
             )
         }
+        } // end player chrome
 
         // Track and playback controls now live in the bottom action bar and the
         // settings gear, so the two side rails are gone and the video stays clear.
@@ -4126,7 +4246,9 @@ fun PlayerScreen(
                     showSettingsSheet = false
                     showSleepSheet = true
                 }
-                if (pipEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (pipPossible && pipEnabled && playbackError == null &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ) {
                     Spacer(Modifier.height(8.dp))
                     MoreActionRow(R.drawable.ic_player_pip, s.extra.pictureInPicture) {
                         showSettingsSheet = false

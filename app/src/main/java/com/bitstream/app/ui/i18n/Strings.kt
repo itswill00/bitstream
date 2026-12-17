@@ -717,7 +717,10 @@ data class BitStringsExtra2(
     val previewSeekBarDesc: String =
         "Show a frame above the seek bar while scrubbing. Unavailable for some streams.",
     val pipDesc: String =
-        "Enter a floating window when you leave the app while a video plays.",
+        "Allow the floating window, including the button in the player.",
+    val autoPipTitle: String = "Auto-enter picture in picture",
+    val autoPipDesc: String =
+        "Enter the floating window on its own when you leave the app while a video plays.",
     val offsetEarlier: (Int) -> String = { ms -> "Earlier by $ms ms" },
     val offsetLater: (Int) -> String = { ms -> "Later by $ms ms" },
     val offsetFieldLabel: String = "Subtitle delay in milliseconds",

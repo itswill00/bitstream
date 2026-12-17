@@ -77,6 +77,11 @@
             android:name=".engine.OfflineDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Receives the picture in picture window's play/pause and next buttons. -->
+        <receiver
+            android:name=".ui.screens.player.PipActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

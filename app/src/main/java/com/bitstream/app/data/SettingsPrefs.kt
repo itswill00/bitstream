@@ -25,6 +25,7 @@ object SettingsPrefs {
     private const val KEY_SOFTWARE_DECODING = "software_decoding"
     private const val KEY_PREVIEW_SEEK = "preview_seek_bar"
     private const val KEY_PIP_ENABLED = "pip_enabled"
+    private const val KEY_AUTO_PIP = "auto_pip"
     private const val KEY_BUFFER_PROFILE = "buffer_profile"
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
@@ -175,6 +176,13 @@ object SettingsPrefs {
 
     fun setPipEnabled(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_PIP_ENABLED, value).apply()
+    }
+
+    /** Enter the floating window on its own when leaving the app while playing. */
+    fun autoPip(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_PIP, true)
+
+    fun setAutoPip(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_PIP, value).apply()
     }
 
     /** Index into [BUFFER_PROFILES]; 1 = balanced (the previous default). */
