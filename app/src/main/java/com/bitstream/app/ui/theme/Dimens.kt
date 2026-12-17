@@ -20,3 +20,21 @@ fun rememberPosterMinWidth(): Dp {
     val revision = InterfacePrefs.revision
     return remember(revision) { InterfacePrefs.posterMinWidthDp(context).dp }
 }
+
+/**
+ * Poster width for the horizontal rows (Home, Continue watching, My list), which
+ * need an explicit width instead of an adaptive grid cell. It follows the same
+ * three steps as [rememberPosterMinWidth] so one setting sizes every poster row.
+ */
+@Composable
+fun rememberPosterCardWidth(): Dp {
+    val context = LocalContext.current
+    val revision = InterfacePrefs.revision
+    return remember(revision) {
+        when (InterfacePrefs.posterSize(context)) {
+            0 -> 112.dp
+            2 -> 160.dp
+            else -> 132.dp
+        }
+    }
+}

@@ -96,6 +96,7 @@ import com.bitstream.app.ui.theme.BitViolet
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -410,6 +411,8 @@ private fun FeedContent(
     val interfaceRevision = InterfacePrefs.revision
     val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
     val showMyList = remember(interfaceRevision) { InterfacePrefs.showMyList(context) }
+    // Poster rows need an explicit width; the setting used to reach only the grids.
+    val posterWidth = rememberPosterCardWidth()
     // One-time invitation to the Telegram community. Dismissing it is persisted.
     var showTelegram by remember { mutableStateOf(!SettingsPrefs.telegramPromptSeen(context)) }
 
@@ -497,7 +500,7 @@ private fun FeedContent(
                                 subtitle = "",
                                 posterUrl = entry.posterUrl,
                                 index = i,
-                                width = 146.dp,
+                                width = posterWidth,
                                 // A stream without a duration used to draw an empty
                                 // 0% track, which reads as a broken bar.
                                 progress = entry.progress.takeIf { hasDuration },
@@ -551,7 +554,7 @@ private fun FeedContent(
                                 subtitle = entry.apiName.orEmpty(),
                                 posterUrl = entry.posterUrl,
                                 index = index,
-                                width = 132.dp
+                                width = posterWidth
                             )
                         }
                     }
@@ -596,7 +599,7 @@ private fun FeedContent(
                                 subtitle = item.apiName,
                                 posterUrl = item.posterUrl,
                                 index = i,
-                                width = if (section.horizontal) 200.dp else 132.dp,
+                                width = if (section.horizontal) 200.dp else posterWidth,
                                 rating = item.rating
                             )
                         }
