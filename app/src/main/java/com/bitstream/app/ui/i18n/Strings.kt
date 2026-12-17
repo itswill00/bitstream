@@ -729,7 +729,23 @@ data class BitStringsExtra2(
     val sectionNetwork: String = "Network & accounts",
     val sectionSkip: String = "Skip intro & credits",
     val sectionPerformance: String = "Performance",
-    val pressBackAgainToExit: String = "Press back again to exit"
+    val pressBackAgainToExit: String = "Press back again to exit",
+    val statusOngoing: String = "Ongoing",
+    val statusCompleted: String = "Completed",
+    val comingSoon: String = "Coming soon",
+    val trailer: String = "Trailer",
+    val readMore: String = "Read more",
+    val readLess: String = "Show less",
+    val noEpisodesFound: String = "No episodes found",
+    val noSynopsis: String = "No synopsis yet.",
+    val nextEpisodeIn: (String) -> String = { wait -> "Next episode in $wait" },
+    val subbed: String = "Subbed",
+    val dubbed: String = "Dubbed",
+    val sortEpisodes: String = "Sort",
+    val sortNumber: String = "Episode number",
+    val sortNewest: String = "Newest first",
+    val sortOldest: String = "Oldest first",
+    val sortRating: String = "Highest rated"
 )
 
 val EnglishStrings = BitStrings(
