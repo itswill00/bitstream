@@ -246,6 +246,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -4609,24 +4610,25 @@ private fun BoxScope.SeekPreviewLayer(
     enabled: Boolean
 ) {
     val target = previewMs() ?: return
-    val context = LocalContext.current
     val density = LocalDensity.current
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    // Debounce so a slow drag does not decode a frame per pixel, and skip a url
-    // that already failed (a live or otherwise unseekable stream).
-    LaunchedEffect(target, url, enabled) {
-        if (!enabled || url.isBlank()) {
-            frame = null
-            return@LaunchedEffect
-        }
-        delay(140)
-        if (VideoPreview.hasFailed(url)) {
-            frame = null
-            return@LaunchedEffect
-        }
+    // One effect for the whole scrub. Keying it on the target restarted it on every
+    // drag pixel, which kept resetting the debounce and cancelling the fetch, so a
+    // frame was effectively never ready. It now opens the source once and samples
+    // the moving target, so the thumbnail updates during a continuous drag.
+    LaunchedEffect(url, enabled) {
+        if (!enabled || url.isBlank()) return@LaunchedEffect
         val heightPx = with(density) { 96.dp.roundToPx() }
-        frame = VideoPreview.frame(context, url, headers, target, heightPx)?.asImageBitmap()
+        // Prepare immediately; the first sample below waits on the same lock.
+        launch { VideoPreview.prepare(url, headers) }
+        var lastAt = 0L
+        snapshotFlow { previewMs() }.filterNotNull().collect { t ->
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastAt < 180L) return@collect
+            lastAt = now
+            VideoPreview.frame(url, headers, t, heightPx)?.let { frame = it.asImageBitmap() }
+        }
     }
 
     val deltaMs = target - player.currentPosition

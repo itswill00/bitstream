@@ -1,6 +1,5 @@
 package com.bitstream.app.engine
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Build
@@ -12,14 +11,11 @@ import kotlinx.coroutines.withContext
 /**
  * Frame previews for the seek bar.
  *
- * Frames are decoded with [MediaMetadataRetriever] straight from the stream URL,
- * which covers progressive files and single-file streams. A segmented live stream
- * cannot be seeked this way, so a failed url is remembered and the preview is
- * skipped for the rest of the session instead of being retried on every scrub.
- *
- * One retriever is reused per source (opening one per frame would download the
- * source again), and decoded frames are cached in a small window so a slow drag
- * does not decode a frame per pixel.
+ * Frames come from [MediaMetadataRetriever] on the stream URL. Opening the source
+ * (setDataSource) is the slow, once-per-source step, so [prepare] can warm it up
+ * while the drag starts; frames are then decoded from the same retriever. Only a
+ * failure to open the source disables previews for that url: a position with no
+ * sync frame just yields no image and is retried at the next position.
  */
 object VideoPreview {
     /** Frames are reused within this window, so a slow drag is not a decode storm. */
@@ -33,15 +29,33 @@ object VideoPreview {
     private var retriever: MediaMetadataRetriever? = null
     private var retrieverKey: String? = null
 
-    /** True once this url failed to decode; the caller should stop asking. */
+    /** True once this url could not be opened; the caller can stop asking. */
     suspend fun hasFailed(url: String): Boolean = mutex.withLock { url in failed }
+
+    /**
+     * Opens the source ahead of the first frame request, so the first scrub is not
+     * stuck behind setDataSource (a network call for a streaming source).
+     */
+    suspend fun prepare(url: String, headers: Map<String, String>) {
+        if (url.isBlank()) return
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                if (url in failed) return@withLock
+                try {
+                    open(url, headers)
+                } catch (e: Exception) {
+                    AppLog.w("Preview", "cannot open source: ${e.message}")
+                    failed.add(url)
+                }
+            }
+        }
+    }
 
     /**
      * A frame near [positionMs] for [url], or null when it cannot be decoded.
      * [heightPx] is the height to scale to; the width follows 16:9.
      */
     suspend fun frame(
-        context: Context,
         url: String,
         headers: Map<String, String>,
         positionMs: Long,
@@ -49,41 +63,47 @@ object VideoPreview {
     ): Bitmap? {
         if (url.isBlank() || heightPx <= 0) return null
         val key = "$url|${positionMs.coerceAtLeast(0L) / BUCKET_MS}"
-        mutex.withLock {
-            cache[key]?.let { return it }
-            if (url in failed) return null
-        }
+        mutex.withLock { cache[key]?.let { return it } }
 
-        val bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val r = mutex.withLock { retrieverFor(url, headers) }
+        return withContext(Dispatchers.IO) {
+            mutex.withLock {
+                if (url in failed) return@withLock null
+                val r = try {
+                    open(url, headers)
+                } catch (e: Exception) {
+                    AppLog.w("Preview", "cannot open source: ${e.message}")
+                    failed.add(url)
+                    return@withLock null
+                }
                 val timeUs = positionMs.coerceAtLeast(0L) * 1000L
                 val widthPx = heightPx * 16 / 9
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    r.getScaledFrameAtTime(
-                        timeUs,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        widthPx,
-                        heightPx
-                    )
-                } else {
-                    r.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                val bitmap = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                        r.getScaledFrameAtTime(
+                            timeUs,
+                            MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                            widthPx,
+                            heightPx
+                        )
+                    } else {
+                        r.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    }
+                } catch (e: Exception) {
+                    // Do not disable the source: one position without a frame says
+                    // nothing about the rest of the file.
+                    AppLog.w("Preview", "frame at ${positionMs}ms failed: ${e.message}")
+                    null
                 }
-            }.getOrNull()
-        }
-
-        if (bitmap == null) {
-            mutex.withLock { failed.add(url) }
-            return null
-        }
-        mutex.withLock {
-            cache[key] = bitmap
-            while (cache.size > CACHE_MAX) {
-                val oldest = cache.keys.firstOrNull() ?: break
-                cache.remove(oldest)
+                if (bitmap != null) {
+                    cache[key] = bitmap
+                    while (cache.size > CACHE_MAX) {
+                        val oldest = cache.keys.firstOrNull() ?: break
+                        cache.remove(oldest)
+                    }
+                }
+                bitmap
             }
         }
-        return bitmap
     }
 
     /** Releases the decoder; call when the player is disposed. */
@@ -95,17 +115,20 @@ object VideoPreview {
         failed.clear()
     }
 
-    private fun retrieverFor(url: String, headers: Map<String, String>): MediaMetadataRetriever {
+    /** Caller must hold [mutex]. */
+    private fun open(url: String, headers: Map<String, String>): MediaMetadataRetriever {
         val key = "$url|$headers"
-        val existing = retriever
-        if (existing != null && retrieverKey == key) return existing
-        runCatching { existing?.release() }
+        retriever?.let { if (retrieverKey == key) return it }
+        runCatching { retriever?.release() }
+        retriever = null
+        retrieverKey = null
         val created = MediaMetadataRetriever()
         if (headers.isEmpty()) {
             created.setDataSource(url)
         } else {
             created.setDataSource(url, headers)
         }
+        AppLog.i("Preview", "source opened")
         retriever = created
         retrieverKey = key
         return created
