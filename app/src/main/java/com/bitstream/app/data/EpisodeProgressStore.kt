@@ -29,6 +29,7 @@ object EpisodeProgressStore {
     private const val FIELD = "\u0002"
 
     private val revisionState = mutableIntStateOf(0)
+    private val lock = Any()
 
     /** Read this in Compose to recompose when progress changes. */
     val revision: Int get() = revisionState.intValue
@@ -47,16 +48,20 @@ object EpisodeProgressStore {
     fun save(ctx: Context, key: String, positionMs: Long, durationMs: Long) {
         if (durationMs <= 0L || positionMs <= 0L) return
         runCatching {
-            val map = all(ctx).toMutableMap()
-            map.remove(key) // re-insert so the newest stays last for trimming
-            map[key] = EpisodeProgress(positionMs, durationMs)
-            persist(ctx, trim(map))
+            synchronized(lock) {
+                val map = all(ctx).toMutableMap()
+                map.remove(key) // re-insert so the newest stays last for trimming
+                map[key] = EpisodeProgress(positionMs, durationMs)
+                persist(ctx, trim(map))
+            }
         }
     }
 
     fun clear(ctx: Context) {
-        prefs(ctx).edit().remove(KEY).apply()
-        revisionState.intValue++
+        synchronized(lock) {
+            prefs(ctx).edit().remove(KEY).apply()
+            revisionState.intValue++
+        }
     }
 
     /** Marks an episode as watched by storing a finished 1:1 progress. */
@@ -71,12 +76,14 @@ object EpisodeProgressStore {
     fun markWatchedRange(ctx: Context, keys: List<String>) {
         if (keys.isEmpty()) return
         runCatching {
-            val map = all(ctx).toMutableMap()
-            keys.forEach {
-                map.remove(it) // re-insert so the newest stays last for trimming
-                map[it] = EpisodeProgress(positionMs = 1L, durationMs = 1L)
+            synchronized(lock) {
+                val map = all(ctx).toMutableMap()
+                keys.forEach {
+                    map.remove(it) // re-insert so the newest stays last for trimming
+                    map[it] = EpisodeProgress(positionMs = 1L, durationMs = 1L)
+                }
+                persist(ctx, trim(map))
             }
-            persist(ctx, trim(map))
         }
     }
 
@@ -84,18 +91,22 @@ object EpisodeProgressStore {
     fun clearRange(ctx: Context, keys: List<String>) {
         if (keys.isEmpty()) return
         runCatching {
-            val map = all(ctx).toMutableMap()
-            var changed = false
-            keys.forEach { if (map.remove(it) != null) changed = true }
-            if (changed) persist(ctx, map)
+            synchronized(lock) {
+                val map = all(ctx).toMutableMap()
+                var changed = false
+                keys.forEach { if (map.remove(it) != null) changed = true }
+                if (changed) persist(ctx, map)
+            }
         }
     }
 
     /** Drops an episode's stored progress, so it shows as unwatched again. */
     fun clearEpisode(ctx: Context, key: String) {
         runCatching {
-            val map = all(ctx).toMutableMap()
-            if (map.remove(key) != null) persist(ctx, map)
+            synchronized(lock) {
+                val map = all(ctx).toMutableMap()
+                if (map.remove(key) != null) persist(ctx, map)
+            }
         }
     }
 

@@ -92,6 +92,7 @@ object WatchStore {
     private const val MIN_PROGRESS_MS = WatchEntry.RESUME_VISIBLE_MS
 
     private val revisionState = mutableIntStateOf(0)
+    private val lock = Any()
 
     /** Read this in Compose to recompose when progress changes. */
     val revision: Int get() = revisionState.intValue
@@ -116,29 +117,35 @@ object WatchStore {
 
     fun save(ctx: Context, entry: WatchEntry) {
         runCatching {
-            // Finished titles should not linger in Continue watching.
-            if (entry.isFinished) {
-                remove(ctx, entry.key)
-                return
+            synchronized(lock) {
+                // Finished titles should not linger in Continue watching.
+                if (entry.isFinished) {
+                    removeLocked(ctx, entry.key)
+                    return
+                }
+                val trimmed = (all(ctx).filterNot { it.key == entry.key } + entry)
+                    .sortedByDescending { it.updatedAt }
+                    .take(MAX)
+                persist(ctx, trimmed)
             }
-            val trimmed = (all(ctx).filterNot { it.key == entry.key } + entry)
-                .sortedByDescending { it.updatedAt }
-                .take(MAX)
-            persist(ctx, trimmed)
         }
     }
 
     fun remove(ctx: Context, key: String) {
-        runCatching {
-            val current = all(ctx)
-            if (current.none { it.key == key }) return
-            persist(ctx, current.filterNot { it.key == key })
-        }
+        runCatching { synchronized(lock) { removeLocked(ctx, key) } }
+    }
+
+    private fun removeLocked(ctx: Context, key: String) {
+        val current = all(ctx)
+        if (current.none { it.key == key }) return
+        persist(ctx, current.filterNot { it.key == key })
     }
 
     fun clear(ctx: Context) {
-        prefs(ctx).edit().remove(KEY).apply()
-        revisionState.intValue++
+        synchronized(lock) {
+            prefs(ctx).edit().remove(KEY).apply()
+            revisionState.intValue++
+        }
     }
 
     private fun persist(ctx: Context, list: List<WatchEntry>) {
