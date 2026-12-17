@@ -50,10 +50,49 @@ object PluginManager {
         val target = getPluginPath(context, plugin.internalName, repository.url)
 
         if (force && target.exists()) {
-            // Update: drop the loaded copy and its file before writing the new dex,
-            // so the classloader does not keep a mapped, now-stale file.
+            // Download first, then swap. Deleting the installed file before the
+            // download meant a network failure lost a working plugin.
+            val tmp = File(target.parentFile, target.name + ".tmp")
+            runCatching { tmp.delete() }
+            if (!download(plugin.url, tmp)) {
+                runCatching { tmp.delete() }
+                return false
+            }
+            val backup = File(target.parentFile, target.name + ".bak")
+            runCatching { backup.delete() }
+            // Drop the loaded copy before replacing the file, so the classloader
+            // does not keep a mapped, now-stale dex.
             unloadPlugin(target.absolutePath)
-            runCatching { target.delete() }
+            val hadOld = target.renameTo(backup)
+            if (hadOld) runCatching { target.delete() }
+            val moved = tmp.renameTo(target) || runCatching {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+                true
+            }.getOrDefault(false)
+            if (!moved) {
+                runCatching { tmp.delete() }
+                if (hadOld) {
+                    runCatching { target.delete() }
+                    backup.renameTo(target)
+                    loadPlugin(context, target, plugin.internalName, plugin.url)
+                }
+                return false
+            }
+            val ok = loadPlugin(context, target, plugin.internalName, plugin.url)
+            if (!ok && hadOld) {
+                // The new file failed to load: restore the previous build so an
+                // update cannot turn a working extension into a broken one.
+                unloadPlugin(target.absolutePath)
+                runCatching { unregisterPluginProviders(target.absolutePath) }
+                runCatching { target.delete() }
+                if (backup.renameTo(target)) {
+                    loadPlugin(context, target, plugin.internalName, plugin.url)
+                }
+            } else {
+                runCatching { backup.delete() }
+            }
+            return ok
         }
         if (!target.exists()) {
             val ok = download(plugin.url, target)
