@@ -36,6 +36,14 @@ object RecentSearches {
         }
     }
 
+    fun remove(ctx: Context, query: String) {
+        runCatching {
+            val list = all(ctx).filterNot { it.equals(query, ignoreCase = true) }
+            val arr = JSONArray().apply { list.forEach { put(it) } }
+            prefs(ctx).edit().putString(KEY, arr.toString()).apply()
+        }
+    }
+
     fun clear(ctx: Context) {
         prefs(ctx).edit().remove(KEY).apply()
     }

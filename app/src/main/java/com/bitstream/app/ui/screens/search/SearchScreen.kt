@@ -5,27 +5,30 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.animateColorAsState
@@ -46,10 +49,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.engine.Engine
@@ -59,7 +67,6 @@ import com.bitstream.app.engine.catchingCancellation
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.providerNames
 import com.bitstream.app.engine.searchLive
-import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.MediaActionSheet
@@ -293,6 +300,10 @@ fun SearchScreen(
                     hasProviders = hasProviders,
                     onPickQuery = { query = it },
                     onClearRecents = { confirmClearRecents = true },
+                    onRemoveRecent = { q ->
+                        RecentSearches.remove(context, q)
+                        recentVersion++
+                    },
                     onOpenLive = onOpenLive,
                     onLongPress = { actionItem = it }
                 )
@@ -419,12 +430,14 @@ fun SearchScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BlankState(
     recentVersion: Int,
     hasProviders: Boolean,
     onPickQuery: (String) -> Unit,
     onClearRecents: () -> Unit,
+    onRemoveRecent: (String) -> Unit,
     onOpenLive: (String, String) -> Unit,
     onLongPress: (LiveResult) -> Unit
 ) {
@@ -453,11 +466,20 @@ private fun BlankState(
                 onAction = onClearRecents
             )
             Spacer(Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(recents.size) { i ->
-                    Pressable(onClick = { onPickQuery(recents[i]) }) {
-                        Chip(recents[i])
-                    }
+            // Wrapping chips show every recent query at once, without the
+            // sideways swipe a single row needed, and each chip can be dropped
+            // without clearing the whole list.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                recents.forEach { recent ->
+                    RecentChip(
+                        text = recent,
+                        onClick = { onPickQuery(recent) },
+                        onRemove = { onRemoveRecent(recent) }
+                    )
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -472,6 +494,60 @@ private fun BlankState(
                 trendingLoading -> SkeletonGrid()
                 trending.isEmpty() -> EmptyState(s.extra2.emptyTrending)
                 else -> ResultGrid(trending, onOpenLive, onLongPress)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentChip(
+    text: String,
+    onClick: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val s = LocalStrings.current
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(InkSurfaceVariant)
+            .heightIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Pressable(onClick = onClick) {
+            Row(
+                modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_set_history),
+                    contentDescription = null,
+                    tint = CloudMuted,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = text,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 190.dp)
+                )
+            }
+        }
+        Pressable(
+            onClick = onRemove,
+            modifier = Modifier.semantics { contentDescription = s.extra.remove }
+        ) {
+            Box(
+                modifier = Modifier.size(34.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "×",
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
     }
