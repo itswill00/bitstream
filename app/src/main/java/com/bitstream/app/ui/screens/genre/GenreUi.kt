@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -89,18 +88,22 @@ internal fun GenrePill(
     val s = LocalStrings.current
     Row(
         modifier = Modifier
+            // Fixed width: browsing must not resize the search field next to it.
+            .width(132.dp)
             .clip(RoundedCornerShape(50))
             .background(if (browsing) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Pressable(onClick = onOpenPicker) {
+        Pressable(onClick = onOpenPicker, modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.padding(
-                    start = 10.dp,
-                    end = if (browsing) 2.dp else 8.dp,
-                    top = 9.dp,
-                    bottom = 9.dp
-                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 10.dp,
+                        end = if (browsing) 2.dp else 8.dp,
+                        top = 9.dp,
+                        bottom = 9.dp
+                    ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -117,7 +120,7 @@ internal fun GenrePill(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = if (browsing) 88.dp else 76.dp)
+                    modifier = Modifier.weight(1f)
                 )
                 if (!browsing) {
                     Spacer(Modifier.width(3.dp))
@@ -133,7 +136,7 @@ internal fun GenrePill(
         if (browsing) {
             Pressable(onClick = onClear) {
                 Box(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(28.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
