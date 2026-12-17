@@ -55,7 +55,10 @@ The full rules live in `CONTRIBUTING.md`; this is the summary an agent must foll
   `git add -p`).
 - **Never commit secrets**: keys, tokens, passwords, `.env`, keystores. They are
   gitignored; keep it that way.
-- **Do not push or open a pull request unless asked.** Never force-push `main`.
+- **Push every commit right away.** A commit is not finished until `main` is
+  pushed: run `git push` straight after it lands. This is a standing rule, not
+  something to wait to be asked for. Still never force-push `main`, and open a
+  pull request only when it is asked for.
 - Verify the build (and tests/lint when present) before committing. Never commit
   code that does not build.
 

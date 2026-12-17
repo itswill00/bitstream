@@ -70,7 +70,8 @@ scripts/check-commit-msg.py --message "fix(player): drop a stale picture in pict
   have to read the diff to learn the intent.
 - Keep the diff minimal. Prefer a focused change over a broad rewrite.
 - Do not add a dependency unless it is necessary; say why in the description.
-- Do not push directly to `main` and do not force-push it.
+- Never force-push `main`. The maintainer commits and pushes to `main` directly,
+  so a pull request is only needed when it is asked for.
 
 ## Changelog
 
