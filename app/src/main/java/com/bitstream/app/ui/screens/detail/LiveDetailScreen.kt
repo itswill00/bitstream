@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.bitstream.app.R
 import com.bitstream.app.data.EpisodeProgressStore
@@ -77,7 +78,6 @@ import com.bitstream.app.engine.SourceProbe
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
-import com.bitstream.app.ui.components.Chip
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.PickerBadge
 import com.bitstream.app.ui.components.PickerChoiceChip
@@ -126,8 +126,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -144,7 +142,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveDetailScreen(
     apiName: String,
@@ -414,12 +412,24 @@ fun LiveDetailScreen(
     }
     val ratingValue = response.score?.toDouble(10)?.takeIf { it >= 0.1 }
     val ratingText = ratingValue?.let { String.format(Locale.US, "%.1f", it) }
-    val genreChips = remember(response, enrichment) {
+    val genres = remember(response, enrichment) {
         val fromProvider = response.tags.orEmpty().filter { it.isNotBlank() }
         (if (fromProvider.isNotEmpty()) fromProvider else enrichment.genres)
             .distinct()
             .take(8)
     }
+    // One dense line beside the poster rather than a wrapping row of chips: the
+    // same facts at a fraction of the height.
+    val metaLine = buildList {
+        add(apiName)
+        typeLabel(response.type?.name)?.let { add(it) }
+        response.year?.let { add(it.toString()) }
+        runtimeText?.let { add(it) }
+        statusText?.let { add(it) }
+        response.contentRating?.takeIf { it.isNotBlank() }?.let { add(it) }
+        ratingText?.let { add("★ $it") }
+    }.joinToString("  ·  ")
+    val genreLine = genres.joinToString("  ·  ")
     val plotText = response.plot?.takeIf { it.isNotBlank() }
         ?: enrichment.overview?.takeIf { it.isNotBlank() }
     val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
@@ -538,13 +548,13 @@ fun LiveDetailScreen(
                                         contentScale = ContentScale.Fit
                                     )
                                 } else {
-                                    Text(
+                                    FitTitle(
                                         text = response.name,
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = MaterialTheme.colorScheme.onBackground,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis
+                                        maxLines = 2,
+                                        minFontSize = 16.sp
                                     )
                                 }
                                 alternateTitle?.let { alt ->
@@ -557,37 +567,25 @@ fun LiveDetailScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                if (metaLine.isNotBlank()) {
+                                    Spacer(Modifier.height(7.dp))
+                                    Text(
+                                        text = metaLine,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CloudMuted
+                                    )
+                                }
+                                if (genreLine.isNotBlank()) {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = genreLine,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CloudMuted,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                        }
-                    }
-
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(top = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Chip(apiName)
-                        typeLabel(response.type?.name)?.let { Chip(it) }
-                        response.year?.let { Chip(it.toString()) }
-                        runtimeText?.let { Chip(it) }
-                        statusText?.let { Chip(it) }
-                        response.contentRating?.takeIf { it.isNotBlank() }?.let { Chip(it) }
-                        ratingText?.let { Chip(it, icon = R.drawable.ic_star) }
-                    }
-
-                    if (genreChips.isNotEmpty()) {
-                        FlowRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            genreChips.forEach { genre -> Chip(genre) }
                         }
                     }
                 }
@@ -645,16 +643,14 @@ fun LiveDetailScreen(
                         ) {
                             shareTitle(context, response.name, apiName, response.url, s.btnShare)
                         }
-                    }
-
-                    trailerUrl?.let { link ->
-                        Spacer(Modifier.height(10.dp))
-                        GhostButton(
-                            text = "${s.extra2.trailer}  ›",
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                        trailerUrl?.let { link ->
+                            CircleIconButton(
+                                icon = R.drawable.ic_set_trailer,
+                                contentDescription = s.extra2.trailer
+                            ) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                                }
                             }
                         }
                     }
