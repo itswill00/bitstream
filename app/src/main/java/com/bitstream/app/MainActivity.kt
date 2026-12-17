@@ -14,6 +14,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -58,6 +61,7 @@ import com.bitstream.app.ui.navigation.LibraryTabRequest
 import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.SearchRequest
 import com.bitstream.app.ui.navigation.rememberAppNavigator
+import com.bitstream.app.ui.navigation.isTabRoot
 import com.bitstream.app.ui.navigation.rememberNavFoldState
 import com.bitstream.app.ui.navigation.saveKey
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
@@ -233,8 +237,17 @@ class MainActivity : ComponentActivity() {
                                 // right, back from the left, so the direction matches the tab
                                 // the pill moved to or the page pushed on top.
                                 transitionSpec = {
-                                    Motion.pageEnter(navDirection >= 0) togetherWith
-                                        Motion.pageExit(navDirection >= 0)
+                                    val transform = if (initialState.isTabRoot && targetState.isTabRoot) {
+                                        // A bottom-tab switch is immediate: sliding two
+                                        // full screens at once re-composes and records
+                                        // both pages, and that is what made the tab
+                                        // switch stutter. Pushed pages still slide.
+                                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                                    } else {
+                                        Motion.pageEnter(navDirection >= 0) togetherWith
+                                            Motion.pageExit(navDirection >= 0)
+                                    }
+                                    transform
                                 },
                                 label = "route"
                             ) { route ->

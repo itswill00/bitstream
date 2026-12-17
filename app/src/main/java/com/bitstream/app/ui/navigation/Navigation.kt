@@ -88,6 +88,13 @@ val Route.saveKey: String
         is Route.Play -> "play:${key ?: url}"
     }
 
+/** True for the five bottom-nav roots; pushed pages return false. */
+val Route.isTabRoot: Boolean
+    get() = when (this) {
+        Route.Home, Route.Search, Route.Library, Route.Providers, Route.Settings -> true
+        else -> false
+    }
+
 /**
  * Tab-based navigator:
  *  - [tab] is the persistent bottom-navigation tab,
