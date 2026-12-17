@@ -1,0 +1,11 @@
+# <type>(<scope>): <subject>
+#
+# One line, at most 72 characters, imperative and lowercase, no trailing period.
+# Leave the scope out when the change spans several areas.
+#
+# Why this change, and what it does. Wrap the body at 100 characters. Delete
+# these hint lines before committing.
+#
+# Testing: how it was checked (build, unit tests, lint, on a device).
+#
+# Refs: #123

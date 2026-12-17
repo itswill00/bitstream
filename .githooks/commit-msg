@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# Rejects a commit message that does not follow CONTRIBUTING.md.
+# Enable once per clone:  git config core.hooksPath .githooks
+set -e
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 "$root/scripts/check-commit-msg.py" "$1"

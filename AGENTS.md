@@ -32,12 +32,25 @@ break.
   workspace, unless it is actually required.
 
 ### Git
-- **Commits are small and atomic: one logical change per commit.** Never batch
-  unrelated work.
-- Use **Conventional Commits**: `<type>(<scope>): <subject>` where type is one of
-  `feat`, `fix`, `refactor`, `chore`, `test`, `docs`, `build`, `ci`, `perf`,
-  `style`. Subject is lowercase, imperative, at most ~72 chars, no trailing
-  period.
+The full rules live in `CONTRIBUTING.md`; this is the summary an agent must follow.
+
+- **One logical change per commit.** Never batch unrelated work, and never mix a
+  behaviour change with a refactor, a mass reformat or a dependency bump.
+- Use **Conventional Commits**: `<type>(<scope>): <subject>`.
+  - `type` is one of `feat`, `fix`, `refactor`, `chore`, `test`, `docs`, `build`,
+    `ci`, `perf`, `style`.
+  - `scope` is one of `app`, `player`, `home`, `detail`, `library`, `search`,
+    `sources`, `settings`, `subtitles`, `engine`, `i18n`, `theme`, `build`, `ci`,
+    `docs`, `security`, `release`. Omit it when the change spans several areas.
+  - `subject` is imperative, lowercase, at most 72 characters, no trailing period.
+  - `body` is required for a `feat`, `fix`, `refactor` or `perf`: say what the
+    change does and why, wrap at 100, and add a `Testing:` line for what was
+    checked. A one-line typo fix does not need one.
+  - `footer` references where it came from: `Refs: #12`, or `Fixes: #12` when it
+    closes the issue.
+- `scripts/check-commit-msg.py` enforces the format. Enable it once per clone with
+  `git config core.hooksPath .githooks`, and the message template with
+  `git config commit.template .gitmessage`.
 - **Never `git add .`** blindly. Stage explicit files (`git add <file>` or
   `git add -p`).
 - **Never commit secrets**: keys, tokens, passwords, `.env`, keystores. They are
@@ -58,6 +71,8 @@ break.
 ## 3. Repository map
 
 ```
+AGENTS.md                    this guide (architecture, build, release)
+CONTRIBUTING.md              branch, commit, PR, changelog and release rules
 app/                         Android application (com.bitstream.app)
   src/main/java/com/bitstream/app/
     BitstreamApp.kt          Application: starts the engine
@@ -76,9 +91,12 @@ app/                         Android application (com.bitstream.app)
     syncproviders/ utils/ network/ ui/settings/   compatibility stubs
   src/main/assets/plugins/   bundled default extensions (.cs3)
 assets/                      repository assets (logo)
-docs/                        guides (telegram-release.md)
+docs/                        guides (telegram-release.md, release-notes.md)
+.githooks/commit-msg         rejects a commit message that breaks the rules
+.gitmessage                  commit message template
 library/                     vendored CloudStream extension API (GPL-3.0)
 scripts/build.sh             the only supported build entry point
+scripts/check-commit-msg.py  commit message validator (the hook calls it)
 scripts/make-release-banner.py  Telegram release banner generator
 scripts/telegram-release.sh  sends (and pins) the Telegram release post
 gradle/libs.versions.toml    version catalog (SDK levels, dependencies)
@@ -163,6 +181,11 @@ Only when the maintainer explicitly asks.
    release title above the body, so the body must start directly with the summary
    sentence, with no `## Bitstream <version>` heading (otherwise the title shows
    up twice on the page).
+5. Follow `docs/release-notes.md`: a summary paragraph, then `## Highlights`,
+   `## Changes` (as `<Area>: <what changed>`, ending with `General stability
+   fixes.` when true), a compare link, `## Install` and `## Build`, which records
+   the commit and the signing certificate SHA-256. The Telegram caption is written
+   separately and links to the release.
 
 ### Signing
 - Keystore path: `$BITSTREAM_KEYSTORE` (default
