@@ -22,17 +22,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 
 /**
  * Skeleton pieces that mirror the real layouts, so a loading state does not
- * reflow when the content lands: the same adaptive grid columns (from the poster
- * size setting), the same hero height and the same fixed card width the real
- * rows use.
+ * reflow when the content lands: the same adaptive grid columns and row card
+ * width (both from the poster size setting), the same hero height.
  */
 
 @Composable
 fun ShimmerPosterRow(count: Int = 3) {
+    val width = rememberPosterCardWidth()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -40,7 +41,7 @@ fun ShimmerPosterRow(count: Int = 3) {
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         repeat(count) {
-            ShimmerPosterCard(modifier = Modifier.width(132.dp))
+            ShimmerPosterCard(modifier = Modifier.width(width))
         }
     }
 }

@@ -109,6 +109,7 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Actor
 import com.lagradost.cloudstream3.Episode
@@ -156,6 +157,7 @@ fun LiveDetailScreen(
     val interfaceRevision = InterfacePrefs.revision
     val showCast = remember(interfaceRevision) { InterfacePrefs.showCast(context) }
     val showSimilar = remember(interfaceRevision) { InterfacePrefs.showSimilar(context) }
+    val posterWidth = rememberPosterCardWidth()
     val haptics = rememberHaptics()
 
     var status by remember { mutableStateOf("") }
@@ -610,7 +612,7 @@ fun LiveDetailScreen(
                                 subtitle = item.apiName,
                                 posterUrl = item.posterUrl,
                                 index = i,
-                                width = 132.dp,
+                                width = posterWidth,
                                 rating = item.rating10()
                             )
                         }
@@ -633,6 +635,11 @@ fun LiveDetailScreen(
         // Resolution filter, same as the in-player source picker.
         val resolutionChoices = remember(sheetLinks) { resolutionOptions(sheetLinks) }
         var sheetResolution by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(resolutionChoices) {
+            if (sheetResolution != null && sheetResolution !in resolutionChoices) {
+                sheetResolution = null
+            }
+        }
         val shownLinks = if (sheetResolution == null) {
             rankedLinks
         } else {
