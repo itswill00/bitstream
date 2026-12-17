@@ -594,8 +594,17 @@ private fun batteryOptimizationIntent(ctx: Context): Intent =
         .setData(Uri.parse("package:${ctx.packageName}"))
 
 private fun openNotificationSettings(ctx: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-        .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+    } else {
+        // The notification-settings action arrived in Android 8.0; on 7.x the
+        // app details page is the closest place the user can reach it.
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${ctx.packageName}")
+        )
+    }
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { ctx.startActivity(intent) }
 }
