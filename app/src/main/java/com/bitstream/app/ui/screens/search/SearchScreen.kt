@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.animateColorAsState
@@ -43,10 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.LiveResult
@@ -78,7 +81,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun SearchScreen(
-    onOpenLive: (String, String) -> Unit
+    onOpenLive: (String, String) -> Unit,
+    onOpenGenres: () -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -163,6 +167,36 @@ fun SearchScreen(
         )
         Spacer(Modifier.height(14.dp))
         SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
+        Spacer(Modifier.height(12.dp))
+        Pressable(onClick = onOpenGenres) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(SmoothCornerShape(18.dp))
+                    .background(InkSurfaceVariant)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_set_genre),
+                    contentDescription = null,
+                    tint = BitCyan,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = s.extra3.genresEntry,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "›",
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.titleLarge
+                )
+            }
+        }
         Spacer(Modifier.height(20.dp))
 
         when {

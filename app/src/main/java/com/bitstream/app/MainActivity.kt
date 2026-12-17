@@ -61,6 +61,7 @@ import com.bitstream.app.ui.navigation.rememberNavFoldState
 import com.bitstream.app.ui.navigation.saveKey
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
 import com.bitstream.app.ui.screens.category.CategoryScreen
+import com.bitstream.app.ui.screens.genre.GenreScreen
 import com.bitstream.app.ui.screens.home.HomeScreen
 import com.bitstream.app.ui.screens.library.LibraryScreen
 import com.bitstream.app.ui.screens.onboarding.OnboardingScreen
@@ -249,7 +250,8 @@ class MainActivity : ComponentActivity() {
                                     )
 
                                     Route.Search -> SearchScreen(
-                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
+                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
+                                        onOpenGenres = { nav.push(Route.Genres) }
                                     )
 
                                     Route.Library -> LibraryScreen(
@@ -295,6 +297,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Route.Logs -> LogsScreen(onBack = { nav.back() })
                                     Route.BugReport -> BugReportScreen(onBack = { nav.back() })
+
+                                    Route.Genres -> GenreScreen(
+                                        onBack = { nav.back() },
+                                        onSearch = { query ->
+                                            SearchRequest.request(query)
+                                            nav.selectTab(BitTab.Search)
+                                        }
+                                    )
 
                                     is Route.LiveDetail -> LiveDetailScreen(
                                         apiName = route.apiName,

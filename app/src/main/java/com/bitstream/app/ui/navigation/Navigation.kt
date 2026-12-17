@@ -28,6 +28,7 @@ sealed interface Route {
     data object About : Route
     data object Logs : Route
     data object BugReport : Route
+    data object Genres : Route
     data class LiveDetail(val apiName: String, val url: String) : Route
 
     data class Play(
@@ -83,6 +84,7 @@ val Route.saveKey: String
         Route.About -> "about"
         Route.Logs -> "logs"
         Route.BugReport -> "bug-report"
+        Route.Genres -> "genres"
         is Route.LiveDetail -> "live:$apiName:$url"
         is Route.Category -> "category:$apiName:$requestIndex:$sourceName:$title"
         is Route.Play -> "play:${key ?: url}"
