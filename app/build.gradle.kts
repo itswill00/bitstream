@@ -189,4 +189,7 @@ dependencies {
     // The subtitle format detection and cue timing are plain JVM code, so they
     // are pinned by unit tests instead of only by hand on a device.
     testImplementation(libs.junit)
+    // The genre parser is plain JVM code too. Android ships a stubbed org.json
+    // on the unit-test classpath, so the real one is pulled in to exercise it.
+    testImplementation(libs.json)
 }
