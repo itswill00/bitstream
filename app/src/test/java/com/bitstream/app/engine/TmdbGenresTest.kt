@@ -110,4 +110,41 @@ class TmdbGenresTest {
         assertEquals("pt-BR", TmdbGenres.tmdbLanguage("pt"))
         assertEquals("en-US", TmdbGenres.tmdbLanguage("xx"))
     }
+
+    @Test
+    fun `featured genres put the popular ones first, not tmdb's order`() {
+        val list = listOf(
+            TmdbGenres.Genre(18, "Drama"),
+            TmdbGenres.Genre(35, "Comedy"),
+            TmdbGenres.Genre(28, "Action"),
+            TmdbGenres.Genre(27, "Horror"),
+            TmdbGenres.Genre(99, "Other")
+        )
+        val picked = TmdbGenres.featured(list, isTv = false, limit = 3)
+        assertEquals(listOf("Action", "Comedy", "Drama"), picked.map { it.name })
+    }
+
+    @Test
+    fun `featured genres fall back to whatever the list has`() {
+        val list = listOf(
+            TmdbGenres.Genre(900, "One"),
+            TmdbGenres.Genre(901, "Two"),
+            TmdbGenres.Genre(902, "Three")
+        )
+        assertEquals(listOf("One", "Two"), TmdbGenres.featured(list, isTv = false, limit = 2).map { it.name })
+        assertTrue(TmdbGenres.featured(emptyList(), isTv = false, limit = 4).isEmpty())
+        assertTrue(TmdbGenres.featured(list, isTv = false, limit = 0).isEmpty())
+    }
+
+    @Test
+    fun `series featured genres use the series ids`() {
+        val list = listOf(
+            TmdbGenres.Genre(35, "Comedy"),
+            TmdbGenres.Genre(10759, "Action & Adventure"),
+            TmdbGenres.Genre(80, "Crime"),
+            TmdbGenres.Genre(9648, "Mystery")
+        )
+        val picked = TmdbGenres.featured(list, isTv = true, limit = 3)
+        assertEquals(listOf("Action & Adventure", "Comedy", "Mystery"), picked.map { it.name })
+    }
 }

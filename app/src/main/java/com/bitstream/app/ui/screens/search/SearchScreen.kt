@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.animateColorAsState
@@ -44,16 +43,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.bitstream.app.R
+import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.LiveResult
+import com.bitstream.app.engine.TmdbGenres
+import com.bitstream.app.engine.catchingCancellation
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.providerNames
 import com.bitstream.app.engine.searchLive
@@ -83,7 +83,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun SearchScreen(
     onOpenLive: (String, String) -> Unit,
-    onOpenGenres: () -> Unit
+    onOpenGenres: () -> Unit,
+    onOpenGenre: (String) -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -178,6 +179,7 @@ fun SearchScreen(
                 onClearRecents = { confirmClearRecents = true },
                 onOpenLive = onOpenLive,
                 onOpenGenres = onOpenGenres,
+                onOpenGenre = onOpenGenre,
                 onLongPress = { actionItem = it }
             )
             loading -> SkeletonGrid()
@@ -265,11 +267,23 @@ private fun BlankState(
     onClearRecents: () -> Unit,
     onOpenLive: (String, String) -> Unit,
     onOpenGenres: () -> Unit,
+    onOpenGenre: (String) -> Unit,
     onLongPress: (LiveResult) -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val recents = remember(recentVersion) { RecentSearches.all(context) }
+    val lang = remember { AppLanguage.current(context) }
+
+    var genreShortcuts by remember { mutableStateOf<List<TmdbGenres.Genre>>(emptyList()) }
+    var shortcutLoading by remember { mutableStateOf(true) }
+    LaunchedEffect(lang) {
+        val list = catchingCancellation { TmdbGenres.genres(isTv = false, appLang = lang) }
+            .getOrNull()
+            .orEmpty()
+        genreShortcuts = TmdbGenres.featured(list, isTv = false, limit = 4)
+        shortcutLoading = false
+    }
 
     var trendingLoading by remember(hasProviders) { mutableStateOf(hasProviders) }
     val trending by produceState<List<LiveResult>>(emptyList(), hasProviders) {
@@ -285,9 +299,6 @@ private fun BlankState(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        GenreDiscoveryCard(onClick = onOpenGenres)
-        Spacer(Modifier.height(20.dp))
-
         if (recents.isNotEmpty()) {
             SectionHeader(
                 title = s.recentSearch,
@@ -305,6 +316,14 @@ private fun BlankState(
             Spacer(Modifier.height(20.dp))
         }
 
+        GenreShortcuts(
+            genres = genreShortcuts,
+            loading = shortcutLoading,
+            onOpenGenre = onOpenGenre,
+            onSeeAll = onOpenGenres
+        )
+        Spacer(Modifier.height(20.dp))
+
         SectionHeader(title = s.trending)
         Spacer(Modifier.height(12.dp))
 
@@ -320,58 +339,108 @@ private fun BlankState(
 }
 
 /**
- * Discovery entry for the genre browser. It sits in the search blank state
- * instead of above the results, so a running query keeps the whole screen and
- * the entry does not compete with what the user typed.
+ * Quick genre shortcuts for the search blank state. Four tiles open a genre
+ * directly in one tap, and "See all" opens the full browser with its selector.
+ * The popular genres come first; if the list cannot be loaded a single tile
+ * still leads to the browser.
  */
 @Composable
-private fun GenreDiscoveryCard(onClick: () -> Unit) {
+private fun GenreShortcuts(
+    genres: List<TmdbGenres.Genre>,
+    loading: Boolean,
+    onOpenGenre: (String) -> Unit,
+    onSeeAll: () -> Unit
+) {
     val s = LocalStrings.current
-    Pressable(onClick = onClick) {
-        Row(
+    SectionHeader(
+        title = s.extra3.genresTitle,
+        action = s.seeAll,
+        onAction = onSeeAll
+    )
+    Spacer(Modifier.height(10.dp))
+    when {
+        loading && genres.isEmpty() -> ShortcutPlaceholders()
+        genres.isEmpty() -> GenreTile(
+            label = s.extra3.genresEntry,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onSeeAll
+        )
+        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            genres.chunked(2).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { genre ->
+                        GenreTile(
+                            label = genre.name,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenGenre(genre.name) }
+                        )
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutPlaceholders() {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        repeat(2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                repeat(2) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp)
+                            .clip(SmoothCornerShape(16.dp))
+                            .background(InkSurfaceVariant.copy(alpha = 0.55f))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GenreTile(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Pressable(onClick = onClick, modifier = modifier) {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(SmoothCornerShape(20.dp))
-                .background(InkSurfaceVariant)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .height(54.dp)
+                .clip(SmoothCornerShape(16.dp))
+                .background(InkSurfaceVariant),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(BitCyan.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_set_genre),
-                    contentDescription = null,
-                    tint = BitCyan,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = s.extra3.genresEntry,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = s.extra3.genreHint,
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(10.dp))
+            // A faint monogram makes the tile read as a small card instead of a
+            // plain button, while the label stays clear on the left.
             Text(
-                text = "›",
-                color = CloudMuted,
-                style = MaterialTheme.typography.titleLarge
+                text = label.trim().take(1).uppercase(),
+                color = BitCyan.copy(alpha = 0.16f),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 12.dp)
+            )
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 14.dp, end = 34.dp)
             )
         }
     }

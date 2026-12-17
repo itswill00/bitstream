@@ -260,7 +260,10 @@ class MainActivity : ComponentActivity() {
 
                                     Route.Search -> SearchScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
-                                        onOpenGenres = { nav.push(Route.Genres()) }
+                                        onOpenGenres = { nav.push(Route.Genres()) },
+                                        onOpenGenre = { name ->
+                                            nav.push(Route.Genres(genreName = name))
+                                        }
                                     )
 
                                     Route.Library -> LibraryScreen(
