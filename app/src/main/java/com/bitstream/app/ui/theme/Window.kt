@@ -28,10 +28,12 @@ data class BitWindow(
     val pagePadding: Dp,
     /**
      * Page padding for reading/settings content. On a very wide window this
-     * grows past [pagePadding] so the content centres at about 760 dp wide
+     * grows past [pagePadding] so the content centres at about 680 dp wide
      * instead of stretching full bleed; on phones it equals [pagePadding].
      */
     val contentPadding: Dp,
+    /** Width of the vertical navigation rail in landscape, 0 in portrait. */
+    val navRailWidth: Dp,
     val bottomPadding: Dp
 ) {
     companion object {
@@ -44,6 +46,21 @@ data class BitWindow(
                 width >= 840 -> 32.dp
                 width >= 600 -> 24.dp
                 else -> 20.dp
+            }
+            // Landscape moves navigation to a left rail, so the bottom
+            // clearance the portrait bar needed is free again.
+            val railWidth = when {
+                !landscape -> 0.dp
+                height < 520 -> 68.dp
+                else -> 76.dp
+            }
+            // Centering maths run on the width left after the rail (plus its
+            // 12 dp gap in MainActivity), so content stays centred in the
+            // space it actually gets instead of drifting right.
+            val availableWidth = if (landscape) {
+                (width - (railWidth.value + 12f).toInt()).coerceAtLeast(1)
+            } else {
+                width
             }
             return BitWindow(
                 width = width.dp,
@@ -59,12 +76,13 @@ data class BitWindow(
                 // squeezing the content into phone-width columns.
                 isTwoPane = landscape && width >= 900 && height >= 500,
                 pagePadding = basePadding,
-                contentPadding = if (width > 760) {
-                    maxOf(basePadding, ((width - 760) / 2).dp)
+                contentPadding = if (availableWidth > 680) {
+                    maxOf(basePadding, ((availableWidth - 680) / 2).dp)
                 } else {
                     basePadding
                 },
-                bottomPadding = if (landscape) 96.dp else 120.dp
+                navRailWidth = railWidth,
+                bottomPadding = if (landscape) 32.dp else 120.dp
             )
         }
     }

@@ -7,14 +7,18 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +58,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
@@ -150,6 +156,7 @@ fun BitGlassNavigationBar(
     settingsLabel: String,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    vertical: Boolean = false,
     onSelect: (BitTab) -> Unit
 ) {
     val shape = remember { RoundedCornerShape(percent = 50) }
@@ -219,8 +226,10 @@ fun BitGlassNavigationBar(
     val measured = centers.all { it > 0f } && barPos != Offset.Zero
 
     // Item centers are measured in window space; the pill and the drag live in the
-    // bar's own space, so shift by the bar's window position.
-    fun localCenter(index: Int): Float = centers.getOrElse(index) { 0f } - barPos.x
+    // bar's own space, so shift by the bar's window position. The rail reports
+    // centres along Y instead of X; everything downstream stays axis-agnostic.
+    fun localCenter(index: Int): Float =
+        centers.getOrElse(index) { 0f } - if (vertical) barPos.y else barPos.x
 
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
@@ -253,11 +262,26 @@ fun BitGlassNavigationBar(
     }
 
     // A phone in landscape cannot spare the full portrait bar height. Keep the
-    // same geometry, just shorter and with a tighter item box.
+    // same geometry, just shorter and with a tighter item box. In the vertical
+    // rail the cross-axis size is the rail width and the pill spans it minus
+    // the bar's own padding; [barCrossPx]/[pillCrossPx] name the cross axis so
+    // the placement code below reads the same either way.
     val barHeight = if (compact) 54.dp else BarHeight
     val pillHeight = if (compact) 38.dp else PillHeight
-    val barHeightPx = with(density) { barHeight.toPx() }
-    val pillHeightPx = with(density) { pillHeight.toPx() }
+    val barWidth = if (compact) 68.dp else 76.dp
+    val barCross = if (vertical) barWidth else barHeight
+    val pillCross = if (vertical) barWidth - 16.dp else pillHeight
+    val barHeightPx = with(density) { barCross.toPx() }
+    val pillHeightPx = with(density) { pillCross.toPx() }
+    // Fixed main-axis size of the rail: four collapsed items, one expanded
+    // (icon + label), the gaps and the bar padding. Fixing it keeps the pill
+    // placement maths (which reads the bar's minimum size) exact while the
+    // label animates inside its allowance.
+    val railItemCollapsed = (if (compact) 20.dp else 22.dp) + if (compact) 12.dp else 16.dp
+    val railItemExpanded = railItemCollapsed + 18.dp
+    val railGap = if (compact) 4.dp else 6.dp
+    val railMainSize = railItemCollapsed * (tabCount - 1) + railItemExpanded +
+        railGap * (tabCount - 1) + 16.dp
     // The pill follows the measured centre every frame, so when the selected
     // label expands and every tab shifts, it stays aligned. While dragging it
     // tracks the finger on a stiff spring; once released it eases to the active
@@ -290,34 +314,51 @@ fun BitGlassNavigationBar(
         modifier = modifier
             .then(glassModifier)
             .onGloballyPositioned { barPos = it.positionInWindow() }
-            .pointerInput(tabCount, measured, activeIndex) {
+            .pointerInput(tabCount, measured, activeIndex, vertical) {
                 if (!measured) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        dragging = true
-                        hovering = activeIndex
-                        dragX = localCenter(activeIndex)
-                    },
-                    onDragEnd = {
-                        dragging = false
-                        // The label already moved to the tab under the pill, so
-                        // commit what the bar is showing rather than recomputing
-                        // it from the finger position.
-                        if (hovering != activeIndex) onSelect(items[hovering].first)
-                    },
-                    onDragCancel = { dragging = false },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        val left = localCenter(0)
-                        val right = localCenter(tabCount - 1)
-                        dragX = change.position.x.coerceIn(left, right)
-                        val nearest = nearestIndex(dragX, from = hovering)
-                        if (nearest != hovering) {
-                            hovering = nearest
-                            haptics.play(Haptic.Tick)
-                        }
+                fun dragStart() {
+                    dragging = true
+                    hovering = activeIndex
+                    dragX = localCenter(activeIndex)
+                }
+                fun dragMove(position: Float) {
+                    val left = localCenter(0)
+                    val right = localCenter(tabCount - 1)
+                    dragX = position.coerceIn(minOf(left, right), maxOf(left, right))
+                    val nearest = nearestIndex(dragX, from = hovering)
+                    if (nearest != hovering) {
+                        hovering = nearest
+                        haptics.play(Haptic.Tick)
                     }
-                )
+                }
+                fun dragEnd() {
+                    dragging = false
+                    // The label already moved to the tab under the pill, so
+                    // commit what the bar is showing rather than recomputing
+                    // it from the finger position.
+                    if (hovering != activeIndex) onSelect(items[hovering].first)
+                }
+                if (vertical) {
+                    detectVerticalDragGestures(
+                        onDragStart = { dragStart() },
+                        onDragEnd = { dragEnd() },
+                        onDragCancel = { dragging = false },
+                        onVerticalDrag = { change, _ ->
+                            change.consume()
+                            dragMove(change.position.y)
+                        }
+                    )
+                } else {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragStart() },
+                        onDragEnd = { dragEnd() },
+                        onDragCancel = { dragging = false },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            dragMove(change.position.x)
+                        }
+                    )
+                }
             }
     ) {
         // The moving selection pill, behind the icons. Hidden until the tabs are
@@ -326,8 +367,14 @@ fun BitGlassNavigationBar(
         Box(
             modifier = Modifier
                 .pillPlacement(
-                    center = { Offset(pillCenter, barHeightPx / 2f) },
-                    size = { Size(pillWidth, pillHeightPx) }
+                    center = {
+                        if (vertical) Offset(barHeightPx / 2f, pillCenter)
+                        else Offset(pillCenter, barHeightPx / 2f)
+                    },
+                    size = {
+                        if (vertical) Size(pillHeightPx, pillWidth)
+                        else Size(pillWidth, pillHeightPx)
+                    }
                 )
                 .graphicsLayer {
                     alpha = if (measured) 1f else 0f
@@ -362,25 +409,51 @@ fun BitGlassNavigationBar(
                 )
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(barHeight)
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEachIndexed { index, (tab, label, icon) ->
-                GlassNavItem(
-                    icon = icon,
-                    label = label,
-                    selected = visualIndex == index,
-                    compact = compact,
-                    onMeasured = { centerX, width ->
-                        centers[index] = centerX
-                        widths[index] = width
-                    }
-                ) { onSelect(tab) }
+        if (vertical) {
+            Column(
+                modifier = Modifier
+                    .width(barWidth)
+                    .height(railMainSize)
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(railGap, Alignment.CenterVertically)
+            ) {
+                items.forEachIndexed { index, (tab, label, icon) ->
+                    GlassNavItem(
+                        icon = icon,
+                        label = label,
+                        selected = visualIndex == index,
+                        compact = compact,
+                        vertical = true,
+                        onMeasured = { center, size ->
+                            centers[index] = center
+                            widths[index] = size
+                        }
+                    ) { onSelect(tab) }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEachIndexed { index, (tab, label, icon) ->
+                    GlassNavItem(
+                        icon = icon,
+                        label = label,
+                        selected = visualIndex == index,
+                        compact = compact,
+                        vertical = false,
+                        onMeasured = { centerX, width ->
+                            centers[index] = centerX
+                            widths[index] = width
+                        }
+                    ) { onSelect(tab) }
+                }
             }
         }
     }
@@ -392,7 +465,8 @@ private fun GlassNavItem(
     label: String,
     selected: Boolean,
     compact: Boolean,
-    onMeasured: (centerXInWindow: Float, width: Float) -> Unit,
+    vertical: Boolean,
+    onMeasured: (centerAlongAxisInWindow: Float, sizeAlongAxis: Float) -> Unit,
     onClick: () -> Unit
 ) {
     val haptics = rememberHaptics()
@@ -411,6 +485,57 @@ private fun GlassNavItem(
         haptics.play(Haptic.Select)
         onClick()
     }) {
+        if (vertical) {
+            // Rail item: icon over its label, so the selected tab grows
+            // downward inside the fixed rail height instead of widening it.
+            Column(
+                modifier = Modifier
+                    .onGloballyPositioned { coords ->
+                        val position = coords.positionInWindow()
+                        onMeasured(
+                            position.y + coords.size.height / 2f,
+                            coords.size.height.toFloat()
+                        )
+                    }
+                    .scale(scale)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .padding(
+                        horizontal = 6.dp,
+                        vertical = if (compact) 6.dp else 8.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = label,
+                    tint = color,
+                    modifier = Modifier.size(if (compact) 20.dp else 22.dp)
+                )
+                AnimatedVisibility(
+                    visible = selected,
+                    enter = expandVertically(
+                        animationSpec = tween(Motion.Standard, delayMillis = 90),
+                        expandFrom = Alignment.Top
+                    ) + fadeIn(tween(Motion.Fast, delayMillis = 90)),
+                    exit = shrinkVertically(
+                        animationSpec = tween(Motion.Fast),
+                        shrinkTowards = Alignment.Top
+                    ) + fadeOut(tween(Motion.Fast))
+                ) {
+                    Text(
+                        text = label,
+                        color = color,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+            }
+            return@Pressable
+        }
         Row(
             modifier = Modifier
                 .onGloballyPositioned { coords ->

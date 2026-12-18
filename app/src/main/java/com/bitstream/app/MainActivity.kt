@@ -225,6 +225,16 @@ class MainActivity : ComponentActivity() {
                                 targetState = nav.current,
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    // Landscape reserves the left edge for the
+                                    // vertical nav rail. The player is exempt: it
+                                    // owns the full frame in every orientation.
+                                    .then(
+                                        if (window.isLandscape && nav.current !is Route.Play) {
+                                            Modifier.padding(start = window.navRailWidth + 12.dp)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                                     .then(
                                         if (navAutoHide) Modifier.nestedScroll(navFold)
                                         else Modifier
@@ -396,16 +406,34 @@ class MainActivity : ComponentActivity() {
                                     sourcesLabel = s.extra2.navExtensions,
                                     settingsLabel = s.navSettings,
                                     compact = navCompact,
+                                    vertical = window.isLandscape,
                                     modifier = Modifier
-                                        .align(Alignment.BottomCenter)
+                                        .align(
+                                            if (window.isLandscape) Alignment.CenterStart
+                                            else Alignment.BottomCenter
+                                        )
                                         .graphicsLayer {
-                                            translationY = foldFraction * foldDistancePx
+                                            if (window.isLandscape) {
+                                                translationX = -foldFraction * foldDistancePx
+                                            } else {
+                                                translationY = foldFraction * foldDistancePx
+                                            }
                                             alpha = 1f - foldFraction
                                         }
                                         .navigationBarsPadding()
                                         .padding(
-                                            horizontal = if (navCompact) 16.dp else 20.dp,
-                                            vertical = if (navCompact) 8.dp else 14.dp
+                                            start = if (window.isLandscape) 10.dp
+                                            else if (navCompact) 16.dp
+                                            else 20.dp,
+                                            end = if (window.isLandscape) 0.dp
+                                            else if (navCompact) 16.dp
+                                            else 20.dp,
+                                            top = if (window.isLandscape) 0.dp
+                                            else if (navCompact) 8.dp
+                                            else 14.dp,
+                                            bottom = if (window.isLandscape) 0.dp
+                                            else if (navCompact) 8.dp
+                                            else 14.dp
                                         ),
                                     onSelect = { nav.selectTab(it) }
                                 )
@@ -419,6 +447,7 @@ class MainActivity : ComponentActivity() {
                                         .navigationBarsPadding()
                                         .padding(
                                             bottom = if (nav.hasOverlay) 28.dp
+                                            else if (window.isLandscape) 24.dp
                                             else if (navCompact) 76.dp
                                             else 96.dp
                                         )
