@@ -64,6 +64,7 @@ import com.bitstream.app.ui.navigation.GenreRequest
 import com.bitstream.app.ui.navigation.LibraryTabRequest
 import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.SearchRequest
+import com.bitstream.app.ui.navigation.isTabRoot
 import com.bitstream.app.ui.navigation.rememberAppNavigator
 import com.bitstream.app.ui.navigation.rememberNavFoldState
 import com.bitstream.app.ui.navigation.saveKey
@@ -301,8 +302,12 @@ class MainActivity : ComponentActivity() {
                                 // records both full screens into the glass layer on
                                 // every frame, which is what made it stutter before.
                                 transitionSpec = {
-                                    Motion.pageEnter(navDirection >= 0) togetherWith
-                                        Motion.pageExit(navDirection >= 0)
+                                    if (initialState.isTabRoot && targetState.isTabRoot) {
+                                        Motion.tabEnter() togetherWith Motion.tabExit()
+                                    } else {
+                                        Motion.pageEnter(navDirection >= 0) togetherWith
+                                            Motion.pageExit(navDirection >= 0)
+                                    }
                                 },
                                 label = "route"
                             ) { route ->

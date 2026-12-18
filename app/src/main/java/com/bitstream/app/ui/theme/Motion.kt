@@ -103,6 +103,20 @@ object Motion {
             )
 
     /**
+     * Tab roots swap through a short fade-through instead of sliding a full
+     * page over another one. Home and Search are the heaviest screens in the
+     * app (hero pager, poster rows, grids of images), and sliding/scaling both
+     * of them at once was the one page change that visibly dropped frames.
+     * Fading the old tab out first and the new one in keeps only one heavy
+     * page on screen for most of the swap.
+     */
+    fun tabEnter(): EnterTransition =
+        fadeIn(tween(190, delayMillis = 110, easing = FastOutSlowInEasing))
+
+    fun tabExit(): ExitTransition =
+        fadeOut(tween(110, easing = FastOutLinearInEasing))
+
+    /**
      * A wizard step changes inside the same page, so it travels less than a full
      * route. The direction still follows the step, forward or back.
      */
