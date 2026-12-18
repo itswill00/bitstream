@@ -62,6 +62,12 @@ private class LayerBackdropNode(
     var backdrop: LayerBackdrop
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
+    // Two animated pages can briefly share one backdrop (the incoming page
+    // attaches before the outgoing one detaches). Remember which node owns the
+    // recorded coordinates so the leaving node does not clear the live one and
+    // leave the nav bar without a backdrop after the transition.
+    private var ownedCoordinates: LayoutCoordinates? = null
+
     override fun ContentDrawScope.draw() {
         // Vendored change: record once and composite, rather than upstream's
         // draw-then-record.
@@ -89,11 +95,15 @@ private class LayerBackdropNode(
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         if (coordinates.isAttached) {
+            ownedCoordinates = coordinates
             backdrop.layerCoordinates = coordinates
         }
     }
 
     override fun onDetach() {
-        backdrop.layerCoordinates = null
+        if (ownedCoordinates === backdrop.layerCoordinates) {
+            backdrop.layerCoordinates = null
+        }
+        ownedCoordinates = null
     }
 }
