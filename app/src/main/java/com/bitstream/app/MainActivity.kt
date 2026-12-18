@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
@@ -93,6 +94,7 @@ import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.BitWindow
+import kotlinx.coroutines.delay
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.lagradost.cloudstream3.CommonActivity
@@ -116,6 +118,21 @@ class MainActivity : ComponentActivity() {
      */
     private val windowState = mutableStateOf<BitWindow?>(null)
 
+    /**
+     * True while the player owns the screen. Rotation callbacks that arrive
+     * while it is open are only recorded, not applied: the player forces
+     * landscape itself, and applying that to the page underneath made the
+     * portrait-locked app flash the landscape rail while the player rotated
+     * back out.
+     */
+    private var playerVisible = false
+
+    /** Rotation callbacks are ignored until this uptime, letting the exit settle. */
+    private var ignoreRotationUntil = 0L
+
+    /** Last configuration supplied by the system, used when the grace ends. */
+    private var lastConfig: Configuration? = null
+
     private fun windowFromConfig(config: Configuration): BitWindow {
         var widthDp = config.screenWidthDp
         var heightDp = config.screenHeightDp
@@ -129,7 +146,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        lastConfig = newConfig
         val window = windowFromConfig(newConfig)
+        if (playerVisible || SystemClock.uptimeMillis() < ignoreRotationUntil) {
+            AppLog.i(
+                "Window",
+                "hold ${newConfig.screenWidthDp}x${newConfig.screenHeightDp}" +
+                    " orient=${newConfig.orientation} landscape=${window.isLandscape}"
+            )
+            return
+        }
         windowState.value = window
         AppLog.i(
             "Window",
@@ -188,6 +214,10 @@ class MainActivity : ComponentActivity() {
                         // Read before the animated content so the transition that
                         // starts this frame sees the direction of this move.
                         val navDirection = nav.direction
+                        // Arm the rotation hold before the player's own effect
+                        // starts the forced landscape rotation.
+                        val playerOnScreen = nav.current is Route.Play
+                        SideEffect { if (playerOnScreen) playerVisible = true }
                         val appBackdrop = rememberAppBackdrop()
                         val navFold = rememberNavFoldState()
                         // Keeps each destination's saveable state (scroll position,
@@ -244,6 +274,24 @@ class MainActivity : ComponentActivity() {
                         // Moving anywhere disarms the exit guard, so a stray
                         // first back cannot be finished off much later.
                         LaunchedEffect(nav.current) { exitArmedAt = 0L }
+
+                        // Freeze the page window while the player is open, then
+                        // wait out the rotate-back before applying the final
+                        // configuration. Without this, exiting a landscape
+                        // player briefly showed the landscape rail over the
+                        // portrait page it was returning to.
+                        LaunchedEffect(nav.current) {
+                            if (nav.current is Route.Play) {
+                                playerVisible = true
+                            } else if (playerVisible) {
+                                playerVisible = false
+                                ignoreRotationUntil = SystemClock.uptimeMillis() + 900L
+                                delay(900L)
+                                windowState.value = windowFromConfig(
+                                    lastConfig ?: context.resources.configuration
+                                )
+                            }
+                        }
 
                         val pendingDeepLink = deepLink.value
                         LaunchedEffect(pendingDeepLink, nav) {
