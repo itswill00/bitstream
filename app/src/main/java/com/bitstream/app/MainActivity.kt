@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +42,7 @@ import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.OnboardingPrefs
 import com.bitstream.app.data.PlayRequest
+import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.BitTab
 import com.bitstream.app.ui.components.Haptic
@@ -99,17 +99,37 @@ class MainActivity : ComponentActivity() {
     private val pipMode = mutableStateOf(false)
 
     /**
-     * Bumped on every configuration change. The activity handles orientation
-     * itself (see `configChanges` in the manifest), so nothing recreates the
-     * composition on rotation; this tick is what forces the tree to re-read
-     * the window size. Without it, `LocalConfiguration` alone can stay stale
-     * on some builds and the landscape rail never appears.
+     * The window size, updated only from the system-supplied configuration.
+     *
+     * The activity handles rotation itself (see `configChanges` in the
+     * manifest), and the base context is wrapped for the in-app language, so
+     * `LocalConfiguration` and the wrapped resources can keep reporting the
+     * portrait dp values after a rotation on some builds. The `newConfig`
+     * parameter of [onConfigurationChanged] is authoritative and never stale,
+     * so the landscape rail keys off this state instead.
      */
-    private val configTick = mutableIntStateOf(0)
+    private val windowState = mutableStateOf<BitWindow?>(null)
+
+    private fun windowFromConfig(config: Configuration): BitWindow {
+        var widthDp = config.screenWidthDp
+        var heightDp = config.screenHeightDp
+        if (config.orientation == Configuration.ORIENTATION_LANDSCAPE && widthDp < heightDp) {
+            val swap = widthDp
+            widthDp = heightDp
+            heightDp = swap
+        }
+        return BitWindow.from(widthDp, heightDp)
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        configTick.intValue++
+        val window = windowFromConfig(newConfig)
+        windowState.value = window
+        AppLog.i(
+            "Window",
+            "config ${newConfig.screenWidthDp}x${newConfig.screenHeightDp}" +
+                " orient=${newConfig.orientation} landscape=${window.isLandscape}"
+        )
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -119,6 +139,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        windowState.value = windowFromConfig(resources.configuration)
         deepLink.value = intent?.data?.takeIf { it.scheme == DEEP_LINK_SCHEME }
         enableEdgeToEdge()
         CommonActivity.activity = this
@@ -135,21 +156,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var onboarding by remember { mutableStateOf(!OnboardingPrefs.isDone(context)) }
-            // Subscribe to rotations (see configTick), then measure from the
-            // live resources configuration. The orientation field is the
-            // tiebreaker if a build reports stale dp values after rotating.
-            val rotationTick = configTick.intValue
-            val resConfig = context.resources.configuration
-            var widthDp = resConfig.screenWidthDp
-            var heightDp = resConfig.screenHeightDp
-            if (resConfig.orientation == Configuration.ORIENTATION_LANDSCAPE && widthDp < heightDp) {
-                val swap = widthDp
-                widthDp = heightDp
-                heightDp = swap
-            }
-            val window = remember(rotationTick, widthDp, heightDp) {
-                BitWindow.from(widthDp, heightDp)
-            }
+            // Authoritative window from onConfigurationChanged; the resources
+            // fallback only covers the first frame before onCreate seeds it.
+            val window = windowState.value ?: windowFromConfig(context.resources.configuration)
             val navCompact = window.isCompactLandscape
 
             CompositionLocalProvider(
