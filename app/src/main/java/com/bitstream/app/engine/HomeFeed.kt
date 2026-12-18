@@ -52,6 +52,31 @@ object HomeFeedCache {
     @Volatile private var peekRaw: String? = null
     @Volatile private var peekSections: List<HomeSection>? = null
 
+    // The last parsed feeds, kept in memory so a tab switch back to Home or
+    // Search reuses the exact same section objects. Re-reading the disk blob
+    // produced a new list on every visit, which re-shuffled Home's hero and
+    // flashed its shimmer skeleton while the transition was still settling.
+    private data class MemoryEntry(val sections: List<HomeSection>, val at: Long)
+    @Volatile private var memoryFeeds: Map<String, MemoryEntry> = emptyMap()
+
+    /** Last parsed feed for [key], if this process has already loaded it. */
+    fun memory(key: String): List<HomeSection>? = memoryFeeds[key]?.sections
+
+    /** Memory hit that is still inside the cache TTL, avoiding a disk parse. */
+    fun fresh(key: String, now: Long = System.currentTimeMillis()): List<HomeSection>? =
+        memoryFeeds[key]?.takeIf { now - it.at < TTL_MS }?.sections
+
+    private fun remember(key: String, sections: List<HomeSection>, at: Long) {
+        var next = memoryFeeds + (key to MemoryEntry(sections, at))
+        if (next.size > MAX_FEEDS + 1) {
+            val oldest = next.filterKeys { it != ALL_PROVIDERS }
+                .minByOrNull { it.value.at }
+                ?.key
+            if (oldest != null) next = next - oldest
+        }
+        memoryFeeds = next
+    }
+
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun readFeeds(ctx: Context): JSONObject? =
@@ -121,6 +146,7 @@ object HomeFeedCache {
         val sections = parseSections(obj.optJSONArray("sections")).ifEmpty { null }
         peekRaw = raw
         peekSections = sections
+        if (sections != null) remember(ALL_PROVIDERS, sections, obj.optLong("at", 0L))
         sections
     }
 
@@ -129,7 +155,9 @@ object HomeFeedCache {
         val obj = feeds.optJSONObject(key) ?: return@synchronized null
         val sections = parseSections(obj.optJSONArray("sections"))
         if (sections.isEmpty()) return@synchronized null
-        sections to obj.optLong("at", 0L)
+        val at = obj.optLong("at", 0L)
+        remember(key, sections, at)
+        sections to at
     }
 
     fun put(ctx: Context, key: String, sections: List<HomeSection>) {
@@ -156,6 +184,7 @@ object HomeFeedCache {
                     if (oldest != null) feeds.remove(oldest)
                 }
                 prefs(ctx).edit().putString(KEY_FEEDS, feeds.toString()).apply()
+                remember(key, sections, System.currentTimeMillis())
             }
         }
     }
@@ -165,6 +194,7 @@ object HomeFeedCache {
             prefs(ctx).edit().remove(KEY_FEEDS).apply()
             peekRaw = null
             peekSections = null
+            memoryFeeds = emptyMap()
         }
     }
 }
@@ -205,6 +235,9 @@ suspend fun loadHomeFeed(
 ): List<HomeSection> = withContext(Dispatchers.IO) {
     val key = provider ?: ALL_PROVIDERS
     val now = System.currentTimeMillis()
+    if (!force) {
+        HomeFeedCache.fresh(key, now)?.let { return@withContext it }
+    }
     val cached = HomeFeedCache.get(context, key)
     if (!force && cached != null && now - cached.second < HomeFeedCache.TTL_MS) {
         return@withContext cached.first

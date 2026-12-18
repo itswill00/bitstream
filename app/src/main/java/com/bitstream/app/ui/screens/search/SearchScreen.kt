@@ -72,6 +72,8 @@ import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.TmdbGenres
 import com.bitstream.app.engine.catchingCancellation
+import com.bitstream.app.engine.HomeFeedCache
+import com.bitstream.app.engine.ALL_PROVIDERS
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.providerNames
 import com.bitstream.app.engine.searchLive
@@ -600,8 +602,13 @@ private fun BlankState(
     val window = LocalBitWindow.current
     val recents = remember(recentVersion) { RecentSearches.all(context) }
 
-    var trendingLoading by remember(hasProviders, providerVersion) { mutableStateOf(hasProviders) }
-    val trending by produceState<List<LiveResult>>(emptyList(), hasProviders, providerVersion) {
+    val trendingStart = remember(hasProviders, providerVersion) {
+        HomeFeedCache.memory(ALL_PROVIDERS)?.firstOrNull()?.items.orEmpty()
+    }
+    var trendingLoading by remember(hasProviders, providerVersion) {
+        mutableStateOf(hasProviders && trendingStart.isEmpty())
+    }
+    val trending by produceState<List<LiveResult>>(trendingStart, hasProviders, providerVersion) {
         if (!hasProviders) {
             trendingLoading = false
             value = emptyList()

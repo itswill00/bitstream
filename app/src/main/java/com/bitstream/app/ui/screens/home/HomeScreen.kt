@@ -161,8 +161,18 @@ fun HomeScreen(
             InterfacePrefs.setHomeProvider(context, null)
         }
     }
+    // Start from the in-memory feed when Home is re-entered, so a tab switch
+    // does not flash the shimmer skeleton over the transition. The network
+    // refresh below still runs and replaces it when it has something new.
+    val feedKey = selectedProvider ?: ALL_PROVIDERS
+    val feedStart = remember(feedKey) {
+        HomeFeedCache.memory(feedKey)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { FeedState.Ready(it) }
+            ?: FeedState.Loading
+    }
     val feed by produceState<FeedState>(
-        FeedState.Loading,
+        feedStart,
         engineState.providers,
         // Without this key, a sync that ends with zero providers left the state
         // at Loading forever and the retry button never appeared.
