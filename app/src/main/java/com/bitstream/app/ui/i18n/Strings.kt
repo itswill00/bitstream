@@ -830,6 +830,19 @@ data class BitStringsExtra4(
     val netCheckProxy: String = "Proxy reachable",
     val netLatency: (Long) -> String = { ms -> "$ms ms" },
     val netNoDiagnosis: String = "Run a check to test DNS, your DoH provider, HTTPS endpoints and download speed through the app's own network path.",
+    val smPresetSection: String = "Presets",
+    val smPresetLite: String = "Lite",
+    val smPresetSmooth: String = "Smooth",
+    val smPresetMaximum: String = "Maximum",
+    val smPresetCpuFallback: String = "CPU fallback",
+    val smPresetDesc: String = "One tap sets the backend, smoothness and cap together. Fine-tune below afterwards.",
+    val smCostLabel: String = "Estimated load",
+    val smCostLow: String = "Low",
+    val smCostMedium: String = "Medium",
+    val smCostHigh: String = "High",
+    val smCostVeryHigh: String = "Very high",
+    val smBackendGpuDesc: String = "Shaders on the GPU. The fastest path on a supported phone.",
+    val smBackendCpuDesc: String = "Software estimation on the CPU. Helps a weak or hot GPU, but full-frame readback may not hold a high rate at 1080p.",
 )
 
 val EnglishStrings = BitStrings(
