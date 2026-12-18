@@ -75,6 +75,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI
@@ -124,6 +125,7 @@ private enum class BulkTone { Primary, Secondary, Destructive }
 fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     val scope = rememberCoroutineScope()
     val providerVersion = ProviderPrefs.version
     val listState = rememberLazyListState()
@@ -351,7 +353,12 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             .fillMaxSize()
             .background(Ink)
             .systemBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 120.dp)
+        contentPadding = PaddingValues(
+            start = window.pagePadding,
+            end = window.pagePadding,
+            top = if (window.isCompactLandscape) 8.dp else 12.dp,
+            bottom = window.bottomPadding
+        )
     ) {
         item(key = "header") {
             if (showBack) {

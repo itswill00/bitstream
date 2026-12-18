@@ -55,6 +55,7 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -74,6 +75,7 @@ fun CategoryScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     var items by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
     var page by remember { mutableIntStateOf(0) }
     var hasNext by remember { mutableStateOf(true) }
@@ -138,7 +140,10 @@ fun CategoryScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = window.pagePadding,
+                    vertical = if (window.isCompactLandscape) 8.dp else 12.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Pressable(onClick = onBack) {
@@ -185,7 +190,12 @@ fun CategoryScreen(
                 columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(
+                    start = window.pagePadding,
+                    end = window.pagePadding,
+                    top = 4.dp,
+                    bottom = if (window.isCompactLandscape) 28.dp else 40.dp
+                ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
