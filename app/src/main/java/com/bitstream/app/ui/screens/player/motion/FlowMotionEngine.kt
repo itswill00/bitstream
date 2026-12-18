@@ -29,9 +29,19 @@ import java.nio.FloatBuffer
  */
 internal class FlowMotionEngine(
     private val tuning: MotionTuning,
-) : MotionEngine {
+) : MotionEngine, MotionEngineOptions {
 
     override val name: String = "flowsync (GLES 2.0 passes)"
+
+    @Volatile override var splitCompare: Boolean = false
+    @Volatile override var splitPosition: Float = 0.5f
+    @Volatile override var showVectors: Boolean = false
+    @Volatile override var vectorGrid: Int = 16
+    @Volatile override var shutterBlend: Float = 0f
+    @Volatile override var pictureContrast: Float = 1f
+    @Volatile override var pictureSaturation: Float = 1f
+    @Volatile override var pictureWarmth: Float = 0f
+    @Volatile override var pictureSharpness: Float = 0f
 
     private class Tex(val id: Int, val fbo: Int, val w: Int, val h: Int)
 
@@ -250,17 +260,17 @@ internal class FlowMotionEngine(
         GLES20.glUniform1f(loc(p, "uIsBidirGpuFlow"), 0f)
         GLES20.glUniform1f(loc(p, "uArtifactMaskStrength"), tuning.maskStrength)
         GLES20.glUniform1f(loc(p, "uBlendCurve"), tuning.blendCurve)
-        GLES20.glUniform1f(loc(p, "uShutterBlur"), 0f)
+        GLES20.glUniform1f(loc(p, "uShutterBlur"), shutterBlend.coerceIn(0f, 1f))
         GLES20.glUniform1f(loc(p, "uInterpolationEnabled"), 1f)
         GLES20.glUniform1f(loc(p, "uSceneCut"), 0f)
-        GLES20.glUniform1f(loc(p, "uSplitCompare"), 0f)
-        GLES20.glUniform1f(loc(p, "uSplitPos"), 0.5f)
-        GLES20.glUniform1f(loc(p, "uShowVectors"), 0f)
-        GLES20.glUniform1f(loc(p, "uVectorGridCount"), 16f)
-        GLES20.glUniform1f(loc(p, "uPictureContrast"), 1f)
-        GLES20.glUniform1f(loc(p, "uPictureSaturation"), 1f)
-        GLES20.glUniform1f(loc(p, "uPictureWarmth"), 0f)
-        GLES20.glUniform1f(loc(p, "uPictureSharpness"), 0f)
+        GLES20.glUniform1f(loc(p, "uSplitCompare"), if (splitCompare) 1f else 0f)
+        GLES20.glUniform1f(loc(p, "uSplitPos"), splitPosition.coerceIn(0.1f, 0.9f))
+        GLES20.glUniform1f(loc(p, "uShowVectors"), if (showVectors) 1f else 0f)
+        GLES20.glUniform1f(loc(p, "uVectorGridCount"), vectorGrid.coerceIn(8, 32).toFloat())
+        GLES20.glUniform1f(loc(p, "uPictureContrast"), pictureContrast.coerceIn(0.7f, 1.4f))
+        GLES20.glUniform1f(loc(p, "uPictureSaturation"), pictureSaturation.coerceIn(0f, 1.6f))
+        GLES20.glUniform1f(loc(p, "uPictureWarmth"), pictureWarmth.coerceIn(-1f, 1f))
+        GLES20.glUniform1f(loc(p, "uPictureSharpness"), pictureSharpness.coerceIn(0f, 1f))
         GLES20.glUniform2f(loc(p, "uVideoTexelSize"), 1f / frameW, 1f / frameH)
         drawQuad(p)
     }

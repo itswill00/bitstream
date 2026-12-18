@@ -26,22 +26,40 @@ import kotlin.math.roundToInt
  */
 internal class CpuMotionEngine(
     private val tuning: MotionTuning,
-) : MotionEngine {
+) : MotionEngine, MotionEngineOptions {
 
     override val name: String = "cpu block-match (software)"
+
+    @Volatile override var splitCompare: Boolean = false
+    @Volatile override var splitPosition: Float = 0.5f
+    @Volatile override var showVectors: Boolean = false
+    @Volatile override var vectorGrid: Int = 16
+    @Volatile override var shutterBlend: Float = 0f
+    @Volatile override var pictureContrast: Float = 1f
+    @Volatile override var pictureSaturation: Float = 1f
+    @Volatile override var pictureWarmth: Float = 0f
+    @Volatile override var pictureSharpness: Float = 0f
 
     private var frameW = 1
     private var frameH = 1
 
-    // Half the GPU grid: the search is the same shape, the budget is not.
-    private val gridW = (tuning.fineW / 2).coerceAtLeast(16)
-    private val gridH = (tuning.fineH / 2).coerceAtLeast(9)
+    // The fine pass uses the mode's full grid, seeded by a half-resolution
+    // coarse pass. That gives each textured patch its own vector at the same
+    // detail as the GPU engine without paying a full-radius search at that
+    // density.
+    private val gridW = tuning.fineW.coerceAtLeast(32)
+    private val gridH = tuning.fineH.coerceAtLeast(18)
+    private val coarseW = (gridW / 2).coerceAtLeast(16)
+    private val coarseH = (gridH / 2).coerceAtLeast(9)
+    private val bilinearSamples = tuning.fineW >= 240
 
     private var refPixels: ByteArray? = null
     private var currPixels: ByteArray? = null
     private var outPixels: ByteArray? = null
     private var refLuma: FloatArray? = null
     private var currLuma: FloatArray? = null
+    private var refCoarse: FloatArray? = null
+    private var currCoarse: FloatArray? = null
 
     private var flowX = FloatArray(0)
     private var flowY = FloatArray(0)
@@ -89,6 +107,8 @@ internal class CpuMotionEngine(
         outPixels = ByteArray(px)
         refLuma = FloatArray(gridW * gridH)
         currLuma = FloatArray(gridW * gridH)
+        refCoarse = FloatArray(coarseW * coarseH)
+        currCoarse = FloatArray(coarseW * coarseH)
         flowX = FloatArray(gridW * gridH)
         flowY = FloatArray(gridW * gridH)
         bestDiff = FloatArray(gridW * gridH)
@@ -110,6 +130,7 @@ internal class CpuMotionEngine(
         readInto(input, refPixels!!)
         lastRefTex = input.texId
         CpuMotionMath.lumaGrid(refPixels!!, frameW, frameH, gridW, gridH, refLuma!!)
+        CpuMotionMath.lumaGrid(refPixels!!, frameW, frameH, coarseW, coarseH, refCoarse!!)
         MotionGl.checkGlError()
     }
 
@@ -118,21 +139,8 @@ internal class CpuMotionEngine(
         readInto(current, currPixels!!)
         lastCurrTex = current.texId
         CpuMotionMath.lumaGrid(currPixels!!, frameW, frameH, gridW, gridH, currLuma!!)
-        val ref = refLuma ?: return
-        val result = CpuMotionMath.estimateFlow(
-            refLuma = ref,
-            currLuma = currLuma!!,
-            gridW = gridW,
-            gridH = gridH,
-            cellW = frameW.toFloat() / gridW,
-            cellH = frameH.toFloat() / gridH,
-            radius = SEARCH_RADIUS,
-            staticBias = STATIC_BIAS
-        )
-        flowX = result.flowX
-        flowY = result.flowY
-        bestDiff = result.bestDiff
-        sceneCut = result.meanAbsDiff > CUT_MEAN_THRESHOLD
+        CpuMotionMath.lumaGrid(currPixels!!, frameW, frameH, coarseW, coarseH, currCoarse!!)
+        estimateAll()
         MotionGl.checkGlError()
     }
 
@@ -166,23 +174,8 @@ internal class CpuMotionEngine(
             readInto(current, currPixels!!)
             lastCurrTex = current.texId
             CpuMotionMath.lumaGrid(currPixels!!, frameW, frameH, gridW, gridH, currLuma!!)
-            val ref = refLuma
-            if (ref != null && flowX.isNotEmpty()) {
-                val result = CpuMotionMath.estimateFlow(
-                    refLuma = ref,
-                    currLuma = currLuma!!,
-                    gridW = gridW,
-                    gridH = gridH,
-                    cellW = frameW.toFloat() / gridW,
-                    cellH = frameH.toFloat() / gridH,
-                    radius = SEARCH_RADIUS,
-                    staticBias = STATIC_BIAS
-                )
-                flowX = result.flowX
-                flowY = result.flowY
-                bestDiff = result.bestDiff
-                sceneCut = result.meanAbsDiff > CUT_MEAN_THRESHOLD
-            }
+            CpuMotionMath.lumaGrid(currPixels!!, frameW, frameH, coarseW, coarseH, currCoarse!!)
+            estimateAll()
         }
         val t = phase.coerceIn(0f, 1f)
         warp(t)
@@ -233,6 +226,81 @@ internal class CpuMotionEngine(
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
     }
 
+    /** Bilinear flow lookup between grid cells, so vectors do not step per cell. */
+    private fun sampleFlow(values: FloatArray, gx: Float, gy: Float): Float {
+        val x0 = gx.toInt().coerceIn(0, gridW - 1)
+        val y0 = gy.toInt().coerceIn(0, gridH - 1)
+        val x1 = (x0 + 1).coerceAtMost(gridW - 1)
+        val y1 = (y0 + 1).coerceAtMost(gridH - 1)
+        val tx = (gx - x0).coerceIn(0f, 1f)
+        val ty = (gy - y0).coerceIn(0f, 1f)
+        val top = values[y0 * gridW + x0] * (1f - tx) + values[y0 * gridW + x1] * tx
+        val bottom = values[y1 * gridW + x0] * (1f - tx) + values[y1 * gridW + x1] * tx
+        return top * (1f - ty) + bottom * ty
+    }
+
+    /** Accumulates one bilinearly sampled pixel with [weight] into the output. */
+    private fun sampleBilinear(
+        src: ByteArray,
+        w: Int,
+        h: Int,
+        fx: Float,
+        fy: Float,
+        weight: Float,
+        out: ByteArray,
+        at: Int,
+    ) {
+        val x0 = fx.toInt().coerceIn(0, w - 1)
+        val y0 = fy.toInt().coerceIn(0, h - 1)
+        val x1 = (x0 + 1).coerceAtMost(w - 1)
+        val y1 = (y0 + 1).coerceAtMost(h - 1)
+        val tx = (fx - x0).coerceIn(0f, 1f)
+        val ty = (fy - y0).coerceIn(0f, 1f)
+        val w00 = (1f - tx) * (1f - ty) * weight
+        val w10 = tx * (1f - ty) * weight
+        val w01 = (1f - tx) * ty * weight
+        val w11 = tx * ty * weight
+        val i00 = (y0 * w + x0) * 4
+        val i10 = (y0 * w + x1) * 4
+        val i01 = (y1 * w + x0) * 4
+        val i11 = (y1 * w + x1) * 4
+        for (c in 0..2) {
+            val value =
+                (src[i00 + c].toInt() and 0xFF) * w00 +
+                    (src[i10 + c].toInt() and 0xFF) * w10 +
+                    (src[i01 + c].toInt() and 0xFF) * w01 +
+                    (src[i11 + c].toInt() and 0xFF) * w11
+            val existing = out[at + c].toInt() and 0xFF
+            out[at + c] = (existing + value).roundToInt().coerceIn(0, 255).toByte()
+        }
+    }
+
+    private fun estimateAll() {
+        val ref = refLuma ?: return
+        val refC = refCoarse ?: return
+        val result = CpuMotionMath.estimateFlowHierarchical(
+            refFine = ref,
+            currFine = currLuma!!,
+            refCoarse = refC,
+            currCoarse = currCoarse!!,
+            fineW = gridW,
+            fineH = gridH,
+            coarseW = coarseW,
+            coarseH = coarseH,
+            fineCellW = frameW.toFloat() / gridW,
+            fineCellH = frameH.toFloat() / gridH,
+            coarseCellW = frameW.toFloat() / coarseW,
+            coarseCellH = frameH.toFloat() / coarseH,
+            coarseRadius = SEARCH_RADIUS,
+            refineRadius = REFINE_RADIUS,
+            staticBias = STATIC_BIAS
+        )
+        flowX = result.flowX
+        flowY = result.flowY
+        bestDiff = result.bestDiff
+        sceneCut = result.meanAbsDiff > CUT_MEAN_THRESHOLD
+    }
+
     private fun warp(t: Float) {
         val ref = refPixels ?: return
         val curr = currPixels ?: return
@@ -250,34 +318,145 @@ internal class CpuMotionEngine(
         val easedT = if (blend >= 0.99f) t else t * t * (3f - 2f * t)
         val invT = (1f - easedT).coerceIn(0f, 1f)
 
+        val splitPx = (splitPosition.coerceIn(0.1f, 0.9f) * w).roundToInt()
         for (y in 0 until h) {
             val cellRow = (y / cellH).toInt().coerceIn(0, gridH - 1)
             val rowBase = y * w
             for (x in 0 until w) {
-                val cell = cellRow * gridW + (x / cellW).toInt().coerceIn(0, gridW - 1)
+                val cellX = x / cellW
+                val cellY = y / cellH
+                val cell = cellRow * gridW + cellX.toInt().coerceIn(0, gridW - 1)
                 val at = (rowBase + x) * 4
+                if (splitCompare) {
+                    // Left half stays the real source frame; the right half
+                    // falls through to the interpolated warp below. A red
+                    // hairline marks the split.
+                    if (x < splitPx) {
+                        copyPixel(ref, x, y, out, at)
+                        applyGrade(out, at)
+                        continue
+                    }
+                    if (x in splitPx until splitPx + 2) {
+                        out[at] = 0xE6.toByte()
+                        out[at + 1] = 0x3B.toByte()
+                        out[at + 2] = 0x2F.toByte()
+                        out[at + 3] = 255.toByte()
+                        continue
+                    }
+                }
                 if (sceneCut || flowX.isEmpty()) {
                     copyPixel(if (t < 0.5f) ref else curr, x, y, out, at)
+                    applyGrade(out, at)
                     continue
                 }
-                val fx = flowX[cell]
-                val fy = flowY[cell]
+                val fx = sampleFlow(flowX, cellX, cellY)
+                val fy = sampleFlow(flowY, cellX, cellY)
                 if (bestDiff.getOrElse(cell) { 0f } > gate) {
                     copyPixel(if (t < 0.5f) ref else curr, x, y, out, at)
+                    applyGrade(out, at)
                     continue
                 }
-                val refX = (x - fx * t).roundToInt().coerceIn(0, w - 1)
-                val refY = (y - fy * t).roundToInt().coerceIn(0, h - 1)
-                val currX = (x + fx * (1f - t)).roundToInt().coerceIn(0, w - 1)
-                val currY = (y + fy * (1f - t)).roundToInt().coerceIn(0, h - 1)
-                val ri = (refY * w + refX) * 4
-                val ci = (currY * w + currX) * 4
+                val refXf = (x - fx * t).coerceIn(0f, (w - 1).toFloat())
+                val refYf = (y - fy * t).coerceIn(0f, (h - 1).toFloat())
+                val currXf = (x + fx * (1f - t)).coerceIn(0f, (w - 1).toFloat())
+                val currYf = (y + fy * (1f - t)).coerceIn(0f, (h - 1).toFloat())
                 val wr = invT
                 val wc = 1f - wr
-                out[at] = (ref[ri] * wr + curr[ci] * wc).roundToInt().coerceIn(0, 255).toByte()
-                out[at + 1] = (ref[ri + 1] * wr + curr[ci + 1] * wc).roundToInt().coerceIn(0, 255).toByte()
-                out[at + 2] = (ref[ri + 2] * wr + curr[ci + 2] * wc).roundToInt().coerceIn(0, 255).toByte()
+                if (bilinearSamples) {
+                    out[at] = 0
+                    out[at + 1] = 0
+                    out[at + 2] = 0
+                    sampleBilinear(ref, w, h, refXf, refYf, wr, out, at)
+                    sampleBilinear(curr, w, h, currXf, currYf, wc, out, at)
+                } else {
+                    val ri = (refYf.roundToInt() * w + refXf.roundToInt()) * 4
+                    val ci = (currYf.roundToInt() * w + currXf.roundToInt()) * 4
+                    out[at] = (ref[ri] * wr + curr[ci] * wc).roundToInt().coerceIn(0, 255).toByte()
+                    out[at + 1] = (ref[ri + 1] * wr + curr[ci + 1] * wc).roundToInt().coerceIn(0, 255).toByte()
+                    out[at + 2] = (ref[ri + 2] * wr + curr[ci + 2] * wc).roundToInt().coerceIn(0, 255).toByte()
+                }
                 out[at + 3] = 255.toByte()
+                applyGrade(out, at)
+            }
+        }
+        if (showVectors) overlayVectors(out)
+    }
+
+    /** Cheap picture grade shared with the shader path. Sharpness stays GPU-only. */
+    private fun applyGrade(out: ByteArray, at: Int) {
+        if (pictureContrast == 1f && pictureSaturation == 1f && pictureWarmth == 0f) return
+        var r = out[at].toInt() and 0xFF
+        var g = out[at + 1].toInt() and 0xFF
+        var b = out[at + 2].toInt() and 0xFF
+        val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+        r = ((luma + (r - luma) * pictureSaturation - 128f) * pictureContrast + 128f).roundToInt()
+        g = ((luma + (g - luma) * pictureSaturation - 128f) * pictureContrast + 128f).roundToInt()
+        b = ((luma + (b - luma) * pictureSaturation - 128f) * pictureContrast + 128f).roundToInt()
+        r = (r + pictureWarmth * 22f).roundToInt()
+        g = (g + pictureWarmth * 4f).roundToInt()
+        b = (b - pictureWarmth * 22f).roundToInt()
+        out[at] = r.coerceIn(0, 255).toByte()
+        out[at + 1] = g.coerceIn(0, 255).toByte()
+        out[at + 2] = b.coerceIn(0, 255).toByte()
+    }
+
+    /** Debug overlay: short vector strokes from each cell centre. */
+    private fun overlayVectors(out: ByteArray) {
+        if (flowX.isEmpty()) return
+        val cells = vectorGrid.coerceIn(8, 32)
+        val stepX = frameW / cells
+        val stepY = frameH / cells
+        if (stepX <= 0 || stepY <= 0) return
+        for (gy in 0 until cells) {
+            for (gx in 0 until cells) {
+                val cell = (gy * gridH / cells) * gridW + (gx * gridW / cells)
+                val fx = flowX.getOrElse(cell) { 0f }
+                val fy = flowY.getOrElse(cell) { 0f }
+                val len = kotlin.math.sqrt(fx * fx + fy * fy)
+                if (len < 0.4f) continue
+                val cx = gx * stepX + stepX / 2
+                val cy = gy * stepY + stepY / 2
+                val scale = (stepX * 0.45f / len).coerceAtMost(1.8f)
+                val ex = (cx + fx * scale).roundToInt()
+                val ey = (cy + fy * scale).roundToInt()
+                val color = if (len > 3f) intArrayOf(255, 179, 71) else intArrayOf(34, 211, 238)
+                drawDebugLine(out, cx, cy, ex, ey, color)
+            }
+        }
+    }
+
+    private fun drawDebugLine(
+        out: ByteArray,
+        x0: Int,
+        y0: Int,
+        x1: Int,
+        y1: Int,
+        color: IntArray,
+    ) {
+        var x = x0
+        var y = y0
+        val dx = kotlin.math.abs(x1 - x0)
+        val sx = if (x0 < x1) 1 else -1
+        val dy = -kotlin.math.abs(y1 - y0)
+        val sy = if (y0 < y1) 1 else -1
+        var err = dx + dy
+        var guard = 0
+        while (guard++ < 64) {
+            if (x in 0 until frameW && y in 0 until frameH) {
+                val at = (y * frameW + x) * 4
+                out[at] = color[0].toByte()
+                out[at + 1] = color[1].toByte()
+                out[at + 2] = color[2].toByte()
+            }
+            if (x == x1 && y == y1) break
+            val e2 = 2 * err
+            if (e2 >= dy) {
+                err += dy
+                x += sx
+            }
+            if (e2 <= dx) {
+                err += dx
+                y += sy
             }
         }
     }
@@ -354,6 +533,10 @@ internal class CpuMotionEngine(
 
     private companion object {
         const val SEARCH_RADIUS = 4
+        // Fine pass only refines around the coarse seed. Two fine cells are the
+        // same physical distance as four coarse cells, so this does not shrink
+        // the large-motion range the coarse pass already covered.
+        const val REFINE_RADIUS = 2
         const val STATIC_BIAS = 1.5f
         const val CUT_MEAN_THRESHOLD = 26f
 
@@ -475,6 +658,95 @@ internal object CpuMotionMath {
             flowY = flowY,
             bestDiff = diff,
             meanAbsDiff = if (count > 0) meanSum / count else 0f
+        )
+    }
+
+    /**
+     * Coarse-to-fine estimation on the CPU. A half-resolution pass finds large
+     * motion cheaply; each fine cell then refines around that seed with a small
+     * diamond search. The result is a full-resolution vector grid (6 px per
+     * cell at 1080p on the Smoothest tier) for roughly a third of the cost of a
+     * full-radius search at that density.
+     */
+    fun estimateFlowHierarchical(
+        refFine: FloatArray,
+        currFine: FloatArray,
+        refCoarse: FloatArray,
+        currCoarse: FloatArray,
+        fineW: Int,
+        fineH: Int,
+        coarseW: Int,
+        coarseH: Int,
+        fineCellW: Float,
+        fineCellH: Float,
+        coarseCellW: Float,
+        coarseCellH: Float,
+        coarseRadius: Int,
+        refineRadius: Int,
+        staticBias: Float,
+    ): CpuMotionEngine.FlowResult {
+        val coarse = estimateFlow(
+            refLuma = refCoarse,
+            currLuma = currCoarse,
+            gridW = coarseW,
+            gridH = coarseH,
+            cellW = coarseCellW,
+            cellH = coarseCellH,
+            radius = coarseRadius,
+            staticBias = staticBias,
+        )
+        val count = fineW * fineH
+        val flowX = FloatArray(count)
+        val flowY = FloatArray(count)
+        val diff = FloatArray(count)
+        var meanSum = 0f
+        for (gy in 0 until fineH) {
+            val cgy = (gy * coarseH / fineH).coerceIn(0, coarseH - 1)
+            for (gx in 0 until fineW) {
+                val cgx = (gx * coarseW / fineW).coerceIn(0, coarseW - 1)
+                val cIdx = cgy * coarseW + cgx
+                val seedDx = coarse.flowX[cIdx] / fineCellW
+                val seedDy = coarse.flowY[cIdx] / fineCellH
+                val baseDx = seedDx.roundToInt()
+                val baseDy = seedDy.roundToInt()
+                val idx = gy * fineW + gx
+                val ref = refFine[idx]
+                val same = abs(ref - currFine[idx])
+                meanSum += same
+                var bestScore = same
+                var bestRaw = same
+                var bestDx = 0
+                var bestDy = 0
+                for (dy in -refineRadius..refineRadius) {
+                    val candDy = baseDy + dy
+                    val cy = gy + candDy
+                    if (cy !in 0 until fineH) continue
+                    for (dx in -refineRadius..refineRadius) {
+                        val candDx = baseDx + dx
+                        val cx = gx + candDx
+                        if (cx !in 0 until fineW) continue
+                        val raw = abs(ref - currFine[cy * fineW + cx])
+                        val score = raw + staticBias * 0.35f * (abs(dx) + abs(dy))
+                        if (score < bestScore || (score == bestScore && raw < bestRaw)) {
+                            bestScore = score
+                            bestRaw = raw
+                            bestDx = candDx
+                            bestDy = candDy
+                        }
+                    }
+                }
+                flowX[idx] = bestDx * fineCellW
+                flowY[idx] = bestDy * fineCellH
+                diff[idx] = bestRaw
+            }
+        }
+        medianSmooth(flowX, fineW, fineH)
+        medianSmooth(flowY, fineW, fineH)
+        return CpuMotionEngine.FlowResult(
+            flowX = flowX,
+            flowY = flowY,
+            bestDiff = diff,
+            meanAbsDiff = if (count > 0) meanSum / count else 0f,
         )
     }
 

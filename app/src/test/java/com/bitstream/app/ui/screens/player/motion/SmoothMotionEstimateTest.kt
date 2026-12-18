@@ -48,18 +48,18 @@ class SmoothMotionEstimateTest {
     }
 
     @Test
-    fun cpuPaysReadbackPenaltyOnAQuarterGrid() {
+    fun cpuPaysReadbackPenaltyOnTheFullGrid() {
         val cpu = SmoothMotionEstimate.estimate(
             MotionTuning.BACKEND_CPU, MotionTuning.BALANCED, 60, 120
         )
-        assertEquals(0.55, cpu.factor, 0.001)
+        assertEquals(1.98, cpu.factor, 0.001)
         val cpuSmoothest = SmoothMotionEstimate.estimate(
             MotionTuning.BACKEND_CPU, MotionTuning.SMOOTHEST, 120, 120
         )
         val gpuSmoothest = SmoothMotionEstimate.estimate(
             MotionTuning.BACKEND_GPU, MotionTuning.SMOOTHEST, 120, 120
         )
-        assertTrue(cpuSmoothest.factor < gpuSmoothest.factor)
+        assertTrue(cpuSmoothest.factor > gpuSmoothest.factor)
     }
 
     @Test

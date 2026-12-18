@@ -46,6 +46,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -108,6 +109,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
@@ -129,6 +134,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -848,8 +854,8 @@ fun PlayerScreen(
     // A GPU without the required features leaves this null and playback is normal.
     // The engine and the decision to run it are the app's own: nothing pauses it
     // behind the user's back. The library still owns the clock and the shaders.
-    val smoothnessMode = remember { SettingsPrefs.smoothMotionSmoothness(context) }
-    val backendMode = remember { SettingsPrefs.smoothMotionBackend(context) }
+    var smoothnessMode by remember { mutableIntStateOf(SettingsPrefs.smoothMotionSmoothness(context)) }
+    var backendMode by remember { mutableIntStateOf(SettingsPrefs.smoothMotionBackend(context)) }
     val smoothMotion = remember(exo) {
         runCatching {
             if (!FrameInterpolationSupport.isSupported(context)) return@runCatching null
@@ -860,16 +866,52 @@ fun PlayerScreen(
             val tuning = MotionTuning.fromMode(smoothnessMode)
             val effects: List<Effect> = listOf(
                 FrameInterpolationEffect(motion.control) {
-                    if (backendMode == MotionTuning.BACKEND_CPU) {
+                    val engine = if (backendMode == MotionTuning.BACKEND_CPU) {
                         CpuMotionEngine(tuning)
                     } else {
                         FlowMotionEngine(tuning)
                     }
+                    motion.attachEngine(engine)
+                    engine
                 }
             )
             exo.setVideoEffects(effects)
             motion
         }.getOrNull()
+    }
+
+    // Picture and diagnostics options shared by both engines. They are read
+    // once for the session, then edited live in the smooth-motion sheet.
+    var motionCompare by remember { mutableStateOf(SettingsPrefs.smoothCompare(context)) }
+    var motionSplit by remember { mutableFloatStateOf(SettingsPrefs.smoothSplit(context)) }
+    var motionVectors by remember { mutableStateOf(SettingsPrefs.smoothVectors(context)) }
+    var motionVectorGrid by remember { mutableIntStateOf(SettingsPrefs.smoothVectorGrid(context)) }
+    var motionShutter by remember { mutableFloatStateOf(SettingsPrefs.smoothShutter(context)) }
+    var motionContrast by remember { mutableFloatStateOf(SettingsPrefs.smoothContrast(context)) }
+    var motionSaturation by remember { mutableFloatStateOf(SettingsPrefs.smoothSaturation(context)) }
+    var motionWarmth by remember { mutableFloatStateOf(SettingsPrefs.smoothWarmth(context)) }
+    var motionSharpness by remember { mutableFloatStateOf(SettingsPrefs.smoothSharpness(context)) }
+    val engineFlow = remember(smoothMotion) {
+        smoothMotion?.engine ?: kotlinx.coroutines.flow.MutableStateFlow(null)
+    }
+    val activeEngine by engineFlow.collectAsState()
+    val overlayEngine = activeEngine as? com.bitstream.app.ui.screens.player.motion.MotionEngineOptions
+    LaunchedEffect(
+        overlayEngine, motionCompare, motionSplit, motionVectors,
+        motionVectorGrid, motionShutter, motionContrast, motionSaturation,
+        motionWarmth, motionSharpness
+    ) {
+        overlayEngine?.apply {
+            splitCompare = motionCompare
+            splitPosition = motionSplit
+            showVectors = motionVectors
+            vectorGrid = motionVectorGrid
+            shutterBlend = motionShutter
+            pictureContrast = motionContrast
+            pictureSaturation = motionSaturation
+            pictureWarmth = motionWarmth
+            pictureSharpness = motionSharpness
+        }
     }
 
     // Ask the panel to run in a mode that matches the engine's output. Without
@@ -3371,6 +3413,32 @@ fun PlayerScreen(
             // Top bar + title + resolution.
             PlayerTopBand()
 
+            if (motionCompare && smoothMotion != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            horizontal = 16.dp,
+                            vertical = if (controlsVisible) 72.dp else 12.dp
+                        ),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    listOf(s.extra4.smNative, s.extra4.smInterpolated).forEach { label ->
+                        Text(
+                            text = label,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xCC000000))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
             // Live telemetry while a video plays. It sits outside the controls, so
             // it can be watched with the chrome hidden, and taps through to the
             // full sheet.
@@ -3760,19 +3828,29 @@ fun PlayerScreen(
 
         if (showSmoothSheet && smoothMotion != null) {
             val status by smoothMotion.status.collectAsState()
-            var stats by remember { mutableStateOf<SmoothStats?>(null) }
-            LaunchedEffect(smoothMotion) {
-                while (true) {
-                    stats = snapshotStats(smoothMotion.control)
-                    delay(500)
-                }
-            }
+            val history = rememberSmoothHistory(smoothMotion)
+            val stats = history.lastOrNull()
             var showStats by remember { mutableStateOf(showStatsOverlay) }
             val effectiveCap = when {
                 screenHz <= 0f -> if (smoothCap == 0) 120 else smoothCap
                 smoothCap == 0 -> screenHz.roundToInt()
                 else -> minOf(smoothCap, screenHz.roundToInt())
             }
+            fun applyPreset(newBackend: Int, newSmoothness: Int, newCap: Int) {
+                backendMode = newBackend
+                smoothnessMode = newSmoothness
+                smoothCap = newCap
+                SettingsPrefs.setSmoothMotionBackend(context, newBackend)
+                SettingsPrefs.setSmoothMotionSmoothness(context, newSmoothness)
+                SettingsPrefs.setSmoothMotionMaxFps(context, newCap)
+                smoothMotion.maxFps = if (newCap == 0) matchTarget else newCap
+            }
+            val presets = listOf(
+                Triple(s.extra4.smPresetLite, MotionTuning.BACKEND_GPU, MotionTuning.BALANCED) to 60,
+                Triple(s.extra4.smPresetSmooth, MotionTuning.BACKEND_GPU, MotionTuning.SMOOTHER) to 0,
+                Triple(s.extra4.smPresetMaximum, MotionTuning.BACKEND_GPU, MotionTuning.SMOOTHEST) to 0,
+                Triple(s.extra4.smPresetCpuFallback, MotionTuning.BACKEND_CPU, MotionTuning.BALANCED) to 60,
+            )
             PickerOverlay(
                 windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra2.smoothMotion,
@@ -3843,11 +3921,124 @@ fun PlayerScreen(
                         )
                     }
                     SmoothDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = s.extra4.smCompare,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = s.extra4.smCompareDesc,
+                                color = CloudMuted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        BitToggle(
+                            checked = motionCompare,
+                            onCheckedChange = {
+                                motionCompare = it
+                                SettingsPrefs.setSmoothCompare(context, it)
+                            }
+                        )
+                    }
+                    SmoothDivider()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 12.dp)
                     ) {
+                        if (motionCompare) {
+                            Text(
+                                text = s.extra4.smSplitPosition,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Slider(
+                                value = motionSplit,
+                                onValueChange = {
+                                    motionSplit = it
+                                    SettingsPrefs.setSmoothSplit(context, it)
+                                },
+                                valueRange = 0.1f..0.9f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = BitCyan,
+                                    activeTrackColor = BitCyan
+                                )
+                            )
+                            SmoothDivider()
+                        }
+                        Text(
+                            text = s.extra2.smBackendSection,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ChoicePill(
+                                label = s.extra2.smBackendGpu,
+                                selected = backendMode == MotionTuning.BACKEND_GPU
+                            ) {
+                                backendMode = MotionTuning.BACKEND_GPU
+                                SettingsPrefs.setSmoothMotionBackend(context, backendMode)
+                            }
+                            ChoicePill(
+                                label = s.extra2.smBackendCpu,
+                                selected = backendMode == MotionTuning.BACKEND_CPU
+                            ) {
+                                backendMode = MotionTuning.BACKEND_CPU
+                                SettingsPrefs.setSmoothMotionBackend(context, backendMode)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = if (backendMode == MotionTuning.BACKEND_CPU) {
+                                s.extra4.smBackendCpuDesc
+                            } else {
+                                s.extra4.smBackendGpuDesc
+                            },
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = s.extra2.smSmoothnessSection,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                s.extra2.smSmoothnessBalanced to MotionTuning.BALANCED,
+                                s.extra2.smSmoothnessSmoother to MotionTuning.SMOOTHER,
+                                s.extra2.smSmoothnessSmoothest to MotionTuning.SMOOTHEST,
+                            ).forEach { (label, value) ->
+                                ChoicePill(label = label, selected = smoothnessMode == value) {
+                                    smoothnessMode = value
+                                    SettingsPrefs.setSmoothMotionSmoothness(context, value)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = s.extra2.smSmoothnessApplyNote,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        SmoothDivider()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = s.extra2.smRateCap,
@@ -3896,6 +4087,54 @@ fun PlayerScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = s.extra4.smPresetSection,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        presets.forEach { (preset, presetCap) ->
+                            val (label, presetBackend, presetSmoothness) = preset
+                            ChoicePill(
+                                label = label,
+                                selected = backendMode == presetBackend &&
+                                    smoothnessMode == presetSmoothness &&
+                                    smoothCap == presetCap
+                            ) {
+                                applyPreset(presetBackend, presetSmoothness, presetCap)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = s.extra4.smPresetDesc,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = s.extra2.smSmoothnessApplyNote,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                MotionFpsChart(
+                    history = history,
+                    targetFps = if (smoothCap == 0) matchTarget else smoothCap
+                )
                 Spacer(Modifier.height(20.dp))
                 Text(
                     text = s.extra2.smStats,
@@ -3936,6 +4175,127 @@ fun PlayerScreen(
                         text = s.extra2.smHardMotion(unmatched),
                         color = Color(0xFFFFB74D),
                         style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = s.extra4.smDiagnosticsSection,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = s.extra4.smVectors,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = s.extra4.smVectorsDesc,
+                                color = CloudMuted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        BitToggle(
+                            checked = motionVectors,
+                            onCheckedChange = {
+                                motionVectors = it
+                                SettingsPrefs.setSmoothVectors(context, it)
+                            }
+                        )
+                    }
+                    if (motionVectors) {
+                        SmoothDivider()
+                        Column(Modifier.padding(vertical = 10.dp)) {
+                            Text(
+                                text = s.extra4.smVectorGrid,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(12, 16, 20, 24, 32).forEach { grid ->
+                                    ChoicePill(
+                                        label = grid.toString(),
+                                        selected = motionVectorGrid == grid
+                                    ) {
+                                        motionVectorGrid = grid
+                                        SettingsPrefs.setSmoothVectorGrid(context, grid)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    SmoothDivider()
+                    MotionValueSlider(
+                        label = s.extra4.smShutter,
+                        valueLabel = "${(motionShutter * 100).roundToInt()}%",
+                        value = motionShutter,
+                        range = 0f..1f,
+                        onChange = {
+                            motionShutter = it
+                            SettingsPrefs.setSmoothShutter(context, it)
+                        }
+                    )
+                    SmoothDivider()
+                    MotionValueSlider(
+                        label = s.extra4.smContrast,
+                        valueLabel = String.format(Locale.US, "%.2fx", motionContrast),
+                        value = motionContrast,
+                        range = 0.7f..1.4f,
+                        onChange = {
+                            motionContrast = it
+                            SettingsPrefs.setSmoothContrast(context, it)
+                        }
+                    )
+                    MotionValueSlider(
+                        label = s.extra4.smSaturation,
+                        valueLabel = "${(motionSaturation * 100).roundToInt()}%",
+                        value = motionSaturation,
+                        range = 0f..1.6f,
+                        onChange = {
+                            motionSaturation = it
+                            SettingsPrefs.setSmoothSaturation(context, it)
+                        }
+                    )
+                    MotionValueSlider(
+                        label = s.extra4.smWarmth,
+                        valueLabel = when {
+                            motionWarmth > 0.03f -> "+${(motionWarmth * 100).roundToInt()}"
+                            motionWarmth < -0.03f -> "${(motionWarmth * 100).roundToInt()}"
+                            else -> "0"
+                        },
+                        value = motionWarmth,
+                        range = -1f..1f,
+                        onChange = {
+                            motionWarmth = it
+                            SettingsPrefs.setSmoothWarmth(context, it)
+                        }
+                    )
+                    MotionValueSlider(
+                        label = s.extra4.smSharpness,
+                        valueLabel = "${(motionSharpness * 100).roundToInt()}%",
+                        value = motionSharpness,
+                        range = 0f..1f,
+                        onChange = {
+                            motionSharpness = it
+                            SettingsPrefs.setSmoothSharpness(context, it)
+                        }
                     )
                 }
             }
@@ -5388,6 +5748,160 @@ private data class SmoothStats(
     val active: Boolean
 )
 
+/** Collects a short history for the live rate graph; 4 Hz is enough to read. */
+@Composable
+private fun rememberSmoothHistory(
+    smoothMotion: MotionController,
+    maxSamples: Int = 90
+): List<SmoothStats> {
+    var history by remember(smoothMotion) { mutableStateOf<List<SmoothStats>>(emptyList()) }
+    LaunchedEffect(smoothMotion) {
+        while (true) {
+            val sample = snapshotStats(smoothMotion.control)
+            history = (history + sample).takeLast(maxSamples)
+            delay(250)
+        }
+    }
+    return history
+}
+
+/**
+ * Trading-style live rate chart: source as a faint reference, interpolated
+ * output as the bright line with a soft area fill, and the target as an amber
+ * dashed guide. The latest numbers sit in the header so the graph does not need
+ * a legend.
+ */
+@Composable
+private fun MotionFpsChart(
+    history: List<SmoothStats>,
+    targetFps: Int,
+    modifier: Modifier = Modifier,
+    chartHeight: Dp = 96.dp,
+    compact: Boolean = false,
+) {
+    val latest = history.lastOrNull()
+    val source = latest?.sourceFps ?: 0f
+    val output = latest?.outputFps ?: 0
+    val target = if (targetFps > 0) targetFps else latest?.targetFps ?: 60
+    val sourceColor = Color(0xFF7C879B)
+    val outputColor = Color(0xFF34D399)
+    val targetColor = Color(0xFFFFB74D)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xE606090D))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        if (!compact) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "LIVE",
+                color = outputColor,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "${fmtFps(source)} → $output fps",
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "TG $target",
+                color = targetColor,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(chartHeight)
+        ) {
+            val maxValue = maxOf(
+                target.toFloat() * 1.12f,
+                history.maxOfOrNull { maxOf(it.sourceFps, it.outputFps.toFloat()) }?.times(1.12f)
+                    ?: 0f,
+                65f
+            )
+            val grid = Color(0xFF1A2230)
+            for (i in 1..3) {
+                val y = size.height * i / 4f
+                drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+            }
+            for (i in 1..5) {
+                val x = size.width * i / 6f
+                drawLine(grid, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+            }
+            val targetY = size.height -
+                (target / maxValue).coerceIn(0.05f, 0.95f) * size.height
+            drawLine(
+                color = targetColor.copy(alpha = 0.75f),
+                start = Offset(0f, targetY),
+                end = Offset(size.width, targetY),
+                strokeWidth = 1.4f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 5f), 0f)
+            )
+            if (history.size >= 2) {
+                val stepX = size.width / (history.size - 1)
+                fun pathOf(values: List<Float>): Path {
+                    val path = Path()
+                    values.forEachIndexed { index, value ->
+                        val x = index * stepX
+                        val y = size.height -
+                            (value / maxValue).coerceIn(0.05f, 0.95f) * size.height
+                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    return path
+                }
+                val sourcePath = pathOf(history.map { it.sourceFps })
+                drawPath(
+                    path = sourcePath,
+                    color = sourceColor.copy(alpha = 0.55f),
+                    style = Stroke(width = 1.4f, cap = StrokeCap.Round)
+                )
+                val outputValues = history.map { it.outputFps.toFloat() }
+                val outputPath = pathOf(outputValues)
+                val fillPath = Path().apply {
+                    addPath(outputPath)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        listOf(outputColor.copy(alpha = 0.28f), Color.Transparent)
+                    )
+                )
+                drawPath(
+                    path = outputPath,
+                    color = outputColor,
+                    style = Stroke(width = 2.6f, cap = StrokeCap.Round)
+                )
+                val lastY = size.height -
+                    (outputValues.last() / maxValue).coerceIn(0.05f, 0.95f) * size.height
+                drawCircle(outputColor.copy(alpha = 0.25f), radius = 6f, center = Offset(size.width, lastY))
+                drawCircle(outputColor, radius = 2.8f, center = Offset(size.width, lastY))
+            } else {
+                drawLine(
+                    color = outputColor.copy(alpha = 0.55f),
+                    start = Offset(0f, size.height * 0.72f),
+                    end = Offset(size.width, size.height * 0.72f),
+                    strokeWidth = 2f
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun smoothStatusText(status: FrameInterpolationStatus?): String {
     val s = LocalStrings.current
@@ -5412,6 +5926,42 @@ private fun smoothStatusText(status: FrameInterpolationStatus?): String {
         FrameInterpolationStatus.BatterySaver -> s.extra2.smBattery
         FrameInterpolationStatus.CannotKeepUp -> s.extra2.smCannotKeepUp
         FrameInterpolationStatus.Unsupported -> s.extra2.smGpuUnsupported
+    }
+}
+
+@Composable
+private fun MotionValueSlider(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = valueLabel,
+                color = CloudMuted,
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = BitCyan,
+                activeTrackColor = BitCyan,
+                inactiveTrackColor = InkSurfaceVariant
+            )
+        )
     }
 }
 
@@ -5501,13 +6051,8 @@ private fun BoxScope.TelemetryOverlay(
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val status by smoothMotion.status.collectAsState()
-    var stats by remember { mutableStateOf<SmoothStats?>(null) }
-    LaunchedEffect(smoothMotion) {
-        while (true) {
-            stats = snapshotStats(smoothMotion.control)
-            delay(500)
-        }
-    }
+    val history = rememberSmoothHistory(smoothMotion)
+    val stats = history.lastOrNull()
     var expanded by remember { mutableStateOf(false) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var offset by remember {
@@ -5573,7 +6118,16 @@ private fun BoxScope.TelemetryOverlay(
             )
         }
         if (!expanded) {
+            Spacer(Modifier.height(6.dp))
+            MotionFpsChart(
+                history = history,
+                targetFps = stats?.targetFps ?: 60,
+                modifier = Modifier.width(236.dp),
+                chartHeight = 34.dp,
+                compact = true
+            )
             telemetryDetail(s.extra2, stats, screenHz)?.let { detail ->
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = detail,
                     color = Color(0xFF9AA3B2),
@@ -5583,6 +6137,12 @@ private fun BoxScope.TelemetryOverlay(
                 )
             }
         } else {
+            Spacer(Modifier.height(8.dp))
+            MotionFpsChart(
+                history = history,
+                targetFps = stats?.targetFps ?: 60,
+                chartHeight = 76.dp
+            )
             Spacer(Modifier.height(8.dp))
             TelemetryTable(
                 rows = listOf(

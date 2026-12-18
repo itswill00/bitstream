@@ -4,9 +4,10 @@ package com.bitstream.app.ui.screens.player.motion
  * Qualitative cost estimate for the current smooth-motion combination, shown
  * in settings as a load meter. The work scales with the estimation grid area
  * (the smoothness tiers are 1x, 2.25x and 4x the reference grid) and with the
- * output rate; the CPU path searches a quarter-area grid but pays full-frame
- * readback, upload and a per-pixel warp, modelled as a fixed penalty factor.
- * The result is a relative meter for comparing choices, not a measurement.
+ * output rate; the CPU path now runs a full fine grid seeded by a coarse pass,
+ * and pays full-frame readback, upload and a per-pixel warp, modelled as a
+ * fixed penalty factor. The result is a relative meter for comparing choices,
+ * not a measurement.
  */
 internal object SmoothMotionEstimate {
 
@@ -30,8 +31,9 @@ internal object SmoothMotionEstimate {
         }.coerceAtLeast(60)
         val rateFactor = outputFps / 60.0
         val factor = if (backend == MotionTuning.BACKEND_CPU) {
-            // Quarter-area grid, but readback + upload + warp per frame.
-            gridFactor * 0.25 * rateFactor * CPU_PENALTY
+            // Full fine grid plus the coarse pass, and readback + upload +
+            // warp per frame.
+            gridFactor * 0.9 * rateFactor * CPU_PENALTY
         } else {
             gridFactor * rateFactor
         }

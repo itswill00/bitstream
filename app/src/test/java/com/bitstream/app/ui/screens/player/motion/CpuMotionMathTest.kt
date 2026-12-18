@@ -64,6 +64,34 @@ class CpuMotionMathTest {
     }
 
     @Test
+    fun hierarchicalSearchRefinesAFullGridFromTheCoarsePass() {
+        val w = 64
+        val h = 36
+        val ref = grayFrame(w, h) { x, _ -> if (x in 20..27) 255 else 0 }
+        val curr = grayFrame(w, h) { x, _ -> if (x in 28..35) 255 else 0 }
+        val result = CpuMotionMath.estimateFlowHierarchical(
+            refFine = gridOf(ref, w, h, 16, 9),
+            currFine = gridOf(curr, w, h, 16, 9),
+            refCoarse = gridOf(ref, w, h, 8, 5),
+            currCoarse = gridOf(curr, w, h, 8, 5),
+            fineW = 16,
+            fineH = 9,
+            coarseW = 8,
+            coarseH = 5,
+            fineCellW = 4f,
+            fineCellH = 4f,
+            coarseCellW = 8f,
+            coarseCellH = 7.2f,
+            coarseRadius = 3,
+            refineRadius = 2,
+            staticBias = 0.4f,
+        )
+        val barCells = listOf(5, 6).map { result.flowX[it] }
+        assertTrue("bar flow should point right, was $barCells", barCells.all { it >= 4f })
+        assertTrue(result.meanAbsDiff > 10f)
+    }
+
+    @Test
     fun aSceneCutHasALargeMeanDifference() {
         val dark = grayFrame(32, 18) { _, _ -> 0 }
         val bright = grayFrame(32, 18) { _, _ -> 255 }
