@@ -97,6 +97,7 @@ import com.bitstream.app.ui.theme.BitViolet
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.async
@@ -301,11 +302,12 @@ private fun ProviderChips(
     onSelect: (String?) -> Unit
 ) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 4.dp),
+            .padding(horizontal = window.pagePadding, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ProviderChip(label = s.all, selected = selected == null) { onSelect(null) }
@@ -343,11 +345,15 @@ private fun TopBar(
     randomEnabled: Boolean
 ) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(
+                horizontal = window.pagePadding,
+                vertical = if (window.isCompactLandscape) 8.dp else 12.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BitstreamMark(size = 34.dp)
@@ -432,6 +438,9 @@ private fun FeedContent(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
+    val sectionGap = if (window.isCompactLandscape) 14.dp else 22.dp
+    val rowGap = if (window.isCompactLandscape) 8.dp else 12.dp
     val interfaceRevision = InterfacePrefs.revision
     val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
     val showMyList = remember(interfaceRevision) { InterfacePrefs.showMyList(context) }
@@ -458,7 +467,7 @@ private fun FeedContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 120.dp)
+        contentPadding = PaddingValues(bottom = window.bottomPadding)
     ) {
         if (featured.isNotEmpty()) {
             item { HomeHero(featured, onOpenLive) }
@@ -473,7 +482,10 @@ private fun FeedContent(
                         SettingsPrefs.setTelegramPromptSeen(context, true)
                         showTelegram = false
                     },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                    modifier = Modifier.padding(
+                        horizontal = window.pagePadding,
+                        vertical = if (window.isCompactLandscape) 8.dp else 14.dp
+                    )
                 )
             }
         }
@@ -485,14 +497,14 @@ private fun FeedContent(
                     action = s.seeAll,
                     onAction = onSeeAllContinue,
                     modifier = Modifier
-                        .padding(start = 20.dp, end = 20.dp, top = 22.dp)
+                        .padding(start = window.pagePadding, end = window.pagePadding, top = sectionGap)
                         .fillMaxWidth()
                 )
             }
             item {
                 LazyRow(
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
+                    contentPadding = PaddingValues(horizontal = window.pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     itemsIndexed(continueEntries) { i, entry ->
@@ -558,14 +570,14 @@ private fun FeedContent(
                     action = s.seeAll,
                     onAction = onSeeAllList,
                     modifier = Modifier
-                        .padding(start = 20.dp, end = 20.dp, top = 22.dp)
+                        .padding(start = window.pagePadding, end = window.pagePadding, top = sectionGap)
                         .fillMaxWidth()
                 )
             }
             item {
                 LazyRow(
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
+                    contentPadding = PaddingValues(horizontal = window.pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     itemsIndexed(savedEntries) { index, entry ->
@@ -603,14 +615,14 @@ private fun FeedContent(
                         }
                     } else null,
                     modifier = Modifier
-                        .padding(start = 20.dp, end = 20.dp, top = 22.dp)
+                        .padding(start = window.pagePadding, end = window.pagePadding, top = sectionGap)
                         .fillMaxWidth()
                 )
             }
             item {
                 LazyRow(
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
+                    contentPadding = PaddingValues(horizontal = window.pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     itemsIndexed(section.items) { i, item ->
@@ -648,6 +660,16 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { Int.MAX_VALUE })
     val context = LocalContext.current
+    val window = LocalBitWindow.current
+    // Portrait can afford a tall cinematic banner. In landscape the same 500 dp
+    // would fill the whole viewport, so scale it to the available height while
+    // keeping a floor that still shows the artwork and the actions.
+    val heroHeight = if (window.isLandscape) {
+        (window.height * 0.72f).coerceIn(260.dp, 420.dp)
+    } else {
+        500.dp
+    }
+    val compact = window.isCompactLandscape
     val heroRevision = InterfacePrefs.revision
     val autoRotate = remember(heroRevision) { InterfacePrefs.heroAutoRotate(context) }
 
@@ -705,10 +727,10 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
         HorizontalPager(
             state = pagerState,
             pageSpacing = 12.dp,
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            contentPadding = PaddingValues(horizontal = window.pagePadding),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(500.dp)
+                .height(heroHeight)
         ) { page ->
             // Depth: the focused card is full size and opaque, the neighbours
             // shrink and fade, so the row reads as layered. The pager reads live
@@ -718,6 +740,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
             HeroSlide(
                 item = item,
                 details = details["${item.apiName}|${item.url}"],
+                compact = compact,
                 modifier = Modifier.graphicsLayer {
                     val distance = (
                         (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
@@ -736,7 +759,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp),
+                .padding(bottom = if (compact) 12.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -804,6 +827,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
 private fun HeroSlide(
     item: LiveResult,
     details: LoadResponse?,
+    compact: Boolean,
     modifier: Modifier = Modifier
 ) {
     val banner = details?.backgroundPosterUrl?.takeIf { it.isNotBlank() } ?: item.posterUrl
@@ -830,14 +854,14 @@ private fun HeroSlide(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(130.dp)
+                .height(if (compact) 96.dp else 130.dp)
                 .align(Alignment.TopCenter)
                 .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp)
+                .height(if (compact) 180.dp else 280.dp)
                 .align(Alignment.BottomCenter)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
         )
@@ -858,7 +882,11 @@ private fun HeroSlide(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 86.dp),
+                .padding(
+                    start = 24.dp,
+                    end = 24.dp,
+                    bottom = if (compact) 64.dp else 86.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (logo != null) {
@@ -867,7 +895,7 @@ private fun HeroSlide(
                     contentDescription = item.name,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .heightIn(max = 64.dp)
+                        .heightIn(max = if (compact) 48.dp else 64.dp)
                         .widthIn(max = 240.dp)
                 )
             } else {
