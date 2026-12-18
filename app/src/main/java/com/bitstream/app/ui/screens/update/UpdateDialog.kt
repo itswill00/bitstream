@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,6 +34,7 @@ import com.bitstream.app.ui.components.GlassDialogButton
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
@@ -68,7 +68,7 @@ fun UpdateDialog(
     val notes = info.notes.trim()
     // Landscape (the popup can appear over the player) is short, so the notes
     // region scales with the screen instead of forcing a fixed 280dp.
-    val notesMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.40f).dp
+    val notesMaxHeight = (LocalBitWindow.current.height.value * 0.40f).dp
         .coerceIn(140.dp, 300.dp)
 
     GlassDialog(

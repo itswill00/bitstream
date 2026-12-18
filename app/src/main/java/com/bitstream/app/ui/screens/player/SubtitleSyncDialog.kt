@@ -37,7 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalConfiguration
+import com.bitstream.app.ui.theme.LocalBitWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -95,7 +95,7 @@ fun SubtitleSyncDialog(
         found
     }
 
-    val panelWidth = (LocalConfiguration.current.screenWidthDp * 0.44f).coerceIn(280f, 400f).dp
+    val panelWidth = (LocalBitWindow.current.width.value * 0.44f).coerceIn(280f, 400f).dp
 
     Box(
         modifier = Modifier

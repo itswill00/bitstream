@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -247,10 +246,10 @@ fun PickerSplitOverlay(
     subtitle: String? = null,
     onClose: () -> Unit,
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
-    panelWidth: Dp = with(LocalConfiguration.current) {
+    panelWidth: Dp = LocalBitWindow.current.let { window ->
         (
-            screenWidthDp *
-                if (screenWidthDp > screenHeightDp) 0.30f else 0.34f
+            window.width.value *
+                if (window.isLandscape) 0.30f else 0.34f
             ).coerceIn(220f, 340f).dp
     },
     showPanel: Boolean = true,

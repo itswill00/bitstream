@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,9 +86,9 @@ import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
 import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.BitWindow
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
-import com.bitstream.app.ui.theme.rememberBitWindow
 import com.lagradost.cloudstream3.CommonActivity
 
 class MainActivity : ComponentActivity() {
@@ -96,6 +97,20 @@ class MainActivity : ComponentActivity() {
 
     /** True while the activity is shown as a picture in picture window. */
     private val pipMode = mutableStateOf(false)
+
+    /**
+     * Bumped on every configuration change. The activity handles orientation
+     * itself (see `configChanges` in the manifest), so nothing recreates the
+     * composition on rotation; this tick is what forces the tree to re-read
+     * the window size. Without it, `LocalConfiguration` alone can stay stale
+     * on some builds and the landscape rail never appears.
+     */
+    private val configTick = mutableIntStateOf(0)
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        configTick.intValue++
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -120,7 +135,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var onboarding by remember { mutableStateOf(!OnboardingPrefs.isDone(context)) }
-            val window = rememberBitWindow()
+            // Subscribe to rotations (see configTick), then measure from the
+            // live resources configuration. The orientation field is the
+            // tiebreaker if a build reports stale dp values after rotating.
+            val rotationTick = configTick.intValue
+            val resConfig = context.resources.configuration
+            var widthDp = resConfig.screenWidthDp
+            var heightDp = resConfig.screenHeightDp
+            if (resConfig.orientation == Configuration.ORIENTATION_LANDSCAPE && widthDp < heightDp) {
+                val swap = widthDp
+                widthDp = heightDp
+                heightDp = swap
+            }
+            val window = remember(rotationTick, widthDp, heightDp) {
+                BitWindow.from(widthDp, heightDp)
+            }
             val navCompact = window.isCompactLandscape
 
             CompositionLocalProvider(
