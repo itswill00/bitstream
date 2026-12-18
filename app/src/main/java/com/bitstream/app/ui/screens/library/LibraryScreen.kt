@@ -263,7 +263,7 @@ fun LibraryScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)
+                modifier = Modifier.padding(start = window.pagePadding, end = window.pagePadding, top = 18.dp)
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -272,14 +272,14 @@ fun LibraryScreen(
                 color = CloudMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 20.dp)
+                modifier = Modifier.padding(horizontal = window.pagePadding)
             )
             Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = window.pagePadding),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 SegmentTab(s.libraryContinue, continueEntries.size, tab == 0) { tab = 0 }
