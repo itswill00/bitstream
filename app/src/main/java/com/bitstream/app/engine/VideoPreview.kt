@@ -3,6 +3,8 @@ package com.bitstream.app.engine
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import com.lagradost.cloudstream3.utils.M3u8Helper
+import com.lagradost.cloudstream3.utils.M3u8Helper2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +31,11 @@ object VideoPreview {
     private var retriever: MediaMetadataRetriever? = null
     private var retrieverKey: String? = null
 
+    private data class HlsSegment(val startMs: Long, val endMs: Long, val url: String)
+
+    private var hlsKey: String? = null
+    private var hlsSegments: List<HlsSegment> = emptyList()
+
     /** True once this url could not be opened; the caller can stop asking. */
     suspend fun hasFailed(url: String): Boolean = mutex.withLock { url in failed }
 
@@ -42,7 +49,11 @@ object VideoPreview {
             mutex.withLock {
                 if (url in failed) return@withLock
                 try {
-                    open(url, headers)
+                    if (isHls(url)) {
+                        ensureHls(url, headers)
+                    } else {
+                        open(url, headers)
+                    }
                 } catch (e: Exception) {
                     AppLog.w("Preview", "cannot open source: ${e.message}")
                     failed.add(url)
@@ -68,14 +79,39 @@ object VideoPreview {
         return withContext(Dispatchers.IO) {
             mutex.withLock {
                 if (url in failed) return@withLock null
-                val r = try {
-                    open(url, headers)
-                } catch (e: Exception) {
-                    AppLog.w("Preview", "cannot open source: ${e.message}")
-                    failed.add(url)
-                    return@withLock null
+                val r: MediaMetadataRetriever
+                val timeUs: Long
+                if (isHls(url)) {
+                    val segments = try {
+                        ensureHls(url, headers)
+                    } catch (e: Exception) {
+                        AppLog.w("Preview", "cannot open HLS source: ${e.message}")
+                        failed.add(url)
+                        return@withLock null
+                    }
+                    if (segments.isEmpty()) return@withLock null
+                    val target = positionMs.coerceAtLeast(0L)
+                    val segment = segments.lastOrNull { target >= it.startMs } ?: segments.first()
+                    r = try {
+                        open(segment.url, headers)
+                    } catch (e: Exception) {
+                        AppLog.w("Preview", "cannot open HLS segment: ${e.message}")
+                        return@withLock null
+                    }
+                    timeUs = (target - segment.startMs).coerceIn(
+                        0L,
+                        (segment.endMs - segment.startMs - 1L).coerceAtLeast(0L)
+                    ) * 1000L
+                } else {
+                    r = try {
+                        open(url, headers)
+                    } catch (e: Exception) {
+                        AppLog.w("Preview", "cannot open source: ${e.message}")
+                        failed.add(url)
+                        return@withLock null
+                    }
+                    timeUs = positionMs.coerceAtLeast(0L) * 1000L
                 }
-                val timeUs = positionMs.coerceAtLeast(0L) * 1000L
                 val widthPx = heightPx * 16 / 9
                 val bitmap = try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -106,11 +142,53 @@ object VideoPreview {
         }
     }
 
+    private fun isHls(url: String): Boolean =
+        url.contains("m3u8", ignoreCase = true)
+
+    /**
+     * MediaMetadataRetriever cannot open an HLS playlist as a whole. CloudStream
+     * solves this by locating the media segment that covers the requested
+     * position and extracting a frame from that segment; the same trick is used
+     * here for unencrypted playlists.
+     */
+    private suspend fun ensureHls(url: String, headers: Map<String, String>): List<HlsSegment> {
+        val key = "$url|$headers"
+        if (hlsKey == key) return hlsSegments
+        retriever?.let { runCatching { it.release() } }
+        retriever = null
+        retrieverKey = null
+        val hsl = M3u8Helper2.hslLazy(
+            playlistStream = M3u8Helper.M3u8Stream(url, headers = headers),
+            selectBest = true,
+            requireAudio = false,
+        )
+        if (hsl.isEncrypted) {
+            hlsKey = key
+            hlsSegments = emptyList()
+            AppLog.w("Preview", "encrypted HLS playlist; previews unavailable")
+            return emptyList()
+        }
+        var start = 0L
+        val segments = hsl.allTsLinks.mapNotNull { link ->
+            val seconds = link.time ?: return@mapNotNull null
+            val duration = (seconds * 1000.0).toLong().coerceAtLeast(1L)
+            HlsSegment(start, (start + duration).coerceAtLeast(start + 1L), link.url).also {
+                start += duration
+            }
+        }
+        hlsKey = key
+        hlsSegments = segments
+        AppLog.i("Preview", "HLS source opened with ${segments.size} segments")
+        return segments
+    }
+
     /** Releases the decoder; call when the player is disposed. */
     fun release() {
         runCatching { retriever?.release() }
         retriever = null
         retrieverKey = null
+        hlsKey = null
+        hlsSegments = emptyList()
         cache.clear()
         failed.clear()
     }

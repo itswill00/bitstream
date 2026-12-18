@@ -41,6 +41,8 @@ fun PlayerSeekBar(
     bufferedMs: Long = 0L,
     enabled: Boolean = true,
     contentDescription: String? = null,
+    /** Called with the position under the finger while dragging, then null. */
+    onScrub: ((Long?) -> Unit)? = null,
     onSeek: (Long) -> Unit
 ) {
     val duration = durationMs.coerceAtLeast(1L)
@@ -77,16 +79,24 @@ fun PlayerSeekBar(
                     .pointerInput(duration) {
                         detectDragGestures(
                             onDragStart = { offset ->
-                                dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                dragFraction = fraction
+                                onScrub?.invoke((fraction * duration).toLong())
                             },
                             onDrag = { change, _ ->
-                                dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                                val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                                dragFraction = fraction
+                                onScrub?.invoke((fraction * duration).toLong())
                             },
                             onDragEnd = {
                                 dragFraction?.let { onSeek((it * duration).toLong()) }
                                 dragFraction = null
+                                onScrub?.invoke(null)
                             },
-                            onDragCancel = { dragFraction = null }
+                            onDragCancel = {
+                                dragFraction = null
+                                onScrub?.invoke(null)
+                            }
                         )
                     }
             )

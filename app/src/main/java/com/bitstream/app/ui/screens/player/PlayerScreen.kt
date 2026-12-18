@@ -1174,6 +1174,21 @@ fun PlayerScreen(
     var videoZoom by remember { mutableFloatStateOf(1f) }
     var hudZoom by remember { mutableFloatStateOf(-1f) }
     var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
+    // Warm the lookup before the first scrub: direct files open their retriever,
+    // HLS parses the playlist, both off the main thread.
+    val previewHeaders = remember(variant.url) {
+        buildMap {
+            putAll(decodeHeaders(variant.headers))
+            variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
+                if (keys.none { it.equals("referer", true) }) put("referer", ref)
+            }
+        }
+    }
+    LaunchedEffect(variant.url, previewHeaders) {
+        if (SettingsPrefs.previewSeekBar(context)) {
+            VideoPreview.prepare(variant.url, previewHeaders)
+        }
+    }
     val lastTapMs = remember { mutableLongStateOf(0L) }
 
     fun applyBrightness(delta: Float) {
@@ -2669,6 +2684,7 @@ fun PlayerScreen(
                 if (showPlayerProgress) {
                     PlayerProgressRow(
                         exo = exo,
+                        onScrub = { seekPreviewMs = it },
                         onSeek = {
                             exo.seekTo(it)
                             controlsEpoch++
@@ -3346,14 +3362,7 @@ fun PlayerScreen(
             previewMs = { seekPreviewMs },
             player = exo,
             url = variant.url,
-            headers = remember(variant.url) {
-                buildMap {
-                    putAll(decodeHeaders(variant.headers))
-                    variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
-                        if (keys.none { it.equals("referer", true) }) put("referer", ref)
-                    }
-                }
-            },
+            headers = previewHeaders,
             enabled = SettingsPrefs.previewSeekBar(context)
         )
 
@@ -5601,7 +5610,11 @@ private fun DownloadField(value: String, placeholder: String, onChange: (String)
  * frequently changing position never recomposes the player controls.
  */
 @Composable
-private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
+private fun PlayerProgressRow(
+    exo: Player,
+    onScrub: (Long?) -> Unit,
+    onSeek: (Long) -> Unit,
+) {
     val s = LocalStrings.current
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -5624,6 +5637,7 @@ private fun PlayerProgressRow(exo: Player, onSeek: (Long) -> Unit) {
         bufferedMs = if (live) 0L else buffered,
         enabled = !live,
         contentDescription = s.extra.playbackSeek,
+        onScrub = onScrub,
         onSeek = onSeek
     )
     Row(
