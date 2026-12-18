@@ -6,6 +6,8 @@ import com.lagradost.cloudstream3.plugins.RepositoryManager
 import com.lagradost.cloudstream3.plugins.SitePlugin
 import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class AvailableProvider(
@@ -27,8 +29,78 @@ data class AvailableProvider(
         get() = installed && installedVersion != null && version > installedVersion
 }
 
+/**
+ * In-memory catalog cache. Opening Sources > Extensions used to refetch every
+ * repository and plugin list every time, which is why the page showed its
+ * loading state so often. The installed flags are refreshed from disk on each
+ * read, so installs and updates are still immediate.
+ */
+object ProviderCatalogCache {
+    private const val TTL_MS = 30 * 60 * 1000L
+    private val mutex = Mutex()
+    @Volatile private var entry: Pair<List<AvailableProvider>, Long>? = null
+
+    /** Cached rows for an instant first paint; may be stale. */
+    fun peek(): List<AvailableProvider>? = entry?.first
+
+    fun clear() {
+        entry = null
+    }
+
+    suspend fun load(context: Context, force: Boolean = false): List<AvailableProvider> {
+        val now = System.currentTimeMillis()
+        if (!force) {
+            entry?.takeIf { now - it.second < TTL_MS }?.let {
+                return withContext(Dispatchers.IO) { refreshInstalled(context, it.first) }
+            }
+        }
+        return mutex.withLock {
+            val current = entry
+            val currentNow = System.currentTimeMillis()
+            if (!force && current != null && currentNow - current.second < TTL_MS) {
+                return@withLock withContext(Dispatchers.IO) {
+                    refreshInstalled(context, current.first)
+                }
+            }
+            val fetched = withContext(Dispatchers.IO) { fetchProviderCatalog(context) }
+            if (fetched.isNotEmpty()) entry = fetched to currentNow
+            val rows = fetched.ifEmpty { current?.first.orEmpty() }
+            withContext(Dispatchers.IO) { refreshInstalled(context, rows) }
+        }
+    }
+
+    private fun refreshInstalled(
+        context: Context,
+        providers: List<AvailableProvider>
+    ): List<AvailableProvider> = providers.map { provider ->
+        val installed = PluginManager.getPluginPath(
+            context,
+            provider.internalName,
+            provider.repoUrl
+        ).exists()
+        provider.copy(
+            installed = installed,
+            installedVersion = PluginManager.installedVersion(
+                context,
+                provider.internalName,
+                provider.repoUrl
+            )
+        )
+    }
+}
+
+/** Returns the cached catalog, or fetches it when the cache is empty or forced. */
+suspend fun loadProviderCatalog(
+    context: Context,
+    force: Boolean = false
+): List<AvailableProvider> {
+    val rows = ProviderCatalogCache.load(context, force)
+    val allowNsfw = nsfwContentAllowed()
+    return rows.filter { allowNsfw || !it.tvTypes.contains("NSFW") }
+}
+
 /** Fetches the full provider catalog from every configured repository. */
-suspend fun loadProviderCatalog(context: Context): List<AvailableProvider> =
+private suspend fun fetchProviderCatalog(context: Context): List<AvailableProvider> =
     withContext(Dispatchers.IO) {
         val repos = RepositoryManager.getRepositories().toList().distinctBy { it.url }
 
@@ -39,7 +111,6 @@ suspend fun loadProviderCatalog(context: Context): List<AvailableProvider> =
                 .forEach { (repository, plugin) ->
                     if (plugin.internalName.isBlank() || plugin.url.isBlank()) return@forEach
                     val types = plugin.tvTypes ?: emptyList()
-                    if (!nsfwContentAllowed() && types.contains("NSFW")) return@forEach
                     val installed = PluginManager.getPluginPath(context, plugin.internalName, repository.url).exists()
                     result.add(
                         AvailableProvider(

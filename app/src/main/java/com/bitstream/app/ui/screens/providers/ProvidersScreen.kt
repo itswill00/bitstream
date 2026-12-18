@@ -52,6 +52,7 @@ import com.bitstream.app.engine.AvailableProvider
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.PluginRemovalPrefs
+import com.bitstream.app.engine.ProviderCatalogCache
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.isNsfwProvider
 import com.bitstream.app.engine.installProvider
@@ -164,10 +165,19 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
 
     LaunchedEffect(tab, version, nsfwAllowed) {
         if (tab == TAB_EXTENSIONS) {
-            loading = true
+            val cached = ProviderCatalogCache.peek()
+                ?.filter { nsfwAllowed || !it.tvTypes.contains("NSFW") }
+            if (cached != null) {
+                // Show the last catalog immediately instead of the loading rows;
+                // the fetch below only refreshes it when the cache expired.
+                catalog = cached
+                loading = false
+            } else {
+                loading = true
+            }
             catalogFailed = false
             val result = runCatching { loadProviderCatalog(context) }
-            catalog = result.getOrDefault(emptyList())
+            catalog = result.getOrDefault(catalog)
             catalogFailed = result.isFailure
             loading = false
         }

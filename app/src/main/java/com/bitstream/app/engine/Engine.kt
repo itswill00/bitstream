@@ -107,6 +107,7 @@ object Engine {
     /** Force a repository update (also clears the cached home feed). */
     fun resync(context: Context) {
         HomeFeedCache.clear(context)
+        ProviderCatalogCache.clear()
         scope.launch { sync(context.applicationContext, force = true) }
     }
 
@@ -117,6 +118,7 @@ object Engine {
      */
     suspend fun resyncAndWait(context: Context) {
         HomeFeedCache.clear(context)
+        ProviderCatalogCache.clear()
         sync(context.applicationContext, force = true)
     }
 
