@@ -22,7 +22,11 @@ object RepositoryManager {
     private const val KEY_REPOS = "repositories"
 
     private val GH_REGEX =
-        Regex("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.*)$")
+        Regex("^https?://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/(.+)$")
+
+    private val SCHEME_REGEX = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+
+    private val storeLock = Any()
 
     private var context: Context? = null
 
@@ -40,29 +44,88 @@ object RepositoryManager {
         context = ctx.applicationContext
     }
 
-    /** Rewrites raw GitHub URLs through jsDelivr (works where raw is blocked). */
-    fun convertRawGitUrl(url: String): String {        val match = GH_REGEX.find(url) ?: return url
-        val (user, repo, branch, path) = match.destructured
+    /** Adds https:// when a pasted host has no scheme, and trims stray whitespace. */
+    internal fun normalizeRepoInput(input: String): String {
+        val clean = input.trim().trimStart('\uFEFF')
+        if (clean.isEmpty()) return clean
+        return if (SCHEME_REGEX.containsMatchIn(clean)) clean else "https://$clean"
+    }
+
+    /**
+     * Rewrites raw GitHub URLs through jsDelivr (works where raw is blocked).
+     *
+     * Raw URLs can name a branch either directly (`.../main/repo.json`) or with
+     * an explicit ref (`.../refs/heads/builds/plugins.json`). The old parser took
+     * `refs` as the branch, so every plugin list from a builds branch became a
+     * broken jsDelivr URL and the repository looked empty after it was added.
+     */
+    fun convertRawGitUrl(url: String): String {
+        val match = GH_REGEX.find(normalizeRepoInput(url)) ?: return url
+        val (user, repo, rest) = match.destructured
+        val branch: String
+        val path: String
+        when {
+            rest.startsWith("refs/heads/") -> {
+                val after = rest.removePrefix("refs/heads/")
+                val slash = after.indexOf('/')
+                if (slash <= 0) return url
+                branch = after.substring(0, slash)
+                path = after.substring(slash + 1)
+            }
+            rest.startsWith("refs/tags/") -> {
+                val after = rest.removePrefix("refs/tags/")
+                val slash = after.indexOf('/')
+                if (slash <= 0) return url
+                branch = after.substring(0, slash)
+                path = after.substring(slash + 1)
+            }
+            else -> {
+                val slash = rest.indexOf('/')
+                if (slash <= 0) return url
+                branch = rest.substring(0, slash)
+                path = rest.substring(slash + 1)
+            }
+        }
+        if (branch.isBlank() || path.isBlank()) return url
         return "https://cdn.jsdelivr.net/gh/$user/$repo@$branch/$path"
     }
 
-    /** Fetch text, preferring jsDelivr for raw GitHub URLs, with a raw fallback. */
-    suspend fun getText(url: String): String? {
-        val isRaw = url.contains("raw.githubusercontent.com")
-        val primary = if (isRaw) convertRawGitUrl(url) else url
-        fetchText(primary)?.let { return it }
-        if (primary != url) fetchText(url)?.let { return it }
+    /** Fetch JSON text, preferring jsDelivr for raw GitHub URLs, with raw fallback. */
+    suspend fun getText(rawUrl: String): String? {
+        val url = normalizeRepoInput(rawUrl)
+        if (url.isBlank()) return null
+        val candidates = buildList {
+            // A github.com blob/raw link is resolved to its raw file first.
+            if (url.contains("github.com") && !url.contains("raw.githubusercontent.com")) {
+                addAll(repoUrlCandidates(url))
+            } else {
+                add(url)
+            }
+        }.flatMap { candidate ->
+            val primary = if (candidate.contains("raw.githubusercontent.com")) {
+                convertRawGitUrl(candidate)
+            } else {
+                candidate
+            }
+            if (primary == candidate) listOf(candidate) else listOf(primary, candidate)
+        }.distinct()
+        for (candidate in candidates) {
+            fetchText(candidate)?.let { return it }
+        }
         return null
     }
 
     /**
      * A non-2xx response still has a body (a jsDelivr 404 is an HTML page), so the
-     * body must not be treated as the manifest. Returning null here is what lets
-     * [getText] fall back to the raw URL when the mirror does not have the file.
+     * body must not be treated as the manifest. A CDN can also answer 200 with an
+     * HTML error page, so HTML is rejected as well. Returning null here is what
+     * lets [getText] fall back to the raw URL when the mirror does not have the file.
      */
     private suspend fun fetchText(url: String): String? = runCatching {
         val response = app.get(url)
-        if (response.code in 200..299) response.text else null
+        if (response.code !in 200..299) return@runCatching null
+        val body = response.text.trim().trimStart('\uFEFF')
+        if (body.isEmpty() || body.startsWith("<")) null else body
     }.getOrNull()
 
     /**
@@ -72,28 +135,34 @@ object RepositoryManager {
      * try the common branches in order.
      */
     private fun repoUrlCandidates(input: String): List<String> {
-        val url = input.trim()
+        val url = normalizeRepoInput(input)
         if (url.isBlank()) return emptyList()
+        val clean = url.substringBefore('#').substringBefore('?').trimEnd('/')
 
-        Regex("^https?://github\\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$").find(url)?.let {
-            val (u, r, b, p) = it.destructured
-            return listOf("https://raw.githubusercontent.com/$u/$r/$b/$p")
-        }
-        if (url.contains("raw.githubusercontent.com") || !url.contains("github.com")) {
+        Regex("^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+)/(?:blob|raw)/(.+)$")
+            .find(clean)?.let {
+                val (u, r, rest) = it.destructured
+                return listOf("https://raw.githubusercontent.com/$u/$r/$rest")
+            }
+        if (clean.contains("raw.githubusercontent.com") || !clean.contains("github.com")) {
             return listOf(url)
         }
-        Regex("^https?://github\\.com/([^/]+)/([^/?#]+)/tree/([^/]+)/?.*$").find(url)?.let {
-            val (u, r, b) = it.destructured
-            return listOf("https://raw.githubusercontent.com/$u/$r/$b/repo.json")
-        }
-        Regex("^https?://github\\.com/([^/]+)/([^/?#]+?)(?:\\.git)?/?$").find(url)?.let {
-            val (u, r) = it.destructured
-            return listOf(
-                "https://raw.githubusercontent.com/$u/$r/master/repo.json",
-                "https://raw.githubusercontent.com/$u/$r/main/repo.json",
-                "https://raw.githubusercontent.com/$u/$r/builds/repo.json"
-            )
-        }
+        Regex("^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+)/tree/([^/]+)(?:/(.*))?$")
+            .find(clean)?.let {
+                val (u, r, b, sub) = it.destructured
+                val path = sub.trim('/').takeIf { it.isNotEmpty() }
+                    ?.let { "$it/repo.json" } ?: "repo.json"
+                return listOf("https://raw.githubusercontent.com/$u/$r/$b/$path")
+            }
+        Regex("^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+?)(?:\\.git)?$")
+            .find(clean)?.let {
+                val (u, r) = it.destructured
+                return listOf(
+                    "https://raw.githubusercontent.com/$u/$r/master/repo.json",
+                    "https://raw.githubusercontent.com/$u/$r/main/repo.json",
+                    "https://raw.githubusercontent.com/$u/$r/builds/repo.json"
+                )
+            }
         return listOf(url)
     }
 
@@ -110,8 +179,8 @@ object RepositoryManager {
             parseRepository(candidate)?.let { return candidate to it }
         }
         // Last resort for a bare repo link: ask GitHub for its default branch.
-        val url = input.trim()
-        Regex("^https?://github\\.com/([^/]+)/([^/?#]+?)(?:\\.git)?/?$").find(url)?.let { m ->
+        val url = normalizeRepoInput(input).substringBefore('#').substringBefore('?').trimEnd('/')
+        Regex("^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+?)(?:\\.git)?$").find(url)?.let { m ->
             val (u, r) = m.destructured
             val branch = runCatching {
                 val body = app.get("https://api.github.com/repos/$u/$r").text
@@ -138,39 +207,69 @@ object RepositoryManager {
     }
 
     /** Stored + prebuilt repositories, de-duplicated by URL. */
-    fun getRepositories(): Array<RepositoryData> {
-        return (readStored() + PREBUILT_REPOSITORIES).distinctBy { it.url }.toTypedArray()
+    fun getRepositories(): Array<RepositoryData> = synchronized(storeLock) {
+        (readStored() + PREBUILT_REPOSITORIES).distinctBy { it.url }.toTypedArray()
     }
 
     /** Only the repositories the user added, so the UI can offer to remove them. */
-    fun userRepositories(): List<RepositoryData> = readStored()
+    fun userRepositories(): List<RepositoryData> = synchronized(storeLock) { readStored() }
 
     fun removeRepository(url: String) {
-        writeStored(readStored().filterNot { it.url == url })
+        val removed = synchronized(storeLock) {
+            val current = readStored()
+            val next = current.filterNot { it.url == url }
+            if (next.size != current.size) writeStored(next)
+            next.size != current.size
+        }
+        if (removed) {
+            // Plugins from a removed repository must not stay loaded: they would
+            // keep registering providers even though their source is gone from UI.
+            context?.let { PluginManager.uninstallRepository(it, url) }
+        }
     }
 
     suspend fun addRepository(data: RepositoryData) {
         if (data.url.isBlank()) return
-        val current = readStored().toMutableList()
-        val index = current.indexOfFirst { it.url == data.url }
-        if (index == -1) current.add(data) else current[index] = data
-        writeStored(current)
+        synchronized(storeLock) {
+            val current = readStored().toMutableList()
+            val index = current.indexOfFirst { it.url == data.url }
+            if (index == -1) current.add(data) else current[index] = data
+            writeStored(current)
+        }
     }
 
     suspend fun parseRepository(url: String): Repository? {
         val text = getText(url) ?: return null
-        return runCatching { json.decodeFromString<Repository>(text) }.getOrNull()
+        val repo = runCatching { json.decodeFromString<Repository>(text) }.getOrNull()
+            ?: return null
+        // Every Repository field has a default, so `{}` or a GitHub error object
+        // (`{"message":"Not Found"}`) would otherwise parse as a valid empty repo.
+        if (repo.name.isBlank() && repo.pluginLists.isEmpty()) return null
+        return repo
     }
 
     /** Resolve all plugins advertised by a repository. */
     suspend fun getRepoPlugins(data: RepositoryData): List<Pair<RepositoryData, SitePlugin>> {
-        val repo = parseRepository(data.url) ?: return emptyList()
-        return repo.pluginLists.flatMap { listUrl ->
-            val text = getText(listUrl) ?: return@flatMap emptyList()
-            runCatching {
-                json.decodeFromString<List<SitePlugin>>(text)
-            }.getOrDefault(emptyList()).map { plugin -> data to plugin }
+        val repo = parseRepository(data.url)
+            ?: throw IllegalStateException("Could not read repository ${data.url}")
+        if (repo.pluginLists.isEmpty()) return emptyList()
+        val out = mutableListOf<Pair<RepositoryData, SitePlugin>>()
+        var anyRead = false
+        var lastError: Throwable? = null
+        repo.pluginLists.forEach { listUrl ->
+            val text = getText(listUrl)
+            if (text == null) {
+                lastError = IllegalStateException("Could not read plugin list $listUrl")
+                return@forEach
+            }
+            val parsed = runCatching { json.decodeFromString<List<SitePlugin>>(text) }
+            parsed.getOrNull()?.let { plugins ->
+                anyRead = true
+                plugins.forEach { out.add(data to it) }
+            } ?: run { lastError = parsed.exceptionOrNull() }
         }
+        if (!anyRead) throw lastError ?: IllegalStateException("No plugin list could be read")
+        return out
     }
 
     fun sanitize(input: String): String =

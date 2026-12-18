@@ -19,6 +19,8 @@ import java.util.zip.ZipFile
  */
 object PluginManager {
     private const val TAG = "BitstreamPlugins"
+    private const val META_PREFS = "bitstream_plugin_meta"
+    private const val KEY_META = "installed"
 
     /** Last load failure (step + full stack trace), surfaced by the engine log. */
     @Volatile
@@ -27,6 +29,44 @@ object PluginManager {
     val plugins: MutableMap<String, BasePlugin> = LinkedHashMap()
 
     private val pluginData: MutableMap<String, PluginData> = LinkedHashMap()
+    private val metaLock = Any()
+
+    private fun readMeta(context: Context): MutableMap<String, JSONObject> {
+        val raw = context.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_META, null) ?: return mutableMapOf()
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return mutableMapOf()
+        return root.keys().asSequence().mapNotNull { key ->
+            root.optJSONObject(key)?.let { key to it }
+        }.toMap().toMutableMap()
+    }
+
+    private fun writeMeta(context: Context, map: Map<String, JSONObject>) {
+        val root = JSONObject()
+        map.forEach { (key, value) -> root.put(key, value) }
+        context.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_META, root.toString()).apply()
+    }
+
+    private fun saveMeta(context: Context, path: String, internalName: String, url: String?, version: Int) {
+        synchronized(metaLock) {
+            val map = readMeta(context)
+            map[path] = JSONObject()
+                .put("internalName", internalName)
+                .put("url", url ?: "")
+                .put("version", version)
+            writeMeta(context, map)
+        }
+    }
+
+    private fun metaFor(context: Context, path: String): JSONObject? =
+        synchronized(metaLock) { readMeta(context)[path] }
+
+    private fun removeMeta(context: Context, path: String) {
+        synchronized(metaLock) {
+            val map = readMeta(context)
+            if (map.remove(path) != null) writeMeta(context, map)
+        }
+    }
 
     /** Compatibility: extensions query the list of installed online plugins. */
     fun getPluginsOnline(): Array<PluginData> =
@@ -97,8 +137,12 @@ object PluginManager {
         if (!target.exists()) {
             val ok = download(plugin.url, target)
             if (!ok) return false
+            return loadPlugin(context, target, plugin.internalName, plugin.url)
         }
-        return loadPlugin(context, target, plugin.internalName, plugin.url)
+        if (loadPlugin(context, target, plugin.internalName, plugin.url)) return true
+        // A file left by an interrupted/HTML download can never load. Replace it
+        // once from the repository instead of failing every future install.
+        return install(context, plugin, repository, force = true)
     }
 
     /** Manifest internal name recorded for a loaded plugin path, if any. */
@@ -126,13 +170,23 @@ object PluginManager {
 
     private suspend fun download(url: String, target: File): Boolean =
         withContext(Dispatchers.IO) {
+            val tmp = File(target.parentFile, target.name + ".tmp")
             runCatching {
                 target.parentFile?.mkdirs()
+                runCatching { tmp.delete() }
                 val bytes = fetchBytes(url)
                     ?: throw IllegalStateException("Empty body for $url")
-                target.outputStream().use { it.write(bytes) }
+                tmp.outputStream().use { it.write(bytes) }
+                if (target.exists()) runCatching { target.delete() }
+                val moved = tmp.renameTo(target) || runCatching {
+                    tmp.copyTo(target, overwrite = true)
+                    tmp.delete()
+                    true
+                }.getOrDefault(false)
+                if (!moved) throw IllegalStateException("Could not replace $target")
                 true
             }.getOrElse {
+                runCatching { tmp.delete() }
                 lastError = "download failed: ${it.stackTraceToString()}"
                 Log.e(TAG, "Download failed: $url", it)
                 false
@@ -140,18 +194,24 @@ object PluginManager {
         }
 
     /** Downloads bytes, preferring jsDelivr for raw GitHub URLs with a raw fallback. */
-    private suspend fun fetchBytes(url: String): ByteArray? {
-        val isRaw = url.contains("raw.githubusercontent.com")
-        val primary = if (isRaw) RepositoryManager.convertRawGitUrl(url) else url
-        runCatching {
-            app.get(primary).okhttpResponse.body?.bytes()
-        }.getOrNull()?.let { return it }
-        if (primary != url) {
-            runCatching {
-                app.get(url).okhttpResponse.body?.bytes()
-            }.getOrNull()?.let { return it }
+    private suspend fun fetchBytes(rawUrl: String): ByteArray? {
+        val url = RepositoryManager.normalizeRepoInput(rawUrl)
+        val primary = if (url.contains("raw.githubusercontent.com")) {
+            RepositoryManager.convertRawGitUrl(url)
+        } else {
+            url
         }
-        return null
+        suspend fun fetch(target: String): ByteArray? = runCatching {
+            val response = app.get(target)
+            if (response.code !in 200..299) return@runCatching null
+            val bytes = response.okhttpResponse.body?.bytes() ?: return@runCatching null
+            if (bytes.isEmpty()) return@runCatching null
+            // A .cs3 is a zip archive. A 200 HTML error page must never be saved as
+            // a plugin file, or it can never be loaded again.
+            if (bytes[0] == '<'.code.toByte()) return@runCatching null
+            bytes
+        }.getOrNull()
+        return fetch(primary) ?: if (primary != url) fetch(url) else null
     }
 
     private fun readManifest(file: File): String? {
@@ -179,6 +239,7 @@ object PluginManager {
         }
 
         var step = "start"
+        var instance: BasePlugin? = null
         try {
             step = "read-manifest"
             val manifestText = readManifest(file)
@@ -207,7 +268,7 @@ object PluginManager {
             val pluginClass = loader.loadClass(className)
 
             step = "instantiate ($className)"
-            val instance = pluginClass.getDeclaredConstructor().newInstance() as BasePlugin
+            instance = pluginClass.getDeclaredConstructor().newInstance() as BasePlugin
             instance.filename = path
 
             synchronized(plugins) { plugins[path] = instance }
@@ -224,12 +285,19 @@ object PluginManager {
             step = "plugin-load ($className)"
             if (instance is Plugin) instance.load(context) else instance.load()
 
+            saveMeta(context, path, internalName, url, version)
             Log.i(TAG, "Loaded plugin '$internalName' from $path")
             lastError = null
             true
         } catch (t: Throwable) {
+            // A plugin that threw after registering providers used to leave those
+            // providers behind, because unloadPlugin only unregisters when the map
+            // still has the plugin. Clean by path unconditionally.
+            runCatching { instance?.beforeUnload() }
             synchronized(plugins) { plugins.remove(path) }
             synchronized(pluginData) { pluginData.remove(path) }
+            removeMeta(context, path)
+            runCatching { unregisterPluginProviders(path) }
             lastError = "step=$step\n" + t.stackTraceToString()
             Log.e(TAG, "Failed to load plugin '$internalName' ($path)", t)
             false
@@ -245,8 +313,11 @@ object PluginManager {
             .forEach { file ->
                 val already = synchronized(plugins) { plugins.containsKey(file.absolutePath) }
                 if (!already) {
-                    val name = internalNameOf(file)
-                    if (!loadPlugin(context, file, name, null)) failed.add(name)
+                    val meta = metaFor(context, file.absolutePath)
+                    val name = meta?.optString("internalName")?.takeIf { it.isNotBlank() }
+                        ?: internalNameOf(file)
+                    val url = meta?.optString("url")?.takeIf { it.isNotBlank() }
+                    if (!loadPlugin(context, file, name, url)) failed.add(name)
                 }
             }
         return failed
@@ -268,16 +339,44 @@ object PluginManager {
     }
 
     /** Unloads a plugin and deletes its file. */
-fun uninstallByPath(absolutePath: String) {
+    fun uninstallByPath(absolutePath: String) {
         unloadPlugin(absolutePath)
         runCatching { File(absolutePath).delete() }
     }
 
     fun unloadPlugin(absolutePath: String) {
         synchronized(pluginData) { pluginData.remove(absolutePath) }
-        val plugin = synchronized(plugins) { plugins.remove(absolutePath) } ?: return
-        runCatching { plugin.beforeUnload() }
-        runCatching { unregisterPluginProviders(plugin.filename) }
+        val plugin = synchronized(plugins) { plugins.remove(absolutePath) }
+        if (plugin != null) runCatching { plugin.beforeUnload() }
+        // Always clean registrations by path, even if the plugin map had already
+        // dropped the entry (for example after a failed load).
+        runCatching { unregisterPluginProviders(plugin?.filename ?: absolutePath) }
+    }
+
+    /** Unloads and removes every plugin installed from [repositoryUrl]. */
+    fun uninstallRepository(context: Context, repositoryUrl: String) {
+        val folderName = sanitize(repositoryUrl) + "." + repositoryUrl.hashCode()
+        val folder = File(File(context.filesDir, ONLINE_PLUGINS_FOLDER), folderName)
+        val paths = buildSet {
+            if (folder.exists()) {
+                folder.walkTopDown()
+                    .filter { it.isFile && it.extension.equals("cs3", ignoreCase = true) }
+                    .forEach { add(it.absolutePath) }
+            }
+            synchronized(pluginData) {
+                pluginData.values
+                    .filter { File(it.filePath).parentFile == folder }
+                    .forEach { add(it.filePath) }
+            }
+            synchronized(plugins) {
+                plugins.keys.filter { File(it).parentFile == folder }.forEach { add(it) }
+            }
+        }
+        paths.forEach { path ->
+            unloadPlugin(path)
+            removeMeta(context, path)
+        }
+        runCatching { folder.deleteRecursively() }
     }
 
     /** Removes every provider/extractor registered by a plugin (by file path). */
@@ -293,6 +392,10 @@ fun uninstallByPath(absolutePath: String) {
             }
             val toRemove = holder.allProviders.filter { it.sourcePlugin == filename }
             holder.allProviders.removeAll(toRemove)
+        }
+        runCatching {
+            val extractors = com.lagradost.cloudstream3.utils.extractorApis
+            extractors.removeAll { it.sourcePlugin == filename }
         }
     }
 }
