@@ -65,7 +65,9 @@ suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatcher
                     )
                 }
             }
-        }.awaitAll().flatten().distinctBy { it.apiName + "|" + it.url }
+        }.awaitAll().flatten()
+            .filter { nsfwContentAllowed() || !isNsfwType(it.type) }
+            .distinctBy { it.apiName + "|" + it.url }
     }
 }
 

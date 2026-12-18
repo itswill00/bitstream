@@ -46,12 +46,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SourcesPrefs
 import com.bitstream.app.engine.AvailableProvider
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.PluginRemovalPrefs
 import com.bitstream.app.engine.ProviderPrefs
+import com.bitstream.app.engine.isNsfwProvider
 import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.BackPill
@@ -128,6 +130,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val window = LocalBitWindow.current
     val scope = rememberCoroutineScope()
     val providerVersion = ProviderPrefs.version
+    val interfaceRevision = InterfacePrefs.revision
+    val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
     val listState = rememberLazyListState()
 
     var tab by remember { mutableIntStateOf(TAB_PROVIDERS) }
@@ -158,7 +162,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         selected = emptySet()
     }
 
-    LaunchedEffect(tab, version) {
+    LaunchedEffect(tab, version, nsfwAllowed) {
         if (tab == TAB_EXTENSIONS) {
             loading = true
             catalogFailed = false
@@ -176,8 +180,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     }
 
     val disabledSet = remember(providerVersion) { ProviderPrefs.disabled(context) }
-    val apis = remember(providerVersion, version) {
-        APIHolder.apis.toList().distinctBy { it.name }.sortedBy { it.name.lowercase() }
+    val apis = remember(providerVersion, version, nsfwAllowed) {
+        APIHolder.apis.toList()
+            .filter { nsfwAllowed || !it.isNsfwProvider() }
+            .distinctBy { it.name }
+            .sortedBy { it.name.lowercase() }
     }
     val enabledSet = remember(apis, disabledSet) {
         apis.map { it.name }.filter { it !in disabledSet }.toSet()
@@ -493,11 +500,16 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         is ProviderItem.Header -> GroupHeader(item.label, item.count)
                         is ProviderItem.Row -> {
                             val api = item.api
-                            val subtitle = api.sourcePlugin?.let { pluginNames[it] }
+                            val baseSubtitle = api.sourcePlugin?.let { pluginNames[it] }
                                 ?: api.mainUrl.takeIf {
                                     it.startsWith("http://") || it.startsWith("https://")
                                 }
                                 ?: s.extra.providerNoSite
+                            val subtitle = if (api.isNsfwProvider()) {
+                                "$baseSubtitle · ${s.extra4.nsfwLabel}"
+                            } else {
+                                baseSubtitle
+                            }
                             ProviderRow(
                                 name = api.name,
                                 subtitle = subtitle,
@@ -721,6 +733,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         AvailableRow(
                             name = provider.name,
                             subtitle = listOfNotNull(
+                                provider.tvTypes.contains("NSFW").takeIf { it }?.let { s.extra4.nsfwLabel },
                                 provider.language?.uppercase(),
                                 provider.tvTypes.take(3).joinToString(", ")
                                     .takeIf { it.isNotBlank() },

@@ -199,10 +199,18 @@ object HomeFeedCache {
     }
 }
 
+private fun cleanHomeSections(sections: List<HomeSection>): List<HomeSection> =
+    dedupeHomeSections(sections).mapNotNull { section ->
+        if (nsfwContentAllowed()) return@mapNotNull section
+        val items = section.items.filterNot { isNsfwType(it.type) }
+        if (items.isEmpty()) null else section.copy(items = items)
+    }
+
 /** Enabled providers that expose a home page, alphabetically. */
 fun homeProviders(): List<String> =
     APIHolder.apis.toList()
         .filter { it.mainPage.isNotEmpty() && ProviderPrefs.isEnabled(it.name) }
+        .filter { nsfwContentAllowed() || !it.isNsfwProvider() }
         .map { it.name }
         .distinct()
         .sorted()
@@ -210,6 +218,7 @@ fun homeProviders(): List<String> =
 private fun homeApis(): List<MainAPI> =
     APIHolder.apis.toList()
         .filter { it.mainPage.isNotEmpty() && ProviderPrefs.isEnabled(it.name) }
+        .filter { nsfwContentAllowed() || !it.isNsfwProvider() }
         .distinctBy { it.name }
 
 private fun toLive(r: SearchResponse): LiveResult? {
@@ -237,16 +246,16 @@ suspend fun loadHomeFeed(
     val now = System.currentTimeMillis()
     if (!force) {
         HomeFeedCache.fresh(key, now)?.let {
-            return@withContext dedupeHomeSections(it)
+            return@withContext cleanHomeSections(it)
         }
     }
     val cached = HomeFeedCache.get(context, key)
     if (!force && cached != null && now - cached.second < HomeFeedCache.TTL_MS) {
-        return@withContext dedupeHomeSections(cached.first)
+        return@withContext cleanHomeSections(cached.first)
     }
     val fresh = catchingCancellation { fetchHomeFeed(provider) }.getOrDefault(emptyList())
     val chosen = fresh.ifEmpty { cached?.first ?: emptyList() }
-    val clean = dedupeHomeSections(chosen)
+    val clean = cleanHomeSections(chosen)
     if (fresh.isNotEmpty()) HomeFeedCache.put(context, key, clean)
     clean
 }

@@ -53,6 +53,9 @@ class BitstreamApp : Application(), SingletonImageLoader.Factory {
         CrashLog.install(this)
         AppLog.i("App", "Bitstream ${BuildConfig.VERSION_NAME} started")
         CloudStreamApp.init(this)
+        // Extensions read enableAdult from the shared provider settings, so the
+        // stored NSFW switch has to be applied before providers are queried.
+        com.bitstream.app.data.InterfacePrefs.syncNsfw(this)
         // Extensions hand the MyAnimeList id to the host through the load response,
         // keyed by malIdPrefix. CloudStream points it at the MAL service's prefix,
         // and AniSkip needs it to find anime skip times; left empty, every anime

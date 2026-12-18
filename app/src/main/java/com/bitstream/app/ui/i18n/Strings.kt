@@ -863,6 +863,9 @@ data class BitStringsExtra4(
     val smGraphOutput: String = "Output",
     val smGraphTarget: String = "Target",
     val smDiagnosticsSection: String = "Diagnostics & picture",
+    val nsfwTitle: String = "NSFW content",
+    val nsfwDesc: String = "Show 18+ providers and results",
+    val nsfwLabel: String = "18+",
 )
 
 val EnglishStrings = BitStrings(

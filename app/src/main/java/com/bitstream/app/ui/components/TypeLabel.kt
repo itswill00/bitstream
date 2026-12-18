@@ -18,6 +18,7 @@ fun typeLabel(type: String?): String? {
         "Anime", "AnimeMovie", "OVA", "ONA" -> s.extra.typeAnime
         "TvSeries", "AsianDrama", "Cartoon", "Documentary", "Live", "Others" -> s.extra.typeSeries
         "Movie", "Torrent", "Video" -> s.extra.typeMovie
+        "NSFW" -> s.extra4.nsfwLabel
         else -> SPACED_CAMEL.replace(value, "$1 $2")
     }
 }

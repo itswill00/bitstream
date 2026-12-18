@@ -539,7 +539,11 @@ private fun ProviderSetupRow(
     onInstall: () -> Unit
 ) {
     val s = LocalStrings.current
-    val content = remember(provider) { ProviderCategories.describe(provider.tvTypes) }
+    val content = remember(provider) {
+        ProviderCategories.describe(provider.tvTypes).toMutableList().apply {
+            if (provider.tvTypes.contains("NSFW")) add(s.extra4.nsfwLabel)
+        }
+    }
 
     Pressable(
         onClick = { if (!installed && !installing) onInstall() },

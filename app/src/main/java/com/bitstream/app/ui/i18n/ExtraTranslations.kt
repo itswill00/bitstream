@@ -179,6 +179,9 @@ private val EXTRA4_ID = BitStringsExtra4(
     netCheckProxy = "Proxy terjangkau",
     netLatency = { ms -> "$ms ms" },
     netNoDiagnosis = "Jalankan pemeriksaan buat ngetes DNS, provider DoH, endpoint HTTPS, dan kecepatan unduh lewat jalur jaringan aplikasi sendiri.",
+    nsfwTitle = "Konten NSFW",
+    nsfwDesc = "Tampilkan provider dan hasil 18+",
+    nsfwLabel = "18+",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(

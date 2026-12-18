@@ -33,6 +33,11 @@ object ProviderPrefs {
         versionState.intValue++
     }
 
+    /** Notify Compose readers after a change that is not a provider toggle. */
+    fun bumpVersion() {
+        versionState.intValue++
+    }
+
     /** One write for a bulk enable/disable, so selecting 100 providers is cheap. */
     fun setEnabledAll(names: Collection<String>, enabled: Boolean, ctx: Context? = null) {
         val c = context(ctx) ?: return
@@ -47,5 +52,6 @@ object ProviderPrefs {
     fun enabledApis(ctx: Context? = null): List<MainAPI> =
         APIHolder.apis.toList()
             .filter { isEnabled(it.name, ctx) }
+            .filter { nsfwContentAllowed() || !it.isNsfwProvider() }
             .distinctBy { it.name }
 }

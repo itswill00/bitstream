@@ -2,6 +2,7 @@ package com.bitstream.app.data
 
 import android.content.Context
 import androidx.compose.runtime.mutableIntStateOf
+import com.lagradost.cloudstream3.MainAPI
 
 /**
  * Look-and-feel switches: poster density and which elements the browse, home and
@@ -35,6 +36,7 @@ object InterfacePrefs {
     private const val KEY_STATS_Y = "stats_y"
     private const val KEY_EFFECTS = "effects_mode"
     private const val KEY_NAV_AUTO_HIDE = "nav_auto_hide"
+    private const val KEY_NSFW = "nsfw_content"
 
     /** Minimum poster width in dp, from compact to large. */
     val POSTER_SIZES_DP = listOf(84, 96, 112)
@@ -52,6 +54,25 @@ object InterfacePrefs {
     }
 
     fun posterMinWidthDp(ctx: Context): Float = POSTER_SIZES_DP[posterSize(ctx)].toFloat()
+
+    /**
+     * Adult content switch, off by default. It mirrors CloudStream's
+     * "Enable NSFW on providers": extensions read `MainAPI.settingsForProvider`
+     * so adult providers only return their catalogue once this is on, and the
+     * app hides 18+ providers and results while it is off.
+     */
+    fun nsfwEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_NSFW, false)
+
+    fun setNsfwEnabled(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_NSFW, value).apply()
+        MainAPI.settingsForProvider.enableAdult = value
+        revisionState.intValue++
+    }
+
+    /** Pushes the stored switch into the extension runtime at startup. */
+    fun syncNsfw(ctx: Context) {
+        MainAPI.settingsForProvider.enableAdult = nsfwEnabled(ctx)
+    }
 
     fun showPosterTitle(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_POSTER_TITLE, true)
 

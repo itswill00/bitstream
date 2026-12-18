@@ -38,13 +38,15 @@ suspend fun loadProviderCatalog(context: Context): List<AvailableProvider> =
                 .getOrDefault(emptyList())
                 .forEach { (repository, plugin) ->
                     if (plugin.internalName.isBlank() || plugin.url.isBlank()) return@forEach
+                    val types = plugin.tvTypes ?: emptyList()
+                    if (!nsfwContentAllowed() && types.contains("NSFW")) return@forEach
                     val installed = PluginManager.getPluginPath(context, plugin.internalName, repository.url).exists()
                     result.add(
                         AvailableProvider(
                             name = plugin.name.ifBlank { plugin.internalName },
                             internalName = plugin.internalName,
                             language = plugin.language,
-                            tvTypes = plugin.tvTypes ?: emptyList(),
+                            tvTypes = types,
                             repoName = repository.name,
                             repoUrl = repository.url,
                             pluginUrl = plugin.url,

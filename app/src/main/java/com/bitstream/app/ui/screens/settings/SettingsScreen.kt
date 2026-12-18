@@ -44,12 +44,14 @@ import com.bitstream.app.R
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.UpdatePrefs
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.EpisodeCheckScheduler
 import com.bitstream.app.engine.HomeFeedCache
+import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.GlassSearchField
@@ -108,6 +110,7 @@ fun SettingsScreen(
     var cacheRev by remember { mutableIntStateOf(0) }
     var episodeNotif by remember { mutableStateOf(SettingsPrefs.episodeNotifications(context)) }
     var hapticsOn by remember { mutableStateOf(SettingsPrefs.haptics(context)) }
+    var nsfwOn by remember { mutableStateOf(InterfacePrefs.nsfwEnabled(context)) }
     var autoUpdate by remember { mutableStateOf(UpdatePrefs.autoCheck(context)) }
     // Risky actions ask for confirmation first.
     var confirmTitle by remember { mutableStateOf<String?>(null) }
@@ -172,7 +175,8 @@ fun SettingsScreen(
         val appVisible = hit(
             s.sectionApp, s.extra.interfaceSettings, s.extra.interfaceDesc,
             s.extra.appLanguage, s.extra.appLanguageDesc,
-            s.extra.haptics, s.extra.hapticsDesc
+            s.extra.haptics, s.extra.hapticsDesc,
+            s.extra4.nsfwTitle, s.extra4.nsfwDesc
         )
         val alertsVisible = hit(
             s.extra2.sectionAlerts,
@@ -307,6 +311,19 @@ fun SettingsScreen(
                     onChange = {
                         hapticsOn = it
                         SettingsPrefs.setHaptics(context, it)
+                    }
+                )
+                RowDivider()
+                SettingsToggleRow(
+                    icon = R.drawable.ic_set_extensions,
+                    title = s.extra4.nsfwTitle,
+                    desc = s.extra4.nsfwDesc,
+                    checked = nsfwOn,
+                    onChange = {
+                        nsfwOn = it
+                        InterfacePrefs.setNsfwEnabled(context, it)
+                        HomeFeedCache.clear(context)
+                        ProviderPrefs.bumpVersion()
                     }
                 )
             }

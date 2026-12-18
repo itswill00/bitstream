@@ -66,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.LiveResult
@@ -206,9 +207,12 @@ fun SearchScreen(
     val shown = remember(live, selectedApi) {
         if (selectedApi == null) live else live.filter { it.apiName == selectedApi }
     }
-    val typeBuckets = remember(live) {
+    val interfaceRevision = InterfacePrefs.revision
+    val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
+    val typeBuckets = remember(live, nsfwAllowed) {
         // Keep a stable order instead of the order results happened to arrive in.
-        SEARCH_TYPE_BUCKETS.filter { bucket ->
+        val buckets = if (nsfwAllowed) SEARCH_TYPE_BUCKETS + "nsfw" else SEARCH_TYPE_BUCKETS
+        buckets.filter { bucket ->
             live.any { matchesSearchType(it.type, bucket) }
         }
     }
@@ -222,6 +226,9 @@ fun SearchScreen(
     }
     LaunchedEffect(live) {
         if (selectedApi != null && live.none { it.apiName == selectedApi }) selectedApi = null
+        if (selectedType != null && !typeBuckets.contains(selectedType)) selectedType = null
+    }
+    LaunchedEffect(typeBuckets) {
         if (selectedType != null && !typeBuckets.contains(selectedType)) selectedType = null
     }
 
@@ -438,6 +445,7 @@ fun SearchScreen(
                                     val label = when (bucket) {
                                         "movie" -> s.extra.typeMovies
                                         "series" -> s.extra.typeSeries
+                                        "nsfw" -> s.extra4.nsfwLabel
                                         else -> s.extra.typeAnime
                                     }
                                     FilterChip(label, selectedType == bucket) {
@@ -479,6 +487,7 @@ fun SearchScreen(
                                     val label = when (bucket) {
                                         "movie" -> s.extra.typeMovies
                                         "series" -> s.extra.typeSeries
+                                        "nsfw" -> s.extra4.nsfwLabel
                                         else -> s.extra.typeAnime
                                     }
                                     FilterChip(label, selectedType == bucket) {
@@ -1041,6 +1050,7 @@ private fun matchesSearchType(type: String?, bucket: String?): Boolean {
             "TvSeries", "AsianDrama", "Cartoon", "Documentary", "Live", "Others", "OVA", "ONA"
         )
         "anime" -> t in setOf("Anime", "AnimeMovie", "OVA", "ONA")
+        "nsfw" -> t == "NSFW"
         else -> true
     }
 }
