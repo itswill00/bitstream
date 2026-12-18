@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -69,6 +71,7 @@ import com.bitstream.app.ui.components.foldForSearch
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitViolet
@@ -104,6 +107,7 @@ private const val STEP_COUNT = 3
 fun OnboardingScreen(onFinish: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
 
     var step by rememberSaveable { mutableIntStateOf(STEP_LANGUAGE) }
 
@@ -142,7 +146,13 @@ fun OnboardingScreen(onFinish: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp)
+                .height(
+                    if (window.isLandscape) {
+                        (window.height * 0.55f).coerceIn(180.dp, 420.dp)
+                    } else {
+                        420.dp
+                    }
+                )
                 .background(
                     Brush.radialGradient(
                         colors = listOf(BitBlue.copy(alpha = 0.20f), Color.Transparent),
@@ -165,9 +175,12 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .widthIn(max = 720.dp)
+                .fillMaxHeight()
                 .systemBarsPadding()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = window.pagePadding.coerceAtLeast(24.dp))
         ) {
             SetupHeader(
                 step = step,
@@ -175,7 +188,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 onSkip = onFinish
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 20.dp))
 
             AnimatedContent(
                 targetState = step,

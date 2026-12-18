@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -68,6 +69,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import kotlinx.coroutines.CancellationException
@@ -169,6 +171,7 @@ internal fun GenreResults(
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     var items by remember { mutableStateOf<List<TmdbGenres.Item>>(emptyList()) }
     var page by remember { mutableIntStateOf(0) }
     var hasNext by remember { mutableStateOf(true) }
@@ -260,7 +263,7 @@ internal fun GenreResults(
                 columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = window.bottomPadding),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
@@ -333,6 +336,14 @@ internal fun GenrePickerSheet(
     onDismiss: () -> Unit
 ) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
+    // The scroll area must fit a short landscape window: title, switch and
+    // sort already spend part of the height before the chips start.
+    val genreScrollMax = if (window.isLandscape) {
+        (window.height * 0.44f).coerceIn(150.dp, 340.dp)
+    } else {
+        340.dp
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -350,11 +361,16 @@ internal fun GenrePickerSheet(
             )
             Column(
                 modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
                     .fillMaxWidth()
                     .padding(12.dp)
+                    .then(
+                        if (window.isLandscape) Modifier.widthIn(max = 760.dp)
+                        else Modifier
+                    )
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
-                    .padding(vertical = 16.dp)
+                    .padding(vertical = if (window.isCompactLandscape) 10.dp else 16.dp)
             ) {
                 Text(
                     text = s.extra3.genresTitle,
@@ -382,7 +398,7 @@ internal fun GenrePickerSheet(
                 Spacer(Modifier.height(14.dp))
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 340.dp)
+                        .heightIn(max = genreScrollMax)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp)
                 ) {
@@ -471,6 +487,7 @@ internal fun ProviderMatchSheet(
     onOpenSearch: () -> Unit
 ) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     var results by remember(title) { mutableStateOf<List<LiveResult>?>(null) }
 
     LaunchedEffect(title) {
@@ -496,9 +513,14 @@ internal fun ProviderMatchSheet(
             )
             Column(
                 modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
                     .fillMaxWidth()
-                    .fillMaxHeight(0.78f)
+                    .fillMaxHeight(if (window.isCompactLandscape) 0.90f else 0.78f)
                     .padding(12.dp)
+                    .then(
+                        if (window.isLandscape) Modifier.widthIn(max = 860.dp)
+                        else Modifier
+                    )
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
                     .padding(top = 16.dp)

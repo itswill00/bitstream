@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 
 /** One row in a [MediaActionSheet]. [icon] is a drawable resource, or null. */
@@ -51,6 +53,7 @@ fun MediaActionSheet(
     actions: List<MediaAction>,
     onDismiss: () -> Unit
 ) {
+    val window = LocalBitWindow.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -70,11 +73,16 @@ fun MediaActionSheet(
             )
             Column(
                 modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
                     .fillMaxWidth()
                     .padding(16.dp)
+                    .then(
+                        if (window.isLandscape) Modifier.widthIn(max = 640.dp)
+                        else Modifier
+                    )
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
-                    .padding(vertical = 12.dp)
+                    .padding(vertical = if (window.isCompactLandscape) 8.dp else 12.dp)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
                     Text(

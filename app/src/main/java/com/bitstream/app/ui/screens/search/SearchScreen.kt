@@ -800,6 +800,12 @@ private fun ProviderFilterSheet(
     onDismiss: () -> Unit
 ) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
+    val sheetScrollMax = if (window.isLandscape) {
+        (window.height * 0.48f).coerceIn(150.dp, 360.dp)
+    } else {
+        360.dp
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -817,11 +823,16 @@ private fun ProviderFilterSheet(
             )
             Column(
                 modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
                     .fillMaxWidth()
                     .padding(12.dp)
+                    .then(
+                        if (window.isLandscape) Modifier.widthIn(max = 760.dp)
+                        else Modifier
+                    )
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
-                    .padding(vertical = 16.dp)
+                    .padding(vertical = if (window.isCompactLandscape) 10.dp else 16.dp)
             ) {
                 Text(
                     text = s.extra.filterProviders,
@@ -833,7 +844,7 @@ private fun ProviderFilterSheet(
                 Spacer(Modifier.height(12.dp))
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 360.dp)
+                        .heightIn(max = sheetScrollMax)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp)
                 ) {

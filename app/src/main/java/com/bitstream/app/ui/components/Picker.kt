@@ -55,6 +55,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.launch
@@ -134,15 +135,16 @@ fun PickerOverlay(
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
     content: @Composable () -> Unit
 ) {
+    val window = LocalBitWindow.current
     PickerFrame(onClose = onClose, windowInsets = windowInsets) { hide ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = window.pagePadding)
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 6.dp else 12.dp))
             PickerHeader(title, subtitle, hide)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -172,15 +174,16 @@ fun PickerOverlayLazy(
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
     content: LazyListScope.() -> Unit
 ) {
+    val window = LocalBitWindow.current
     PickerFrame(onClose = onClose, windowInsets = windowInsets) { hide ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = window.pagePadding)
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 6.dp else 12.dp))
             PickerHeader(title, subtitle, hide)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -244,12 +247,18 @@ fun PickerSplitOverlay(
     subtitle: String? = null,
     onClose: () -> Unit,
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
-    panelWidth: Dp = (LocalConfiguration.current.screenWidthDp * 0.34f).coerceIn(220f, 340f).dp,
+    panelWidth: Dp = with(LocalConfiguration.current) {
+        (
+            screenWidthDp *
+                if (screenWidthDp > screenHeightDp) 0.30f else 0.34f
+            ).coerceIn(220f, 340f).dp
+    },
     showPanel: Boolean = true,
     contentState: LazyListState = rememberLazyListState(),
     panel: LazyListScope.() -> Unit,
     content: LazyListScope.() -> Unit
 ) {
+    val window = LocalBitWindow.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -259,11 +268,11 @@ fun PickerSplitOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = window.pagePadding)
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 6.dp else 12.dp))
             PickerHeader(title, subtitle, onClose)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
             Row(Modifier.fillMaxWidth().weight(1f)) {
                 // Left: actions or groups, always reachable without scrolling.
                 if (showPanel) {
