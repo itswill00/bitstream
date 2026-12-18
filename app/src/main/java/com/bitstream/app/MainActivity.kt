@@ -458,7 +458,13 @@ class MainActivity : ComponentActivity() {
                                             }
                                             alpha = 1f - foldFraction
                                         }
-                                        .navigationBarsPadding()
+                                        // The vertical rail is centred and
+                                        // clear of the gesture bar, so a bottom
+                                        // inset would only push it off centre.
+                                        .then(
+                                            if (window.isLandscape) Modifier
+                                            else Modifier.navigationBarsPadding()
+                                        )
                                         .padding(
                                             start = if (window.isLandscape) 10.dp
                                             else if (navCompact) 16.dp

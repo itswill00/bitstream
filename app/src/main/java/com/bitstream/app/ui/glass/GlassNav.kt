@@ -7,11 +7,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -62,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -160,7 +159,12 @@ fun BitGlassNavigationBar(
     vertical: Boolean = false,
     onSelect: (BitTab) -> Unit
 ) {
-    val shape = remember { RoundedCornerShape(percent = 50) }
+    val shape = remember(vertical) {
+        if (vertical) RoundedCornerShape(28.dp) else RoundedCornerShape(percent = 50)
+    }
+    val pillShape = remember(vertical) {
+        if (vertical) RoundedCornerShape(18.dp) else RoundedCornerShape(percent = 50)
+    }
     val density = LocalDensity.current
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -276,11 +280,15 @@ fun BitGlassNavigationBar(
     val barHeight = if (compact) 54.dp else BarHeight
     val pillHeight = if (compact) 38.dp else PillHeight
     val barWidth = if (compact) 84.dp else 88.dp
+    // Every rail item occupies the same full-width row so the highlight is a
+    // stable rounded row, not a blob that grows and shrinks with the label.
+    val railItemWidth = barWidth - 12.dp
     val barCross = if (vertical) barWidth else barHeight
-    val pillCross = if (vertical) barWidth - 16.dp else pillHeight
+    val pillCross = if (vertical) railItemWidth else pillHeight
     val barHeightPx = with(density) { barCross.toPx() }
     val pillHeightPx = with(density) { pillCross.toPx() }
-    val railGap = if (compact) 8.dp else 10.dp
+    val railGap = if (compact) 4.dp else 5.dp
+    val railPadding = if (compact) 6.dp else 10.dp
     // The pill follows the measured centre every frame, so when the selected
     // label expands and every tab shifts, it stays aligned. While dragging it
     // tracks the finger on a stiff spring; once released it eases to the active
@@ -393,7 +401,7 @@ fun BitGlassNavigationBar(
                         // the look the flat fill could not reach.
                         Modifier.drawBackdrop(
                             backdrop = pillBackdrop,
-                            shape = { shape },
+                            shape = { pillShape },
                             effects = {
                                 lens(
                                     refractionHeight = with(density) { 12.dp.toPx() },
@@ -406,10 +414,10 @@ fun BitGlassNavigationBar(
                         )
                     } else {
                         Modifier
-                            .shadow(6.dp, shape)
-                            .clip(shape)
+                            .shadow(6.dp, pillShape)
+                            .clip(pillShape)
                             .background(GlassIndicator)
-                            .border(1.dp, GlassPillRim, shape)
+                            .border(1.dp, GlassPillRim, pillShape)
                     }
                 )
         )
@@ -419,7 +427,7 @@ fun BitGlassNavigationBar(
                 modifier = Modifier
                     .width(barWidth)
                     .wrapContentHeight()
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = railPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(railGap)
             ) {
@@ -430,6 +438,7 @@ fun BitGlassNavigationBar(
                         selected = visualIndex == index,
                         compact = compact,
                         vertical = true,
+                        itemWidth = railItemWidth,
                         onMeasured = { center, size, cross ->
                             centers[index] = center
                             widths[index] = size
@@ -473,6 +482,7 @@ private fun GlassNavItem(
     selected: Boolean,
     compact: Boolean,
     vertical: Boolean,
+    itemWidth: Dp = 0.dp,
     onMeasured: (centerAlongAxisInWindow: Float, sizeAlongAxis: Float, sizeCrossAxis: Float) -> Unit,
     onClick: () -> Unit
 ) {
@@ -483,7 +493,9 @@ private fun GlassNavItem(
         label = "glassNavColor"
     )
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.94f,
+        // The rail keeps its labels steady; scaling them with the selection
+        // made the whole column look like it was breathing on every tap.
+        targetValue = if (selected || vertical) 1f else 0.94f,
         animationSpec = NavTravelSpring,
         label = "glassNavScale"
     )
@@ -493,11 +505,12 @@ private fun GlassNavItem(
         onClick()
     }) {
         if (vertical) {
-            // Rail item: icon over its label. The column wraps its content, so
-            // the expanded label grows the rail instead of overlapping the
-            // next item, and the pill hugs the measured item box.
+            // Rail item: icon over a persistent label in a fixed-width row.
+            // Every item has the same box, so selecting a tab only moves the
+            // pill; nothing above or below jumps and the labels never vanish.
             Column(
                 modifier = Modifier
+                    .width(itemWidth)
                     .onGloballyPositioned { coords ->
                         val position = coords.positionInWindow()
                         onMeasured(
@@ -509,8 +522,8 @@ private fun GlassNavItem(
                     .scale(scale)
                     .clip(RoundedCornerShape(18.dp))
                     .padding(
-                        horizontal = 8.dp,
-                        vertical = if (compact) 8.dp else 10.dp
+                        horizontal = 4.dp,
+                        vertical = if (compact) 6.dp else 8.dp
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -518,30 +531,19 @@ private fun GlassNavItem(
                     painter = painterResource(icon),
                     contentDescription = label,
                     tint = color,
-                    modifier = Modifier.size(if (compact) 22.dp else 24.dp)
+                    modifier = Modifier.size(if (compact) 20.dp else 22.dp)
                 )
-                AnimatedVisibility(
-                    visible = selected,
-                    enter = expandVertically(
-                        animationSpec = tween(Motion.Standard, delayMillis = 90),
-                        expandFrom = Alignment.Top
-                    ) + fadeIn(tween(Motion.Fast, delayMillis = 90)),
-                    exit = shrinkVertically(
-                        animationSpec = tween(Motion.Fast),
-                        shrinkTowards = Alignment.Top
-                    ) + fadeOut(tween(Motion.Fast))
-                ) {
-                    Text(
-                        text = label,
-                        color = color,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+                Spacer(Modifier.height(if (compact) 2.dp else 3.dp))
+                Text(
+                    text = label,
+                    color = color,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
             return@Pressable
         }
