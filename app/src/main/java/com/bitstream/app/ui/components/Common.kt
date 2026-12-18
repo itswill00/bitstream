@@ -47,7 +47,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import java.util.Locale
@@ -340,11 +339,9 @@ private fun ResumeProgressBadge(progress: Float?, modifier: Modifier = Modifier)
 /**
  * Continue-watching poster in CloudStream's resume layout.
  *
- * The poster carries everything: the episode label sits in a small pill above a
- * single-line title, both over the artwork's bottom gradient, with the play and
- * progress badge in the middle. Bitstream used to put the episode or provider
- * under the poster, which made the row taller and split the information away
- * from the artwork.
+ * The poster carries the episode label and the play/progress badge; the title
+ * stays in the normal row below it. That keeps the series name outside the
+ * artwork while the episode sits where the eye already is, on the still.
  */
 @Composable
 fun ResumePosterCard(
@@ -360,49 +357,45 @@ fun ResumePosterCard(
     val interfaceRevision = InterfacePrefs.revision
     val showTitle = remember(interfaceRevision) { InterfacePrefs.showPosterTitle(context) }
     val colors = PosterGradients[index % PosterGradients.size]
-    Box(
-        modifier = modifier
-            .width(width)
-            .aspectRatio(2f / 3f)
-            .clip(SmoothCornerShape(18.dp))
-            .background(
-                Brush.linearGradient(colors = colors, start = Offset.Zero, end = Offset.Infinite)
-            )
-    ) {
-        if (!posterUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = posterUrl,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+    Column(modifier = modifier.width(width)) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.56f to Color.Transparent,
-                        0.80f to Color(0x77000000),
-                        1f to Color(0xE6000000)
-                    )
-                )
-        )
-        ResumeProgressBadge(
-            progress = progress,
-            modifier = Modifier.align(Alignment.Center)
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .aspectRatio(2f / 3f)
+                .clip(SmoothCornerShape(18.dp))
+                .background(
+                    Brush.linearGradient(colors = colors, start = Offset.Zero, end = Offset.Infinite)
+                )
         ) {
+            if (!posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = posterUrl,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.62f to Color.Transparent,
+                            0.86f to Color(0x66000000),
+                            1f to Color(0xB3000000)
+                        )
+                    )
+            )
+            ResumeProgressBadge(
+                progress = progress,
+                modifier = Modifier.align(Alignment.Center)
+            )
             if (!episode.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(8.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Color(0x99000000))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -416,20 +409,15 @@ fun ResumePosterCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.height(4.dp))
             }
-            if (showTitle) {
-                Text(
-                    text = title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        }
+        if (showTitle) {
+            FitTitle(
+                text = title,
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2
+            )
         }
     }
 }
