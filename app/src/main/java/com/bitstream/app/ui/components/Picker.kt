@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
@@ -363,24 +365,39 @@ fun PickerRow(
     }
 }
 
-/** A selectable chip for the picker's filter rows (resolution, language). */
+/**
+ * A selectable chip for the picker's filter rows (resolution, language, genre).
+ *
+ * Unselected chips use the full surface variant plus an outline instead of a
+ * translucent variant: over the picker sheet's InkSurface the translucent fill
+ * was nearly invisible and the chips read as a flat field. The selected chip
+ * mirrors the other selected pills in the app (white fill, ink text) so the
+ * choice has maximum contrast and does not rely on white text on a grey tint.
+ */
 @Composable
 fun PickerChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(
-        targetValue = if (selected) BitCyan.copy(alpha = 0.22f) else InkSurfaceVariant.copy(alpha = 0.6f),
+        targetValue = if (selected) BitCyan else InkSurfaceVariant,
         animationSpec = tween(Motion.Standard),
         label = "chipBg"
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) BitCyan else Color.White,
+        targetValue = if (selected) Ink else MaterialTheme.colorScheme.onSurface,
         animationSpec = tween(Motion.Standard),
         label = "chipFg"
     )
+    val outline by animateColorAsState(
+        targetValue = if (selected) Color.Transparent else InkOutline,
+        animationSpec = tween(Motion.Standard),
+        label = "chipOutline"
+    )
+    val shape = RoundedCornerShape(50)
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
+                .clip(shape)
                 .background(bg)
+                .border(1.dp, outline, shape)
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             Text(
