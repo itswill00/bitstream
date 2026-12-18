@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -113,6 +114,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.lagradost.cloudstream3.AnimeLoadResponse
@@ -177,6 +179,26 @@ fun LiveDetailScreen(
         return
     }
     val response = (state as DetailState.Ready).data
+    val window = LocalBitWindow.current
+    // Landscape trades the tall cinematic header for a short one so the
+    // episodes and actions sit above the fold. The poster scales with it.
+    val heroHeight = when {
+        window.isCompactLandscape -> 168.dp
+        window.isLandscape -> 200.dp
+        else -> DetailHeroHeight
+    }
+    val heroOverlap = if (window.isCompactLandscape) 44.dp else DetailHeroOverlap
+    val posterHeight = when {
+        window.isCompactLandscape -> 120.dp
+        window.isLandscape -> 144.dp
+        else -> 168.dp
+    }
+    val sectionGap = when {
+        window.isCompactLandscape -> 14.dp
+        window.isLandscape -> 18.dp
+        else -> 22.dp
+    }
+    val blockGap = if (window.isCompactLandscape) 10.dp else 18.dp
     val interfaceRevision = InterfacePrefs.revision
     val showCast = remember(interfaceRevision) { InterfacePrefs.showCast(context) }
     val showSimilar = remember(interfaceRevision) { InterfacePrefs.showSimilar(context) }
@@ -518,7 +540,7 @@ fun LiveDetailScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(DetailHeroHeight)
+                                .height(heroHeight)
                                 .align(Alignment.TopStart)
                                 .background(
                                     Brush.linearGradient(
@@ -552,14 +574,15 @@ fun LiveDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .padding(top = DetailHeroHeight - DetailHeroOverlap),
+                                .padding(horizontal = window.pagePadding)
+                                .padding(top = heroHeight - heroOverlap),
                             verticalAlignment = Alignment.Top
                         ) {
                             PosterCard(
                                 url = response.posterUrl ?: response.backgroundPosterUrl,
                                 headers = response.posterHeaders,
-                                name = response.name
+                                name = response.name,
+                                height = posterHeight
                             )
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -569,7 +592,7 @@ fun LiveDetailScreen(
                                         headers = response.posterHeaders,
                                         contentDescription = response.name,
                                         modifier = Modifier
-                                            .heightIn(max = 44.dp)
+                                            .heightIn(max = if (window.isCompactLandscape) 32.dp else 44.dp)
                                             .fillMaxWidth(),
                                         contentScale = ContentScale.Fit
                                     )
@@ -579,7 +602,7 @@ fun LiveDetailScreen(
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = MaterialTheme.colorScheme.onBackground,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
+                                        maxLines = if (window.isCompactLandscape) 1 else 2,
                                         minFontSize = 16.sp
                                     )
                                 }
@@ -599,7 +622,7 @@ fun LiveDetailScreen(
                                         text = metaLine,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = CloudMuted,
-                                        maxLines = 3,
+                                        maxLines = if (window.isCompactLandscape) 2 else 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -609,7 +632,7 @@ fun LiveDetailScreen(
                                         text = genreText,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = CloudMuted,
-                                        maxLines = 2,
+                                        maxLines = if (window.isCompactLandscape) 1 else 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -621,8 +644,8 @@ fun LiveDetailScreen(
 
             // ---- Watch, list, share, trailer ----
             item(key = "actions") {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    Spacer(Modifier.height(18.dp))
+                Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                    Spacer(Modifier.height(blockGap))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -723,8 +746,8 @@ fun LiveDetailScreen(
 
             // ---- Synopsis ----
             item(key = "synopsis") {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    Spacer(Modifier.height(22.dp))
+                Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                    Spacer(Modifier.height(sectionGap))
                     SectionHeader(title = s.synopsis)
                     Spacer(Modifier.height(8.dp))
                     if (plotText == null) {
@@ -765,8 +788,8 @@ fun LiveDetailScreen(
             // ---- Cast ----
             if (showCast && actors.isNotEmpty()) {
                 item(key = "cast") {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        Spacer(Modifier.height(24.dp))
+                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                        Spacer(Modifier.height(sectionGap))
                         SectionHeader(title = s.cast)
                         Spacer(Modifier.height(12.dp))
                         Row(
@@ -790,8 +813,8 @@ fun LiveDetailScreen(
             // ---- Episodes ----
             if (isEpisodeBased) {
                 item(key = "episodes") {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        Spacer(Modifier.height(24.dp))
+                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                        Spacer(Modifier.height(sectionGap))
                         SectionHeader(
                             title = s.episodes,
                             action = if (episodes.isEmpty()) null else s.totalEpisodes(episodes.size)
@@ -858,7 +881,7 @@ fun LiveDetailScreen(
 
             if (isEpisodeBased && episodes.isEmpty()) {
                 item(key = "noEpisodes") {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = s.extra2.noEpisodesFound,
@@ -894,7 +917,7 @@ fun LiveDetailScreen(
                     description = episodeDescriptions.getOrNull(index),
                     progress = progress,
                     watched = watched,
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = window.pagePadding),
                     onClick = { resolve(episode.data, response.name) },
                     onLongClick = {
                         // CloudStream exposes watched options on long-press; the
@@ -907,8 +930,8 @@ fun LiveDetailScreen(
             // ---- Similar ----
             if (showSimilar && similarItems.isNotEmpty()) {
                 item(key = "similar") {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        Spacer(Modifier.height(24.dp))
+                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                        Spacer(Modifier.height(sectionGap))
                         SectionHeader(title = s.similar)
                         Spacer(Modifier.height(12.dp))
                         Row(
@@ -1490,12 +1513,17 @@ private fun ArtworkImage(
 
 /** The 2:3 key art at the start of the header. */
 @Composable
-private fun PosterCard(url: String?, headers: Map<String, String>?, name: String) {
+private fun PosterCard(
+    url: String?,
+    headers: Map<String, String>?,
+    name: String,
+    height: Dp = 168.dp
+) {
     val shape = SmoothCornerShape(14.dp)
     Box(
         modifier = Modifier
-            .width(112.dp)
-            .height(168.dp)
+            .width(height * (2f / 3f))
+            .height(height)
             .clip(shape)
             .background(InkSurfaceVariant)
             .border(1.dp, Color(0x1FFFFFFF), shape)
