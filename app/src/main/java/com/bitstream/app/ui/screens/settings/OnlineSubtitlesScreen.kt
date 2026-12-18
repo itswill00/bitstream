@@ -66,6 +66,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.launch
 
@@ -77,6 +78,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun OnlineSubtitlesScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     var version by remember { mutableIntStateOf(0) }
 
     Column(
@@ -85,7 +87,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
@@ -97,7 +99,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
             ProviderCard(provider = provider, version = version, onChange = { version++ })
             Spacer(Modifier.height(16.dp))
         }
-        Spacer(Modifier.height(120.dp))
+        Spacer(Modifier.height(window.bottomPadding))
     }
 }
 

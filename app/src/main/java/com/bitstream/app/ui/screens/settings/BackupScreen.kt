@@ -41,12 +41,14 @@ import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 
 @Composable
 fun BackupScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     // Restoring overwrites settings, lists and history, so confirm after the file
     // has been picked and before anything is applied.
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
@@ -81,7 +83,7 @@ fun BackupScreen(onBack: () -> Unit) {
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)

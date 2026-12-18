@@ -53,6 +53,7 @@ import com.bitstream.app.ui.components.SettingsGroup
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.screens.player.motion.MotionTuning
 import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
@@ -69,6 +70,7 @@ import kotlin.math.roundToInt
 fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
 
     val supported = remember { FrameInterpolationSupport.isSupported(context) }
     var enabled by remember { mutableStateOf(SettingsPrefs.smoothMotion(context)) }
@@ -96,7 +98,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
@@ -251,7 +253,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
             SectionText(s.extra2.smEngineNote(TESTED_MEDIA3))
         }
 
-        Spacer(Modifier.height(120.dp))
+        Spacer(Modifier.height(window.bottomPadding))
     }
 }
 

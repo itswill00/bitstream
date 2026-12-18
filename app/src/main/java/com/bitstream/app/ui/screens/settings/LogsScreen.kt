@@ -59,6 +59,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.launch
 
@@ -67,6 +68,7 @@ import kotlinx.coroutines.launch
 fun LogsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     val scope = rememberCoroutineScope()
 
     val revision = AppLog.revision
@@ -128,7 +130,7 @@ fun LogsScreen(onBack: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = window.pagePadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TabPill(label = s.logsAppTab, selected = tab == 0) { tab = 0 }

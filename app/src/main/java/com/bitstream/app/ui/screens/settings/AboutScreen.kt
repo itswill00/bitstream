@@ -52,12 +52,14 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 
 @Composable
 fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
 
     fun openUrl(url: String) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -69,7 +71,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
@@ -176,7 +178,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             modifier = Modifier.padding(horizontal = 4.dp)
         )
 
-        Spacer(Modifier.height(120.dp))
+        Spacer(Modifier.height(window.bottomPadding))
     }
 }
 

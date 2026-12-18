@@ -52,6 +52,7 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,6 +65,7 @@ import kotlinx.coroutines.launch
 fun ConnectionsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     val scope = rememberCoroutineScope()
 
     var signedIn by remember { mutableStateOf(TraktPrefs.isSignedIn(context)) }
@@ -148,7 +150,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
@@ -166,7 +168,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     color = CloudMuted
                 )
             }
-            Spacer(Modifier.height(120.dp))
+            Spacer(Modifier.height(window.bottomPadding))
             return@Column
         }
 
@@ -283,7 +285,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(120.dp))
+        Spacer(Modifier.height(window.bottomPadding))
     }
 
     if (confirmDisconnect) {

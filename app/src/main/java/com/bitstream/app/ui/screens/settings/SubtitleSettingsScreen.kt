@@ -52,6 +52,7 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import java.util.Locale
 
@@ -59,6 +60,7 @@ import java.util.Locale
 fun SubtitleSettingsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     var style by remember { mutableStateOf(SubtitlePrefs.style(context)) }
     var preferredLang by remember { mutableStateOf(SettingsPrefs.preferredSubtitleLang(context)) }
     var showLangPicker by remember { mutableStateOf(false) }
@@ -69,7 +71,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
@@ -107,7 +109,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = BitCyan
         )
-        Spacer(Modifier.height(120.dp))
+        Spacer(Modifier.height(window.bottomPadding))
     }
 
     if (showLangPicker) {
