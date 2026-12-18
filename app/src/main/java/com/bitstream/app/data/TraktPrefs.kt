@@ -21,10 +21,12 @@ object TraktPrefs {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun accessToken(ctx: Context): String? =
-        prefs(ctx).getString(KEY_ACCESS, null)?.takeIf { it.isNotBlank() }
+        SecureSecrets.decode(ctx, prefs(ctx).getString(KEY_ACCESS, null))
+            .takeIf { it.isNotBlank() }
 
     fun refreshToken(ctx: Context): String? =
-        prefs(ctx).getString(KEY_REFRESH, null)?.takeIf { it.isNotBlank() }
+        SecureSecrets.decode(ctx, prefs(ctx).getString(KEY_REFRESH, null))
+            .takeIf { it.isNotBlank() }
 
     /** Epoch seconds when the access token expires, or 0 when unknown. */
     fun expiresAt(ctx: Context): Long = prefs(ctx).getLong(KEY_EXPIRES, 0L)
@@ -44,8 +46,8 @@ object TraktPrefs {
 
     fun saveTokens(ctx: Context, access: String, refresh: String?, expiresAt: Long) {
         prefs(ctx).edit()
-            .putString(KEY_ACCESS, access)
-            .putString(KEY_REFRESH, refresh.orEmpty())
+            .putString(KEY_ACCESS, SecureSecrets.encode(ctx, access))
+            .putString(KEY_REFRESH, SecureSecrets.encode(ctx, refresh.orEmpty()))
             .putLong(KEY_EXPIRES, expiresAt)
             .apply()
     }
