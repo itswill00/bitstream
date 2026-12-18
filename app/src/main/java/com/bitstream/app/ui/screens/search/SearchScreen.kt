@@ -2,6 +2,7 @@ package com.bitstream.app.ui.screens.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,6 +100,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
@@ -110,6 +112,7 @@ fun SearchScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     val lang = remember { AppLanguage.current(context) }
     val focusManager = LocalFocusManager.current
     var query by remember { mutableStateOf(SearchRequest.consume() ?: RecentSearches.lastQuery) }
@@ -253,59 +256,116 @@ fun SearchScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
-        Spacer(Modifier.height(8.dp))
-        // The provider count shares the title row; it does not need a line of
-        // its own above the field the user came for.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = s.searchTitle,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = if (hasProviders) s.providersActive(activeProviders) else s.preparingProviders,
-                color = CloudMuted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.height(12.dp))
         val searching = query.trim().length >= 2
         val selectedName = if (selectedGenreId == 0) {
             s.all
         } else {
             genreList.firstOrNull { it.id == selectedGenreId }?.name ?: s.all
         }
-        // The genre control shares the search row: one tidy line for both ways
-        // into the catalog, and the results get the rest of the screen.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                SearchBar(query = query, placeholder = s.searchPlaceholder, onQueryChange = { query = it })
-            }
-            Spacer(Modifier.width(8.dp))
-            GenrePill(
-                browsing = browsingGenre,
-                selectedName = selectedName,
-                onOpenPicker = {
-                    focusManager.clearFocus()
-                    pickerOpen = true
-                },
-                onClear = {
-                    browsingGenre = false
-                    selectedGenreId = 0
+        val providerCount = if (hasProviders) {
+            s.providersActive(activeProviders)
+        } else {
+            s.preparingProviders
+        }
+        // Landscape gives the header one row: title, provider count, field and
+        // genre control. The portrait header keeps its two calmer rows.
+        if (window.isLandscape) {
+            Spacer(Modifier.height(if (window.isCompactLandscape) 2.dp else 8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = s.searchTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = providerCount,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 150.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    SearchBar(
+                        query = query,
+                        placeholder = s.searchPlaceholder,
+                        onQueryChange = { query = it }
+                    )
                 }
-            )
+                Spacer(Modifier.width(8.dp))
+                GenrePill(
+                    browsing = browsingGenre,
+                    selectedName = selectedName,
+                    onOpenPicker = {
+                        focusManager.clearFocus()
+                        pickerOpen = true
+                    },
+                    onClear = {
+                        browsingGenre = false
+                        selectedGenreId = 0
+                    }
+                )
+            }
+        } else {
+            Spacer(Modifier.height(8.dp))
+            // The provider count shares the title row; it does not need a line of
+            // its own above the field the user came for.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = s.searchTitle,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = providerCount,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            // The genre control shares the search row: one tidy line for both ways
+            // into the catalog, and the results get the rest of the screen.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SearchBar(
+                        query = query,
+                        placeholder = s.searchPlaceholder,
+                        onQueryChange = { query = it }
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                GenrePill(
+                    browsing = browsingGenre,
+                    selectedName = selectedName,
+                    onOpenPicker = {
+                        focusManager.clearFocus()
+                        pickerOpen = true
+                    },
+                    onClear = {
+                        browsingGenre = false
+                        selectedGenreId = 0
+                    }
+                )
+            }
         }
         if (!searching) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 12.dp))
             when {
                 pendingGenreName != null -> Box(
                     modifier = Modifier
@@ -342,49 +402,91 @@ fun SearchScreen(
                 )
             }
         } else {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 20.dp))
             when {
                 loading -> SkeletonGrid()
                 live.isNotEmpty() -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = s.resultsProviders(typed.size),
-                            color = CloudMuted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (providerOptions.size > 1) {
-                            Spacer(Modifier.width(10.dp))
-                            ProviderFilterPill(
-                                label = selectedApi ?: s.extra3.allProviders,
-                                onClick = { providerSheet = true }
-                            )
-                        }
-                    }
-                    if (typeBuckets.size > 1) {
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // Landscape folds the result count, the provider filter and
+                    // the type chips onto one scrollable line. Portrait keeps
+                    // the wrapping rows, where there is room for them.
+                    if (window.isLandscape) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(s.all, selectedType == null) { selectedType = null }
-                            typeBuckets.forEach { bucket ->
-                                val label = when (bucket) {
-                                    "movie" -> s.extra.typeMovies
-                                    "series" -> s.extra.typeSeries
-                                    else -> s.extra.typeAnime
+                            Text(
+                                text = s.resultsProviders(typed.size),
+                                color = CloudMuted,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (providerOptions.size > 1) {
+                                ProviderFilterPill(
+                                    label = selectedApi ?: s.extra3.allProviders,
+                                    onClick = { providerSheet = true }
+                                )
+                            }
+                            if (typeBuckets.size > 1) {
+                                FilterChip(s.all, selectedType == null) { selectedType = null }
+                                typeBuckets.forEach { bucket ->
+                                    val label = when (bucket) {
+                                        "movie" -> s.extra.typeMovies
+                                        "series" -> s.extra.typeSeries
+                                        else -> s.extra.typeAnime
+                                    }
+                                    FilterChip(label, selectedType == bucket) {
+                                        selectedType = bucket
+                                    }
                                 }
-                                FilterChip(label, selectedType == bucket) { selectedType = bucket }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = s.resultsProviders(typed.size),
+                                color = CloudMuted,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (providerOptions.size > 1) {
+                                Spacer(Modifier.width(10.dp))
+                                ProviderFilterPill(
+                                    label = selectedApi ?: s.extra3.allProviders,
+                                    onClick = { providerSheet = true }
+                                )
+                            }
+                        }
+                        if (typeBuckets.size > 1) {
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(s.all, selectedType == null) { selectedType = null }
+                                typeBuckets.forEach { bucket ->
+                                    val label = when (bucket) {
+                                        "movie" -> s.extra.typeMovies
+                                        "series" -> s.extra.typeSeries
+                                        else -> s.extra.typeAnime
+                                    }
+                                    FilterChip(label, selectedType == bucket) {
+                                        selectedType = bucket
+                                    }
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 12.dp))
                     if (typed.isEmpty()) {
                         // Results exist, the filters just exclude all of them.
                         EmptyState(s.extra2.noFilterMatch)
@@ -495,6 +597,7 @@ private fun BlankState(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     val recents = remember(recentVersion) { RecentSearches.all(context) }
 
     var trendingLoading by remember(hasProviders, providerVersion) { mutableStateOf(hasProviders) }
@@ -514,7 +617,7 @@ private fun BlankState(
     // long list pushes the section down instead of squeezing or covering it.
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = window.bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize()
@@ -795,9 +898,10 @@ private fun ResultGrid(
     onOpenLive: (String, String) -> Unit,
     onLongPress: (LiveResult) -> Unit
 ) {
+    val window = LocalBitWindow.current
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
-        contentPadding = PaddingValues(bottom = 120.dp),
+        contentPadding = PaddingValues(bottom = window.bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize()
@@ -822,7 +926,8 @@ private fun ResultGrid(
 
 @Composable
 private fun SkeletonGrid() {
-    ShimmerGrid(count = 6, bottomPadding = 120.dp)
+    val window = LocalBitWindow.current
+    ShimmerGrid(count = 6, bottomPadding = window.bottomPadding)
 }
 
 @Composable
