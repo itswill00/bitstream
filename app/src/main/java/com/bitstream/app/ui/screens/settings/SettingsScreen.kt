@@ -74,6 +74,7 @@ import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,6 +100,7 @@ fun SettingsScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     val scope = rememberCoroutineScope()
 
     var cacheLabel by remember { mutableStateOf("") }
@@ -144,9 +146,9 @@ fun SettingsScreen(
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = window.pagePadding)
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 16.dp))
         SettingsPageHeader(R.drawable.ic_set_gear, s.settingsTitle)
 
         Spacer(Modifier.height(16.dp))
@@ -476,7 +478,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(120.dp))
+        Spacer(Modifier.height(window.bottomPadding))
     }
 
     if (confirmTitle != null) {
