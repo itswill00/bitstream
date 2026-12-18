@@ -3,48 +3,76 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
-## 2026.12.18-1048
+## [2026.12.18-1048](https://github.com/itswill00/bitstream/releases/tag/v2026.12.18-1048)
+
+> **Release focus:** genre browsing in Search, restored page motion, and a full
+> security and reliability audit.
+>
+> **Full diff:** [v2026.12.17-1633...v2026.12.18-1048](https://github.com/itswill00/bitstream/compare/v2026.12.17-1633...v2026.12.18-1048)
 
 ### Added
-- Genre browsing inside Search with a picker sheet, a Film/Series switch, a
-  sort order and a provider-match sheet. Genre links on detail pages and a Home
-  shortcut open the same browser.
-- Recent searches wrap and can be removed one by one, and search results can be
-  filtered by provider.
-- The bottom navigation can tuck away while scrolling, with a switch in
-  Interface settings.
-- Page transitions are animated again: tabs and pushed pages share a
-  directional slide with depth, and player and picker sheets leave back to the
-  side they came from.
+
+- **Genre browsing in Search**: pick a genre from a sheet with a Film/Series
+  switch, Popular/Top Rated/Newest sort, a provider-match sheet, a Home shortcut
+  and genre links on detail pages.
+  Commits: [`55db5f6`](https://github.com/itswill00/bitstream/commit/55db5f674e71d7d38fb44c7e2da41efe138b4652), [`373cf60`](https://github.com/itswill00/bitstream/commit/373cf60d3df3e2c604c50e90d56d169ccc5b399c), [`18ecea0`](https://github.com/itswill00/bitstream/commit/18ecea066e5178f305acc4d60466d3611fcde589), [`9abce5c`](https://github.com/itswill00/bitstream/commit/9abce5cd5ecf4a839275c271364191e555830855), [`87909ae`](https://github.com/itswill00/bitstream/commit/87909aeaf30dc6e5579536d4edc3ae8c525a179c), [`de7b3f0`](https://github.com/itswill00/bitstream/commit/de7b3f06f7822a7216eaf706f63dddf867fd7a4b), [`ec16b71`](https://github.com/itswill00/bitstream/commit/ec16b7164df7ce1550f9f99c00bfd463273a1a6f), [`186231b`](https://github.com/itswill00/bitstream/commit/186231b2fbc23bb3f77d3668796c3c4b5ad8ac87), [`0201d16`](https://github.com/itswill00/bitstream/commit/0201d16b163c609737816c32bafcf8a83e4e356f), [`b721fdb`](https://github.com/itswill00/bitstream/commit/b721fdba1cf1a46d1af06d3d40658943e78153e5)
+- **Recent searches**: wrap in a grid, can be removed one by one, and scroll
+  together with Trending instead of covering it.
+  Commits: [`e1579eb`](https://github.com/itswill00/bitstream/commit/e1579ebfcc12ea7f99491210314ee61e79312697), [`4a0de8b`](https://github.com/itswill00/bitstream/commit/4a0de8b44eb90a6fba02f4c7a8341311c88b4290)
+- **Provider filter**: a bottom sheet for the provider list, with wrapping type
+  chips.
+  Commits: [`62c4218`](https://github.com/itswill00/bitstream/commit/62c4218f3afeb3ceeeb31f8269041336ed003bbe)
+- **Collapsing bottom navigation**: a switch in Interface settings lets the nav
+  bar tuck away while scrolling.
+  Commits: [`3f3f6c5`](https://github.com/itswill00/bitstream/commit/3f3f6c51892510fa2e7e232065d4be2144a6f076)
 
 ### Changed
-- The Search header is compact, the search row uses a thin capsule with a
-  fixed-width genre pill, and the placeholder stays on one line.
-- Recent searches and Trending share one scrolling grid, and filter chips no
-  longer reflow when selected.
-- Motion timings are centralized; the glass backdrop records only the incoming
-  page during a transition, and Picture in picture uses a source rect for a
-  smoother system transition.
+
+- **Page transitions**: tab switches and pushed pages animate again with a
+  directional slide, depth and staggered fade; the glass backdrop now records
+  only the incoming page, sheets leave back to their side, and PiP uses a source
+  rect.
+  Commits: [`8c38b1d`](https://github.com/itswill00/bitstream/commit/8c38b1d7cbda0b75092619c0c4f91b782b1ff0d6), [`e93cc6a`](https://github.com/itswill00/bitstream/commit/e93cc6aa821daaf49b69ae4076120c1f6496dd5c)
+- **Search row**: compact header, thin capsule field and fixed-width genre pill,
+  with a single-line placeholder.
+  Commits: [`512d40d`](https://github.com/itswill00/bitstream/commit/512d40d908a93e7775ec1707ba4c1c296d63459d), [`54c7fd9`](https://github.com/itswill00/bitstream/commit/54c7fd9ccb7ec06b651866ad95fc83938ff3df40), [`05a9b4e`](https://github.com/itswill00/bitstream/commit/05a9b4eebe53441dc8e0de5ba6abd857a4bb462a), [`f64e197`](https://github.com/itswill00/bitstream/commit/f64e1974b60f9dce6033ec6a5311807e9cc98ee8), [`19de08d`](https://github.com/itswill00/bitstream/commit/19de08d5ffefc4b5bd4faeb95278680a5948b77c), [`408a4ae`](https://github.com/itswill00/bitstream/commit/408a4aeb1deea7d6a309ee9492006605d67e617f)
+- **Bottom sheets**: tap the empty area above a sheet to dismiss it.
+  Commits: [`de1159b`](https://github.com/itswill00/bitstream/commit/de1159b24d023b4f8297c55d513da6bd3b863cfd)
+- **Performance and data**: serialized watch-progress writes, bounded provider
+  feed cache, no one-second polling for paused downloads, primitive Compose
+  state, and download-index reads moved off the main thread.
+  Commits: [`83b7f3a`](https://github.com/itswill00/bitstream/commit/83b7f3a93f4f8afe4ceb47c0529d9a1c9321488a), [`a2e33ad`](https://github.com/itswill00/bitstream/commit/a2e33ad85d8d3359192381ff53db0d5a23fa2694), [`f472ec0`](https://github.com/itswill00/bitstream/commit/f472ec04869eada0487da0c58916b98735709f07), [`cc74686`](https://github.com/itswill00/bitstream/commit/cc74686e3fe52ff8aa6b080f853c066723c2944d)
 
 ### Fixed
-- Offset-less episode dates now use the device timezone instead of UTC, which
-  fixes dates shifted by the local offset.
-- Trakt tokens and subtitle provider credentials are excluded from cloud backup
-  and device transfer; login and token response bodies and signed subtitle URLs
-  are no longer written to the app log.
-- Subtitle downloads and local imports are capped at 8 MB, zip extraction is
-  bounded, and cache file names are sanitized.
-- Extension updates keep and restore the previous build when a download or load
-  fails.
-- Search provider counts and the active query refresh when sources change, and
-  TMDB episode stills refresh when more seasons become available.
-- Watch progress writes are serialized, the provider feed cache is bounded,
-  paused downloads no longer keep Library polling every second, and the player
-  reads the download index off the main thread.
-- Android 7 notification settings now open the app details page, missing share
-  targets no longer crash, the SubDL password clears on sign-out, and the genre
-  picker chips have clear contrast.
-- Bottom sheets dismiss when the empty area above them is tapped.
+
+- **Episode dates**: offset-less dates now use the device timezone instead of
+  UTC.
+  Commits: [`9c3cd0f`](https://github.com/itswill00/bitstream/commit/9c3cd0fdab6ecd3bc89e3c92feea3fb6bdd49dd5)
+- **Token safety**: Trakt tokens and subtitle credentials are excluded from
+  backup and device transfer, and login/token bodies and signed subtitle URLs
+  stay out of the app log.
+  Commits: [`58192db`](https://github.com/itswill00/bitstream/commit/58192dbb691c2cb0abe4dd36cba9bce6d07ace1f)
+- **Subtitle handling**: downloads and local imports are capped at 8 MB, zip
+  extraction is bounded, and cache file names are sanitized.
+  Commits: [`fe834b3`](https://github.com/itswill00/bitstream/commit/fe834b3154500e294a9ec7b352c8200bf4b9732f), [`9fc2d49`](https://github.com/itswill00/bitstream/commit/9fc2d49aa2099cc420927f4c22e5e37d2ea457ac)
+- **Extension updates**: a failed download or load restores the previous
+  extension instead of leaving the source broken.
+  Commits: [`c1a6778`](https://github.com/itswill00/bitstream/commit/c1a6778d416061f0e866f4741b892a053497c1e5)
+- **Search, detail and settings**: provider counts refresh after source toggles,
+  TMDB stills refresh for new seasons, SubDL passwords clear on sign-out,
+  Android 7 opens app details for notifications, and missing share targets are
+  handled.
+  Commits: [`77a0e05`](https://github.com/itswill00/bitstream/commit/77a0e05011f8558625c2c39b7e3ae44a6c26d7ab), [`a7d0c64`](https://github.com/itswill00/bitstream/commit/a7d0c646a16c961c26acf05fe95b32e6a3de7c0d), [`c1c48c2`](https://github.com/itswill00/bitstream/commit/c1c48c2fa446f5649ad6aa8c5c73a1677a41ed86), [`fa6750a`](https://github.com/itswill00/bitstream/commit/fa6750aed7a7e675b13c8bebb265f17b6317ecc0), [`0f7d61b`](https://github.com/itswill00/bitstream/commit/0f7d61b3e8d1119a7e400feebc2dd4909471f9c4)
+- **Genre picker contrast**: unselected chips now have a visible surface and
+  outline, and the selected chip uses solid white with dark text.
+  Commits: [`9d43121`](https://github.com/itswill00/bitstream/commit/9d4312195ff1c11fbda99b0a2bd6022c052e12ad)
+
+### Docs and tooling
+
+- Correct the Android baseline and translation coverage, enrich the README with
+  visuals and diagrams, allow the changelog commit scope and drop a redundant
+  updater null check.
+  Commits: [`c4912f5`](https://github.com/itswill00/bitstream/commit/c4912f547cc14c46cabe77d39991ddffb98bd090), [`f870e30`](https://github.com/itswill00/bitstream/commit/f870e30f8706f7e714544aea6f9a51aa00871551), [`dc0f16f`](https://github.com/itswill00/bitstream/commit/dc0f16f20efa1d5c680bc3744c3f884c9a7c0db1), [`bec4d2b`](https://github.com/itswill00/bitstream/commit/bec4d2b6b1fef73834e8ae7e98bc07e52001ba6e)
 
 ## 2026.12.17-1633
 
