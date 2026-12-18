@@ -96,6 +96,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +111,7 @@ fun LibraryScreen(
     val s = LocalStrings.current
     val extra = s.extra
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     var tab by remember { mutableIntStateOf(LibraryTabRequest.consume()) }
     // Persist the chosen sub-tab, so returning to Library (which recreates this
     // screen) restores it instead of always resetting to Continue watching.
@@ -214,46 +216,95 @@ fun LibraryScreen(
             .background(Ink)
             .systemBarsPadding()
     ) {
-        Text(
-            text = s.libraryTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = extra.libraryStats(continueEntries.size, listEntries.size, downloads.size),
-            style = MaterialTheme.typography.bodySmall,
-            color = CloudMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 20.dp)
-        )
-        Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            SegmentTab(s.libraryContinue, continueEntries.size, tab == 0) { tab = 0 }
-            SegmentTab(s.libraryList, listEntries.size, tab == 1) { tab = 1 }
-            SegmentTab(extra.downloadsTitle, downloads.size, tab == 2) { tab = 2 }
+        val stats = extra.libraryStats(continueEntries.size, listEntries.size, downloads.size)
+        if (window.isLandscape) {
+            // Landscape has width to spare but very little height, so the title,
+            // stats and the three segment tabs share one line.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = window.pagePadding,
+                        end = window.pagePadding,
+                        top = if (window.isCompactLandscape) 10.dp else 16.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = s.libraryTitle,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stats,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CloudMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SegmentTab(s.libraryContinue, continueEntries.size, tab == 0) { tab = 0 }
+                    SegmentTab(s.libraryList, listEntries.size, tab == 1) { tab = 1 }
+                    SegmentTab(extra.downloadsTitle, downloads.size, tab == 2) { tab = 2 }
+                }
+            }
+        } else {
+            Text(
+                text = s.libraryTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stats,
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SegmentTab(s.libraryContinue, continueEntries.size, tab == 0) { tab = 0 }
+                SegmentTab(s.libraryList, listEntries.size, tab == 1) { tab = 1 }
+                SegmentTab(extra.downloadsTitle, downloads.size, tab == 2) { tab = 2 }
+            }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 14.dp))
 
         if (tab == 0) {
             if (continueEntries.isEmpty()) {
                 EmptyState(s.libraryEmptyContinue, icon = R.drawable.ic_player_play)
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 320.dp),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp),
+                    contentPadding = PaddingValues(
+                        start = window.pagePadding,
+                        end = window.pagePadding,
+                        bottom = window.bottomPadding
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    itemsIndexed(continueEntries, key = { _, e -> e.key }) { _, entry ->
+                    gridItemsIndexed(continueEntries, key = { _, e -> e.key }) { _, entry ->
                         val remove = {
                             WatchStore.remove(context, entry.key)
                             NoticeBus.show(extra.removedFromContinue, extra.undo) {
@@ -319,7 +370,11 @@ fun LibraryScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp),
+                        contentPadding = PaddingValues(
+                            start = window.pagePadding,
+                            end = window.pagePadding,
+                            bottom = window.bottomPadding
+                        ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -359,7 +414,11 @@ fun LibraryScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp),
+                    contentPadding = PaddingValues(
+                            start = window.pagePadding,
+                            end = window.pagePadding,
+                            bottom = window.bottomPadding
+                        ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
@@ -536,7 +595,8 @@ private fun LibraryToolbar(
     doneLabel: String
 ) {
     val focusManager = LocalFocusManager.current
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    val window = LocalBitWindow.current
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = window.pagePadding)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
