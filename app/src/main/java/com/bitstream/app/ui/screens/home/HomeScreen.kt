@@ -85,6 +85,7 @@ import com.bitstream.app.ui.components.continueWatchingActions
 import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.components.watchlistActions
 import com.bitstream.app.ui.components.RemotePosterCard
+import com.bitstream.app.ui.components.ResumePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerHomeFeed
@@ -541,31 +542,16 @@ private fun FeedContent(
                             },
                             onLongClick = { onLongPress(HomePoster.Continue(entry)) }
                         ) {
-                            RemotePosterCard(
+                            ResumePosterCard(
                                 title = entry.title,
-                                subtitle = "",
+                                // CloudStream keeps the episode on the poster,
+                                // above the title, instead of adding a second
+                                // text row below it. Movies carry no extra line.
+                                episode = episode?.takeIf { it.isNotBlank() },
                                 posterUrl = entry.posterUrl,
                                 index = i,
                                 width = posterWidth,
-                                // A stream without a duration used to draw an empty
-                                // 0% track, which reads as a broken bar.
-                                progress = entry.progress.takeIf { hasDuration },
-                                footer = {
-                                    // CloudStream's resume card carries only the
-                                    // title and the episode; the remaining time,
-                                    // percent and last-watched age were noise.
-                                    val episodeLabel = episode?.takeIf { it.isNotBlank() }
-                                        ?: entry.apiName.orEmpty()
-                                    if (episodeLabel.isNotBlank()) {
-                                        Text(
-                                            text = episodeLabel,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = CloudMuted,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
+                                progress = entry.progress.takeIf { hasDuration }
                             )
                         }
                     }

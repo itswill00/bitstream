@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import java.util.Locale
@@ -280,6 +281,160 @@ fun FadingText(
 }
 
 /**
+ * Play badge ringed by the watch progress, the way CloudStream draws its
+ * resume cards: one element in the middle of the poster instead of a badge plus
+ * a separate bar. [progress] null still draws the play badge, without the ring,
+ * for a stream that has no duration yet.
+ */
+@Composable
+private fun ResumeProgressBadge(progress: Float?, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.size(48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (progress != null) {
+            val fraction = progress.coerceIn(0f, 1f)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokePx = 3.dp.toPx()
+                val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+                val arcStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
+                drawArc(
+                    color = Color(0x33FFFFFF),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = arcStyle
+                )
+                if (fraction > 0f) {
+                    drawArc(
+                        color = Color.White,
+                        startAngle = -90f,
+                        sweepAngle = 360f * fraction,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = arcStyle
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_player_play),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Continue-watching poster in CloudStream's resume layout.
+ *
+ * The poster carries everything: the episode label sits in a small pill above a
+ * single-line title, both over the artwork's bottom gradient, with the play and
+ * progress badge in the middle. Bitstream used to put the episode or provider
+ * under the poster, which made the row taller and split the information away
+ * from the artwork.
+ */
+@Composable
+fun ResumePosterCard(
+    title: String,
+    episode: String?,
+    posterUrl: String?,
+    index: Int,
+    progress: Float?,
+    modifier: Modifier = Modifier,
+    width: Dp = 132.dp
+) {
+    val context = LocalContext.current
+    val interfaceRevision = InterfacePrefs.revision
+    val showTitle = remember(interfaceRevision) { InterfacePrefs.showPosterTitle(context) }
+    val colors = PosterGradients[index % PosterGradients.size]
+    Box(
+        modifier = modifier
+            .width(width)
+            .aspectRatio(2f / 3f)
+            .clip(SmoothCornerShape(18.dp))
+            .background(
+                Brush.linearGradient(colors = colors, start = Offset.Zero, end = Offset.Infinite)
+            )
+    ) {
+        if (!posterUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = posterUrl,
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.56f to Color.Transparent,
+                        0.80f to Color(0x77000000),
+                        1f to Color(0xE6000000)
+                    )
+                )
+        )
+        ResumeProgressBadge(
+            progress = progress,
+            modifier = Modifier.align(Alignment.Center)
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (!episode.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x99000000))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = episode,
+                        color = Color.White.copy(alpha = 0.92f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            if (showTitle) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/**
  * A title that shows its full text when it fits and shrinks the font (down to
  * [minFontSize]) instead of truncating when it does not. It always reserves
  * [maxLines] lines, so cards in a row or grid stay aligned. Whatever still
@@ -390,56 +545,10 @@ fun RemotePosterCard(
                 }
             }
             if (progress != null) {
-                // Resume card: a play badge ringed by the watch progress, the way
-                // CloudStream draws it. One element instead of a badge plus a
-                // separate bar, and the poster stays readable underneath.
-                val fraction = progress.coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokePx = 3.dp.toPx()
-                        val arcSize = Size(size.width - strokePx, size.height - strokePx)
-                        val topLeft = Offset(strokePx / 2f, strokePx / 2f)
-                        val arcStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
-                        drawArc(
-                            color = Color(0x33FFFFFF),
-                            startAngle = 0f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = arcStyle
-                        )
-                        if (fraction > 0f) {
-                            drawArc(
-                                color = Color.White,
-                                startAngle = -90f,
-                                sweepAngle = 360f * fraction,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = arcStyle
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_player_play),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
+                ResumeProgressBadge(
+                    progress = progress,
+                    modifier = Modifier.align(Alignment.Center)
+                )
             }
         }
         if (showTitle) {
