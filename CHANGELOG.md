@@ -3,6 +3,88 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.19-0203](https://github.com/itswill00/bitstream/releases/tag/v2026.12.19-0203)
+
+> **Release focus:** adaptive landscape polish, smoother playback tools, opt-in
+> NSFW controls and a deep backend and UI audit.
+>
+> **Full diff:** [v2026.12.18-1048...v2026.12.19-0203](https://github.com/itswill00/bitstream/compare/v2026.12.18-1048...v2026.12.19-0203)
+
+### Added
+
+- **Adaptive landscape UI**: size-aware window metrics, a labelled vertical nav
+  rail, two-pane detail pages, balanced settings masonry, compact search,
+  detail, library and source headers, and landscape-safe sheets, pickers and
+  dialogs.
+  Commits: [`cbfe3a4`](https://github.com/itswill00/bitstream/commit/cbfe3a4), [`5671d69`](https://github.com/itswill00/bitstream/commit/5671d69), [`4dbf841`](https://github.com/itswill00/bitstream/commit/4dbf841), [`f006ec7`](https://github.com/itswill00/bitstream/commit/f006ec7), [`16bd3cc`](https://github.com/itswill00/bitstream/commit/16bd3cc), [`4c26eec`](https://github.com/itswill00/bitstream/commit/4c26eec), [`f6d947f`](https://github.com/itswill00/bitstream/commit/f6d947f), [`56cc200`](https://github.com/itswill00/bitstream/commit/56cc200), [`40b07af`](https://github.com/itswill00/bitstream/commit/40b07af), [`f8f0573`](https://github.com/itswill00/bitstream/commit/f8f0573), [`f20a321`](https://github.com/itswill00/bitstream/commit/f20a321), [`6737bb2`](https://github.com/itswill00/bitstream/commit/6737bb2), [`8bd0594`](https://github.com/itswill00/bitstream/commit/8bd0594), [`5e3679f`](https://github.com/itswill00/bitstream/commit/5e3679f), [`dafce5d`](https://github.com/itswill00/bitstream/commit/dafce5d), [`81f9ee0`](https://github.com/itswill00/bitstream/commit/81f9ee0), [`f261a94`](https://github.com/itswill00/bitstream/commit/f261a94), [`53614d1`](https://github.com/itswill00/bitstream/commit/53614d1), [`7b8fa84`](https://github.com/itswill00/bitstream/commit/7b8fa84), [`c88df50`](https://github.com/itswill00/bitstream/commit/c88df50)
+- **Smooth motion control surface**: a CPU interpolation backend, FlowSync
+  comparison tools, motion vectors, film shutter blend, picture tuning, live
+  FPS chart, presets and expanded diagnostics.
+  Commits: [`7c50cd1`](https://github.com/itswill00/bitstream/commit/7c50cd1), [`6718e60`](https://github.com/itswill00/bitstream/commit/6718e60), [`a1fa48f`](https://github.com/itswill00/bitstream/commit/a1fa48f), [`076955b`](https://github.com/itswill00/bitstream/commit/076955b), [`4650f1e`](https://github.com/itswill00/bitstream/commit/4650f1e)
+- **Seek previews**: thumbnails now follow seek-bar drags and resolve HLS
+  segments instead of relying on the old gesture path.
+  Commits: [`e3ad512`](https://github.com/itswill00/bitstream/commit/e3ad512)
+- **Network diagnostics and encrypted secrets**: live connection and traffic
+  cards, timed DNS/DoH/HTTPS/download/proxy checks, and AES-GCM Keystore
+  encryption for stored account credentials.
+  Commits: [`396ae6d`](https://github.com/itswill00/bitstream/commit/396ae6d), [`cc385a8`](https://github.com/itswill00/bitstream/commit/cc385a8), [`614ef37`](https://github.com/itswill00/bitstream/commit/614ef37)
+- **Opt-in NSFW controls**: a Settings switch hides adult providers and results
+  across catalog, Home, Search, Detail, Library and history while off, syncs
+  `enableAdult` to extensions, marks NSFW providers, and adds an 18+ genre
+  bucket to Browse by genre.
+  Commits: [`05131ca`](https://github.com/itswill00/bitstream/commit/05131ca), [`7f27345`](https://github.com/itswill00/bitstream/commit/7f27345)
+- **Cached extension catalog**: Available Extensions now paints from a 30-minute
+  in-memory cache and refreshes installed flags immediately.
+  Commits: [`aa4af51`](https://github.com/itswill00/bitstream/commit/aa4af51)
+
+### Changed
+
+- **Home and detail**: the featured hero is a 3D carousel with a reset timer,
+  Continue watching uses CloudStream-style poster cards, episode play state sits
+  on the thumbnail, merged feeds drop duplicate rows, and Home/Search reuse the
+  in-memory feed while the nav glass stays stable across transitions.
+  Commits: [`55b8f5f`](https://github.com/itswill00/bitstream/commit/55b8f5f), [`ddbb418`](https://github.com/itswill00/bitstream/commit/ddbb418), [`b1747c5`](https://github.com/itswill00/bitstream/commit/b1747c5), [`53a3e42`](https://github.com/itswill00/bitstream/commit/53a3e42), [`f6ef413`](https://github.com/itswill00/bitstream/commit/f6ef413), [`00eca14`](https://github.com/itswill00/bitstream/commit/00eca14), [`e617d2d`](https://github.com/itswill00/bitstream/commit/e617d2d), [`6933c8e`](https://github.com/itswill00/bitstream/commit/6933c8e), [`f07e546`](https://github.com/itswill00/bitstream/commit/f07e546), [`73f72c5`](https://github.com/itswill00/bitstream/commit/73f72c5), [`0645fa2`](https://github.com/itswill00/bitstream/commit/0645fa2)
+- **Player and player chrome**: playback stays edge to edge in landscape, the
+  page stays portrait while the player rotates out, and Settings spacing was
+  corrected.
+  Commits: [`b1747c5`](https://github.com/itswill00/bitstream/commit/b1747c5), [`53a3e42`](https://github.com/itswill00/bitstream/commit/53a3e42), [`32712ac`](https://github.com/itswill00/bitstream/commit/32712ac)
+
+### Fixed
+
+- **Sources and extensions**: raw GitHub `refs/heads` and `refs/tags` repository
+  URLs now resolve, GitHub blob/raw/tree links work, pasted inputs get a scheme
+  when missing, concurrent repository writes are serialized, removed repositories
+  unload their plugins, plugin downloads reject HTTP errors/HTML, write
+  atomically and recover stale files, failed loads clean provider registrations,
+  catalog and genre fetch failures show Retry, and bundled/default extensions
+  refresh safely.
+  Commits: [`1ccc61a`](https://github.com/itswill00/bitstream/commit/1ccc61a), [`a1e5f84`](https://github.com/itswill00/bitstream/commit/a1e5f84), [`67309df`](https://github.com/itswill00/bitstream/commit/67309df)
+- **Playback**: episode switching resolves before swapping state, stale switch
+  jobs are cancelled, final positions persist for episode progress, source
+  prefetch makes auto-next-source work on the first failure, and paused media
+  notifications stay available.
+  Commits: [`46f39e6`](https://github.com/itswill00/bitstream/commit/46f39e6), [`a1e5f84`](https://github.com/itswill00/bitstream/commit/a1e5f84)
+- **Subtitles**: signed subtitle URLs use the correct parser, sync-screen
+  Earlier/Later buttons apply the right offset direction, duplicate cue keys no
+  longer crash, uppercase changes re-parse embedded tracks, stale side-loaded
+  cues clear, in-flight auto-downloads cannot overwrite a manual pick, open-ended
+  cues do not resurface, and offline subtitle reads are bounded.
+  Commits: [`46f39e6`](https://github.com/itswill00/bitstream/commit/46f39e6), [`a1e5f84`](https://github.com/itswill00/bitstream/commit/a1e5f84), [`2f29f09`](https://github.com/itswill00/bitstream/commit/2f29f09)
+- **Browse and onboarding**: onboarding toggles address registered API names,
+  the provider grid remains usable in compact landscape, Back steps through the
+  wizard, Search and Category keep results and scroll across detail pages, list
+  scroll resets on new queries/sorts, one-character searches work, dialogs cap
+  and scroll on short screens and with the keyboard, and NSFW history/list items
+  stay hidden while off.
+  Commits: [`67309df`](https://github.com/itswill00/bitstream/commit/67309df), [`2f29f09`](https://github.com/itswill00/bitstream/commit/2f29f09)
+- **Reliability, data and security**: DoH and proxy settings combine correctly,
+  offline downloads use the current network client, backup restore reapplies
+  runtime settings, local JSON stores serialize writes, update cancellation
+  keeps previous APKs and reports results, preview cleanup waits for in-flight
+  decodes, CPU motion no longer corrupts bright pixels, and the security and
+  data stores remain consistent.
+  Commits: [`a1e5f84`](https://github.com/itswill00/bitstream/commit/a1e5f84), [`2f29f09`](https://github.com/itswill00/bitstream/commit/2f29f09), [`46f39e6`](https://github.com/itswill00/bitstream/commit/46f39e6), [`67309df`](https://github.com/itswill00/bitstream/commit/67309df)
+
 ## [2026.12.18-1048](https://github.com/itswill00/bitstream/releases/tag/v2026.12.18-1048)
 
 > **Release focus:** genre browsing in Search, restored page motion, and a full
