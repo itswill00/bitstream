@@ -95,10 +95,12 @@ video opens):
 
 - **GPU** (default) is the FlowSync shader engine below.
 - **CPU** is `ui/screens/player/motion/CpuMotionEngine.kt`: the same estimation
-  shape (luma grid at half the GPU resolution, dense block search, 3x3 median,
-  per-cell occlusion gate) run in plain Kotlin over read-back frames, with the
-  GPU only blitting the result. It is the fallback for a weak or thermally
-  throttled GPU and for drivers that dislike the shader pipeline.
+  shape run in plain Kotlin over read-back frames, with the GPU only blitting
+  the result. A half-resolution coarse pass seeds a full fine-grid refinement,
+  flow is interpolated bilinearly between cells, and the Smoother/Smoothest
+  tiers sample the warped colours bilinearly as well. It is the fallback for a
+  weak or thermally throttled GPU and for drivers that dislike the shader
+  pipeline.
 
 The CPU path still goes through the Media3 effect pipeline, so it needs the
 same device support (`FrameInterpolationSupport.isSupported`). Its honest
@@ -214,3 +216,24 @@ Delete the `smoothmotion` version and libraries from the catalog, the two
 `implementation` lines, the install/release/bind/unbind calls, the
 `trackVideoSize` fallback, the settings switch and its strings, and the credit
 line. Put Media3 and minSdk back if nothing else needs them.
+
+## Live diagnostics and comparison
+
+The player's Smooth motion sheet and the draggable on-screen telemetry share a
+4 Hz rate history. It is drawn as a dark trading-style panel: the source rate is
+a faint line, the interpolated output is the bright line with an area fill, and
+the target rate is an amber dashed guide. Collapsed, the overlay keeps a small
+sparkline; expanded, it shows the full chart and counters.
+
+Two FlowSync diagnostics are available while interpolating:
+
+- **A/B split compare** draws the real source frame on the left and the
+  interpolated result on the right, with a red divider. The split position is
+  adjustable in the sheet and the player shows Native/Interpolated badges.
+- **Motion vectors** overlays the live flow grid (12 to 32 cells across) on the
+  interpolated half; cyan is ordinary motion, amber is a fast vector.
+
+The same sheet exposes the GPU shader's film shutter blend and in-shader picture
+grade (contrast, saturation, warmth and sharpness). They apply immediately on
+the GPU backend; the CPU backend applies the split, vectors and colour grade,
+while sharpness stays a GPU-only pass.
