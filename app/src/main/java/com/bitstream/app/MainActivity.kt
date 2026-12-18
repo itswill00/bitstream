@@ -85,7 +85,9 @@ import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
 import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
+import com.bitstream.app.ui.theme.rememberBitWindow
 import com.lagradost.cloudstream3.CommonActivity
 
 class MainActivity : ComponentActivity() {
@@ -118,8 +120,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var onboarding by remember { mutableStateOf(!OnboardingPrefs.isDone(context)) }
+            val window = rememberBitWindow()
+            val navCompact = window.isCompactLandscape
 
-            CompositionLocalProvider(LocalStrings provides stringsFor(lang)) {
+            CompositionLocalProvider(
+                LocalStrings provides stringsFor(lang),
+                LocalBitWindow provides window
+            ) {
                 BitstreamTheme {
                     val s = LocalStrings.current
 
@@ -163,7 +170,9 @@ class MainActivity : ComponentActivity() {
                             animationSpec = Motion.settle(),
                             label = "navFold"
                         )
-                        val foldDistancePx = with(LocalDensity.current) { 150.dp.toPx() }
+                        val foldDistancePx = with(LocalDensity.current) {
+                            (if (navCompact) 120.dp else 150.dp).toPx()
+                        }
                         val haptics = rememberHaptics()
                         // Back, in order: close the page on top, go Home from
                         // another tab, and only leave the app after a second
@@ -386,6 +395,7 @@ class MainActivity : ComponentActivity() {
                                     libraryLabel = s.navLibrary,
                                     sourcesLabel = s.extra2.navExtensions,
                                     settingsLabel = s.navSettings,
+                                    compact = navCompact,
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .graphicsLayer {
@@ -393,7 +403,10 @@ class MainActivity : ComponentActivity() {
                                             alpha = 1f - foldFraction
                                         }
                                         .navigationBarsPadding()
-                                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                                        .padding(
+                                            horizontal = if (navCompact) 16.dp else 20.dp,
+                                            vertical = if (navCompact) 8.dp else 14.dp
+                                        ),
                                     onSelect = { nav.selectTab(it) }
                                 )
                             }
@@ -404,7 +417,11 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .navigationBarsPadding()
-                                        .padding(bottom = if (nav.hasOverlay) 28.dp else 96.dp)
+                                        .padding(
+                                            bottom = if (nav.hasOverlay) 28.dp
+                                            else if (navCompact) 76.dp
+                                            else 96.dp
+                                        )
                                 )
                             }
                         }

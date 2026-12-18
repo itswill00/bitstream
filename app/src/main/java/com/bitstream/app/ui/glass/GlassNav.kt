@@ -149,6 +149,7 @@ fun BitGlassNavigationBar(
     sourcesLabel: String,
     settingsLabel: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onSelect: (BitTab) -> Unit
 ) {
     val shape = remember { RoundedCornerShape(percent = 50) }
@@ -251,8 +252,12 @@ fun BitGlassNavigationBar(
         return best
     }
 
-    val barHeightPx = with(density) { BarHeight.toPx() }
-    val pillHeightPx = with(density) { PillHeight.toPx() }
+    // A phone in landscape cannot spare the full portrait bar height. Keep the
+    // same geometry, just shorter and with a tighter item box.
+    val barHeight = if (compact) 54.dp else BarHeight
+    val pillHeight = if (compact) 38.dp else PillHeight
+    val barHeightPx = with(density) { barHeight.toPx() }
+    val pillHeightPx = with(density) { pillHeight.toPx() }
     // The pill follows the measured centre every frame, so when the selected
     // label expands and every tab shifts, it stays aligned. While dragging it
     // tracks the finger on a stiff spring; once released it eases to the active
@@ -360,7 +365,7 @@ fun BitGlassNavigationBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(BarHeight)
+                .height(barHeight)
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
@@ -370,6 +375,7 @@ fun BitGlassNavigationBar(
                     icon = icon,
                     label = label,
                     selected = visualIndex == index,
+                    compact = compact,
                     onMeasured = { centerX, width ->
                         centers[index] = centerX
                         widths[index] = width
@@ -385,6 +391,7 @@ private fun GlassNavItem(
     icon: Int,
     label: String,
     selected: Boolean,
+    compact: Boolean,
     onMeasured: (centerXInWindow: Float, width: Float) -> Unit,
     onClick: () -> Unit
 ) {
@@ -415,14 +422,17 @@ private fun GlassNavItem(
                 }
                 .scale(scale)
                 .clip(RoundedCornerShape(percent = 50))
-                .padding(horizontal = if (selected) 15.dp else 13.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = if (selected) 15.dp else 13.dp,
+                    vertical = if (compact) 7.dp else 10.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = label,
                 tint = color,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(if (compact) 20.dp else 22.dp)
             )
             AnimatedVisibility(
                 visible = selected,
