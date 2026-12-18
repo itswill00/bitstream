@@ -253,6 +253,11 @@ fun SettingsScreen(
             playbackVisible, providersVisible, appVisible, alertsVisible,
             networkVisible, dataVisible, debugVisible
         ).count { it }
+        if (visibleGroupCount > 0) {
+            // The banner above is outside the masonry, so its first group had no
+            // gap before the playback label and sat right against the card.
+            Spacer(Modifier.height(if (window.isCompactLandscape) 14.dp else 18.dp))
+        }
         SettingsMasonry(
             // A single search hit should span the page, not sit in half of it.
             columns = if (visibleGroupCount > 1) settingsColumns else 1,
