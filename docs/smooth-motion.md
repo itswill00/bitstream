@@ -87,6 +87,25 @@ itself:
 - The panel mode is chosen among modes at the current resolution, so a rate that
   only exists at another size cannot resize the panel and glitch the picture.
 
+## Engine backend: GPU or CPU
+
+Settings > Playback > Smooth motion > Engine backend picks where the work
+runs (stored in `SettingsPrefs.smoothMotionBackend`, applied the next time a
+video opens):
+
+- **GPU** (default) is the FlowSync shader engine below.
+- **CPU** is `ui/screens/player/motion/CpuMotionEngine.kt`: the same estimation
+  shape (luma grid at half the GPU resolution, dense block search, 3x3 median,
+  per-cell occlusion gate) run in plain Kotlin over read-back frames, with the
+  GPU only blitting the result. It is the fallback for a weak or thermally
+  throttled GPU and for drivers that dislike the shader pipeline.
+
+The CPU path still goes through the Media3 effect pipeline, so it needs the
+same device support (`FrameInterpolationSupport.isSupported`). Its honest
+cost is the readback stall: two full frames leave the GPU per pair, so at
+1080p it may not hold a high output rate. If `out` falls below `tgt` on the
+stats readout, lower the cap or the video quality, or go back to GPU.
+
 ## Fast motion and the smoothness setting
 
 The engine is FlowSync's, rebuilt behind the library's `MotionEngine`. It never

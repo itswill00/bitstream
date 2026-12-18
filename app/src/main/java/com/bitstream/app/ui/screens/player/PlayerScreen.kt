@@ -232,6 +232,7 @@ import com.bitstream.app.ui.i18n.BitStringsExtra2
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.flagForLanguage
 import com.bitstream.app.ui.i18n.languageCodeLabel
+import com.bitstream.app.ui.screens.player.motion.CpuMotionEngine
 import com.bitstream.app.ui.screens.player.motion.FlowMotionEngine
 import com.bitstream.app.ui.screens.player.motion.MotionController
 import com.bitstream.app.ui.screens.player.motion.MotionTuning
@@ -848,6 +849,7 @@ fun PlayerScreen(
     // The engine and the decision to run it are the app's own: nothing pauses it
     // behind the user's back. The library still owns the clock and the shaders.
     val smoothnessMode = remember { SettingsPrefs.smoothMotionSmoothness(context) }
+    val backendMode = remember { SettingsPrefs.smoothMotionBackend(context) }
     val smoothMotion = remember(exo) {
         runCatching {
             if (!FrameInterpolationSupport.isSupported(context)) return@runCatching null
@@ -855,9 +857,14 @@ fun PlayerScreen(
                 enabled = smoothEnabled
                 maxFps = initialTarget
             }
+            val tuning = MotionTuning.fromMode(smoothnessMode)
             val effects: List<Effect> = listOf(
                 FrameInterpolationEffect(motion.control) {
-                    FlowMotionEngine(MotionTuning.fromMode(smoothnessMode))
+                    if (backendMode == MotionTuning.BACKEND_CPU) {
+                        CpuMotionEngine(tuning)
+                    } else {
+                        FlowMotionEngine(tuning)
+                    }
                 }
             )
             exo.setVideoEffects(effects)

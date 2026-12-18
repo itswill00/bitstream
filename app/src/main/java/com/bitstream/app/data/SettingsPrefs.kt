@@ -30,6 +30,7 @@ object SettingsPrefs {
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
     private const val KEY_SMOOTH_MOTION_SMOOTHNESS = "smooth_motion_smoothness"
+    private const val KEY_SMOOTH_MOTION_BACKEND = "smooth_motion_backend"
 
     // Controls
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -218,6 +219,19 @@ object SettingsPrefs {
 
     fun setSmoothMotionSmoothness(ctx: Context, value: Int) {
         prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_SMOOTHNESS, value.coerceIn(0, 2)).apply()
+    }
+
+    /**
+     * Where interpolation runs: 0 is the GPU shader engine (default), 1 is the
+     * software engine on the CPU. The CPU path is the fallback for a weak or
+     * thermally throttled GPU; it still needs the same device support because
+     * the Media3 effect pipeline itself is GL-based.
+     */
+    fun smoothMotionBackend(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_SMOOTH_MOTION_BACKEND, 0).coerceIn(0, 1)
+
+    fun setSmoothMotionBackend(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_BACKEND, value.coerceIn(0, 1)).apply()
     }
 
     fun keepScreenOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_SCREEN_ON, true)

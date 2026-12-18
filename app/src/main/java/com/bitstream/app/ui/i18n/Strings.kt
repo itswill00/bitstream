@@ -669,6 +669,12 @@ data class BitStringsExtra2(
     val smSmoothnessSmoother: String = "Smoother",
     val smSmoothnessSmoothest: String = "Smoothest",
     val smSmoothnessApplyNote: String = "Applies the next time a video opens.",
+    val smBackendSection: String = "Engine backend",
+    val smBackendGpu: String = "GPU",
+    val smBackendCpu: String = "CPU",
+    val smBackendDesc: String =
+        "GPU runs the shaders and is the default. CPU estimates and warps in software, which helps a weak or hot GPU, but full-frame readback can cost smoothness at 1080p. Applies the next time a video opens.",
+    val smBackendCurrent: String = "Backend",
     val smStaysOnNote: String =
         "Interpolation stays on until you switch it off. It is skipped only when the video already plays at the output rate or the GPU cannot run it.",
     val emptyCategory: String = "No titles in this category yet.",

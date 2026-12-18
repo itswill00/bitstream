@@ -77,6 +77,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
     var cap by remember { mutableIntStateOf(SettingsPrefs.smoothMotionMaxFps(context)) }
     var showStats by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
     var smoothness by remember { mutableIntStateOf(SettingsPrefs.smoothMotionSmoothness(context)) }
+    var backend by remember { mutableIntStateOf(SettingsPrefs.smoothMotionBackend(context)) }
     val panelHz = rememberPanelHz(context)
     val maxHz = remember { maxPanelHz(context) }
 
@@ -126,6 +127,17 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                 icon = R.drawable.ic_set_gauge,
                 label = s.extra2.smRateCap,
                 value = s.extra2.smCapEffective(effective)
+            )
+            RowDivider()
+            InfoRow(
+                icon = R.drawable.ic_set_motion,
+                label = s.extra2.smBackendCurrent,
+                value = if (backend == MotionTuning.BACKEND_CPU) {
+                    s.extra2.smBackendCpu
+                } else {
+                    s.extra2.smBackendGpu
+                },
+                accent = backend == MotionTuning.BACKEND_CPU
             )
         }
 
@@ -235,6 +247,38 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = s.extra2.smSmoothnessApplyNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted
+                )
+            }
+        }
+
+        // ---- Backend: GPU shaders or CPU software ----
+        Spacer(Modifier.height(18.dp))
+        SettingsGroup(s.extra2.smBackendSection, R.drawable.ic_set_bolt) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CapPill(
+                        label = s.extra2.smBackendGpu,
+                        selected = backend == MotionTuning.BACKEND_GPU
+                    ) {
+                        backend = MotionTuning.BACKEND_GPU
+                        SettingsPrefs.setSmoothMotionBackend(context, MotionTuning.BACKEND_GPU)
+                    }
+                    CapPill(
+                        label = s.extra2.smBackendCpu,
+                        selected = backend == MotionTuning.BACKEND_CPU
+                    ) {
+                        backend = MotionTuning.BACKEND_CPU
+                        SettingsPrefs.setSmoothMotionBackend(context, MotionTuning.BACKEND_CPU)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = s.extra2.smBackendDesc,
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted
                 )

@@ -39,6 +39,10 @@ internal data class MotionTuning(
         const val SMOOTHER = 1
         const val SMOOTHEST = 2
 
+        /** Backend preference values, mirroring `SettingsPrefs.smoothMotionBackend`. */
+        const val BACKEND_GPU = 0
+        const val BACKEND_CPU = 1
+
         fun fromMode(mode: Int): MotionTuning = when (mode) {
             SMOOTHER -> MotionTuning(
                 fineW = 240,
