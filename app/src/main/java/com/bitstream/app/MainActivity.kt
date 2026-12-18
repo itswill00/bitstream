@@ -268,12 +268,6 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(Ink)
-                                // A landscape phone can put the camera cutout on
-                                // the left, under the rail. Inset only the horizontal
-                                // cutout so portrait keeps its normal status bar.
-                                .windowInsetsPadding(
-                                    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                                )
                         ) {
                             AnimatedContent(
                                 targetState = nav.current,
@@ -323,7 +317,22 @@ class MainActivity : ComponentActivity() {
                                 label = "route"
                             ) { route ->
                                 destinationState.SaveableStateProvider(route.saveKey) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            // A landscape phone can put the camera
+                                            // cutout on the left, under the rail.
+                                            // Pages keep clear of it, but the player
+                                            // owns the whole frame edge to edge.
+                                            .then(
+                                                if (route is Route.Play) Modifier
+                                                else Modifier.windowInsetsPadding(
+                                                    WindowInsets.displayCutout.only(
+                                                        WindowInsetsSides.Horizontal
+                                                    )
+                                                )
+                                            )
+                                    ) {
                                         when (route) {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
@@ -473,6 +482,13 @@ class MainActivity : ComponentActivity() {
                                             }
                                             alpha = 1f - foldFraction
                                         }
+                                        // Keep the rail clear of a landscape
+                                        // camera cutout on the left edge.
+                                        .windowInsetsPadding(
+                                            WindowInsets.displayCutout.only(
+                                                WindowInsetsSides.Horizontal
+                                            )
+                                        )
                                         // The vertical rail is centred and
                                         // clear of the gesture bar, so a bottom
                                         // inset would only push it off centre.
