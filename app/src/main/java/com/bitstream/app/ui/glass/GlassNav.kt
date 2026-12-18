@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -222,6 +223,11 @@ fun BitGlassNavigationBar(
     val widths = remember(tabCount) {
         mutableStateListOf<Float>().apply { repeat(tabCount) { add(0f) } }
     }
+    // Cross-axis size per item (width in the rail, height in the bar), so the
+    // pill can hug the item's real box on both axes instead of a fixed guess.
+    val crossWidths = remember(tabCount) {
+        mutableStateListOf<Float>().apply { repeat(tabCount) { add(0f) } }
+    }
     var barPos by remember { mutableStateOf(Offset.Zero) }
     val measured = centers.all { it > 0f } && barPos != Offset.Zero
 
@@ -262,26 +268,19 @@ fun BitGlassNavigationBar(
     }
 
     // A phone in landscape cannot spare the full portrait bar height. Keep the
-    // same geometry, just shorter and with a tighter item box. In the vertical
-    // rail the cross-axis size is the rail width and the pill spans it minus
-    // the bar's own padding; [barCrossPx]/[pillCrossPx] name the cross axis so
-    // the placement code below reads the same either way.
+    // same geometry, just shorter and with a tighter item box. The vertical
+    // rail is wide enough for the selected label to sit under its icon without
+    // truncating (the longest labels need roughly 80 dp), and its height wraps
+    // the items: fixing a guessed height made the stack overflow and overlap
+    // whenever the real item height differed from the guess.
     val barHeight = if (compact) 54.dp else BarHeight
     val pillHeight = if (compact) 38.dp else PillHeight
-    val barWidth = if (compact) 68.dp else 76.dp
+    val barWidth = if (compact) 84.dp else 88.dp
     val barCross = if (vertical) barWidth else barHeight
     val pillCross = if (vertical) barWidth - 16.dp else pillHeight
     val barHeightPx = with(density) { barCross.toPx() }
     val pillHeightPx = with(density) { pillCross.toPx() }
-    // Fixed main-axis size of the rail: four collapsed items, one expanded
-    // (icon + label), the gaps and the bar padding. Fixing it keeps the pill
-    // placement maths (which reads the bar's minimum size) exact while the
-    // label animates inside its allowance.
-    val railItemCollapsed = (if (compact) 20.dp else 22.dp) + if (compact) 12.dp else 16.dp
-    val railItemExpanded = railItemCollapsed + 18.dp
-    val railGap = if (compact) 4.dp else 6.dp
-    val railMainSize = railItemCollapsed * (tabCount - 1) + railItemExpanded +
-        railGap * (tabCount - 1) + 16.dp
+    val railGap = if (compact) 8.dp else 10.dp
     // The pill follows the measured centre every frame, so when the selected
     // label expands and every tab shifts, it stays aligned. While dragging it
     // tracks the finger on a stiff spring; once released it eases to the active
@@ -303,6 +302,12 @@ fun BitGlassNavigationBar(
         targetValue = widths.getOrElse(visualIndex) { 0f }.coerceAtLeast(1f),
         animationSpec = NavWidthSpring,
         label = "navPillWidth"
+    )
+    val pillCrossAnimated by animateFloatAsState(
+        targetValue = crossWidths.getOrElse(visualIndex) { 0f }
+            .coerceAtLeast(pillHeightPx),
+        animationSpec = NavWidthSpring,
+        label = "navPillCross"
     )
     val lift by animateFloatAsState(
         targetValue = if (dragging) 1f else 0f,
@@ -372,7 +377,7 @@ fun BitGlassNavigationBar(
                         else Offset(pillCenter, barHeightPx / 2f)
                     },
                     size = {
-                        if (vertical) Size(pillHeightPx, pillWidth)
+                        if (vertical) Size(pillCrossAnimated, pillWidth)
                         else Size(pillWidth, pillHeightPx)
                     }
                 )
@@ -413,10 +418,10 @@ fun BitGlassNavigationBar(
             Column(
                 modifier = Modifier
                     .width(barWidth)
-                    .height(railMainSize)
-                    .padding(vertical = 8.dp),
+                    .wrapContentHeight()
+                    .padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(railGap, Alignment.CenterVertically)
+                verticalArrangement = Arrangement.spacedBy(railGap)
             ) {
                 items.forEachIndexed { index, (tab, label, icon) ->
                     GlassNavItem(
@@ -425,9 +430,10 @@ fun BitGlassNavigationBar(
                         selected = visualIndex == index,
                         compact = compact,
                         vertical = true,
-                        onMeasured = { center, size ->
+                        onMeasured = { center, size, cross ->
                             centers[index] = center
                             widths[index] = size
+                            crossWidths[index] = cross
                         }
                     ) { onSelect(tab) }
                 }
@@ -448,9 +454,10 @@ fun BitGlassNavigationBar(
                         selected = visualIndex == index,
                         compact = compact,
                         vertical = false,
-                        onMeasured = { centerX, width ->
+                        onMeasured = { centerX, width, cross ->
                             centers[index] = centerX
                             widths[index] = width
+                            crossWidths[index] = cross
                         }
                     ) { onSelect(tab) }
                 }
@@ -466,7 +473,7 @@ private fun GlassNavItem(
     selected: Boolean,
     compact: Boolean,
     vertical: Boolean,
-    onMeasured: (centerAlongAxisInWindow: Float, sizeAlongAxis: Float) -> Unit,
+    onMeasured: (centerAlongAxisInWindow: Float, sizeAlongAxis: Float, sizeCrossAxis: Float) -> Unit,
     onClick: () -> Unit
 ) {
     val haptics = rememberHaptics()
@@ -486,22 +493,24 @@ private fun GlassNavItem(
         onClick()
     }) {
         if (vertical) {
-            // Rail item: icon over its label, so the selected tab grows
-            // downward inside the fixed rail height instead of widening it.
+            // Rail item: icon over its label. The column wraps its content, so
+            // the expanded label grows the rail instead of overlapping the
+            // next item, and the pill hugs the measured item box.
             Column(
                 modifier = Modifier
                     .onGloballyPositioned { coords ->
                         val position = coords.positionInWindow()
                         onMeasured(
                             position.y + coords.size.height / 2f,
-                            coords.size.height.toFloat()
+                            coords.size.height.toFloat(),
+                            coords.size.width.toFloat()
                         )
                     }
                     .scale(scale)
-                    .clip(RoundedCornerShape(percent = 50))
+                    .clip(RoundedCornerShape(18.dp))
                     .padding(
-                        horizontal = 6.dp,
-                        vertical = if (compact) 6.dp else 8.dp
+                        horizontal = 8.dp,
+                        vertical = if (compact) 8.dp else 10.dp
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -509,7 +518,7 @@ private fun GlassNavItem(
                     painter = painterResource(icon),
                     contentDescription = label,
                     tint = color,
-                    modifier = Modifier.size(if (compact) 20.dp else 22.dp)
+                    modifier = Modifier.size(if (compact) 22.dp else 24.dp)
                 )
                 AnimatedVisibility(
                     visible = selected,
@@ -530,7 +539,7 @@ private fun GlassNavItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 3.dp)
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -542,7 +551,8 @@ private fun GlassNavItem(
                     val position = coords.positionInWindow()
                     onMeasured(
                         position.x + coords.size.width / 2f,
-                        coords.size.width.toFloat()
+                        coords.size.width.toFloat(),
+                        coords.size.height.toFloat()
                     )
                 }
                 .scale(scale)

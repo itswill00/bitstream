@@ -51,8 +51,8 @@ data class BitWindow(
             // clearance the portrait bar needed is free again.
             val railWidth = when {
                 !landscape -> 0.dp
-                height < 520 -> 68.dp
-                else -> 76.dp
+                height < 520 -> 84.dp
+                else -> 88.dp
             }
             // Centering maths run on the width left after the rail (plus its
             // 12 dp gap in MainActivity), so content stays centred in the

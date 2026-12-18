@@ -23,7 +23,7 @@ class BitWindowTest {
         val window = BitWindow.from(800, 360)
         assertTrue(window.isLandscape)
         assertTrue(window.isCompactLandscape)
-        assertEquals(68.dp, window.navRailWidth)
+        assertEquals(84.dp, window.navRailWidth)
         assertEquals(32.dp, window.bottomPadding)
     }
 
@@ -32,7 +32,7 @@ class BitWindowTest {
         val window = BitWindow.from(1180, 800)
         assertTrue(window.isLandscape)
         assertFalse(window.isCompactLandscape)
-        assertEquals(76.dp, window.navRailWidth)
+        assertEquals(88.dp, window.navRailWidth)
     }
 
     @Test
@@ -42,9 +42,9 @@ class BitWindowTest {
         val phone = BitWindow.from(800, 360)
         assertEquals(24.dp, phone.contentPadding)
 
-        // 1280 wide: available 1192 after the wide rail, cap centres at 256.
+        // 1280 wide: available 1180 after the wide rail, cap centres at 250.
         val tablet = BitWindow.from(1280, 800)
-        assertEquals(256.dp, tablet.contentPadding)
+        assertEquals(250.dp, tablet.contentPadding)
     }
 
     @Test
