@@ -3,6 +3,49 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## 2026.12.18-1048
+
+### Added
+- Genre browsing inside Search with a picker sheet, a Film/Series switch, a
+  sort order and a provider-match sheet. Genre links on detail pages and a Home
+  shortcut open the same browser.
+- Recent searches wrap and can be removed one by one, and search results can be
+  filtered by provider.
+- The bottom navigation can tuck away while scrolling, with a switch in
+  Interface settings.
+- Page transitions are animated again: tabs and pushed pages share a
+  directional slide with depth, and player and picker sheets leave back to the
+  side they came from.
+
+### Changed
+- The Search header is compact, the search row uses a thin capsule with a
+  fixed-width genre pill, and the placeholder stays on one line.
+- Recent searches and Trending share one scrolling grid, and filter chips no
+  longer reflow when selected.
+- Motion timings are centralized; the glass backdrop records only the incoming
+  page during a transition, and Picture in picture uses a source rect for a
+  smoother system transition.
+
+### Fixed
+- Offset-less episode dates now use the device timezone instead of UTC, which
+  fixes dates shifted by the local offset.
+- Trakt tokens and subtitle provider credentials are excluded from cloud backup
+  and device transfer; login and token response bodies and signed subtitle URLs
+  are no longer written to the app log.
+- Subtitle downloads and local imports are capped at 8 MB, zip extraction is
+  bounded, and cache file names are sanitized.
+- Extension updates keep and restore the previous build when a download or load
+  fails.
+- Search provider counts and the active query refresh when sources change, and
+  TMDB episode stills refresh when more seasons become available.
+- Watch progress writes are serialized, the provider feed cache is bounded,
+  paused downloads no longer keep Library polling every second, and the player
+  reads the download index off the main thread.
+- Android 7 notification settings now open the app details page, missing share
+  targets no longer crash, the SubDL password clears on sign-out, and the genre
+  picker chips have clear contrast.
+- Bottom sheets dismiss when the empty area above them is tapped.
+
 ## 2026.12.17-1633
 
 ### Added
