@@ -42,6 +42,7 @@ import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.CommunityCard
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.glass.GlassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
@@ -73,10 +74,10 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             BitstreamMark(size = 64.dp)
             Spacer(Modifier.width(16.dp))
@@ -100,7 +101,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(s.openRepository, R.drawable.ic_set_code) { openUrl(AppInfo.GITHUB_REPO_URL) }
             PillButton(s.shareApp, R.drawable.ic_set_share) {
@@ -112,24 +113,26 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
         CommunityCard(
             onChannel = { openUrl(AppInfo.TELEGRAM_CHANNEL_URL) },
             onSupport = { openUrl(AppInfo.TELEGRAM_SUPPORT_URL) }
         )
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(s.replayOnboarding, R.drawable.ic_set_refresh) { onReplayOnboarding() }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
+        SettingsMasonry(
+            columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
+            gap = if (window.isCompactLandscape) 12.dp else 20.dp
+        ) {
         SupportCard { openUrl(AppInfo.SOCIALBUZZ_URL) }
 
-        Spacer(Modifier.height(20.dp))
         DeveloperCard { openUrl(AppInfo.GITHUB_USER_URL) }
 
-        Spacer(Modifier.height(20.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -151,7 +154,6 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             CreditLine("askairt/flowsync (GPL-3.0)")
         }
 
-        Spacer(Modifier.height(14.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -169,8 +171,9 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             CreditLine(s.creditBackdrop)
             CreditLine(s.creditProviders)
         }
+        }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         Text(
             text = s.disclaimer,
             style = MaterialTheme.typography.bodySmall,
@@ -205,7 +208,7 @@ internal fun SupportCard(onSupport: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = CloudMuted
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         Pressable(onClick = onSupport) {
             GlassSurface(
                 shape = RoundedCornerShape(50),

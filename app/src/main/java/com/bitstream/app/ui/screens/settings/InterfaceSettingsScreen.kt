@@ -34,6 +34,7 @@ import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
 import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.components.Pressable
@@ -73,6 +74,9 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
     var playerTitle by remember { mutableStateOf(InterfacePrefs.playerShowTitle(context)) }
     var playerLock by remember { mutableStateOf(InterfacePrefs.playerShowLock(context)) }
     var playerMore by remember { mutableStateOf(InterfacePrefs.playerShowMore(context)) }
+    // Landscape splits the independent groups across two balanced columns;
+    // portrait keeps the familiar single rail.
+    val settingsColumns = if (window.isLandscape && window.width >= 720.dp) 2 else 1
 
     Column(
         modifier = Modifier
@@ -82,12 +86,16 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_layout, s.extra.interfaceSettings, s.extra.interfaceDesc)
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 22.dp))
+        SettingsMasonry(
+            columns = settingsColumns,
+            gap = if (window.isCompactLandscape) 12.dp else 18.dp
+        ) {
         SettingsGroup(s.extra3.sectionNavigation, R.drawable.ic_set_swipe) {
             SettingsToggleRow(
                 R.drawable.ic_set_swipe,
@@ -100,7 +108,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
         SettingsGroup(s.extra2.sectionEffects, R.drawable.ic_set_sparkles) {
             SettingsToggleRow(R.drawable.ic_set_sparkles, s.extra2.glassEffects, s.extra2.glassEffectsDesc, glassEffects) { on ->
                 glassEffects = on
@@ -108,7 +115,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
         SettingsGroup(s.extra.sectionPosters, R.drawable.ic_set_poster) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,7 +126,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -156,7 +162,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
         SettingsGroup(s.extra.sectionHome, R.drawable.ic_set_progress) {
             SettingsToggleRow(R.drawable.ic_set_rotate, s.extra.heroAutoRotate, null, heroRotate) {
                 heroRotate = it
@@ -174,7 +179,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
         SettingsGroup(s.extra.sectionDetails, R.drawable.ic_set_layers) {
             SettingsToggleRow(R.drawable.ic_set_people, s.extra.showCast, null, showCast) {
                 showCast = it
@@ -187,7 +191,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
         SettingsGroup(s.extra.sectionPlayer, R.drawable.ic_set_play_circle) {
             SettingsToggleRow(R.drawable.ic_set_film, s.extra.playerShowSource, s.extra.playerShowSourceDesc, playerSource) {
                 playerSource = it
@@ -255,6 +258,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             }
         }
 
+        }
         Spacer(Modifier.height(window.bottomPadding))
     }
 }

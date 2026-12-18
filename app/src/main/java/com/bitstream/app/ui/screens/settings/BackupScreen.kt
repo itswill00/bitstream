@@ -31,6 +31,7 @@ import androidx.annotation.DrawableRes
 import com.bitstream.app.R
 import com.bitstream.app.data.BackupManager
 import com.bitstream.app.ui.components.BackPill
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
@@ -85,25 +86,31 @@ fun BackupScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_archive, s.extra.backupTitle, s.extra.backupDesc)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
 
-        BackupAction(
-            icon = R.drawable.ic_set_upload,
-            title = s.extra.backupExport,
-            subtitle = s.extra.backupExportDesc
-        ) { exportLauncher.launch("bitstream-backup.json") }
+        SettingsMasonry(
+            columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
+            gap = 0.dp,
+            columnGap = 12.dp
+        ) {
+            BackupAction(
+                icon = R.drawable.ic_set_upload,
+                title = s.extra.backupExport,
+                subtitle = s.extra.backupExportDesc
+            ) { exportLauncher.launch("bitstream-backup.json") }
 
-        BackupAction(
-            icon = R.drawable.ic_set_download,
-            title = s.extra.backupImport,
-            subtitle = s.extra.backupImportDesc
-        ) { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
+            BackupAction(
+                icon = R.drawable.ic_set_download,
+                title = s.extra.backupImport,
+                subtitle = s.extra.backupImportDesc
+            ) { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
+        }
 
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 18.dp else 40.dp))
     }
 
     pendingImport?.let { uri ->

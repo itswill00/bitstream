@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -73,33 +75,51 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_captions, s.subtitleSettings, s.subtitleSettingsDesc)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
 
-        SubtitlePreview(style)
-        Spacer(Modifier.height(16.dp))
-
-        SubtitleStyleEditor(
-            style = style,
-            onStyleChange = {
-                style = it
-                SubtitlePrefs.saveStyle(context, it)
+        val saveStyle: (SubtitleStyle) -> Unit = {
+            style = it
+            SubtitlePrefs.saveStyle(context, it)
+        }
+        val langRow: @Composable () -> Unit = {
+            SubtitleLangRow(
+                icon = R.drawable.ic_set_language,
+                title = s.extra.preferredSubtitleLang,
+                desc = s.extra.preferredSubtitleLangDesc,
+                value = preferredLang?.let { subtitleLanguageName(it) } ?: s.extra.deviceLanguage,
+                onClick = { showLangPicker = true }
+            )
+        }
+        if (window.isLandscape) {
+            // Landscape pairs the live preview with the controls instead of
+            // spending the whole height previewing first and editing below.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(Modifier.weight(0.42f)) {
+                    SubtitlePreview(style, height = if (window.isCompactLandscape) 132.dp else 168.dp)
+                    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
+                    langRow()
+                }
+                Column(Modifier.weight(0.58f)) {
+                    SubtitleStyleEditor(style = style, onStyleChange = saveStyle)
+                }
             }
-        )
+        } else {
+            SubtitlePreview(style)
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
+            SubtitleStyleEditor(style = style, onStyleChange = saveStyle)
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
+            langRow()
+        }
 
-        Spacer(Modifier.height(18.dp))
-        SubtitleLangRow(
-            icon = R.drawable.ic_set_language,
-            title = s.extra.preferredSubtitleLang,
-            desc = s.extra.preferredSubtitleLangDesc,
-            value = preferredLang?.let { subtitleLanguageName(it) } ?: s.extra.deviceLanguage,
-            onClick = { showLangPicker = true }
-        )
-
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 14.dp else 24.dp))
         Text(
             text = buildString {
                 append(s.brand)
@@ -204,13 +224,13 @@ private fun subtitleLanguageName(code: String): String {
  * size, colour, outline, background and capitalisation are visible while editing.
  */
 @Composable
-private fun SubtitlePreview(style: SubtitleStyle) {
+private fun SubtitlePreview(style: SubtitleStyle, height: Dp = 168.dp) {
     val sample = LocalStrings.current.extra.subtitlePreviewSample
     val shown = if (style.uppercase) sample.uppercase() else sample
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(168.dp)
+            .height(height)
             .clip(SmoothCornerShape(16.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF232A40), Color(0xFF0B0D12)))),
         contentAlignment = Alignment.Center

@@ -152,12 +152,12 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_link, s.extra2.connectionsTitle, s.extra2.connectionsDesc)
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
         SectionLabel(s.extra2.traktTitle, R.drawable.ic_set_refresh)
 
         if (!Trakt.isConfigured) {
@@ -196,7 +196,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             }
 
             if (signedIn) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SettingsIcon(R.drawable.ic_set_refresh)
                     Spacer(Modifier.width(13.dp))
@@ -224,7 +224,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         if (signedIn) {
             GhostButton(text = s.extra2.traktDisconnect) { confirmDisconnect = true }
         } else if (device == null) {
@@ -236,14 +236,14 @@ fun ConnectionsScreen(onBack: () -> Unit) {
         }
 
         if (device != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
             Card {
                 Text(
                     text = s.extra2.traktCodeHint,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
                 Text(
                     text = device?.userCode.orEmpty(),
                     style = MaterialTheme.typography.headlineMedium.copy(
@@ -253,7 +253,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     color = BitCyan,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GhostButton(text = s.extra2.traktCopyCode) {
                         val code = device?.userCode ?: return@GhostButton
@@ -268,7 +268,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     }
                 }
                 if (status.isNotBlank()) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
                     Text(
                         text = status,
                         style = MaterialTheme.typography.bodySmall,
@@ -277,7 +277,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                 }
             }
         } else if (status.isNotBlank()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
             Text(
                 text = status,
                 style = MaterialTheme.typography.bodySmall,

@@ -64,6 +64,7 @@ import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.SettingsRow
@@ -110,6 +111,9 @@ fun SettingsScreen(
     var autoUpdate by remember { mutableStateOf(UpdatePrefs.autoCheck(context)) }
     // Risky actions ask for confirmation first.
     var confirmTitle by remember { mutableStateOf<String?>(null) }
+    // Landscape has the width for two balanced settings columns; the cards
+    // stay in one column on phones held upright or narrow windows.
+    val settingsColumns = if (window.isLandscape && window.width >= 720.dp) 2 else 1
     var confirmAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     // Shown when the user turns on episode alerts but the runtime permission is
     // denied: without it, Android drops every notification silently.
@@ -151,7 +155,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 16.dp))
         SettingsPageHeader(R.drawable.ic_set_gear, s.settingsTitle)
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
         val searching = query.isNotBlank()
         fun hit(vararg texts: String) =
             !searching || texts.any { foldForSearch(it).contains(foldForSearch(query)) }
@@ -200,10 +204,10 @@ fun SettingsScreen(
         )
 
         if (!searching) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
             AboutCard(onOpenAbout)
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
             Pressable(
                 onClick = { openUrl(AppInfo.SOCIALBUZZ_URL) },
                 modifier = Modifier.fillMaxWidth()
@@ -241,8 +245,16 @@ fun SettingsScreen(
             }
         }
 
+        val visibleGroupCount = listOf(
+            playbackVisible, providersVisible, appVisible, alertsVisible,
+            networkVisible, dataVisible, debugVisible
+        ).count { it }
+        SettingsMasonry(
+            // A single search hit should span the page, not sit in half of it.
+            columns = if (visibleGroupCount > 1) settingsColumns else 1,
+            gap = if (window.isCompactLandscape) 14.dp else 18.dp
+        ) {
         if (playbackVisible) {
-            Spacer(Modifier.height(24.dp))
             SettingsGroup(s.sectionPlayback, R.drawable.ic_set_play_circle) {
                 SettingsRow(
                     R.drawable.ic_set_play_circle,
@@ -267,7 +279,6 @@ fun SettingsScreen(
         }
 
         if (providersVisible) {
-            Spacer(Modifier.height(18.dp))
             SettingsGroup(s.extra2.tabProviders, R.drawable.ic_set_extensions) {
                 SettingsRow(
                     R.drawable.ic_set_extensions,
@@ -277,7 +288,6 @@ fun SettingsScreen(
         }
 
         if (appVisible) {
-            Spacer(Modifier.height(18.dp))
             SettingsGroup(s.sectionApp, R.drawable.ic_set_layout) {
                 SettingsRow(
                     R.drawable.ic_set_layout,
@@ -303,7 +313,6 @@ fun SettingsScreen(
         }
 
         if (alertsVisible) {
-            Spacer(Modifier.height(18.dp))
             SettingsGroup(s.extra2.sectionAlerts, R.drawable.ic_set_bell) {
                 SettingsToggleRow(
                     icon = R.drawable.ic_set_bell,
@@ -363,7 +372,6 @@ fun SettingsScreen(
         }
 
         if (networkVisible) {
-            Spacer(Modifier.height(18.dp))
             SettingsGroup(s.extra2.sectionNetwork, R.drawable.ic_set_wifi) {
                 SettingsRow(
                     R.drawable.ic_set_wifi,
@@ -378,7 +386,6 @@ fun SettingsScreen(
         }
 
         if (dataVisible) {
-            Spacer(Modifier.height(18.dp))
             SettingsGroup(s.dataStorage, R.drawable.ic_set_storage) {
                 SettingsRow(
                     R.drawable.ic_set_archive,
@@ -453,7 +460,6 @@ fun SettingsScreen(
         }
 
         if (debugVisible) {
-            Spacer(Modifier.height(18.dp))
             SettingsGroup(s.sectionDebug, R.drawable.ic_set_terminal) {
                 SettingsRow(
                     R.drawable.ic_set_terminal,
@@ -467,10 +473,12 @@ fun SettingsScreen(
             }
         }
 
+        }
+
         if (searching && !playbackVisible && !providersVisible && !appVisible &&
             !alertsVisible && !networkVisible && !dataVisible && !debugVisible
         ) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 14.dp else 24.dp))
             Text(
                 text = s.noResults(query),
                 color = CloudMuted,
@@ -508,7 +516,7 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = CloudMuted
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
             GlassDialogActions {
                 GlassDialogButton(
                     label = s.close,

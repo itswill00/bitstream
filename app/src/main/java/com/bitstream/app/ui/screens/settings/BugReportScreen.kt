@@ -89,12 +89,12 @@ fun BugReportScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_bug, s.reportBug, s.bugReportHint)
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -122,7 +122,7 @@ fun BugReportScreen(onBack: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,7 +142,7 @@ fun BugReportScreen(onBack: () -> Unit) {
             BitToggle(checked = includeLogs, onCheckedChange = { includeLogs = it })
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         Text(
             text = s.bugReportPreview,
             color = CloudMuted,
@@ -165,7 +165,7 @@ fun BugReportScreen(onBack: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionPill(s.copy, R.drawable.ic_set_copy) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

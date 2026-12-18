@@ -56,6 +56,7 @@ import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.BitStrings
@@ -89,15 +90,19 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_cloud_cc, s.onlineSubtitles, s.extra2.subtitleProvidersHint)
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 20.dp))
+        SettingsMasonry(
+            columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
+            gap = if (window.isCompactLandscape) 12.dp else 16.dp
+        ) {
         SubtitleSources.all.forEach { provider ->
             ProviderCard(provider = provider, version = version, onChange = { version++ })
-            Spacer(Modifier.height(16.dp))
+        }
         }
         Spacer(Modifier.height(window.bottomPadding))
     }
@@ -151,7 +156,7 @@ private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () ->
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         when (provider.id) {
             OpenSubtitlesSource.id -> OpenSubtitlesBody(version = version, onChange = onChange)
             SubdlSource.id -> SubdlBody(version = version, onChange = onChange)
@@ -208,7 +213,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
             account = username.trim().takeIf { it.isNotBlank() },
             accountLabel = s.extra.osSignedInAs
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         GhostButton(text = s.osSignOut, modifier = Modifier.fillMaxWidth()) {
             confirmSignOut = true
         }
@@ -227,7 +232,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         TextLink("${s.extra2.providerGetKey} ›", onClick = ::openKeyPage)
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
         Text(
             text = s.extra.osAccountSection,
             style = MaterialTheme.typography.titleSmall,
@@ -241,7 +246,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
             placeholder = s.osUsername,
             onValueChange = { username = it }
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         LabeledField(
             label = s.osPassword,
             value = password,
@@ -251,7 +256,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
         )
 
         ErrorNote(error)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
         GlassButton(text = s.osSignIn, modifier = Modifier.fillMaxWidth(), busy = busy) { signIn() }
     }
 
@@ -316,7 +321,7 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
     Text(s.extra2.subdlHint, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
 
     if (connected) {
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         StatusCard(
             signedIn = true,
             signedInLabel = s.extra2.providerConnected,
@@ -324,19 +329,19 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
             account = email.trim().takeIf { it.isNotBlank() },
             accountLabel = s.extra.osSignedInAs
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         GhostButton(text = s.osSignOut, modifier = Modifier.fillMaxWidth()) {
             confirmSignOut = true
         }
     } else {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
         LabeledField(
             label = s.extra2.subdlEmail,
             value = email,
             placeholder = s.extra2.subdlEmail,
             onValueChange = { email = it }
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         LabeledField(
             label = s.osPassword,
             value = password,
@@ -346,10 +351,10 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
         )
 
         ErrorNote(error)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
         GlassButton(text = s.osSignIn, modifier = Modifier.fillMaxWidth(), busy = busy) { signIn() }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         LabeledField(
             label = s.osApiKey,
             value = apiKey,
@@ -394,7 +399,7 @@ private fun loginErrorText(s: BitStrings, raw: String?): String = when (raw) {
 @Composable
 private fun ErrorNote(error: String?) {
     if (error == null) return
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
     Box(
         modifier = Modifier
             .fillMaxWidth()

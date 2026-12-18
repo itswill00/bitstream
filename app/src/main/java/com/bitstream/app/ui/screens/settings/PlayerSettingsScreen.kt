@@ -38,6 +38,7 @@ import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.BitToggle
@@ -79,6 +80,9 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
     var autoSubtitle by remember { mutableStateOf(SettingsPrefs.autoSubtitle(context)) }
     var orientation by remember { mutableIntStateOf(SettingsPrefs.orientation(context)) }
+    // Two balanced columns when the landscape window can fit them; every
+    // section keeps its own rail of cards so the labels still span the page.
+    val settingsColumns = if (window.isLandscape && window.width >= 720.dp) 2 else 1
 
     Column(
         modifier = Modifier
@@ -88,14 +92,15 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_play_circle, s.playerTitle, s.playerDesc)
 
         // ---- Playback ----
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.sectionPlayback, R.drawable.ic_set_play_circle)
+        SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
         ToggleCard(R.drawable.ic_set_progress, s.resumePlayback, null, resume) {
             resume = it
             SettingsPrefs.setResume(context, it)
@@ -123,9 +128,11 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             SettingsPrefs.setDefaultQualityHeight(context, it)
         }
 
+        }
         // ---- Controls ----
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.sectionControls, R.drawable.ic_set_tap)
+        SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
         ToggleCard(R.drawable.ic_set_screen, s.keepScreenOn, s.keepScreenOnDesc, keepScreenOn) {
             keepScreenOn = it
             SettingsPrefs.setKeepScreenOn(context, it)
@@ -179,9 +186,11 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             SettingsPrefs.setAutoPip(context, it)
         }
 
+        }
         // ---- Skip ----
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.extra2.sectionSkip, R.drawable.ic_set_skip)
+        SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
         SegmentedCard(
             icon = R.drawable.ic_set_skip,
             title = s.skipIntro,
@@ -211,17 +220,21 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             SettingsPrefs.setAutoSkipCountdown(context, it)
         }
 
+        }
         // ---- Subtitles ----
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.subtitles, R.drawable.ic_set_captions)
+        SettingsMasonry(columns = 1, gap = 0.dp, columnGap = 12.dp) {
         ToggleCard(R.drawable.ic_set_captions, s.autoSubtitle, s.autoSubtitleDesc, autoSubtitle) {
             autoSubtitle = it
             SettingsPrefs.setAutoSubtitle(context, it)
         }
 
+        }
         // ---- Performance ----
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.extra2.sectionPerformance, R.drawable.ic_set_gauge)
+        SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
         SegmentedCard(
             icon = R.drawable.ic_set_gauge,
             title = s.extra.bufferTitle,
@@ -241,9 +254,11 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             SettingsPrefs.setPreviewSeekBar(context, it)
         }
 
+        }
         // ---- Gestures ----
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.sectionGestures, R.drawable.ic_set_swipe)
+        SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
         ToggleCard(R.drawable.ic_set_swipe, s.gestureSeek, null, gestureSeek) {
             gestureSeek = it
             SettingsPrefs.setGestureSeek(context, it)
@@ -257,6 +272,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             SettingsPrefs.setGestureVolume(context, it)
         }
 
+        }
         Spacer(Modifier.height(window.bottomPadding))
     }
 }
@@ -329,7 +345,7 @@ private fun SegmentedCard(
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)

@@ -7,6 +7,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,9 +33,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +54,55 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
+
+/**
+ * Lays settings blocks out in [columns] balanced columns, so a landscape page
+ * uses its width instead of stacking every card in one tall portrait column.
+ *
+ * Children are measured at the column width and placed into whichever column is
+ * currently shortest. That keeps groups of different heights dense, which a
+ * plain two-column row cannot do: a short card next to a tall one would leave a
+ * hole under it. One column falls back to a normal spaced column.
+ */
+@Composable
+fun SettingsMasonry(
+    columns: Int,
+    gap: Dp,
+    modifier: Modifier = Modifier,
+    columnGap: Dp = gap,
+    content: @Composable () -> Unit
+) {
+    if (columns <= 1) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            content()
+        }
+        return
+    }
+    Layout(content = content, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
+        val rowGapPx = gap.roundToPx()
+        val columnGapPx = columnGap.roundToPx()
+        val colWidth = ((constraints.maxWidth - columnGapPx * (columns - 1)) / columns)
+            .coerceAtLeast(1)
+        val placeables = measurables.map { it.measure(Constraints.fixedWidth(colWidth)) }
+        val heights = IntArray(columns)
+        val positions = ArrayList<Pair<Int, Int>>(placeables.size)
+        placeables.forEach { placeable ->
+            val column = heights.indices.minBy { heights[it] }
+            positions += (column * (colWidth + columnGapPx)) to heights[column]
+            heights[column] += placeable.height + rowGapPx
+        }
+        val contentHeight = ((heights.maxOrNull() ?: 0) - rowGapPx).coerceAtLeast(0)
+        layout(constraints.maxWidth, contentHeight) {
+            placeables.forEachIndexed { index, placeable ->
+                val (x, y) = positions[index]
+                placeable.place(x, y)
+            }
+        }
+    }
+}
 
 /**
  * Shared building blocks for the settings-style screens.

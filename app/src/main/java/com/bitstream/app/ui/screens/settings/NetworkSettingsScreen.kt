@@ -144,13 +144,13 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_wifi, s.extra.network, s.extra.networkDesc)
 
         // ---- Live connection status ----
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
         SectionLabel(s.extra4.netConnectionSection, R.drawable.ic_set_wifi)
         ConnectionCard(
             online = connInfo.online,
@@ -182,7 +182,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
         )
 
         // ---- Diagnosis ----
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
         SectionLabel(s.extra4.netDiagnosticsSection, R.drawable.ic_set_stats)
         DiagnosticsCard(
             diagnosis = diagnosis,
@@ -220,7 +220,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
             }
         )
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
         SectionLabel(s.extra.dnsOverHttps, R.drawable.ic_set_shield)
         DNS_LABELS.forEachIndexed { index, label ->
             ChoiceRow(
@@ -233,7 +233,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
         SectionLabel(s.extra.proxy, R.drawable.ic_set_route)
         Row(
             modifier = Modifier
@@ -458,11 +458,11 @@ private fun ConnectionCard(
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         InfoLine(labels.first, localIp)
         InfoLine(labels.second, dnsServers)
         InfoLine(labels.third, "↓ $linkDown · ↑ $linkUp")
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
             LiveStat(liveLabels.first, liveDown, Modifier.weight(1f))
             LiveStat(liveLabels.second, liveUp, Modifier.weight(1f))
@@ -584,7 +584,7 @@ private fun DiagnosticsCard(
 
         val result = diagnosis
         if (result == null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
             Text(
                 text = emptyHint,
                 style = MaterialTheme.typography.bodySmall,
@@ -593,7 +593,7 @@ private fun DiagnosticsCard(
             return@Column
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         val issues = diagnosisIssues(result).size
         Text(
             text = if (issues == 0) healthyVerdict else issuesVerdict(issues),

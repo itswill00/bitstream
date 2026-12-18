@@ -24,6 +24,7 @@ import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.findActivity
 import com.bitstream.app.ui.glass.glassSurface
@@ -49,12 +50,17 @@ fun LanguageScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_language, s.extra.appLanguage, s.extra.appLanguageDesc)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 20.dp))
 
+        SettingsMasonry(
+            columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
+            gap = 0.dp,
+            columnGap = 12.dp
+        ) {
         AppLanguage.choices.forEach { choice ->
             LanguageRow(
                 label = if (choice.tag.isEmpty()) s.extra.languageSystemDefault else choice.label,
@@ -68,7 +74,8 @@ fun LanguageScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(40.dp))
+        }
+        Spacer(Modifier.height(if (window.isCompactLandscape) 16.dp else 40.dp))
     }
 }
 

@@ -148,7 +148,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "sm-header") {
             Column {
                 BackPill(label = "‹ ${s.back}", onClick = onBack)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
                 SettingsPageHeader(
                     R.drawable.ic_set_motion,
                     s.extra2.smoothMotion,
@@ -320,7 +320,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                         color = CloudMuted
                     )
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
                     SegmentLabel(s.extra2.smSmoothnessSection)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -350,7 +350,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                         color = CloudMuted
                     )
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
                     SegmentLabel(s.extra2.smRateCap)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
