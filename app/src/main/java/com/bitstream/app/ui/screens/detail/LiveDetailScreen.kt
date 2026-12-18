@@ -2,6 +2,7 @@ package com.bitstream.app.ui.screens.detail
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -41,9 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -1307,7 +1311,6 @@ private fun EpisodeRow(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ) {
-    val watching = progress != null
     Pressable(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -1337,29 +1340,30 @@ private fun EpisodeRow(
                         contentDescription = name,
                         modifier = Modifier.fillMaxSize()
                     )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp)
-                            .clip(SmoothCornerShape(6.dp))
-                            .background(Color(0xCC000000))
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            text = "$number",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                } else {
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(5.dp)
+                        .clip(SmoothCornerShape(6.dp))
+                        .background(Color(0xCC000000))
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                ) {
                     Text(
                         text = "$number",
-                        color = BitCyan,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
+                // CloudStream puts the play state on the episode artwork itself,
+                // in the middle of the thumbnail, instead of parking a small
+                // play glyph at the far right of the row.
+                EpisodePlayBadge(
+                    watched = watched,
+                    progress = progress,
+                    compact = compact
+                )
             }
             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
             Column(Modifier.weight(1f)) {
@@ -1378,26 +1382,9 @@ private fun EpisodeRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (watching) {
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(SmoothCornerShape(2.dp))
-                            .background(Color(0x33FFFFFF))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progress!!.coerceIn(0f, 1f))
-                                .height(3.dp)
-                                .background(BitCyan)
-                        )
-                    }
-                }
                 val meta = listOf(duration, airDate).filter { it.isNotBlank() }.joinToString(" · ")
                 if (meta.isNotBlank() || rating != null) {
-                    if (watching) Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (rating != null) {
                             Icon(
@@ -1427,19 +1414,83 @@ private fun EpisodeRow(
                     }
                 }
             }
-            if (watched) {
+        }
+    }
+}
+
+/**
+ * The play, watch-progress ring or watched check that CloudStream centres on
+ * an episode's still. [progress] draws the ring; [watched] replaces both with a
+ * check so a finished episode reads at a glance.
+ */
+@Composable
+private fun EpisodePlayBadge(
+    watched: Boolean,
+    progress: Float?,
+    compact: Boolean
+) {
+    val badgeSize = if (compact) 34.dp else 40.dp
+    Box(
+        modifier = Modifier.size(badgeSize),
+        contentAlignment = Alignment.Center
+    ) {
+        if (watched) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xB3000000)),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     text = "✓",
                     color = BitCyan,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-            } else {
+            }
+        } else {
+            if (progress != null) {
+                val fraction = progress.coerceIn(0f, 1f)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = 2.5.dp.toPx()
+                    val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                    val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+                    val arcStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    drawArc(
+                        color = Color(0x66FFFFFF),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = arcStyle
+                    )
+                    if (fraction > 0f) {
+                        drawArc(
+                            color = Color.White,
+                            startAngle = -90f,
+                            sweepAngle = 360f * fraction,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = arcStyle
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 26.dp else 30.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x99000000)),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_player_play),
                     contentDescription = null,
-                    tint = if (watching) BitCyan else CloudMuted,
-                    modifier = Modifier.size(18.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(if (compact) 13.dp else 15.dp)
                 )
             }
         }
