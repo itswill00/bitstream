@@ -1,5 +1,8 @@
 package com.bitstream.app.ui.screens.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,24 +13,36 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,13 +51,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
 import com.bitstream.app.data.NetworkPrefs
+import com.bitstream.app.engine.ConnectionTransport
+import com.bitstream.app.engine.Diagnosis
 import com.bitstream.app.engine.Network
+import com.bitstream.app.engine.NetworkDiagnostics
+import com.bitstream.app.engine.NetworkFormat
+import com.bitstream.app.engine.TimedCheck
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -70,6 +91,45 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
     var host by remember { mutableStateOf(NetworkPrefs.proxyHost(context)) }
     var port by remember { mutableStateOf(NetworkPrefs.proxyPort(context).toString()) }
 
+    // Live connection + traffic, refreshed while this page is open. The
+    // counters are per-UID, so they measure this app only.
+    val scope = rememberCoroutineScope()
+    var connInfo by remember {
+        mutableStateOf(NetworkDiagnostics.connectionInfo(context))
+    }
+    var liveDown by remember { mutableLongStateOf(0L) }
+    var liveUp by remember { mutableLongStateOf(0L) }
+    var sessionDown by remember { mutableLongStateOf(0L) }
+    var sessionUp by remember { mutableLongStateOf(0L) }
+    var trafficOk by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        var prev = NetworkDiagnostics.trafficSnapshot()
+        var prevAt = System.currentTimeMillis()
+        trafficOk = prev.rxBytes >= 0 && prev.txBytes >= 0
+        while (true) {
+            delay(1_000)
+            val now = NetworkDiagnostics.trafficSnapshot()
+            val at = System.currentTimeMillis()
+            val elapsed = at - prevAt
+            if (now.rxBytes >= 0 && prev.rxBytes >= 0) {
+                val dRx = (now.rxBytes - prev.rxBytes).coerceAtLeast(0)
+                val dTx = (now.txBytes - prev.txBytes).coerceAtLeast(0)
+                liveDown = NetworkFormat.bytesPerSecond(dRx, elapsed)
+                liveUp = NetworkFormat.bytesPerSecond(dTx, elapsed)
+                sessionDown += dRx
+                sessionUp += dTx
+                connInfo = NetworkDiagnostics.connectionInfo(context)
+            } else {
+                trafficOk = false
+            }
+            prev = now
+            prevAt = at
+        }
+    }
+
+    var diagnosis by remember { mutableStateOf<Diagnosis?>(null) }
+    var diagnosing by remember { mutableStateOf(false) }
+
     // Rebuild the shared clients when leaving, so host/port edits do not fire a
     // rebuild per keystroke.
     DisposableEffect(Unit) {
@@ -88,6 +148,77 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
         BackPill(label = "‹ ${s.back}", onClick = onBack)
         Spacer(Modifier.height(20.dp))
         SettingsPageHeader(R.drawable.ic_set_wifi, s.extra.network, s.extra.networkDesc)
+
+        // ---- Live connection status ----
+        Spacer(Modifier.height(22.dp))
+        SectionLabel(s.extra.netConnectionSection, R.drawable.ic_set_wifi)
+        ConnectionCard(
+            online = connInfo.online,
+            validated = connInfo.validated,
+            transportLabel = when (connInfo.transport) {
+                ConnectionTransport.WIFI -> s.extra.netTransportWifi
+                ConnectionTransport.CELLULAR -> s.extra.netTransportCellular
+                ConnectionTransport.ETHERNET -> s.extra.netTransportEthernet
+                ConnectionTransport.VPN -> s.extra.netTransportVpn
+                ConnectionTransport.OTHER -> s.extra.netTransportOther
+                ConnectionTransport.NONE -> s.extra.netOffline
+            },
+            meteredLabel = if (connInfo.metered) s.extra.netMetered else s.extra.netUnmetered,
+            validatedLabel = if (connInfo.validated) s.extra.netValidated else s.extra.netNotValidated,
+            localIp = connInfo.localIp.orEmpty().ifBlank { "-" },
+            dnsServers = connInfo.dnsServers.joinToString(", ").ifBlank { "-" },
+            linkDown = NetworkFormat.linkKbps(connInfo.linkDownKbps),
+            linkUp = NetworkFormat.linkKbps(connInfo.linkUpKbps),
+            liveDown = NetworkFormat.speed(liveDown),
+            liveUp = NetworkFormat.speed(liveUp),
+            sessionDown = NetworkFormat.traffic(sessionDown),
+            sessionUp = NetworkFormat.traffic(sessionUp),
+            trafficOk = trafficOk,
+            labels = Triple(s.extra.netLocalIp, s.extra.netDnsServers, s.extra.netLinkSpeed),
+            liveLabels = Triple(s.extra.netLiveDown, s.extra.netLiveUp, s.extra.netRefreshStatus),
+            sessionLabels = Pair(s.extra.netSessionDown, s.extra.netSessionUp),
+            unsupportedLabel = s.extra.netTrafficUnsupported,
+            onRefresh = { connInfo = NetworkDiagnostics.connectionInfo(context) }
+        )
+
+        // ---- Diagnosis ----
+        Spacer(Modifier.height(22.dp))
+        SectionLabel(s.extra.netDiagnosticsSection, R.drawable.ic_set_stats)
+        DiagnosticsCard(
+            diagnosis = diagnosis,
+            running = diagnosing,
+            runLabel = s.extra.netRunDiagnostics,
+            runningLabel = s.extra.netRunningDiagnostics,
+            copyLabel = s.extra.netCopyResults,
+            emptyHint = s.extra.netNoDiagnosis,
+            healthyVerdict = s.extra.netVerdictHealthy,
+            issuesVerdict = { count -> s.extra.netVerdictIssues(count) },
+            checkLabels = DiagnosisLabels(
+                dns = s.extra.netCheckDns,
+                doh = s.extra.netCheckDoh,
+                https = s.extra.netCheckHttps,
+                download = s.extra.netCheckDownload,
+                proxy = s.extra.netCheckProxy
+            ),
+            onRun = {
+                if (!diagnosing) {
+                    diagnosing = true
+                    scope.launch {
+                        val result = NetworkDiagnostics.diagnose(context)
+                        diagnosis = result
+                        connInfo = result.connection
+                        diagnosing = false
+                    }
+                }
+            },
+            onCopy = {
+                val result = diagnosis ?: return@DiagnosticsCard
+                val text = buildDiagnosisText(result, s)
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("bitstream-diagnostics", text))
+                NoticeBus.show(s.extra.netCopied)
+            }
+        )
 
         Spacer(Modifier.height(22.dp))
         SectionLabel(s.extra.dnsOverHttps, R.drawable.ic_set_shield)
@@ -247,4 +378,343 @@ private fun LabeledField(
             )
         }
     }
+}
+
+private data class DiagnosisLabels(
+    val dns: String,
+    val doh: String,
+    val https: String,
+    val download: String,
+    val proxy: String,
+)
+
+@Composable
+private fun ConnectionCard(
+    online: Boolean,
+    validated: Boolean,
+    transportLabel: String,
+    meteredLabel: String,
+    validatedLabel: String,
+    localIp: String,
+    dnsServers: String,
+    linkDown: String,
+    linkUp: String,
+    liveDown: String,
+    liveUp: String,
+    sessionDown: String,
+    sessionUp: String,
+    trafficOk: Boolean,
+    labels: Triple<String, String, String>,
+    liveLabels: Triple<String, String, String>,
+    sessionLabels: Pair<String, String>,
+    unsupportedLabel: String,
+    onRefresh: () -> Unit
+) {
+    val dotColor = when {
+        !online -> Color(0xFFE2574C)
+        validated -> Color(0xFF7BD88F)
+        else -> Color(0xFFFFB74D)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = transportLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "$validatedLabel · $meteredLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted
+                )
+            }
+            Pressable(onClick = onRefresh) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(InkSurfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_set_refresh),
+                        contentDescription = liveLabels.third,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        InfoLine(labels.first, localIp)
+        InfoLine(labels.second, dnsServers)
+        InfoLine(labels.third, "↓ $linkDown · ↑ $linkUp")
+        Spacer(Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            LiveStat(liveLabels.first, liveDown, Modifier.weight(1f))
+            LiveStat(liveLabels.second, liveUp, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            LiveStat(sessionLabels.first, sessionDown, Modifier.weight(1f), muted = true)
+            LiveStat(sessionLabels.second, sessionUp, Modifier.weight(1f), muted = true)
+        }
+        if (!trafficOk) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = unsupportedLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = CloudMuted,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun LiveStat(label: String, value: String, modifier: Modifier = Modifier, muted: Boolean = false) {
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = CloudMuted)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = if (muted) {
+                MaterialTheme.typography.bodyMedium
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
+            color = if (muted) CloudMuted else BitCyan,
+            fontWeight = if (muted) FontWeight.Normal else FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun DiagnosticsCard(
+    diagnosis: Diagnosis?,
+    running: Boolean,
+    runLabel: String,
+    runningLabel: String,
+    copyLabel: String,
+    emptyHint: String,
+    healthyVerdict: String,
+    issuesVerdict: (Int) -> String,
+    checkLabels: DiagnosisLabels,
+    onRun: () -> Unit,
+    onCopy: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Pressable(onClick = onRun) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (running) InkSurfaceVariant else BitCyan)
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (running) {
+                        CircularProgressIndicator(
+                            color = BitCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = if (running) runningLabel else runLabel,
+                        color = if (running) MaterialTheme.colorScheme.onSurface else Ink,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            if (diagnosis != null && !running) {
+                Spacer(Modifier.width(10.dp))
+                Pressable(onClick = onCopy) {
+                    Text(
+                        text = copyLabel,
+                        color = BitCyan,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+
+        val result = diagnosis
+        if (result == null) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = emptyHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted
+            )
+            return@Column
+        }
+
+        Spacer(Modifier.height(14.dp))
+        val issues = diagnosisIssues(result).size
+        Text(
+            text = if (issues == 0) healthyVerdict else issuesVerdict(issues),
+            style = MaterialTheme.typography.titleSmall,
+            color = if (issues == 0) Color(0xFF7BD88F) else Color(0xFFFFB74D),
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(10.dp))
+        result.dnsChecks.forEach { check ->
+            CheckRow(checkLabels.dns, check)
+        }
+        result.dohCheck?.let { check ->
+            CheckRow(checkLabels.doh, check)
+        }
+        result.endpointChecks.forEach { check ->
+            CheckRow(checkLabels.https, check)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = checkLabels.download,
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = result.downloadMbps?.let { NetworkFormat.megabits(it) } ?: "-",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (result.downloadMbps != null) BitCyan else Color(0xFFE2574C),
+                fontWeight = FontWeight.Bold
+            )
+        }
+        if (result.downloadBytes > 0) {
+            Text(
+                text = "${NetworkFormat.traffic(result.downloadBytes)} · ${result.downloadMs} ms",
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted
+            )
+        }
+        result.proxyCheck?.let { check ->
+            Spacer(Modifier.height(6.dp))
+            CheckRow(checkLabels.proxy, check)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.SHORT,
+                java.text.DateFormat.MEDIUM
+            ).format(java.util.Date(result.checkedAtMs)),
+            style = MaterialTheme.typography.labelSmall,
+            color = CloudFaint
+        )
+    }
+}
+
+@Composable
+private fun CheckRow(category: String, check: TimedCheck) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (check.ok) Color(0xFF7BD88F) else Color(0xFFE2574C))
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = check.target.ifBlank { check.name },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = "$category · ${check.detail}",
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted,
+                maxLines = 1
+            )
+        }
+        Text(
+            text = "${check.elapsedMs} ms",
+            style = MaterialTheme.typography.bodySmall,
+            color = CloudMuted
+        )
+    }
+}
+
+/** Failed probes in a run, as UI-neutral keys the verdict line counts. */
+private fun diagnosisIssues(result: Diagnosis): List<String> = buildList {
+    if (!result.connection.online) add("offline")
+    if (!result.connection.validated) add("unvalidated")
+    result.dnsChecks.filter { !it.ok }.forEach { add("dns:${it.target}") }
+    result.dohCheck?.takeIf { !it.ok }?.let { add("doh") }
+    result.endpointChecks.filter { !it.ok }.forEach { add("https:${it.target}") }
+    if (result.downloadMbps == null) add("download")
+    result.proxyCheck?.takeIf { !it.ok }?.let { add("proxy") }
+}
+
+private fun buildDiagnosisText(
+    result: Diagnosis,
+    s: com.bitstream.app.ui.i18n.BitStrings
+): String = buildString {
+    appendLine("Bitstream network diagnostics")
+    appendLine("Checked: ${java.util.Date(result.checkedAtMs)}")
+    appendLine("Connection: ${result.connection.transport} validated=${result.connection.validated} metered=${result.connection.metered}")
+    appendLine("Local IP: ${result.connection.localIp ?: "-"}  DNS: ${result.connection.dnsServers.joinToString(", ").ifBlank { "-" }}")
+    appendLine("Link: down ${NetworkFormat.linkKbps(result.connection.linkDownKbps)} up ${NetworkFormat.linkKbps(result.connection.linkUpKbps)}")
+    appendLine()
+    appendLine("${s.extra.netCheckDns}:")
+    result.dnsChecks.forEach { appendLine("  ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
+    result.dohCheck?.let { appendLine("${s.extra.netCheckDoh}: ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
+    appendLine("${s.extra.netCheckHttps}:")
+    result.endpointChecks.forEach { appendLine("  ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
+    appendLine("${s.extra.netCheckDownload}: ${result.downloadMbps?.let { NetworkFormat.megabits(it) } ?: "-"} (${NetworkFormat.traffic(result.downloadBytes)} in ${result.downloadMs}ms)")
+    result.proxyCheck?.let { appendLine("${s.extra.netCheckProxy}: ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
 }

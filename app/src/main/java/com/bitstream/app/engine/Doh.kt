@@ -12,6 +12,18 @@ import java.net.InetAddress
  * Provider list and bootstrap addresses mirrored from CloudStream
  * (`network/DohProviders.kt`).
  */
+/** The DoH endpoint URL for a provider index, or null when DoH is off. */
+internal fun dohEndpoint(provider: Int): String? = when (provider) {
+    1 -> "https://dns.google/dns-query"
+    2 -> "https://cloudflare-dns.com/dns-query"
+    3 -> "https://dns.adguard.com/dns-query"
+    4 -> "https://resolver2.dns.watch/dns-query"
+    5 -> "https://dns.quad9.net/dns-query"
+    6 -> "https://doh.dns.sb/dns-query"
+    7 -> "https://private.canadianshield.cira.ca/dns-query"
+    else -> null
+}
+
 fun OkHttpClient.Builder.addDohProvider(provider: Int): OkHttpClient.Builder = when (provider) {
     1 -> addGenericDoh("https://dns.google/dns-query", listOf("8.8.4.4", "8.8.8.8"))
     2 -> addGenericDoh("https://cloudflare-dns.com/dns-query", listOf("1.1.1.1", "1.0.0.1"))
