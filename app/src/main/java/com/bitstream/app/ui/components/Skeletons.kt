@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 
@@ -34,10 +35,11 @@ import com.bitstream.app.ui.theme.rememberPosterMinWidth
 @Composable
 fun ShimmerPosterRow(count: Int = 3) {
     val width = rememberPosterCardWidth()
+    val window = LocalBitWindow.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = window.pagePadding),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         repeat(count) {
@@ -48,9 +50,10 @@ fun ShimmerPosterRow(count: Int = 3) {
 
 @Composable
 fun ShimmerSectionHeader(width: Dp = 150.dp) {
+    val window = LocalBitWindow.current
     ShimmerBox(
         modifier = Modifier
-            .padding(start = 20.dp)
+            .padding(start = window.pagePadding)
             .width(width)
             .height(20.dp),
         corner = 7.dp
@@ -60,6 +63,14 @@ fun ShimmerSectionHeader(width: Dp = 150.dp) {
 /** Mirrors [HomeScreen]: a hero, then poster sections. */
 @Composable
 fun ShimmerHomeFeed() {
+    val window = LocalBitWindow.current
+    // Mirror the real hero: scaled to the window height in landscape instead
+    // of the portrait 500 dp, so loading does not reflow on rotation.
+    val heroHeight = if (window.isLandscape) {
+        (window.height * 0.72f).coerceIn(260.dp, 420.dp)
+    } else {
+        500.dp
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -68,9 +79,9 @@ fun ShimmerHomeFeed() {
     ) {
         ShimmerBox(
             modifier = Modifier
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = window.pagePadding)
                 .fillMaxWidth()
-                .height(500.dp),
+                .height(heroHeight),
             corner = 26.dp
         )
         repeat(3) {
@@ -102,15 +113,22 @@ fun ShimmerGrid(count: Int = 12, bottomPadding: Dp = 120.dp) {
 /** Mirrors the live detail page. */
 @Composable
 fun ShimmerDetail() {
+    val window = LocalBitWindow.current
     Column(modifier = Modifier.fillMaxSize()) {
         ShimmerBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp),
+                .height(
+                    when {
+                        window.isCompactLandscape -> 168.dp
+                        window.isLandscape -> 200.dp
+                        else -> 320.dp
+                    }
+                ),
             corner = 0.dp
         )
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(horizontal = window.contentPadding, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ShimmerBox(modifier = Modifier.fillMaxWidth(0.72f).height(30.dp), corner = 9.dp)

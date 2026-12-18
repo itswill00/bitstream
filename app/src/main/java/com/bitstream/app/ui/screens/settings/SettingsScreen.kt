@@ -146,7 +146,7 @@ fun SettingsScreen(
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = window.pagePadding)
+            .padding(horizontal = window.contentPadding)
     ) {
         Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 16.dp))
         SettingsPageHeader(R.drawable.ic_set_gear, s.settingsTitle)

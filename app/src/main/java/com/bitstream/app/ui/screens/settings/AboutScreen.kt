@@ -71,7 +71,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             .background(Ink)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = window.pagePadding)
+            .padding(horizontal = window.contentPadding)
     ) {
         Spacer(Modifier.height(12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)

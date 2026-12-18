@@ -112,7 +112,7 @@ fun LogsScreen(onBack: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = window.contentPadding, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BackPill(label = "‹ ${s.back}", onClick = onBack)
@@ -130,7 +130,7 @@ fun LogsScreen(onBack: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = window.pagePadding),
+                .padding(horizontal = window.contentPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TabPill(label = s.logsAppTab, selected = tab == 0) { tab = 0 }
@@ -140,7 +140,7 @@ fun LogsScreen(onBack: () -> Unit) {
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = window.contentPadding, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -169,7 +169,7 @@ fun LogsScreen(onBack: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                    .padding(horizontal = window.contentPadding, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TabPill(label = s.logsOnlyApp, selected = onlyApp) { onlyApp = !onlyApp }

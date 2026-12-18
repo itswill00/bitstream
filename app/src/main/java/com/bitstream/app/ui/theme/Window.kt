@@ -26,6 +26,12 @@ data class BitWindow(
     val isCompactLandscape: Boolean,
     val isTwoPane: Boolean,
     val pagePadding: Dp,
+    /**
+     * Page padding for reading/settings content. On a very wide window this
+     * grows past [pagePadding] so the content centres at about 760 dp wide
+     * instead of stretching full bleed; on phones it equals [pagePadding].
+     */
+    val contentPadding: Dp,
     val bottomPadding: Dp
 ) {
     companion object {
@@ -33,6 +39,12 @@ data class BitWindow(
             val width = widthDp.coerceAtLeast(1)
             val height = heightDp.coerceAtLeast(1)
             val landscape = width > height
+            val basePadding = when {
+                width >= 1200 -> 40.dp
+                width >= 840 -> 32.dp
+                width >= 600 -> 24.dp
+                else -> 20.dp
+            }
             return BitWindow(
                 width = width.dp,
                 height = height.dp,
@@ -46,11 +58,11 @@ data class BitWindow(
                 // Only give two panes to a window that can hold both without
                 // squeezing the content into phone-width columns.
                 isTwoPane = landscape && width >= 900 && height >= 500,
-                pagePadding = when {
-                    width >= 1200 -> 40.dp
-                    width >= 840 -> 32.dp
-                    width >= 600 -> 24.dp
-                    else -> 20.dp
+                pagePadding = basePadding,
+                contentPadding = if (width > 760) {
+                    maxOf(basePadding, ((width - 760) / 2).dp)
+                } else {
+                    basePadding
                 },
                 bottomPadding = if (landscape) 96.dp else 120.dp
             )

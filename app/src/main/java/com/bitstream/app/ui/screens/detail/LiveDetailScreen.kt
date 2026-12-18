@@ -574,7 +574,7 @@ fun LiveDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = window.pagePadding)
+                                .padding(horizontal = window.contentPadding)
                                 .padding(top = heroHeight - heroOverlap),
                             verticalAlignment = Alignment.Top
                         ) {
@@ -644,7 +644,7 @@ fun LiveDetailScreen(
 
             // ---- Watch, list, share, trailer ----
             item(key = "actions") {
-                Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
                     Spacer(Modifier.height(blockGap))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -746,7 +746,7 @@ fun LiveDetailScreen(
 
             // ---- Synopsis ----
             item(key = "synopsis") {
-                Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
                     Spacer(Modifier.height(sectionGap))
                     SectionHeader(title = s.synopsis)
                     Spacer(Modifier.height(8.dp))
@@ -788,7 +788,7 @@ fun LiveDetailScreen(
             // ---- Cast ----
             if (showCast && actors.isNotEmpty()) {
                 item(key = "cast") {
-                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
                         Spacer(Modifier.height(sectionGap))
                         SectionHeader(title = s.cast)
                         Spacer(Modifier.height(12.dp))
@@ -813,7 +813,7 @@ fun LiveDetailScreen(
             // ---- Episodes ----
             if (isEpisodeBased) {
                 item(key = "episodes") {
-                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
                         Spacer(Modifier.height(sectionGap))
                         SectionHeader(
                             title = s.episodes,
@@ -881,7 +881,7 @@ fun LiveDetailScreen(
 
             if (isEpisodeBased && episodes.isEmpty()) {
                 item(key = "noEpisodes") {
-                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = s.extra2.noEpisodesFound,
@@ -917,7 +917,7 @@ fun LiveDetailScreen(
                     description = episodeDescriptions.getOrNull(index),
                     progress = progress,
                     watched = watched,
-                    modifier = Modifier.padding(horizontal = window.pagePadding),
+                    modifier = Modifier.padding(horizontal = window.contentPadding),
                     onClick = { resolve(episode.data, response.name) },
                     onLongClick = {
                         // CloudStream exposes watched options on long-press; the
@@ -930,7 +930,7 @@ fun LiveDetailScreen(
             // ---- Similar ----
             if (showSimilar && similarItems.isNotEmpty()) {
                 item(key = "similar") {
-                    Column(modifier = Modifier.padding(horizontal = window.pagePadding)) {
+                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
                         Spacer(Modifier.height(sectionGap))
                         SectionHeader(title = s.similar)
                         Spacer(Modifier.height(12.dp))
