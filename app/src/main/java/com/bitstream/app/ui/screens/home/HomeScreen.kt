@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -657,6 +658,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { Int.MAX_VALUE })
     val context = LocalContext.current
     val window = LocalBitWindow.current
+    val pixelDensity = LocalDensity.current.density
     // Portrait can afford a tall cinematic banner. In landscape the same 500 dp
     // would fill the whole viewport, so scale it to the available height while
     // keeping a floor that still shows the artwork and the actions.
@@ -709,8 +711,14 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     LaunchedEffect(count, autoRotate) {
         if (autoRotate && count > 1) {
             while (true) {
+                val pageBeforeWait = pagerState.currentPage
                 delay(6_500)
-                if (pagerState.isScrollInProgress) continue
+                // A manual swipe during the wait changes the page; restart the
+                // whole interval instead of advancing straight after the user
+                // just chose a slide.
+                if (pagerState.isScrollInProgress || pagerState.currentPage != pageBeforeWait) {
+                    continue
+                }
                 try {
                     pagerState.animateScrollToPage(pagerState.currentPage + 1)
                 } catch (c: CancellationException) {
@@ -741,14 +749,20 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
                 details = details["${item.apiName}|${item.url}"],
                 compact = compact,
                 modifier = Modifier.graphicsLayer {
-                    val distance = (
+                    val signedOffset = (
                         (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                        ).absoluteValue.coerceIn(0f, 1f)
-                    val depth = 1f - distance
-                    val scale = lerp(0.86f, 1f, depth)
+                        ).coerceIn(-1f, 1f)
+                    val depth = 1f - signedOffset.absoluteValue
+                    // CloudStream lays the slides out as a shallow carousel:
+                    // the neighbours sit slightly smaller and angled away from
+                    // the viewer. Keep the centre slide perfectly flat so text
+                    // and logo artwork stay crisp while it is resting.
+                    val scale = lerp(0.88f, 1f, depth)
                     scaleX = scale
                     scaleY = scale
-                    alpha = lerp(0.5f, 1f, depth)
+                    rotationY = signedOffset * 16f
+                    cameraDistance = 20f * pixelDensity
+                    alpha = lerp(0.45f, 1f, depth)
                 }
             )
         }
