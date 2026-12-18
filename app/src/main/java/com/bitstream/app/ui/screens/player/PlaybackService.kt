@@ -57,7 +57,16 @@ class PlaybackService : Service() {
 
     override fun onDestroy() {
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            if (keepNotification) {
+                // Paused playback: leave the media notification in the shade so it
+                // can be tapped to resume, while dropping the foreground slot.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_DETACH)
+                } else {
+                    @Suppress("DEPRECATION")
+                    stopForeground(false)
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } else {
                 @Suppress("DEPRECATION")
@@ -72,7 +81,13 @@ class PlaybackService : Service() {
         private const val EXTRA_NOTIFICATION_ID = "notification_id"
         private const val EXTRA_NOTIFICATION = "notification"
 
+        // stopService() does not deliver an Intent to onStartCommand, so the
+        // keep-on-stop decision must be a process-local flag read by onDestroy.
+        @Volatile
+        private var keepNotification = false
+
         fun start(context: Context, notificationId: Int, notification: Notification) {
+            keepNotification = false
             val intent = Intent(context, PlaybackService::class.java).apply {
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)
                 putExtra(EXTRA_NOTIFICATION, notification)
@@ -81,8 +96,10 @@ class PlaybackService : Service() {
                 .onFailure { AppLog.w(TAG, "Could not start: ${it.message}") }
         }
 
-        fun stop(context: Context) {
-            runCatching { context.stopService(Intent(context, PlaybackService::class.java)) }
+        fun stop(context: Context, keepNotification: Boolean = false) {
+            this.keepNotification = keepNotification
+            val intent = Intent(context, PlaybackService::class.java)
+            runCatching { context.stopService(intent) }
         }
     }
 }

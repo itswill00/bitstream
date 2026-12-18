@@ -69,7 +69,9 @@ fun EpisodePickerOverlay(
     val seasons = remember(episodes) {
         episodes.mapNotNull { it.season }.distinct().sorted()
     }
-    val hasSeasons = seasons.isNotEmpty()
+    // Only use the season split when every episode has a season; mixed data used
+    // to hide all episodes whose season was null behind a non-empty season panel.
+    val hasSeasons = seasons.isNotEmpty() && episodes.all { it.season != null }
     var selectedSeason by remember(episodes, hasSeasons) {
         mutableIntStateOf(episodes.getOrNull(currentIndex)?.season ?: seasons.firstOrNull() ?: 0)
     }

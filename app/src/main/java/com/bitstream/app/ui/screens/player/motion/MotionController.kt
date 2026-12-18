@@ -119,10 +119,10 @@ internal class MotionController(
             outputFps > 0 -> FrameInterpolationStatus.Active(
                 sourceFps = (sourceFps * speed).roundToInt(),
                 outputFps = outputFps,
-                limit = if (control.limitedByResolution) {
-                    FrameInterpolationStatus.RateLimit.RESOLUTION
-                } else {
-                    FrameInterpolationStatus.RateLimit.NONE
+                limit = when {
+                    control.limitedByResolution -> FrameInterpolationStatus.RateLimit.RESOLUTION
+                    target < maxFps -> FrameInterpolationStatus.RateLimit.SCREEN
+                    else -> FrameInterpolationStatus.RateLimit.NONE
                 },
                 targetFps = target,
             )

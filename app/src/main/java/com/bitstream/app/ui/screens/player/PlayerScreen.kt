@@ -264,6 +264,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
@@ -289,12 +290,18 @@ private fun mimeForType(type: String?): String? = when (type) {
 }
 
 /** Mirrors CloudStream's subtitle mime detection, defaulting to SubRip. */
-private fun mimeForSubtitle(url: String): String = when {
-    url.endsWith("vtt", true) -> MimeTypes.TEXT_VTT
-    url.endsWith("srt", true) -> MimeTypes.APPLICATION_SUBRIP
-    url.endsWith("xml", true) || url.endsWith("ttml", true) -> MimeTypes.APPLICATION_TTML
-    url.endsWith("ass", true) || url.endsWith("ssa", true) -> MimeTypes.TEXT_SSA
-    else -> MimeTypes.APPLICATION_SUBRIP
+private fun mimeForSubtitle(url: String): String {
+    // Signed subtitle URLs carry query tokens (?token=...), so never match the
+    // extension against the full URL; VTT/ASS/TTML would fall through to SubRip.
+    val path = url.substringBefore('#').substringBefore('?').lowercase()
+    return when {
+        path.endsWith(".vtt") -> MimeTypes.TEXT_VTT
+        path.endsWith(".srt") -> MimeTypes.APPLICATION_SUBRIP
+        path.endsWith(".xml") || path.endsWith(".ttml") || path.endsWith(".dfxp") ->
+            MimeTypes.APPLICATION_TTML
+        path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+        else -> MimeTypes.APPLICATION_SUBRIP
+    }
 }
 
 /** Some extensions omit the protocol; media3 needs an absolute URL. */
@@ -534,6 +541,8 @@ fun PlayerScreen(
     episode: Int? = null,
     year: Int? = null,
     malId: Int? = null,
+    /** Adult-content flag from the title, stored with watch history. */
+    isNsfw: Boolean = false,
     /** True while the activity is shown as a picture in picture window. */
     inPip: Boolean = false,
     onBack: () -> Unit
@@ -713,7 +722,8 @@ fun PlayerScreen(
             episodeName?.let { append(" - ").append(it) }
         }
     }
-    val headerSource = source?.takeIf { it.isNotBlank() && showPlayerSource }
+    val headerSource = (variant.source ?: source)
+        ?.takeIf { it.isNotBlank() && showPlayerSource }
 
     // Mirror CloudStream: app OkHttp client (+provider interceptor), real UA.
     val dataSourceFactory = remember(variant) {
@@ -788,7 +798,8 @@ fun PlayerScreen(
             .distinctBy { it.url }
     }
 
-    val mediaItem = remember(variant, effectiveSubtitles, downloadedSubs) {
+    val uppercaseSubtitles = subStyleState.value.uppercase
+    val mediaItem = remember(variant, effectiveSubtitles, downloadedSubs, uppercaseSubtitles) {
         val subs = allSubtitleTracks.mapIndexedNotNull { index, track ->
             runCatching {
                 val fixed = fixedSubtitleUrl(track.url)
@@ -807,7 +818,8 @@ fun PlayerScreen(
             // (stream, subtitle list, downloads). Timing/style changes are applied
             // by re-parsing the text track, so they never reload the video.
             .setMediaId(
-                "${variant.url}|${effectiveSubtitles.orEmpty().hashCode()}|${downloadedSubs.hashCode()}"
+                "${variant.url}|${effectiveSubtitles.orEmpty().hashCode()}|" +
+                    "${downloadedSubs.hashCode()}|up=$uppercaseSubtitles"
             )
             .setSubtitleConfigurations(subs)
             .build()
@@ -863,20 +875,27 @@ fun PlayerScreen(
                 enabled = smoothEnabled
                 maxFps = initialTarget
             }
-            val tuning = MotionTuning.fromMode(smoothnessMode)
-            val effects: List<Effect> = listOf(
-                FrameInterpolationEffect(motion.control) {
-                    val engine = if (backendMode == MotionTuning.BACKEND_CPU) {
-                        CpuMotionEngine(tuning)
-                    } else {
-                        FlowMotionEngine(tuning)
+            try {
+                val tuning = MotionTuning.fromMode(smoothnessMode)
+                val effects: List<Effect> = listOf(
+                    FrameInterpolationEffect(motion.control) {
+                        val engine = if (backendMode == MotionTuning.BACKEND_CPU) {
+                            CpuMotionEngine(tuning)
+                        } else {
+                            FlowMotionEngine(tuning)
+                        }
+                        motion.attachEngine(engine)
+                        engine
                     }
-                    motion.attachEngine(engine)
-                    engine
-                }
-            )
-            exo.setVideoEffects(effects)
-            motion
+                )
+                exo.setVideoEffects(effects)
+                motion
+            } catch (t: Throwable) {
+                // MotionController registers a listener and a 500ms poll in init;
+                // release it if installing the Media3 effect throws.
+                motion.release()
+                throw t
+            }
         }.getOrNull()
     }
 
@@ -1096,6 +1115,8 @@ fun PlayerScreen(
     var sourceLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourceJob by remember { mutableStateOf<Job?>(null) }
+    var episodeSwitchJob by remember { mutableStateOf<Job?>(null) }
+    var episodeSwitchToken by remember { mutableIntStateOf(0) }
     var maxHeight by remember { mutableIntStateOf(0) }
     var videoSize by remember { mutableStateOf<VideoSize?>(null) }
     // With an interpolation effect installed the player reports videoSize 0x0, so
@@ -1140,7 +1161,9 @@ fun PlayerScreen(
     fun pauseForSheet() {
         if (sheetPauseHeld) return
         sheetPauseHeld = true
-        resumeAfterSheet = exo.isPlaying
+        // While buffering isPlaying is false even though playWhenReady is true;
+        // playback could start behind an open picker if we tested only isPlaying.
+        resumeAfterSheet = exo.playWhenReady || exo.isPlaying
         if (resumeAfterSheet) runCatching { exo.pause() }
     }
 
@@ -1270,6 +1293,21 @@ fun PlayerScreen(
         playbackError = null
         buffering = true
         showSourceSheet = false
+        // A manual source switch supersedes a pending next-episode resolution.
+        episodeSwitchJob?.cancel()
+        episodeSwitchJob = null
+        episodeSwitchToken++
+        resumeCardPosition = null
+        trackInfo = null
+        trackVideoSize = null
+        videoSize = null
+        appliedDefaultQuality = false
+        maxHeight = 0
+        runCatching {
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                .build()
+        }
         // Opening the source sheet paused playback. Remember that here: the swap
         // effect only restores playWhenReady, so without this the new stream would
         // load and sit paused. Error-driven switches have nothing held.
@@ -1316,6 +1354,13 @@ fun PlayerScreen(
         }
     }
 
+    // Warm and populate the source list as soon as playback starts. Without
+    // this, autoNextSource had nothing to switch to on an error and the settings
+    // hub opened an empty Sources sheet until the user visited the bottom chip.
+    LaunchedEffect(apiName, currentData) {
+        loadSources(reload = false)
+    }
+
     fun nextUntriedSource(): ExtractorLink? {
         val tried = failedUrls + variant.url
         return sourceLinks.firstOrNull { it.url !in tried }
@@ -1350,51 +1395,67 @@ fun PlayerScreen(
     fun playEpisode(index: Int) {
         val api = apiName ?: return
         val next = episodeList.getOrNull(index) ?: return
-        episodeIdx = index
-        playingTitle = next.title
-        currentData = next.data
-        currentSubtitles = null
-        extraSubtitles = null
-        downloadedSubs = emptyList()
-        // A new episode must not inherit the previous one's side-loaded track: the
-        // stale key would keep drawing the old file and block auto-select.
-        selectedSubtitleKey = null
-        selectedSubtitleLabel = null
-        selectedSubtitleLang = null
-        syncCues = emptyList()
-        failedUrls = emptySet()
-        appliedDefaultQuality = false
-        pendingSeekMs = 0L
-        maxHeight = 0
-        // The quality cap is player-level, so it has to be dropped explicitly or
-        // the new episode stays at the old height while the chip reads "Auto".
-        runCatching {
-            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-                .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
-                .build()
-        }
+        // Resolve first, then swap the episode state atomically. The old code set
+        // episodeIdx/currentData before firstLink returned, so progress writes and
+        // an ended stream could be attributed to the next episode, and a failed
+        // lookup left the UI pointing at an episode that never started.
+        episodeSwitchJob?.cancel()
+        val token = ++episodeSwitchToken
         playbackError = null
-        buffering = true
-        resumeAfterSheet = false
-        sheetPauseHeld = false
-        scope.launch {
+        episodeSwitchJob = scope.launch {
             val link = PlaybackResolver.firstLink(api, next.data)
+            if (token != episodeSwitchToken) return@launch
             if (link == null) {
-                playbackError = s.noPlayableLink
-                buffering = false
-            } else {
-                variant = StreamVariant(
-                    url = link.url,
-                    referer = link.referer?.takeIf { it.isNotBlank() },
-                    headers = encodeHeaders(link.getAllHeaders()),
-                    source = link.source.takeIf { it.isNotBlank() },
-                    type = when {
-                        link.isM3u8 -> "M3U8"
-                        link.isDash -> "DASH"
-                        else -> "VIDEO"
-                    }
-                )
+                // Keep the current episode untouched and just report the failed
+                // switch; showing an error overlay over the still-playing stream
+                // made Retry act on the wrong episode.
+                Toast.makeText(context, s.noPlayableLink, Toast.LENGTH_SHORT).show()
+                return@launch
             }
+            episodeIdx = index
+            playingTitle = next.title
+            currentData = next.data
+            currentSubtitles = null
+            extraSubtitles = null
+            downloadedSubs = emptyList()
+            // A new episode must not inherit the previous one's side-loaded track:
+            // the stale key would keep drawing the old file and block auto-select.
+            selectedSubtitleKey = null
+            selectedSubtitleLabel = null
+            selectedSubtitleLang = null
+            syncCues = emptyList()
+            failedUrls = emptySet()
+            appliedDefaultQuality = false
+            pendingSeekMs = 0L
+            maxHeight = 0
+            sourceLinks = emptyList()
+            sourcesLoading = false
+            sourceJob?.cancel()
+            resumeCardPosition = null
+            trackInfo = null
+            trackVideoSize = null
+            videoSize = null
+            // The quality cap is player-level, so it has to be dropped explicitly
+            // or the new episode stays at the old height while the chip reads Auto.
+            runCatching {
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                    .build()
+            }
+            buffering = true
+            resumeAfterSheet = false
+            sheetPauseHeld = false
+            variant = StreamVariant(
+                url = link.url,
+                referer = link.referer?.takeIf { it.isNotBlank() },
+                headers = encodeHeaders(link.getAllHeaders()),
+                source = link.source.takeIf { it.isNotBlank() },
+                type = when {
+                    link.isM3u8 -> "M3U8"
+                    link.isDash -> "DASH"
+                    else -> "VIDEO"
+                }
+            )
         }
     }
 
@@ -1507,6 +1568,67 @@ fun PlayerScreen(
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
+    fun currentWatchEntry(positionMs: Long, durationMs: Long) = WatchEntry(
+        key = watchKeyValue,
+        // Keep the series/movie title (stable), not the episode name.
+        title = title,
+        url = variant.url,
+        referer = variant.referer,
+        headers = variant.headers,
+        posterUrl = posterUrl,
+        apiName = apiName,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        updatedAt = System.currentTimeMillis(),
+        source = variant.source,
+        type = variant.type,
+        subtitles = effectiveSubtitles,
+        resolveData = currentData,
+        detailUrl = detailUrl,
+        episodes = episodes,
+        episodeIndex = episodeIdx,
+        // Read the position here instead of closing over the values captured at
+        // the first composition: this runs from long-lived effects, and the
+        // season/episode change when the player auto-advances.
+        season = episodeList.getOrNull(episodeIdx)?.season ?: season,
+        episode = episodeList.getOrNull(episodeIdx)?.episode ?: episode,
+        year = year,
+        malId = malId,
+        isNsfw = isNsfw
+    )
+
+    fun persistProgress() {
+        val d = exo.duration
+        val p = exo.currentPosition
+        if (d > 0 && p > 0) {
+            val entry = currentWatchEntry(p, d)
+            val episodeKey = EpisodeProgressStore.key(watchKeyValue, currentData)
+            // Both stores rewrite a JSON blob in SharedPreferences. Doing that on the
+            // main thread every few seconds was a visible periodic hitch, so the write
+            // is handed to the IO dispatcher; the snapshot is taken here, on the main
+            // thread, while the player values are still consistent.
+            progressScope.launch {
+                WatchStore.save(context, entry)
+                EpisodeProgressStore.save(context, episodeKey, p, d)
+            }
+        }
+    }
+
+    /** Final write when the player closes; the scope is about to be cancelled. */
+    fun persistProgressNow() {
+        val d = exo.duration
+        val p = exo.currentPosition
+        if (d > 0 && p > 0) {
+            WatchStore.save(context, currentWatchEntry(p, d))
+            EpisodeProgressStore.save(
+                context,
+                EpisodeProgressStore.key(watchKeyValue, currentData),
+                p,
+                d
+            )
+        }
+    }
+
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -1525,6 +1647,10 @@ fun PlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_ENDED) {
+                    // Save the final position before auto-next changes currentData:
+                    // the five-second ticker can be up to five seconds behind, and
+                    // otherwise the just-finished episode may not be marked watched.
+                    persistProgress()
                     scrobbler.noteProgress(100f)
                     scrobbler.stopAsync()
                     // A finished movie leaves Continue watching even when the
@@ -1903,8 +2029,10 @@ fun PlayerScreen(
     // Load the cues of the selected side-loaded track. The delay is applied when
     // rendering them, so this only needs to re-run when the selected track changes.
     LaunchedEffect(selectedSideSubtitleUrl) {
+        // Clear immediately so the previous track cannot keep drawing while the
+        // new file loads (or stay on screen if the new one fails to parse).
+        syncCues = emptyList()
         if (selectedSideSubtitleUrl == null) {
-            syncCues = emptyList()
             syncLoading = false
             return@LaunchedEffect
         }
@@ -2068,7 +2196,7 @@ fun PlayerScreen(
     // track, fetch one from the enabled providers instead.
     val autoSubtitle = remember { SettingsPrefs.autoSubtitle(context) }
     var autoSubtitleAppliedFor by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(trackInfo, autoSubtitle) {
+    LaunchedEffect(trackInfo, autoSubtitle, selectedSubtitleKey, subtitlesOff) {
         if (!autoSubtitle || subtitlesOff || selectedSubtitleKey != null) return@LaunchedEffect
         val mediaId = exo.currentMediaItem?.mediaId ?: return@LaunchedEffect
         if (autoSubtitleAppliedFor == mediaId) return@LaunchedEffect
@@ -2106,6 +2234,8 @@ fun PlayerScreen(
             )
         ) ?: return@LaunchedEffect
         val file = picked.first
+        // The user may have picked a track while the download was in flight.
+        if (subtitlesOff || selectedSubtitleKey != null) return@LaunchedEffect
         val url = runCatching {
             FileProvider.getUriForFile(
                 context,
@@ -2160,8 +2290,13 @@ fun PlayerScreen(
     // Keyed on controlsEpoch (bumped whenever the controls are shown) instead of
     // controlsVisible, so the screen body does not subscribe to the visibility
     // flag; reading it inside the block is not a composition read.
-    LaunchedEffect(controlsEpoch, isPlaying, playbackError, controlsTimeoutSec, showSyncSheet, showEpisodeSheet, showSettingsSheet, showSmoothSheet) {
+    LaunchedEffect(
+        controlsEpoch, isPlaying, playbackError, controlsTimeoutSec,
+        showSyncSheet, showEpisodeSheet, showSettingsSheet, showSmoothSheet,
+        seekPreviewMs
+    ) {
         if (controlsVisible && isPlaying && playbackError == null && controlsTimeoutSec > 0 &&
+            seekPreviewMs == null &&
             !showSyncSheet && !showEpisodeSheet && !showSettingsSheet && !showSmoothSheet
         ) {
             delay(controlsTimeoutSec * 1000L)
@@ -2183,66 +2318,6 @@ fun PlayerScreen(
         exo.seekTo(target)
         val secs = (abs(deltaMs) / 1000).coerceAtLeast(1)
         seekFlash = if (deltaMs < 0) "−${secs}s" else "+${secs}s"
-    }
-
-    fun currentWatchEntry(positionMs: Long, durationMs: Long) = WatchEntry(
-        key = watchKeyValue,
-        // Keep the series/movie title (stable), not the episode name.
-        title = title,
-        url = variant.url,
-        referer = variant.referer,
-        headers = variant.headers,
-        posterUrl = posterUrl,
-        apiName = apiName,
-        positionMs = positionMs,
-        durationMs = durationMs,
-        updatedAt = System.currentTimeMillis(),
-        source = variant.source,
-        type = variant.type,
-        subtitles = effectiveSubtitles,
-        resolveData = currentData,
-        detailUrl = detailUrl,
-        episodes = episodes,
-        episodeIndex = episodeIdx,
-        // Read the position here instead of closing over the values captured at
-        // the first composition: this runs from long-lived effects, and the
-        // season/episode change when the player auto-advances.
-        season = episodeList.getOrNull(episodeIdx)?.season ?: season,
-        episode = episodeList.getOrNull(episodeIdx)?.episode ?: episode,
-        year = year,
-        malId = malId
-    )
-
-    fun persistProgress() {
-        val d = exo.duration
-        val p = exo.currentPosition
-        if (d > 0 && p > 0) {
-            val entry = currentWatchEntry(p, d)
-            val episodeKey = EpisodeProgressStore.key(watchKeyValue, currentData)
-            // Both stores rewrite a JSON blob in SharedPreferences. Doing that on the
-            // main thread every few seconds was a visible periodic hitch, so the write
-            // is handed to the IO dispatcher; the snapshot is taken here, on the main
-            // thread, while the player values are still consistent.
-            progressScope.launch {
-                WatchStore.save(context, entry)
-                EpisodeProgressStore.save(context, episodeKey, p, d)
-            }
-        }
-    }
-
-    /** Final write when the player closes; the scope is about to be cancelled. */
-    fun persistProgressNow() {
-        val d = exo.duration
-        val p = exo.currentPosition
-        if (d > 0 && p > 0) {
-            WatchStore.save(context, currentWatchEntry(p, d))
-            EpisodeProgressStore.save(
-                context,
-                EpisodeProgressStore.key(watchKeyValue, currentData),
-                p,
-                d
-            )
-        }
     }
 
     LaunchedEffect(exo) {
@@ -2975,7 +3050,7 @@ fun PlayerScreen(
                 exo.seekTo(if (end > 0) end else stamp.endMs)
             } else {
                 val end = duration.coerceAtLeast(0L)
-                exo.seekTo((exo.currentPosition + skipIntroSeconds * 1000L).coerceIn(0L, end))
+                exo.seekTo((skipIntroSeconds * 1000L).coerceIn(0L, end))
             }
             bumpControls()
         }
@@ -3080,7 +3155,7 @@ fun PlayerScreen(
                     contentDescription = s.extra.rewind,
                     direction = -1,
                     stepMs = doubleTapMs.toLong()
-                ) { seekBy(it) }
+                ) { seekBy(it); controlsEpoch++ }
                 PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
                     if (exo.isPlaying) exo.pause() else exo.play()
                     bumpControls()
@@ -3090,7 +3165,7 @@ fun PlayerScreen(
                     contentDescription = s.extra.forward,
                     direction = 1,
                     stepMs = doubleTapMs.toLong()
-                ) { seekBy(it) }
+                ) { seekBy(it); controlsEpoch++ }
             }
         }
     }
@@ -3220,13 +3295,14 @@ fun PlayerScreen(
                         var longPress = false
                         var aborted = false
                         var pinching = false
+                        var moved = false
                         var volumeLevel = 0f
                         val slop = 26f
 
                         while (true) {
                             val event = withTimeoutOrNull(45L) { awaitPointerEvent() }
                             if (event == null) {
-                                if (!longPress && mode == 0 && !inSystemGestureEdge &&
+                                if (!longPress && !pinching && mode == 0 && !inSystemGestureEdge &&
                                     exo.isPlaying && longPressEnabled &&
                                     System.currentTimeMillis() - startTime >= 450L
                                 ) {
@@ -3266,6 +3342,7 @@ fun PlayerScreen(
                             if (!change.pressed) break
 
                             val total = change.position - startPos
+                            if (!moved && (abs(total.x) > slop || abs(total.y) > slop)) moved = true
                             if (!longPress && mode == 0 && !inSystemGestureEdge) {
                                 if (gestureSeekEnabled && exo.duration > 0 && abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
                                     mode = 1
@@ -3307,7 +3384,9 @@ fun PlayerScreen(
                         } else if (mode == 1) {
                             seekPreviewMs?.let { exo.seekTo(it) }
                             seekPreviewMs = null
-                        } else if (mode == 0 && !aborted && !pinching && !inSystemGestureEdge) {
+                        } else if (mode == 0 && !aborted && !pinching && !moved &&
+                            !inSystemGestureEdge
+                        ) {
                             val held = System.currentTimeMillis() - startTime
                             if (held < 450L) {
                                 handleTap(lastPos.x, size.width)
@@ -3363,7 +3442,8 @@ fun PlayerScreen(
             player = exo,
             url = variant.url,
             headers = previewHeaders,
-            enabled = SettingsPrefs.previewSeekBar(context)
+            enabled = SettingsPrefs.previewSeekBar(context),
+            controlsVisible = controlsVisible
         )
 
         // Seek feedback pill (±10s), centered just above the transport so it
@@ -3427,6 +3507,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(rememberSymmetricSafeDrawing())
                         .padding(
                             horizontal = 16.dp,
                             vertical = if (controlsVisible) 72.dp else 12.dp
@@ -4250,17 +4331,19 @@ fun PlayerScreen(
                             }
                         }
                     }
-                    SmoothDivider()
-                    MotionValueSlider(
-                        label = s.extra4.smShutter,
-                        valueLabel = "${(motionShutter * 100).roundToInt()}%",
-                        value = motionShutter,
-                        range = 0f..1f,
-                        onChange = {
-                            motionShutter = it
-                            SettingsPrefs.setSmoothShutter(context, it)
-                        }
-                    )
+                    if (backendMode != MotionTuning.BACKEND_CPU) {
+                        SmoothDivider()
+                        MotionValueSlider(
+                            label = s.extra4.smShutter,
+                            valueLabel = "${(motionShutter * 100).roundToInt()}%",
+                            value = motionShutter,
+                            range = 0f..1f,
+                            onChange = {
+                                motionShutter = it
+                                SettingsPrefs.setSmoothShutter(context, it)
+                            }
+                        )
+                    }
                     SmoothDivider()
                     MotionValueSlider(
                         label = s.extra4.smContrast,
@@ -4296,16 +4379,18 @@ fun PlayerScreen(
                             SettingsPrefs.setSmoothWarmth(context, it)
                         }
                     )
-                    MotionValueSlider(
-                        label = s.extra4.smSharpness,
-                        valueLabel = "${(motionSharpness * 100).roundToInt()}%",
-                        value = motionSharpness,
-                        range = 0f..1f,
-                        onChange = {
-                            motionSharpness = it
-                            SettingsPrefs.setSmoothSharpness(context, it)
-                        }
-                    )
+                    if (backendMode != MotionTuning.BACKEND_CPU) {
+                        MotionValueSlider(
+                            label = s.extra4.smSharpness,
+                            valueLabel = "${(motionSharpness * 100).roundToInt()}%",
+                            value = motionSharpness,
+                            range = 0f..1f,
+                            onChange = {
+                                motionSharpness = it
+                                SettingsPrefs.setSmoothSharpness(context, it)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -4547,6 +4632,7 @@ fun PlayerScreen(
                     Spacer(Modifier.height(8.dp))
                     MoreActionRow(R.drawable.ic_player_sources, s.source) {
                         into()
+                        loadSources(reload = false)
                         showSourceSheet = true
                     }
                 }
@@ -5081,6 +5167,7 @@ private fun PlayerError(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xE6000000))
+            .windowInsetsPadding(rememberSymmetricSafeDrawing())
             .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -5188,26 +5275,21 @@ private fun BoxScope.SeekPreviewLayer(
     player: Player,
     url: String,
     headers: Map<String, String>,
-    enabled: Boolean
+    enabled: Boolean,
+    controlsVisible: Boolean
 ) {
     val target = previewMs() ?: return
     val density = LocalDensity.current
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    // One effect for the whole scrub. Keying it on the target restarted it on every
-    // drag pixel, which kept resetting the debounce and cancelling the fetch, so a
-    // frame was effectively never ready. It now opens the source once and samples
-    // the moving target, so the thumbnail updates during a continuous drag.
+    // Debounce slightly and always render the latest target, so the final frame
+    // is not left behind when the drag ends inside the throttle window. The source
+    // itself is warmed by the screen-level prepare effect, not restarted per drag.
     LaunchedEffect(url, enabled) {
         if (!enabled || url.isBlank()) return@LaunchedEffect
         val heightPx = with(density) { 96.dp.roundToPx() }
-        // Prepare immediately; the first sample below waits on the same lock.
-        launch { VideoPreview.prepare(url, headers) }
-        var lastAt = 0L
-        snapshotFlow { previewMs() }.filterNotNull().collect { t ->
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastAt < 180L) return@collect
-            lastAt = now
+        snapshotFlow { previewMs() }.filterNotNull().collectLatest { t ->
+            delay(90)
             VideoPreview.frame(url, headers, t, heightPx)?.let { frame = it.asImageBitmap() }
         }
     }
@@ -5220,8 +5302,9 @@ private fun BoxScope.SeekPreviewLayer(
     }
     Column(
         modifier = Modifier
-            .align(Alignment.Center)
-            .offset(y = (-104).dp),
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(rememberSymmetricSafeDrawing())
+            .padding(bottom = if (controlsVisible) 128.dp else 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         frame?.let { bitmap ->
@@ -5627,15 +5710,15 @@ private fun PlayerProgressRow(
             delay(200)
         }
     }
-    // A live stream, or anything else whose duration is not known yet, cannot be
-    // scrubbed: a seek would drop it back to the start and a fixed bar would lie.
-    // It shows the elapsed time and a LIVE tag instead.
-    val live = duration <= 0L
+    // A live stream cannot be scrubbed. A VOD still preparing has no duration
+    // yet; it must not flash a LIVE badge or look scrubbable while it loads.
+    val live = exo.isCurrentMediaItemLive
+    val seekable = !live && duration > 0L
     PlayerSeekBar(
-        positionMs = if (live) 0L else position,
+        positionMs = if (seekable) position else 0L,
         durationMs = duration,
-        bufferedMs = if (live) 0L else buffered,
-        enabled = !live,
+        bufferedMs = if (seekable) buffered else 0L,
+        enabled = seekable,
         contentDescription = s.extra.playbackSeek,
         onScrub = onScrub,
         onSeek = onSeek

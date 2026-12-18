@@ -371,9 +371,17 @@ internal class CpuMotionEngine(
                 } else {
                     val ri = (refYf.roundToInt() * w + refXf.roundToInt()) * 4
                     val ci = (currYf.roundToInt() * w + currXf.roundToInt()) * 4
-                    out[at] = (ref[ri] * wr + curr[ci] * wc).roundToInt().coerceIn(0, 255).toByte()
-                    out[at + 1] = (ref[ri + 1] * wr + curr[ci + 1] * wc).roundToInt().coerceIn(0, 255).toByte()
-                    out[at + 2] = (ref[ri + 2] * wr + curr[ci + 2] * wc).roundToInt().coerceIn(0, 255).toByte()
+                    // Bytes are signed in Kotlin: mask to 0..255 before weighting,
+                    // otherwise bright pixels turn negative and clamp to black.
+                    out[at] = ((ref[ri].toInt() and 0xFF) * wr +
+                        (curr[ci].toInt() and 0xFF) * wc)
+                        .roundToInt().coerceIn(0, 255).toByte()
+                    out[at + 1] = ((ref[ri + 1].toInt() and 0xFF) * wr +
+                        (curr[ci + 1].toInt() and 0xFF) * wc)
+                        .roundToInt().coerceIn(0, 255).toByte()
+                    out[at + 2] = ((ref[ri + 2].toInt() and 0xFF) * wr +
+                        (curr[ci + 2].toInt() and 0xFF) * wc)
+                        .roundToInt().coerceIn(0, 255).toByte()
                 }
                 out[at + 3] = 255.toByte()
                 applyGrade(out, at)

@@ -68,7 +68,10 @@ class PlaybackNotification(
                 if (ongoing) {
                     PlaybackService.start(context, notificationId, notification)
                 } else {
-                    PlaybackService.stop(context)
+                    // Keep the paused notification visible; removing it made the
+                    // lock-screen/notification controls vanish the moment playback
+                    // paused, so the user could not resume from the shade.
+                    PlaybackService.stop(context, keepNotification = true)
                 }
             }
 
@@ -115,6 +118,11 @@ class PlaybackNotification(
         session.setCallback(null)
         manager.setPlayer(null)
         PlaybackService.stop(context)
+        // The manager normally cancels its notification on setPlayer(null); cancel
+        // explicitly too so a paused notification never outlives the player screen.
+        runCatching {
+            androidx.core.app.NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        }
         session.release()
     }
 

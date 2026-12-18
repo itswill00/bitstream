@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,12 @@ fun PlayerSeekBar(
 ) {
     val duration = durationMs.coerceAtLeast(1L)
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(enabled) {
+        if (!enabled && dragFraction != null) {
+            dragFraction = null
+            onScrub?.invoke(null)
+        }
+    }
     val fraction = dragFraction ?: (positionMs.toFloat() / duration).coerceIn(0f, 1f)
     // How far ahead the buffer reaches. Never behind the played edge, so the two
     // layers cannot cross and show a backwards buffer.

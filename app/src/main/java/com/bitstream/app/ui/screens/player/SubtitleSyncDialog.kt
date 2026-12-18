@@ -162,7 +162,7 @@ private fun CueList(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(vertical = 10.dp)
             ) {
-                itemsIndexed(cues, key = { _, cue -> cue.startMs }) { _, cue ->
+                itemsIndexed(cues, key = { index, cue -> "$index:${cue.startMs}" }) { _, cue ->
                     val started = effectivePosition >= cue.startMs
                     val withinCue = cue.durationMs > 0 &&
                         effectivePosition >= cue.startMs &&
@@ -248,11 +248,13 @@ private fun DelayPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs - 1000) }
-            SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs - 100) }
+            // Positive offset adds to the playback position, which shows a cue
+            // earlier. "Earlier" therefore increases the offset and "Later" lowers it.
+            SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
+            SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
             OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
-            SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs + 100) }
-            SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs + 1000) }
+            SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
+            SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
         }
 
         Spacer(Modifier.weight(1f))
