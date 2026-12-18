@@ -80,13 +80,28 @@ import com.bitstream.app.ui.glass.effects.lens
 import com.bitstream.app.ui.glass.effects.vibrancy
 import com.bitstream.app.ui.glass.highlight.Highlight
 import com.bitstream.app.ui.glass.shadow.Shadow
+import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.Motion
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Remembers the app-content backdrop that glass surfaces sample behind them. */
+/**
+ * Remembers the app-content backdrop that glass surfaces sample behind them.
+ *
+ * The recording gets the window background as a floor before the page draws.
+ * Pages paint no background in several places (the Home feed, the gaps between
+ * poster rows, the Search grid), so without the floor the layer was transparent
+ * there. Glass over artwork looked right, but over a movie or series title the
+ * sharp text came straight through the bar untouched and the liquid glass
+ * appeared to switch off. Drawing the floor makes the recording as opaque as
+ * the screen, which is what the reference app does in its `paintBackdrop`.
+ */
 @Composable
-fun rememberAppBackdrop(): LayerBackdrop = rememberLayerBackdrop()
+fun rememberAppBackdrop(): LayerBackdrop =
+    rememberLayerBackdrop(onDraw = {
+        drawRect(Ink)
+        drawContent()
+    })
 
 /** Marks a composable's subtree as the source content the glass samples. */
 fun Modifier.appBackdrop(backdrop: LayerBackdrop): Modifier =

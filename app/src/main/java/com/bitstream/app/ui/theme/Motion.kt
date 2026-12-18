@@ -110,11 +110,22 @@ object Motion {
      * Fading the old tab out first and the new one in keeps only one heavy
      * page on screen for most of the swap.
      */
-    fun tabEnter(): EnterTransition =
-        fadeIn(tween(190, delayMillis = 110, easing = FastOutSlowInEasing))
+    fun tabEnter(forward: Boolean = true): EnterTransition =
+        fadeIn(tween(180, delayMillis = 80, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(
+                tween(220, delayMillis = 80, easing = FastOutSlowInEasing)
+            ) { width ->
+                if (forward) width / 5 else -width / 5
+            }
 
+    /**
+     * The old tab is deliberately taken out quickly instead of sliding along
+     * with the new one. Home and Search are heavy enough that drawing both of
+     * them for the whole animation dropped frames; a short hand-off leaves the
+     * incoming page as the only heavy thing moving.
+     */
     fun tabExit(): ExitTransition =
-        fadeOut(tween(110, easing = FastOutLinearInEasing))
+        fadeOut(tween(80, easing = FastOutLinearInEasing))
 
     /**
      * A wizard step changes inside the same page, so it travels less than a full

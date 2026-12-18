@@ -294,16 +294,27 @@ class MainActivity : ComponentActivity() {
                                         else Modifier
                                     )
                                     .clipToBounds()
-                                    .background(Ink),
+                                    .background(Ink)
+                                    // One recording for the whole route stack,
+                                    // outside the page transition. A page-level
+                                    // layer was captured inside its own scale and
+                                    // slide, so the glass sampled a transformed
+                                    // layer and the two largest tabs stuttered.
+                                    .then(
+                                        if (!nav.hasOverlay && glassEnabled) {
+                                            Modifier.appBackdrop(appBackdrop)
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
                                 // One shared page push for every route: a tab change,
-                                // a detail page and a player all slide in the direction
-                                // the user moved. The backdrop is attached to the
-                                // incoming page only (below), so a tab switch no longer
-                                // records both full screens into the glass layer on
-                                // every frame, which is what made it stutter before.
+                                // a detail page and a player all move in the direction
+                                // the user moved. Tab roots use a shorter hand-off than
+                                // a pushed page because Home and Search are much heavier
+                                // than the settings screens behind them.
                                 transitionSpec = {
                                     if (initialState.isTabRoot && targetState.isTabRoot) {
-                                        Motion.tabEnter() togetherWith Motion.tabExit()
+                                        Motion.tabEnter(navDirection >= 0) togetherWith Motion.tabExit()
                                     } else {
                                         Motion.pageEnter(navDirection >= 0) togetherWith
                                             Motion.pageExit(navDirection >= 0)
@@ -312,23 +323,7 @@ class MainActivity : ComponentActivity() {
                                 label = "route"
                             ) { route ->
                                 destinationState.SaveableStateProvider(route.saveKey) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            // Only the incoming page is recorded by the
-                                            // glass backdrop. The outgoing page is not,
-                                            // and a full-screen overlay records nothing
-                                            // because the nav bar is hidden then.
-                                            .then(
-                                                if (!nav.hasOverlay && glassEnabled &&
-                                                    route == nav.current
-                                                ) {
-                                                    Modifier.appBackdrop(appBackdrop)
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
-                                    ) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
                                         when (route) {
                                     Route.Home -> HomeScreen(
                                         onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
