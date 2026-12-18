@@ -104,6 +104,22 @@ class TmdbGenresTest {
     }
 
     @Test
+    fun `adult browse keeps only titles tmdb marks as adult`() {
+        val body = """
+            {"page":1,"total_pages":1,"results":[
+                {"title":"Normal","adult":false},
+                {"title":"Adult","adult":true}
+            ]}
+        """.trimIndent()
+        val adult = TmdbGenres.parsePage(body, page = 1, adultOnly = true)
+        assertEquals(listOf("Adult"), adult.items.map { it.name })
+        assertEquals(
+            listOf("Normal", "Adult"),
+            TmdbGenres.parsePage(body, page = 1).items.map { it.name }
+        )
+    }
+
+    @Test
     fun `the app language maps to the tag tmdb expects`() {
         assertEquals("id-ID", TmdbGenres.tmdbLanguage("in"))
         assertEquals("id-ID", TmdbGenres.tmdbLanguage("ID"))

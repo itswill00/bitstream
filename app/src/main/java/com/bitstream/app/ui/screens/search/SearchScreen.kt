@@ -175,6 +175,16 @@ fun SearchScreen(
     }
 
     // Resolve a genre tapped on a title to a TMDB id once the list is loaded.
+    val interfaceRevision = InterfacePrefs.revision
+    val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
+
+    LaunchedEffect(nsfwAllowed) {
+        if (!nsfwAllowed && selectedGenreId == TmdbGenres.NSFW_GENRE_ID) {
+            selectedGenreId = 0
+            browsingGenre = false
+        }
+    }
+
     LaunchedEffect(genreList, genreFailed, pendingGenreName) {
         val target = pendingGenreName?.trim()?.lowercase() ?: return@LaunchedEffect
         if (genreList.isNotEmpty()) {
@@ -207,8 +217,6 @@ fun SearchScreen(
     val shown = remember(live, selectedApi) {
         if (selectedApi == null) live else live.filter { it.apiName == selectedApi }
     }
-    val interfaceRevision = InterfacePrefs.revision
-    val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
     val typeBuckets = remember(live, nsfwAllowed) {
         // Keep a stable order instead of the order results happened to arrive in.
         val buckets = if (nsfwAllowed) SEARCH_TYPE_BUCKETS + "nsfw" else SEARCH_TYPE_BUCKETS
@@ -268,10 +276,10 @@ fun SearchScreen(
             .padding(horizontal = window.pagePadding)
     ) {
         val searching = query.trim().length >= 2
-        val selectedName = if (selectedGenreId == 0) {
-            s.all
-        } else {
-            genreList.firstOrNull { it.id == selectedGenreId }?.name ?: s.all
+        val selectedName = when (selectedGenreId) {
+            0 -> s.all
+            TmdbGenres.NSFW_GENRE_ID -> s.extra4.nsfwLabel
+            else -> genreList.firstOrNull { it.id == selectedGenreId }?.name ?: s.all
         }
         val providerCount = if (hasProviders) {
             s.providersActive(activeProviders)
@@ -390,7 +398,7 @@ fun SearchScreen(
                 }
                 browsingGenre -> GenreResults(
                     isTv = genreIsTv,
-                    genreId = selectedGenreId.takeIf { it > 0 },
+                    genreId = selectedGenreId.takeIf { it != 0 },
                     sort = sort,
                     lang = lang,
                     onOpenTitle = { matchTitle = it },

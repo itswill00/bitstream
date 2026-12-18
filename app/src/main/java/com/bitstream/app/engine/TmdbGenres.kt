@@ -30,6 +30,9 @@ object TmdbGenres {
 
     enum class Sort { Popular, TopRated, Newest }
 
+    /** Pseudo-genre for the NSFW browse bucket; TMDB has no adult genre id. */
+    const val NSFW_GENRE_ID = -1
+
     data class Genre(val id: Int, val name: String)
 
     data class Item(
@@ -129,11 +132,12 @@ object TmdbGenres {
         pageCache[cacheKey]?.let { return@withContext it }
 
         val kind = if (isTv) "tv" else "movie"
+        val adultOnly = genreId == NSFW_GENRE_ID
         val params = buildMap {
             put("api_key", TmdbMeta.API_KEY)
             put("language", lang)
-            if (genreId != null) put("with_genres", genreId.toString())
-            put("include_adult", "false")
+            if (genreId != null && !adultOnly) put("with_genres", genreId.toString())
+            put("include_adult", if (adultOnly) "true" else "false")
             put("page", page.toString())
             when (sort) {
                 Sort.Popular -> put("sort_by", "popularity.desc")
@@ -150,7 +154,7 @@ object TmdbGenres {
             }
         }
         val body = app.get("$HOST/discover/$kind", params = params).text
-        val result = parsePage(body, page)
+        val result = parsePage(body, page, adultOnly = adultOnly)
         if (pageCache.size >= MAX_CACHE) pageCache.clear()
         pageCache[cacheKey] = result
         result
@@ -168,12 +172,13 @@ object TmdbGenres {
     }
 
     /** Reads one discover page. [page] is the page that was requested. */
-    internal fun parsePage(body: String, page: Int): Page {
+    internal fun parsePage(body: String, page: Int, adultOnly: Boolean = false): Page {
         val root = runCatching { JSONObject(body) }.getOrNull()
             ?: return Page(emptyList(), hasNext = false)
         val arr = root.optJSONArray("results")
         val items = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            if (adultOnly && !o.optBoolean("adult", false)) return@mapNotNull null
             val name = o.text("title") ?: o.text("name") ?: return@mapNotNull null
             val poster = o.text("poster_path")
             val date = o.text("release_date") ?: o.text("first_air_date")

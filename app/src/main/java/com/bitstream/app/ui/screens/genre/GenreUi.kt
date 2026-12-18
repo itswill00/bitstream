@@ -49,9 +49,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.R
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.TmdbGenres
@@ -409,6 +411,14 @@ internal fun GenrePickerSheet(
                     ) {
                         PickerChoiceChip(label = s.all, selected = selectedGenreId == 0) {
                             onSelectGenre(null)
+                        }
+                        if (InterfacePrefs.nsfwEnabled(LocalContext.current)) {
+                            PickerChoiceChip(
+                                label = s.extra4.nsfwLabel,
+                                selected = selectedGenreId == TmdbGenres.NSFW_GENRE_ID
+                            ) {
+                                onSelectGenre(TmdbGenres.NSFW_GENRE_ID)
+                            }
                         }
                         genres.forEach { genre ->
                             PickerChoiceChip(
