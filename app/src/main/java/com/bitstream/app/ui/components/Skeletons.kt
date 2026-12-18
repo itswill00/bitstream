@@ -67,8 +67,11 @@ fun ShimmerHomeFeed() {
     // Mirror the real hero: scaled to the window height in landscape instead
     // of the portrait 500 dp, so loading does not reflow on rotation.
     val heroHeight = when {
-        window.isCompactLandscape -> (window.height * 0.52f).coerceIn(190.dp, 280.dp)
-        window.isLandscape -> (window.height * 0.66f).coerceIn(280.dp, 420.dp)
+        // The compact landscape hero is a banner, not a wall: the first row of
+        // the feed has to be visible without scrolling past a portrait-sized
+        // banner that happens to be wide.
+        window.isCompactLandscape -> (window.height * 0.42f).coerceIn(150.dp, 250.dp)
+        window.isLandscape -> (window.height * 0.58f).coerceIn(240.dp, 380.dp)
         else -> 500.dp
     }
     Column(

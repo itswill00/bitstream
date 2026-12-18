@@ -631,17 +631,37 @@ private fun BlankState(
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "recent-chips") {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    recents.forEach { recent ->
-                        RecentChip(
-                            text = recent,
-                            onClick = { onPickQuery(recent) },
-                            onRemove = { onRemoveRecent(recent) }
-                        )
+                if (window.isLandscape) {
+                    // A landscape window is short. Keep recents to one scrollable
+                    // strip instead of letting a long history wrap into a wall
+                    // that pushes the trending grid off screen.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        recents.forEach { recent ->
+                            RecentChip(
+                                text = recent,
+                                onClick = { onPickQuery(recent) },
+                                onRemove = { onRemoveRecent(recent) }
+                            )
+                        }
+                    }
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        recents.forEach { recent ->
+                            RecentChip(
+                                text = recent,
+                                onClick = { onPickQuery(recent) },
+                                onRemove = { onRemoveRecent(recent) }
+                            )
+                        }
                     }
                 }
             }

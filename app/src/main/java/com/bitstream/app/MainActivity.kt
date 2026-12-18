@@ -19,6 +19,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
@@ -258,7 +263,17 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        Box(modifier = Modifier.fillMaxSize().background(Ink)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Ink)
+                                // A landscape phone can put the camera cutout on
+                                // the left, under the rail. Inset only the horizontal
+                                // cutout so portrait keeps its normal status bar.
+                                .windowInsetsPadding(
+                                    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                                )
+                        ) {
                             AnimatedContent(
                                 targetState = nav.current,
                                 modifier = Modifier

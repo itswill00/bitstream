@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,6 +28,10 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,6 +69,7 @@ import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.findActivity
@@ -285,19 +291,28 @@ private fun StepBar(step: Int, total: Int) {
 
 @Composable
 private fun StepTitle(title: String, desc: String) {
+    val compact = LocalBitWindow.current.isCompactLandscape
     Text(
         text = title,
-        style = MaterialTheme.typography.headlineMedium,
+        style = if (compact) {
+            MaterialTheme.typography.titleLarge
+        } else {
+            MaterialTheme.typography.headlineMedium
+        },
         color = MaterialTheme.colorScheme.onBackground,
         fontWeight = FontWeight.Bold
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
     Text(
         text = desc,
-        style = MaterialTheme.typography.bodyMedium,
+        style = if (compact) {
+            MaterialTheme.typography.bodySmall
+        } else {
+            MaterialTheme.typography.bodyMedium
+        },
         color = CloudMuted
     )
-    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
+    Spacer(Modifier.height(if (compact) 8.dp else 22.dp))
 }
 
 // ---- Step 1: language -------------------------------------------------------
@@ -316,6 +331,11 @@ private fun LanguageStep() {
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
+            val window = LocalBitWindow.current
+            SettingsMasonry(
+                columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
+                gap = 0.dp
+            ) {
             AppLanguage.choices.forEach { choice ->
                 SetupRow(
                     title = if (choice.tag.isEmpty()) s.extra.languageSystemDefault else choice.label,
@@ -330,6 +350,7 @@ private fun LanguageStep() {
                         context.findActivity()?.recreate()
                     }
                 }
+            }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -448,15 +469,20 @@ private fun SourcesStep(
             Spacer(Modifier.height(10.dp))
         }
 
-        Column(
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 320.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .weight(1f),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             grouped.forEach { (cat, list) ->
-                ProviderCategoryHeader(label = s.extra.setupCategoryName(cat))
-                list.forEach { provider ->
+                item(span = { GridItemSpan(maxLineSpan) }, key = "cat:$cat") {
+                    ProviderCategoryHeader(label = s.extra.setupCategoryName(cat))
+                }
+                items(list, key = { "${it.internalName}|${it.repoUrl}" }) { provider ->
                     ProviderSetupRow(
                         provider = provider,
                         installed = provider in installed,
@@ -477,14 +503,15 @@ private fun SourcesStep(
                 }
             }
             if (installed.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = s.extra.setupSomeAvailable,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CloudFaint
-                )
+                item(span = { GridItemSpan(maxLineSpan) }, key = "some-available") {
+                    Text(
+                        text = s.extra.setupSomeAvailable,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CloudFaint,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
-            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -748,30 +775,51 @@ private fun SetupRow(
 @Composable
 private fun SetupFooter(step: Int, onBack: () -> Unit, onNext: () -> Unit) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(12.dp))
-        GlassButton(
-            text = if (step == STEP_COUNT - 1) s.extra.setupFinish else s.extra.setupNext,
-            onClick = onNext
-        )
-        Spacer(Modifier.height(10.dp))
-        AnimatedContent(
-            targetState = step > 0,
-            transitionSpec = {
-                fadeIn(Motion.fade(Motion.Standard)) togetherWith
-                    fadeOut(Motion.fade(Motion.Fast))
-            },
-            label = "setupBack"
-        ) { showBack ->
-            if (showBack) {
-                GhostButton(text = s.back, onClick = onBack)
-            } else {
-                Box(Modifier.height(48.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 4.dp else 12.dp))
+        if (window.isLandscape) {
+            // A landscape phone is only a few hundred dp tall. Stacking Next
+            // above Back ate most of that height, so both actions share a row.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+            ) {
+                if (step > 0) {
+                    GhostButton(text = s.back, onClick = onBack)
+                    Spacer(Modifier.width(10.dp))
+                }
+                GlassButton(
+                    text = if (step == STEP_COUNT - 1) s.extra.setupFinish else s.extra.setupNext,
+                    onClick = onNext
+                )
             }
+            Spacer(Modifier.height(if (window.isCompactLandscape) 2.dp else 8.dp))
+        } else {
+            GlassButton(
+                text = if (step == STEP_COUNT - 1) s.extra.setupFinish else s.extra.setupNext,
+                onClick = onNext
+            )
+            Spacer(Modifier.height(10.dp))
+            AnimatedContent(
+                targetState = step > 0,
+                transitionSpec = {
+                    fadeIn(Motion.fade(Motion.Standard)) togetherWith
+                        fadeOut(Motion.fade(Motion.Fast))
+                },
+                label = "setupBack"
+            ) { showBack ->
+                if (showBack) {
+                    GhostButton(text = s.back, onClick = onBack)
+                } else {
+                    Box(Modifier.height(48.dp))
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
-        Spacer(Modifier.height(16.dp))
     }
 }

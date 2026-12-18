@@ -22,10 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -412,16 +411,21 @@ fun LibraryScreen(
             if (downloads.isEmpty()) {
                 EmptyState(extra.downloadsEmpty, icon = R.drawable.ic_player_download)
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
+                    // Downloads carry a title, progress and actions, so two
+                    // columns are still readable in landscape and halve the
+                    // scrolling.
+                    columns = GridCells.Adaptive(minSize = 320.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                             start = window.pagePadding,
                             end = window.pagePadding,
                             bottom = window.bottomPadding
                         ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         val used = downloads.sumOf {
                             (if (it.totalBytes > 0) it.totalBytes else it.bytesDownloaded)
                         }
@@ -453,7 +457,7 @@ fun LibraryScreen(
                             }
                         }
                     }
-                    itemsIndexed(downloads, key = { _, d -> d.url }) { _, row ->
+                    gridItemsIndexed(downloads, key = { _, d -> d.url }) { _, row ->
                         DownloadRow(
                             row = row,
                             extra = extra,
