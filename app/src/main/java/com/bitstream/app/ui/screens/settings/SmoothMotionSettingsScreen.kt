@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +61,9 @@ import com.bitstream.app.ui.screens.player.motion.SmoothMotionEstimate
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.CloudMuted
+import com.bitstream.app.ui.theme.CloudWhite
 import com.bitstream.app.ui.theme.Ink
+import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
@@ -213,7 +216,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(InkSurfaceVariant)
+                            .background(InkOutline)
                     ) {
                         Box(
                             modifier = Modifier
@@ -449,7 +452,7 @@ private fun InfoRow(@DrawableRes icon: Int, label: String, value: String, accent
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (accent) BitCyan else CloudMuted,
+            color = if (accent) BitCyan else CloudWhite,
             fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal
         )
     }
@@ -460,7 +463,7 @@ private fun SectionText(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = CloudMuted,
+        color = CloudWhite,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -474,11 +477,16 @@ private fun CapPill(label: String, selected: Boolean, onClick: () -> Unit) {
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(if (selected) BitCyan else InkSurfaceVariant)
+                .border(
+                    1.dp,
+                    if (selected) Color.Transparent else InkOutline,
+                    RoundedCornerShape(50)
+                )
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             Text(
                 text = label,
-                color = if (selected) Ink else Color.White,
+                color = if (selected) Ink else CloudWhite,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
             )
