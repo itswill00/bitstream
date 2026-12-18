@@ -275,8 +275,15 @@ private fun parseNotes(raw: String): List<NoteLine> {
 }
 
 /** Drops the inline markdown that would otherwise show up as literal symbols. */
-private fun cleanNoteText(text: String): String =
-    text.replace("**", "").replace("__", "").replace("`", "")
+private fun cleanNoteText(text: String): String {
+    val withoutLinks = Regex("\\[([^\\]]+)]\\(([^)]+)\\)")
+        .replace(text) { match ->
+            val label = match.groupValues[1]
+            val url = match.groupValues[2]
+            if (label == url) label else "$label ($url)"
+        }
+    return withoutLinks.replace("**", "").replace("__", "").replace("`", "")
+}
 
 /** Small, consistent notice used for "up to date" and error feedback. */
 @Composable

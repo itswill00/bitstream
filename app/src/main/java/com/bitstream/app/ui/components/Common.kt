@@ -469,6 +469,8 @@ fun RemotePosterCard(
     progress: Float? = null,
     /** Score out of 10, shown as a small pill on the poster, or null. */
     rating: Double? = null,
+    /** Poster aspect (2:3 portrait by default; 16:9 for horizontal rows). */
+    aspectRatio: Float = 2f / 3f,
     footer: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -484,7 +486,7 @@ fun RemotePosterCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(aspectRatio)
                 .clip(SmoothCornerShape(18.dp))
                 .background(
                     Brush.linearGradient(colors = colors, start = Offset.Zero, end = Offset.Infinite)

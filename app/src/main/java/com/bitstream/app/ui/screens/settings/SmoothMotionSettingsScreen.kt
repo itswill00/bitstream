@@ -120,7 +120,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
         maxRounded <= 0 -> cap
         else -> min(cap, maxRounded)
     }
-    val estimate = SmoothMotionEstimate.estimate(backend, smoothness, cap, maxRounded)
+    val estimate = SmoothMotionEstimate.estimate(backend, smoothness, effective, maxRounded)
     val costLabel = when (estimate.level) {
         SmoothMotionEstimate.LEVEL_MEDIUM -> s.extra4.smCostMedium
         SmoothMotionEstimate.LEVEL_HIGH -> s.extra4.smCostHigh

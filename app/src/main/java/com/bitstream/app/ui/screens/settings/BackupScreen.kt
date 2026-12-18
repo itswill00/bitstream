@@ -30,6 +30,14 @@ import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
 import com.bitstream.app.R
 import com.bitstream.app.data.BackupManager
+import com.bitstream.app.data.InterfacePrefs
+import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.engine.EpisodeCheckScheduler
+import com.bitstream.app.engine.HomeFeedCache
+import com.bitstream.app.engine.Network
+import com.bitstream.app.engine.PlaybackResolver
+import com.bitstream.app.engine.ProviderCatalogCache
+import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.ConfirmDialog
@@ -121,6 +129,7 @@ fun BackupScreen(onBack: () -> Unit) {
             cancelLabel = s.cancel,
             onConfirm = {
                 pendingImport = null
+                val oldLanguage = com.bitstream.app.data.AppLanguage.tag(context)
                 val ok = runCatching {
                     val text = context.contentResolver.openInputStream(uri)?.use {
                         it.readBytes().decodeToString()
@@ -129,10 +138,26 @@ fun BackupScreen(onBack: () -> Unit) {
                     true
                 }.getOrDefault(false)
                 if (ok) {
-                    toast(s.extra.backupImported)
-                    // The stores read their preferences lazily, so restart to be sure
-                    // every screen picks up the restored values.
-                    context.findActivity()?.recreate()
+                    // Restoring writes SharedPreferences directly, so runtime copies of
+                    // these settings must be refreshed before the activity is rebuilt.
+                    InterfacePrefs.syncNsfw(context)
+                    Network.apply(context)
+                    HomeFeedCache.clear(context)
+                    ProviderCatalogCache.clear()
+                    PlaybackResolver.clear()
+                    ProviderPrefs.bumpVersion()
+                    if (SettingsPrefs.episodeNotifications(context)) {
+                        EpisodeCheckScheduler.schedule(context)
+                    } else {
+                        EpisodeCheckScheduler.cancel(context)
+                    }
+                    // Only a language change needs a full activity rebuild; keeping
+                    // the screen alive otherwise lets the imported notice stay visible.
+                    if (com.bitstream.app.data.AppLanguage.tag(context) != oldLanguage) {
+                        context.findActivity()?.recreate()
+                    } else {
+                        toast(s.extra.backupImported)
+                    }
                 } else {
                     toast(s.extra.backupFailed)
                 }

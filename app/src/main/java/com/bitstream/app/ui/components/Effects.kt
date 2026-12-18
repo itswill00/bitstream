@@ -30,6 +30,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.InterfacePrefs
@@ -63,6 +66,7 @@ fun Pressable(
 
     Box(
         modifier = modifier
+            .semantics { role = Role.Button }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

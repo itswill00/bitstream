@@ -43,6 +43,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,8 +58,10 @@ import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.PluginRemovalPrefs
 import com.bitstream.app.engine.ProviderCatalogCache
+import com.bitstream.app.engine.ProviderCategories
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.isNsfwProvider
+import com.bitstream.app.engine.isNsfwTypeList
 import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.BackPill
@@ -166,7 +173,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     LaunchedEffect(tab, version, nsfwAllowed) {
         if (tab == TAB_EXTENSIONS) {
             val cached = ProviderCatalogCache.peek()
-                ?.filter { nsfwAllowed || !it.tvTypes.contains("NSFW") }
+                ?.filter { nsfwAllowed || !isNsfwTypeList(it.tvTypes) }
             if (cached != null) {
                 // Show the last catalog immediately instead of the loading rows;
                 // the fetch below only refreshes it when the cache expired.
@@ -186,6 +193,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     // Each tab is its own list; start it at the top instead of keeping the
     // previous tab's scroll offset.
     LaunchedEffect(tab) {
+        listState.scrollToItem(0)
+    }
+    LaunchedEffect(query, providerFilter, extensionFilter, providerSort, extensionSort) {
         listState.scrollToItem(0)
     }
 
@@ -357,10 +367,17 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         if (pending.isEmpty()) return
         updatingAll = true
         scope.launch {
-            pending.forEach { installProvider(context, it) }
-            updatingAll = false
-            version++
-            NoticeBus.show(s.done)
+            var failed = 0
+            try {
+                pending.forEach {
+                    val ok = runCatching { installProvider(context, it) }.getOrDefault(false)
+                    if (!ok) failed++
+                }
+            } finally {
+                updatingAll = false
+                version++
+            }
+            NoticeBus.show(if (failed == 0) s.done else s.extra2.providerInstallFailed)
         }
     }
 
@@ -743,10 +760,12 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         AvailableRow(
                             name = provider.name,
                             subtitle = listOfNotNull(
-                                provider.tvTypes.contains("NSFW").takeIf { it }?.let { s.extra4.nsfwLabel },
+                                isNsfwTypeList(provider.tvTypes).takeIf { it }?.let { s.extra4.nsfwLabel },
                                 provider.language?.uppercase(),
-                                provider.tvTypes.take(3).joinToString(", ")
-                                    .takeIf { it.isNotBlank() },
+                                ProviderCategories.describe(provider.tvTypes)
+                                    .map { s.extra.setupContentName(it) }
+                                    .takeIf { it.isNotEmpty() }
+                                    ?.joinToString(", "),
                                 provider.repoName
                             ).joinToString(" • "),
                             installed = provider.installed,
@@ -759,7 +778,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                 if (installing == null) {
                                     installing = provider.internalName
                                     scope.launch {
-                                        val ok = installProvider(context, provider)
+                                        val ok = runCatching {
+                                            installProvider(context, provider)
+                                        }.getOrDefault(false)
                                         installing = null
                                         version++
                                         if (!ok) NoticeBus.show(s.extra2.providerInstallFailed)
@@ -890,7 +911,13 @@ private fun SegmentedTabs(
 
 @Composable
 private fun TabSegment(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = modifier) {
+    Pressable(
+        onClick = onClick,
+        modifier = modifier.semantics {
+            this.selected = selected
+            role = Role.Tab
+        }
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1007,7 +1034,10 @@ private fun FilterChips(labels: List<String>, selected: Int, onSelect: (Int) -> 
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         labels.forEachIndexed { index, label ->
-            Pressable(onClick = { onSelect(index) }) {
+            Pressable(
+                onClick = { onSelect(index) },
+                modifier = Modifier.semantics { this.selected = index == selected }
+            ) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -1177,7 +1207,18 @@ private fun ProviderRow(
     onToggleEnabled: (Boolean) -> Unit,
     onClick: () -> Unit
 ) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (selecting) {
+                    Modifier.semantics { this.selected = selected }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1549,7 +1590,10 @@ private fun ManageRepositoriesDialog(
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
-                            Pressable(onClick = { pendingRemove = repo }) {
+                            Pressable(
+                                onClick = { pendingRemove = repo },
+                                modifier = Modifier.semantics { contentDescription = s.extra.remove }
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(30.dp)

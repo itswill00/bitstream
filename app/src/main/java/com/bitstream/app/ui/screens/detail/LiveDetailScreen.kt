@@ -298,14 +298,25 @@ fun LiveDetailScreen(
     var selectedSeason by remember(response.url) {
         mutableIntStateOf(resumeEpisode?.season ?: seasonGroups.firstOrNull()?.first ?: 1)
     }
+    // Switching Sub/Dub can remove the season that was selected, or a resume can
+    // point at a season the active track does not contain. Fall back explicitly so
+    // the chip never highlights a season that is not on screen.
+    LaunchedEffect(seasonGroups) {
+        if (seasonGroups.isNotEmpty() && seasonGroups.none { it.first == selectedSeason }) {
+            selectedSeason = resumeEpisode?.season
+                ?.takeIf { season -> seasonGroups.any { it.first == season } }
+                ?: seasonGroups.first().first
+        }
+    }
     val currentEpisodes = seasonGroups.firstOrNull { it.first == selectedSeason }?.second
         ?: seasonGroups.firstOrNull()?.second
         ?: emptyList()
     // Stripping every episode's HTML runs a regex, so do it once per season
-    // rather than on each recomposition of a row.
+    // rather than on each recomposition of a row. Key by episode data so sorting
+    // the rows never pairs a synopsis with the wrong episode.
     val episodeDescriptions = remember(currentEpisodes) {
-        currentEpisodes.map { ep ->
-            ep.description?.let { stripHtml(it) }?.takeIf { it.isNotBlank() }
+        currentEpisodes.associate { ep ->
+            ep.data to ep.description?.let { stripHtml(it) }?.takeIf { it.isNotBlank() }
         }
     }
 
@@ -338,7 +349,9 @@ fun LiveDetailScreen(
                 season = current?.season,
                 episode = current?.episode,
                 year = response.year,
-                malId = response.getMalId()?.toIntOrNull()
+                malId = response.getMalId()?.toIntOrNull(),
+                isNsfw = com.bitstream.app.engine.isNsfwType(response.type?.name) ||
+                    com.bitstream.app.engine.isNsfwApiName(apiName)
             )
         )
     }
@@ -506,9 +519,19 @@ fun LiveDetailScreen(
     }
     // The provider's own recommendations win; without them, TMDB's related titles
     // are shown and open as a search, since the app has no TMDB provider to open.
-    val similarItems = remember(response, enrichment) {
+    val nsfwRevision = InterfacePrefs.revision
+    val nsfwAllowed = remember(nsfwRevision) {
+        com.bitstream.app.engine.nsfwContentAllowed()
+    }
+    val similarItems = remember(response, enrichment, nsfwAllowed) {
         val fromProvider = response.recommendations.orEmpty()
             .filter { it.url.isNotBlank() && it.name.isNotBlank() }
+            .filter {
+                nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(
+                    it.apiName,
+                    it.type?.name
+                )
+            }
             .distinctBy { it.apiName + "|" + it.url }
             .take(20)
             .map { item ->
@@ -536,7 +559,9 @@ fun LiveDetailScreen(
     // The left one carries the poster, actions and synopsis; the right one is
     // the episode list, so choosing an episode never means scrolling past the
     // whole hero first. Narrow windows keep the single portrait column.
-    val twoPane = window.isLandscape && window.width >= 780.dp
+    // A movie has no episode column; splitting it left the right pane almost
+    // empty, so only series/anime get the two-pane layout.
+    val twoPane = isEpisodeBased && window.isLandscape && window.width >= 780.dp
     val hPad = if (twoPane) 0.dp else window.contentPadding
 
         @Composable
@@ -936,16 +961,22 @@ fun LiveDetailScreen(
                     savedProgress?.fraction
                         ?: if (isResumeEpisode) resumeEntry?.progress else null
                 }
+                val fallbackNumber = currentEpisodes
+                    .indexOfFirst { it.data == episode.data }
+                    .takeIf { it >= 0 }
+                    ?.plus(1)
+                    ?: (index + 1)
                 EpisodeRow(
-                    number = episode.episode ?: (index + 1),
-                    name = episode.name ?: "${s.extra2.episodeTag} ${index + 1}",
+                    number = episode.episode ?: fallbackNumber,
+                    name = episode.name
+                        ?: "${s.extra2.episodeTag} $fallbackNumber",
                     duration = formatRuntime(episode.runTime),
                     airDate = formatAirDate(episode.date),
                     rating = episode.score?.toDouble(10)?.takeIf { it >= 0.1 },
                     posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
                         ?: enrichment.stills[(episode.season ?: 1) to (episode.episode ?: 0)],
                     headers = response.posterHeaders,
-                    description = episodeDescriptions.getOrNull(index),
+                    description = episodeDescriptions[episode.data],
                     progress = progress,
                     watched = watched,
                     compact = twoPane || window.isCompactLandscape,

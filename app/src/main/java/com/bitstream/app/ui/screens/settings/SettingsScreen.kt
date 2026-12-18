@@ -474,7 +474,7 @@ fun SettingsScreen(
                 ) {
                     confirmTitle = s.clearMyList
                     confirmAction = {
-                        WatchlistStore.all(context).forEach { WatchlistStore.remove(context, it.key) }
+                        WatchlistStore.clear(context)
                         toast(s.done)
                     }
                 }

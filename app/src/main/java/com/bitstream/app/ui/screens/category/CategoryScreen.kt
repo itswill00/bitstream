@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -38,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +49,7 @@ import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.loadSectionPage
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
+import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -63,6 +67,32 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * "See all" grid for a home section. Loads the next pages of the provider's main
  * page as the user scrolls (CloudStream-style pagination).
  */
+/** In-memory snapshot of a category page so back from a detail keeps its rows. */
+private data class CategorySnapshot(
+    val items: List<LiveResult>,
+    val page: Int,
+    val hasNext: Boolean
+)
+
+private object CategoryMemory {
+    private const val MAX = 20
+    private val map = LinkedHashMap<String, CategorySnapshot>(MAX, 0.75f, true)
+
+    @Synchronized fun get(key: String): CategorySnapshot? = map[key]
+
+    @Synchronized fun put(key: String, snapshot: CategorySnapshot) {
+        map[key] = snapshot
+        while (map.size > MAX) {
+            val oldest = map.keys.firstOrNull() ?: break
+            map.remove(oldest)
+        }
+    }
+
+    @Synchronized fun remove(key: String) {
+        map.remove(key)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryScreen(
@@ -76,13 +106,17 @@ fun CategoryScreen(
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
-    var items by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
-    var page by remember { mutableIntStateOf(0) }
-    var hasNext by remember { mutableStateOf(true) }
-    var loading by remember { mutableStateOf(false) }
+    val memoryKey = "$apiName|$requestIndex|$sourceName|$title"
+    val restored = remember(memoryKey) { CategoryMemory.get(memoryKey) }
+    var items by remember(memoryKey) { mutableStateOf(restored?.items ?: emptyList()) }
+    var page by remember(memoryKey) { mutableIntStateOf(restored?.page ?: 0) }
+    var hasNext by remember(memoryKey) { mutableStateOf(restored?.hasNext ?: true) }
+    var loading by remember(memoryKey) { mutableStateOf(restored == null) }
+    var failed by remember(memoryKey) { mutableStateOf(false) }
     // Pull-to-refresh restarts pagination from page one.
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
+    var skipInitialLoad by remember(memoryKey) { mutableStateOf(restored != null) }
     // Bumped on every reset so a cancelled in-flight page cannot clear the flag
     // that the new load owns, or overwrite the fresh list.
     var generation by remember { mutableIntStateOf(0) }
@@ -99,6 +133,14 @@ fun CategoryScreen(
                 page = nextPage
             }
             hasNext = hasMore && more.isNotEmpty()
+            failed = false
+            if (items.isNotEmpty()) {
+                CategoryMemory.put(memoryKey, CategorySnapshot(items, page, hasNext))
+            }
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (_: Throwable) {
+            if (gen == generation) failed = true
         } finally {
             // A superseded load must not clear the new load's loading flag.
             if (gen == generation) loading = false
@@ -112,12 +154,20 @@ fun CategoryScreen(
     }
 
     LaunchedEffect(apiName, requestIndex, sourceName, reload) {
+        if (skipInitialLoad && reload == 0) {
+            skipInitialLoad = false
+            refreshing = false
+            return@LaunchedEffect
+        }
+        skipInitialLoad = false
         generation++
         val gen = generation
         items = emptyList()
         page = 0
         hasNext = true
+        failed = false
         loading = true
+        CategoryMemory.remove(memoryKey)
         loadPage(gen)
         refreshing = false
     }
@@ -136,6 +186,7 @@ fun CategoryScreen(
             .fillMaxSize()
             .background(Ink)
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -146,7 +197,10 @@ fun CategoryScreen(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Pressable(onClick = onBack) {
+            Pressable(
+                onClick = onBack,
+                modifier = Modifier.semantics { contentDescription = s.back }
+            ) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -171,10 +225,14 @@ fun CategoryScreen(
                 minFontSize = 13.sp,
                 modifier = Modifier.weight(1f)
             )
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = apiName,
                 color = CloudMuted,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 140.dp)
             )
         }
 
@@ -222,7 +280,6 @@ fun CategoryScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
                                 .padding(20.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -231,6 +288,17 @@ fun CategoryScreen(
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(22.dp)
                             )
+                        }
+                    }
+                } else if (failed) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            GhostButton(text = s.retry) { reload++ }
                         }
                     }
                 } else if (!hasNext && items.isEmpty()) {

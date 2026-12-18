@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,6 +111,16 @@ import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.delay
 
+/** Keeps the last search result set alive across detail pushes and tab switches. */
+private object SearchMemory {
+    var liveQuery: String = ""
+    var live: List<LiveResult> = emptyList()
+    var selectedApi: String? = null
+    var selectedType: String? = null
+    var providerVersion: Int = -1
+    var nsfwAllowed: Boolean = false
+}
+
 @Composable
 fun SearchScreen(
     onOpenLive: (String, String) -> Unit
@@ -118,9 +130,36 @@ fun SearchScreen(
     val window = LocalBitWindow.current
     val lang = remember { AppLanguage.current(context) }
     val focusManager = LocalFocusManager.current
-    var query by remember { mutableStateOf(SearchRequest.consume() ?: RecentSearches.lastQuery) }
-    var live by remember { mutableStateOf<List<LiveResult>>(emptyList()) }
+    val engineState by Engine.state.collectAsState()
+    val interfaceRevision = InterfacePrefs.revision
+    val providerVersion = ProviderPrefs.version
+    val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
+    var query by rememberSaveable { mutableStateOf(RecentSearches.lastQuery) }
+    val memoryFresh = remember {
+        SearchMemory.liveQuery == query &&
+            SearchMemory.providerVersion == providerVersion &&
+            SearchMemory.nsfwAllowed == nsfwAllowed
+    }
+    var live by remember {
+        mutableStateOf(if (memoryFresh) SearchMemory.live else emptyList())
+    }
     var loading by remember { mutableStateOf(false) }
+    var selectedApi by remember {
+        mutableStateOf<String?>(if (memoryFresh) SearchMemory.selectedApi else null)
+    }
+    var selectedType by remember {
+        mutableStateOf<String?>(if (memoryFresh) SearchMemory.selectedType else null)
+    }
+    var skipInitialSearch by remember { mutableStateOf(memoryFresh) }
+    LaunchedEffect(Unit) {
+        SearchRequest.consume()?.let { requested ->
+            // A request from another screen is a new search, never a restored one.
+            skipInitialSearch = false
+            query = requested
+        }
+    }
+    val gridState = rememberLazyGridState()
+    var lastGridQuery by rememberSaveable { mutableStateOf(query) }
     var recentVersion by remember { mutableIntStateOf(0) }
     var confirmClearRecents by remember { mutableStateOf(false) }
     // The poster whose long-press action sheet is open.
@@ -175,9 +214,6 @@ fun SearchScreen(
     }
 
     // Resolve a genre tapped on a title to a TMDB id once the list is loaded.
-    val interfaceRevision = InterfacePrefs.revision
-    val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
-
     LaunchedEffect(nsfwAllowed) {
         if (!nsfwAllowed && selectedGenreId == TmdbGenres.NSFW_GENRE_ID) {
             selectedGenreId = 0
@@ -207,8 +243,6 @@ fun SearchScreen(
     }
     // Results come from every enabled provider; provider and type filters keep a
     // broad search readable, matching CloudStream's provider filter.
-    var selectedApi by remember { mutableStateOf<String?>(null) }
-    var selectedType by remember { mutableStateOf<String?>(null) }
     // The provider list is chosen from a sheet; it can be long with a megarepo.
     var providerSheet by remember { mutableStateOf(false) }
     val providerOptions = remember(live) {
@@ -228,9 +262,18 @@ fun SearchScreen(
         shown.filter { matchesSearchType(it.type, selectedType) }
     }
     LaunchedEffect(query) {
-        selectedApi = null
-        selectedType = null
         RecentSearches.lastQuery = query
+        if (query != lastGridQuery) {
+            gridState.scrollToItem(0)
+            lastGridQuery = query
+        }
+    }
+    LaunchedEffect(live, selectedApi, selectedType, providerVersion, nsfwAllowed) {
+        SearchMemory.live = live
+        SearchMemory.selectedApi = selectedApi
+        SearchMemory.selectedType = selectedType
+        SearchMemory.providerVersion = providerVersion
+        SearchMemory.nsfwAllowed = nsfwAllowed
     }
     LaunchedEffect(live) {
         if (selectedApi != null && live.none { it.apiName == selectedApi }) selectedApi = null
@@ -240,10 +283,6 @@ fun SearchScreen(
         if (selectedType != null && !typeBuckets.contains(selectedType)) selectedType = null
     }
 
-    val engineState by Engine.state.collectAsState()
-    // Read the provider revision too: toggling a source changes which providers
-    // are enabled without changing engineState.providers (the total registered).
-    val providerVersion = ProviderPrefs.version
     // The header counts the providers that are actually enabled. engineState
     // .providers is every registered API, enabled or not, so it lied after the
     // user turned sources off.
@@ -252,12 +291,21 @@ fun SearchScreen(
     }
     val hasProviders = activeProviders > 0
 
-    LaunchedEffect(query, hasProviders, providerVersion) {
+    LaunchedEffect(query, hasProviders, providerVersion, interfaceRevision) {
+        if (skipInitialSearch) {
+            skipInitialSearch = false
+            if (query.trim().isNotEmpty() && hasProviders) return@LaunchedEffect
+        }
         val trimmed = query.trim()
-        if (trimmed.length >= 2 && hasProviders) {
+        if (trimmed.isNotEmpty() && hasProviders) {
             loading = true
             delay(350)
-            live = searchLive(trimmed)
+            val results = searchLive(trimmed)
+            live = results.filter {
+                nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
+            }
+            SearchMemory.liveQuery = trimmed
+            SearchMemory.live = live
             loading = false
             if (live.isNotEmpty()) {
                 RecentSearches.add(context, trimmed)
@@ -265,6 +313,8 @@ fun SearchScreen(
             }
         } else {
             live = emptyList()
+            SearchMemory.live = emptyList()
+            SearchMemory.liveQuery = ""
             loading = false
         }
     }
@@ -275,7 +325,7 @@ fun SearchScreen(
             .statusBarsPadding()
             .padding(horizontal = window.pagePadding)
     ) {
-        val searching = query.trim().length >= 2
+        val searching = query.trim().isNotEmpty()
         val selectedName = when (selectedGenreId) {
             0 -> s.all
             TmdbGenres.NSFW_GENRE_ID -> s.extra4.nsfwLabel
@@ -301,15 +351,17 @@ fun SearchScreen(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = providerCount,
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 150.dp)
-                )
+                if (!window.isCompactLandscape) {
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = providerCount,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 120.dp)
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     SearchBar(
@@ -405,6 +457,7 @@ fun SearchScreen(
                     modifier = Modifier.weight(1f)
                 )
                 else -> BlankState(
+                    state = gridState,
                     recentVersion = recentVersion,
                     hasProviders = hasProviders,
                     providerVersion = providerVersion,
@@ -510,7 +563,7 @@ fun SearchScreen(
                         // Results exist, the filters just exclude all of them.
                         EmptyState(s.extra2.noFilterMatch)
                     } else {
-                        ResultGrid(typed, onOpenLive) { actionItem = it }
+                        ResultGrid(typed, gridState, onOpenLive) { actionItem = it }
                     }
                 }
                 else -> EmptyState(s.noResults(query))
@@ -605,6 +658,7 @@ fun SearchScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BlankState(
+    state: LazyGridState,
     recentVersion: Int,
     hasProviders: Boolean,
     providerVersion: Int,
@@ -619,27 +673,39 @@ private fun BlankState(
     val window = LocalBitWindow.current
     val recents = remember(recentVersion) { RecentSearches.all(context) }
 
-    val trendingStart = remember(hasProviders, providerVersion) {
+    val blankRevision = InterfacePrefs.revision
+    val blankNsfwAllowed = remember(blankRevision) {
+        com.bitstream.app.engine.nsfwContentAllowed()
+    }
+    val trendingStart = remember(hasProviders, providerVersion, blankRevision) {
         HomeFeedCache.memory(ALL_PROVIDERS)?.firstOrNull()?.items.orEmpty()
     }
     var trendingLoading by remember(hasProviders, providerVersion) {
         mutableStateOf(hasProviders && trendingStart.isEmpty())
     }
-    val trending by produceState<List<LiveResult>>(trendingStart, hasProviders, providerVersion) {
+    val trending by produceState<List<LiveResult>>(
+        trendingStart,
+        hasProviders,
+        providerVersion,
+        blankRevision
+    ) {
         if (!hasProviders) {
             trendingLoading = false
             value = emptyList()
             return@produceState
         }
         value = runCatching {
-            loadHomeFeed(context).firstOrNull()?.items ?: emptyList()
-        }.getOrDefault(emptyList())
+            loadHomeFeed(context).firstOrNull()?.items.orEmpty()
+        }.getOrDefault(emptyList()).filter {
+            blankNsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
+        }
         trendingLoading = false
     }
 
     // The recents live in the same scrolling grid as the trending titles, so a
     // long list pushes the section down instead of squeezing or covering it.
     LazyVerticalGrid(
+        state = state,
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
         contentPadding = PaddingValues(bottom = window.bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -950,18 +1016,20 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ResultGrid(
     items: List<LiveResult>,
+    state: LazyGridState,
     onOpenLive: (String, String) -> Unit,
     onLongPress: (LiveResult) -> Unit
 ) {
     val window = LocalBitWindow.current
     LazyVerticalGrid(
+        state = state,
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
         contentPadding = PaddingValues(bottom = window.bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        itemsIndexed(items) { i, item ->
+        itemsIndexed(items, key = { _, item -> "${item.apiName}|${item.url}" }) { i, item ->
             Pressable(
                 onClick = { onOpenLive(item.apiName, item.url) },
                 onLongClick = { onLongPress(item) }
@@ -987,6 +1055,7 @@ private fun SkeletonGrid() {
 
 @Composable
 private fun SearchBar(query: String, placeholder: String, onQueryChange: (String) -> Unit) {
+    val s = LocalStrings.current
     val focusManager = LocalFocusManager.current
     Row(
         modifier = Modifier
@@ -1022,6 +1091,7 @@ private fun SearchBar(query: String, placeholder: String, onQueryChange: (String
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
+                    .semantics { contentDescription = placeholder }
             )
         }
         if (query.isNotEmpty()) {
@@ -1030,7 +1100,8 @@ private fun SearchBar(query: String, placeholder: String, onQueryChange: (String
                 onClick = {
                     onQueryChange("")
                     focusManager.clearFocus()
-                }
+                },
+                modifier = Modifier.semantics { contentDescription = s.extra.remove }
             ) {
                 Box(
                     modifier = Modifier
@@ -1058,7 +1129,7 @@ private fun matchesSearchType(type: String?, bucket: String?): Boolean {
             "TvSeries", "AsianDrama", "Cartoon", "Documentary", "Live", "Others", "OVA", "ONA"
         )
         "anime" -> t in setOf("Anime", "AnimeMovie", "OVA", "ONA")
-        "nsfw" -> t == "NSFW"
+        "nsfw" -> com.bitstream.app.engine.isNsfwType(t)
         else -> true
     }
 }

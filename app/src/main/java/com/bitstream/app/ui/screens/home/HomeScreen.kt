@@ -89,6 +89,7 @@ import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.ResumePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.SectionHeader
+import com.bitstream.app.ui.components.typeLabel
 import com.bitstream.app.ui.components.ShimmerHomeFeed
 import com.bitstream.app.ui.components.TelegramPrompt
 import com.bitstream.app.ui.glass.glassSurface
@@ -148,8 +149,10 @@ fun HomeScreen(
     var actionTarget by remember { mutableStateOf<HomePoster?>(null) }
 
     val revision = WatchStore.revision
-    val continueEntries = remember(revision) { WatchStore.continueWatching(context) }
     val interfaceRevision = InterfacePrefs.revision
+    val continueEntries = remember(revision, interfaceRevision) {
+        WatchStore.continueWatching(context)
+    }
     val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
 
     val providerVersion = ProviderPrefs.version
@@ -189,13 +192,15 @@ fun HomeScreen(
             return@produceState
         }
         // Paint this provider's cache right away, and never keep the previous
-        // provider's feed on screen after a switch. The read parses the whole feed
-        // blob, so it goes off the main thread.
+        // provider's feed on screen after a switch. produceState retains its old
+        // value across key changes, so reset it before the off-thread disk read.
         val key = selectedProvider ?: ALL_PROVIDERS
-        val cached = withContext(Dispatchers.IO) {
+        val memory = HomeFeedCache.memory(key)?.takeIf { it.isNotEmpty() }
+        value = if (memory != null) FeedState.Ready(memory) else FeedState.Loading
+        val cached = memory ?: withContext(Dispatchers.IO) {
             HomeFeedCache.get(context, key)?.first
         }.orEmpty()
-        value = if (cached.isEmpty()) FeedState.Loading else FeedState.Ready(cached)
+        if (memory == null && cached.isNotEmpty()) value = FeedState.Ready(cached)
         val sections = runCatching {
             // Refresh when the cache is older than the TTL or the user asked to
             // reload. The featured carousel is shuffled on every entry regardless,
@@ -225,7 +230,7 @@ fun HomeScreen(
             randomEnabled = !readySections.isNullOrEmpty()
         )
 
-        if (providers.size > 1) {
+        if (providers.isNotEmpty()) {
             ProviderChips(
                 providers = providers,
                 selected = selectedProvider,
@@ -374,9 +379,11 @@ private fun TopBar(
             text = s.appName,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.weight(1f))
         if (randomEnabled) {
             // CloudStream's random button: open one item from the current feed.
             Pressable(
@@ -467,7 +474,15 @@ private fun FeedContent(
         showTelegram = false
     }
     val listRevision = WatchlistStore.revision
-    val savedEntries = remember(listRevision) { WatchlistStore.all(context).take(20) }
+    val nsfwRevision = InterfacePrefs.revision
+    val nsfwAllowed = remember(nsfwRevision) { com.bitstream.app.engine.nsfwContentAllowed() }
+    val savedEntries = remember(listRevision, nsfwRevision) {
+        WatchlistStore.all(context)
+            .filter {
+                nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
+            }
+            .take(20)
+    }
     val featured = remember(sections) {
         sections.flatMap { it.items }
             .distinctBy { it.apiName + "|" + it.url }
@@ -482,11 +497,11 @@ private fun FeedContent(
         contentPadding = PaddingValues(bottom = window.bottomPadding)
     ) {
         if (featured.isNotEmpty()) {
-            item { HomeHero(featured, onOpenLive) }
+            item(key = "hero") { HomeHero(featured, onOpenLive) }
         }
 
         if (showTelegram) {
-            item {
+            item(key = "telegram") {
                 TelegramPrompt(
                     onChannel = { openCommunity(AppInfo.TELEGRAM_CHANNEL_URL) },
                     onSupport = { openCommunity(AppInfo.TELEGRAM_SUPPORT_URL) },
@@ -503,7 +518,7 @@ private fun FeedContent(
         }
 
         if (showContinue && continueEntries.isNotEmpty()) {
-            item {
+            item(key = "continue-header") {
                 SectionHeader(
                     title = s.homeContinue,
                     action = s.seeAll,
@@ -513,13 +528,13 @@ private fun FeedContent(
                         .fillMaxWidth()
                 )
             }
-            item {
+            item(key = "continue-row") {
                 LazyRow(
                     modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
                     contentPadding = PaddingValues(horizontal = window.pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    itemsIndexed(continueEntries) { i, entry ->
+                    itemsIndexed(continueEntries, key = { _, entry -> entry.key }) { i, entry ->
                         val extra = s.extra
                         val episode = if (entry.season != null && entry.episode != null) {
                             extra.episodeLabel(entry.season, entry.episode)
@@ -561,7 +576,7 @@ private fun FeedContent(
         }
 
         if (showMyList && savedEntries.isNotEmpty()) {
-            item {
+            item(key = "list-header") {
                 SectionHeader(
                     title = s.libraryList,
                     action = s.seeAll,
@@ -571,13 +586,13 @@ private fun FeedContent(
                         .fillMaxWidth()
                 )
             }
-            item {
+            item(key = "list-row") {
                 LazyRow(
                     modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
                     contentPadding = PaddingValues(horizontal = window.pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    itemsIndexed(savedEntries) { index, entry ->
+                    itemsIndexed(savedEntries, key = { _, entry -> entry.key }) { index, entry ->
                         Pressable(
                             onClick = { entry.apiName?.let { onOpenLive(it, entry.url) } },
                             onLongClick = { onLongPress(HomePoster.Saved(entry)) }
@@ -595,8 +610,8 @@ private fun FeedContent(
             }
         }
 
-        sections.forEach { section ->
-            item {
+        sections.forEachIndexed { sectionIndex, section ->
+            item(key = "section-header:$sectionIndex") {
                 val canExpand = section.requestIndex >= 0 && section.provider.isNotBlank()
                 SectionHeader(
                     title = section.name,
@@ -616,13 +631,16 @@ private fun FeedContent(
                         .fillMaxWidth()
                 )
             }
-            item {
+            item(key = "section-row:$sectionIndex") {
                 LazyRow(
                     modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
                     contentPadding = PaddingValues(horizontal = window.pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    itemsIndexed(section.items) { i, item ->
+                    itemsIndexed(
+                        section.items,
+                        key = { _, item -> "${item.apiName}|${item.url}" }
+                    ) { i, item ->
                         Pressable(
                             onClick = { onOpenLive(item.apiName, item.url) },
                             onLongClick = { onLongPress(HomePoster.Live(item)) }
@@ -633,7 +651,8 @@ private fun FeedContent(
                                 posterUrl = item.posterUrl,
                                 index = i,
                                 width = if (section.horizontal) 200.dp else posterWidth,
-                                rating = item.rating
+                                rating = item.rating,
+                                aspectRatio = if (section.horizontal) 16f / 9f else 2f / 3f
                             )
                         }
                     }
@@ -666,7 +685,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
         // The compact landscape hero is a banner, not a wall: the first row of
         // the feed has to be visible without scrolling past a portrait-sized
         // banner that happens to be wide.
-        window.isCompactLandscape -> (window.height * 0.42f).coerceIn(150.dp, 250.dp)
+        window.isCompactLandscape -> (window.height * 0.36f).coerceIn(128.dp, 200.dp)
         window.isLandscape -> (window.height * 0.58f).coerceIn(240.dp, 380.dp)
         else -> 500.dp
     }
@@ -704,7 +723,8 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     }
 
     val current = items[Math.floorMod(pagerState.currentPage, count)]
-    var saved by remember(current.url) {
+    val listRevision = WatchlistStore.revision
+    var saved by remember(current.url, listRevision) {
         mutableStateOf(WatchlistStore.contains(context, current.url))
     }
 
@@ -801,7 +821,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
                         painter = painterResource(
                             if (saved) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
                         ),
-                        contentDescription = s.addToList,
+                        contentDescription = if (saved) s.extra.removeFromList else s.addToList,
                         tint = if (saved) BitCyan else Color.White,
                         modifier = Modifier.size(20.dp)
                     )
@@ -886,7 +906,7 @@ private fun HeroSlide(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             GlassChip(item.apiName)
-            item.type?.takeIf { it.isNotBlank() }?.let { GlassChip(it) }
+            item.type?.takeIf { it.isNotBlank() }?.let { typeLabel(it) }?.let { GlassChip(it) }
         }
 
         // Centered block: the provider's logo when there is one (the title image
@@ -898,7 +918,7 @@ private fun HeroSlide(
                 .padding(
                     start = 24.dp,
                     end = 24.dp,
-                    bottom = if (compact) 64.dp else 86.dp
+                    bottom = if (compact) 54.dp else 86.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -908,7 +928,7 @@ private fun HeroSlide(
                     contentDescription = item.name,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .heightIn(max = if (compact) 48.dp else 64.dp)
+                        .heightIn(max = if (compact) 34.dp else 64.dp)
                         .widthIn(max = 240.dp)
                 )
             } else {
@@ -917,13 +937,13 @@ private fun HeroSlide(
                     color = Color.White,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
+                    maxLines = if (compact) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            if (tags.isNotEmpty()) {
+            if (tags.isNotEmpty() && !compact) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = tags.joinToString(" • "),

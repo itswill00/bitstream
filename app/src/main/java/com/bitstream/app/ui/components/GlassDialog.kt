@@ -13,9 +13,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +50,7 @@ import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.launch
@@ -80,6 +85,9 @@ fun GlassDialog(
     }
 
     LaunchedEffect(Unit) { progress.animateTo(1f, Motion.settle()) }
+    // Short landscape windows and open keyboards used to clip the action row of
+    // tall dialogs off screen. Cap the card to the window and let its body scroll.
+    val maxDialogHeight = (LocalBitWindow.current.height * 0.86f).coerceAtLeast(180.dp)
 
     Dialog(
         onDismissRequest = { if (dismissOnOutsideClick) close() },
@@ -99,6 +107,7 @@ fun GlassDialog(
                     )
                 }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
                 .then(
                     if (dismissOnOutsideClick) {
                         Modifier.pointerInput(Unit) { detectTapGestures { close() } }
@@ -128,6 +137,8 @@ fun GlassDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = maxDialogHeight)
+                        .verticalScroll(rememberScrollState())
                         .padding(24.dp),
                     content = content
                 )

@@ -66,11 +66,12 @@ fun BugReportScreen(onBack: () -> Unit) {
     val revision = AppLog.revision
     val logText = remember(revision) { AppLog.text(300) }
     val crash = remember(revision) { CrashLog.read(context) }
+    val deviceSummary = remember { DeviceInfo.summary(context) }
 
     fun buildReport(): String = buildString {
         append(description.trim().ifBlank { "(no description)" })
         append("\n\n--- device ---\n")
-        append(DeviceInfo.summary(context))
+        append(deviceSummary)
         if (includeLogs) {
             append("\n\n--- app log ---\n")
             append(logText.ifBlank { "(empty)" })
@@ -80,6 +81,7 @@ fun BugReportScreen(onBack: () -> Unit) {
             }
         }
     }
+    val previewReport = remember(description, includeLogs, logText, crash) { buildReport() }
 
     Column(
         modifier = Modifier
@@ -158,7 +160,7 @@ fun BugReportScreen(onBack: () -> Unit) {
                 .padding(14.dp)
         ) {
             Text(
-                text = buildReport(),
+                text = previewReport,
                 color = CloudMuted,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace

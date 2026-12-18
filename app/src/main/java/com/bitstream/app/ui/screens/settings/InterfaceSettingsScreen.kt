@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.ui.glass.GlassPolicy
+import com.bitstream.app.ui.glass.isRenderEffectSupported
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
@@ -53,6 +54,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
     val window = LocalBitWindow.current
 
     var posterSize by remember { mutableIntStateOf(InterfacePrefs.posterSize(context)) }
+    val renderEffectsSupported = remember { isRenderEffectSupported() }
     var glassEffects by remember { mutableStateOf(GlassPolicy.effectsEnabled(context)) }
     var navAutoHide by remember { mutableStateOf(InterfacePrefs.navAutoHide(context)) }
     var showTitle by remember { mutableStateOf(InterfacePrefs.showPosterTitle(context)) }
@@ -109,7 +111,15 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
         }
 
         SettingsGroup(s.extra2.sectionEffects, R.drawable.ic_set_sparkles) {
-            SettingsToggleRow(R.drawable.ic_set_sparkles, s.extra2.glassEffects, s.extra2.glassEffectsDesc, glassEffects) { on ->
+            // Below Android 12 there is no RenderEffect blur. Offering a switch
+            // that silently does nothing was worse than showing it disabled.
+            SettingsToggleRow(
+                R.drawable.ic_set_sparkles,
+                s.extra2.glassEffects,
+                s.extra2.glassEffectsDesc,
+                checked = glassEffects,
+                enabled = renderEffectsSupported
+            ) { on ->
                 glassEffects = on
                 InterfacePrefs.setEffectsMode(context, if (on) 1 else 2)
             }

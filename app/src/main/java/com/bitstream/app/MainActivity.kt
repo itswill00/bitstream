@@ -173,7 +173,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         windowState.value = windowFromConfig(resources.configuration)
         deepLink.value = intent?.data?.takeIf { it.scheme == DEEP_LINK_SCHEME }
-        enableEdgeToEdge()
+        // The app is always dark regardless of the system theme, so pin dark
+        // system-bar icons explicitly; the default auto style picked dark icons
+        // on light-mode devices and put them on the dark Ink background.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         CommonActivity.activity = this
 
         setContent {
@@ -301,7 +307,14 @@ class MainActivity : ComponentActivity() {
                             // the host picks a tab, otherwise it is a detail link.
                             when (uri.host) {
                                 "search" -> nav.selectTab(BitTab.Search)
-                                "library", "continue" -> nav.selectTab(BitTab.Library)
+                                "library" -> {
+                                    LibraryTabRequest.request(1)
+                                    nav.selectTab(BitTab.Library)
+                                }
+                                "continue" -> {
+                                    LibraryTabRequest.request(0)
+                                    nav.selectTab(BitTab.Library)
+                                }
                                 else -> {
                                     val api = uri.getQueryParameter("api")
                                     val url = uri.getQueryParameter("url")
@@ -325,7 +338,9 @@ class MainActivity : ComponentActivity() {
                                     // vertical nav rail. The player is exempt: it
                                     // owns the full frame in every orientation.
                                     .then(
-                                        if (window.isLandscape && nav.current !is Route.Play) {
+                                        if (window.isLandscape && !nav.hasOverlay &&
+                                            nav.current !is Route.Play
+                                        ) {
                                             Modifier.padding(start = window.navRailWidth + 12.dp)
                                         } else {
                                             Modifier
@@ -498,6 +513,7 @@ class MainActivity : ComponentActivity() {
                                         episode = route.episode,
                                         year = route.year,
                                         malId = route.malId,
+                                        isNsfw = route.isNsfw,
                                         inPip = pipMode.value,
                                         onBack = { nav.back() }
                                     )
@@ -632,5 +648,6 @@ private fun PlayRequest.toRoute(): Route.Play = Route.Play(
     season = season,
     episode = episode,
     year = year,
-    malId = malId
+    malId = malId,
+    isNsfw = isNsfw
 )

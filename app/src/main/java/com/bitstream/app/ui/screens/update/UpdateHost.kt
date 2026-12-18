@@ -53,27 +53,34 @@ fun UpdateHost() {
     var error by remember { mutableStateOf<String?>(null) }
     var upToDate by remember { mutableStateOf(false) }
     var permissionNeeded by remember { mutableStateOf(false) }
-    // A manual check is a network round trip, so show a spinner instead of
-    // leaving the button looking inert until the result dialog appears.
-    var showChecking by remember { mutableStateOf(false) }
+    var pendingForceCheck by remember { mutableStateOf(false) }
 
     fun check(force: Boolean) {
-        if (checking) return
+        if (checking) {
+            // A manual tap during an automatic check must not be swallowed.
+            if (force) pendingForceCheck = true
+            return
+        }
         checking = true
-        if (force) showChecking = true
         error = null
         upToDate = false
         scope.launch {
             val info = runCatching { Updater.latestRelease() }.getOrNull()
             checking = false
-            showChecking = false
             when {
                 info == null -> if (force) error = s.updateFailed
                 Updater.isNewer(info.version, BuildConfig.VERSION_NAME) -> {
-                    if (!force && UpdatePrefs.skippedVersion(context) == info.version) return@launch
-                    available = info
+                    if (!force && UpdatePrefs.skippedVersion(context) == info.version) {
+                        // fall through to a pending manual check below
+                    } else {
+                        available = info
+                    }
                 }
                 force -> upToDate = true
+            }
+            if (pendingForceCheck) {
+                pendingForceCheck = false
+                check(force = true)
             }
         }
     }
@@ -122,10 +129,10 @@ fun UpdateHost() {
             progress = progress,
             permissionNeeded = permissionNeeded,
             onUpdate = {
-                if (permissionNeeded) {
+                if (permissionNeeded && !Updater.canInstall(context)) {
                     Updater.openInstallPermission(context)
-                    permissionNeeded = false
                 } else {
+                    permissionNeeded = false
                     startUpdate(info)
                 }
             },

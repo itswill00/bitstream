@@ -186,15 +186,24 @@ internal fun GenreResults(
     var generation by remember { mutableIntStateOf(0) }
     val gridState = rememberLazyGridState()
 
-    suspend fun loadPage(gen: Int) {
+    suspend fun loadPage(gen: Int, scanEmpty: Boolean = false) {
         try {
-            val nextPage = page + 1
-            val result = TmdbGenres.browse(isTv, genreId, sort, nextPage, lang)
+            var nextPage = page + 1
+            var result = TmdbGenres.browse(isTv, genreId, sort, nextPage, lang)
+            // The NSFW bucket filters TMDB's adult flag locally, so a page can be
+            // empty while later pages still contain matches. Walk a couple of
+            // pages before showing an empty state.
+            var scanned = 0
+            while (scanEmpty && result.items.isEmpty() && result.hasNext && scanned < 3) {
+                nextPage++
+                scanned++
+                result = TmdbGenres.browse(isTv, genreId, sort, nextPage, lang)
+            }
             if (gen != generation) return
             if (result.items.isNotEmpty()) {
                 items = (items + result.items).distinctBy { it.name + "|" + it.year }
-                page = nextPage
             }
+            page = nextPage
             hasNext = result.hasNext && result.items.isNotEmpty()
         } catch (c: CancellationException) {
             throw c
@@ -209,7 +218,7 @@ internal fun GenreResults(
         if (loading || !hasNext) return
         loading = true
         failed = false
-        loadPage(generation)
+        loadPage(generation, scanEmpty = genreId == TmdbGenres.NSFW_GENRE_ID)
     }
 
     LaunchedEffect(isTv, genreId, sort, reload) {
@@ -220,7 +229,7 @@ internal fun GenreResults(
         hasNext = true
         failed = false
         loading = true
-        loadPage(gen)
+        loadPage(gen, scanEmpty = genreId == TmdbGenres.NSFW_GENRE_ID)
         refreshing = false
     }
 

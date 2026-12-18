@@ -2,6 +2,7 @@ package com.bitstream.app.ui.screens.library
 
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -117,10 +118,18 @@ fun LibraryScreen(
     LaunchedEffect(tab) { LibraryTabRequest.remember(tab) }
 
     val watchRevision = WatchStore.revision
-    val continueEntries = remember(watchRevision) { WatchStore.continueWatching(context) }
+    val nsfwRevision = com.bitstream.app.data.InterfacePrefs.revision
+    val nsfwAllowed = remember(nsfwRevision) { com.bitstream.app.engine.nsfwContentAllowed() }
+    val continueEntries = remember(watchRevision, nsfwRevision) {
+        WatchStore.continueWatching(context)
+    }
 
     val listRevision = WatchlistStore.revision
-    val listEntries = remember(listRevision) { WatchlistStore.all(context) }
+    val listEntries = remember(listRevision, nsfwRevision) {
+        WatchlistStore.all(context).filter {
+            nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
+        }
+    }
 
     // Search + sort for the saved-list tab. "Last watched" needs the watch store,
     // so it is keyed on that revision too and rebuilt when either store changes.
@@ -248,7 +257,9 @@ fun LibraryScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SegmentTab(s.libraryContinue, continueEntries.size, tab == 0) { tab = 0 }
@@ -554,7 +565,10 @@ private fun SegmentTab(label: String, count: Int, selected: Boolean, onClick: ()
         animationSpec = tween(Motion.Standard),
         label = "segFg"
     )
-    Pressable(onClick = onClick) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected }
+    ) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
@@ -600,6 +614,7 @@ private fun LibraryToolbar(
 ) {
     val focusManager = LocalFocusManager.current
     val window = LocalBitWindow.current
+    val strings = LocalStrings.current
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = window.pagePadding)) {
         Row(
             modifier = Modifier
@@ -640,7 +655,8 @@ private fun LibraryToolbar(
                     onClick = {
                         onQueryChange("")
                         focusManager.clearFocus()
-                    }
+                    },
+                    modifier = Modifier.semantics { contentDescription = strings.extra.remove }
                 ) {
                     Box(
                         modifier = Modifier
@@ -712,7 +728,7 @@ private fun RemoveButton(
 ) {
     Box(
         modifier = modifier
-            .size(30.dp)
+            .size(38.dp)
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
             .semantics { contentDescription = desc }
@@ -823,7 +839,7 @@ private fun DownloadRow(
 private fun RowIconButton(@DrawableRes icon: Int, desc: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(30.dp)
+            .size(38.dp)
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
             .semantics { contentDescription = desc }

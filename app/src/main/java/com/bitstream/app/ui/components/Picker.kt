@@ -42,6 +42,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.bitstream.app.engine.SourceHealth
 import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
@@ -198,8 +202,12 @@ fun PickerOverlayLazy(
 /** The back button plus title/subtitle header shared by every picker overlay. */
 @Composable
 fun PickerHeader(title: String, subtitle: String?, onClose: () -> Unit) {
+    val s = LocalStrings.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Pressable(onClick = onClose) {
+        Pressable(
+            onClick = onClose,
+            modifier = Modifier.semantics { contentDescription = s.back }
+        ) {
             Box(
                 modifier = Modifier
                     .size(42.dp)
@@ -400,7 +408,10 @@ fun PickerChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
         label = "chipOutline"
     )
     val shape = RoundedCornerShape(50)
-    Pressable(onClick = onClick) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected }
+    ) {
         Box(
             modifier = Modifier
                 .clip(shape)

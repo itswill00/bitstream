@@ -171,10 +171,12 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var username by remember(version) { mutableStateOf(SubtitleAccountPrefs.username(context)) }
-    var password by remember(version) { mutableStateOf(SubtitleAccountPrefs.password(context)) }
-    var apiKey by remember(version) { mutableStateOf(SubtitleAccountPrefs.apiKey(context)) }
-    var signedIn by remember(version) { mutableStateOf(SubtitleAccountPrefs.token(context) != null) }
+    // Do not key editable fields on version: saving the API key bumps version,
+    // which used to reset the username/password the user had just typed.
+    var username by remember { mutableStateOf(SubtitleAccountPrefs.username(context)) }
+    var password by remember { mutableStateOf(SubtitleAccountPrefs.password(context)) }
+    var apiKey by remember { mutableStateOf(SubtitleAccountPrefs.apiKey(context)) }
+    var signedIn by remember { mutableStateOf(SubtitleAccountPrefs.token(context) != null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -270,6 +272,8 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
                 confirmSignOut = false
                 SubtitleAccountPrefs.clear(context)
                 signedIn = false
+                username = ""
+                password = ""
                 onChange()
             },
             onCancel = { confirmSignOut = false }
@@ -283,12 +287,12 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var connected by remember(version) {
+    var connected by remember {
         mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "api_key").isNotBlank())
     }
-    var email by remember(version) { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "email")) }
-    var password by remember(version) { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "password")) }
-    var apiKey by remember(version) { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "api_key")) }
+    var email by remember { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "email")) }
+    var password by remember { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "password")) }
+    var apiKey by remember { mutableStateOf(SubtitleProviderPrefs.value(context, SubdlSource.id, "api_key")) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -381,6 +385,8 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
                 SubtitleProviderPrefs.clear(context, SubdlSource.id)
                 connected = false
                 apiKey = ""
+                email = ""
+                password = ""
                 onChange()
             },
             onCancel = { confirmSignOut = false }

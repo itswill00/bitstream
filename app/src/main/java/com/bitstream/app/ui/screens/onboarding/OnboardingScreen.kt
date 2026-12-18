@@ -10,7 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,9 +62,11 @@ import androidx.compose.ui.unit.dp
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.engine.AvailableProvider
+import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.ProviderCategories
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.installProvider
+import com.bitstream.app.engine.isNsfwTypeList
 import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.BitToggle
@@ -116,6 +120,8 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     val window = LocalBitWindow.current
 
     var step by rememberSaveable { mutableIntStateOf(STEP_LANGUAGE) }
+    // System back steps through the wizard instead of finishing the activity.
+    BackHandler(enabled = step > 0) { step-- }
 
     // The sources step shows the full catalog grouped by category, so the user can
     // pick by what a provider actually carries instead of seeing only what is
@@ -130,7 +136,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     }
 
     val driftTransition = rememberInfiniteTransition(label = "setupGlow")
-    val drift by driftTransition.animateFloat(
+    val drift = driftTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -143,42 +149,31 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0B0D12), Color(0xFF14161C), Color(0xFF0B0D12))
+            // Read the animated value in the draw phase only. Reading it in
+            // composition rebuilt the whole wizard (and its step tree) every frame.
+            .drawBehind {
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF0B0D12), Color(0xFF14161C), Color(0xFF0B0D12))
+                    )
                 )
-            )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(
-                    if (window.isLandscape) {
-                        (window.height * 0.55f).coerceIn(180.dp, 420.dp)
-                    } else {
-                        420.dp
-                    }
-                )
-                .background(
+                val d = drift.value
+                drawRect(
                     Brush.radialGradient(
                         colors = listOf(BitBlue.copy(alpha = 0.20f), Color.Transparent),
-                        center = Offset(520f + drift * 60f, 200f),
+                        center = Offset(size.width * 0.72f + d * 60f, 200f),
                         radius = 720f
                     )
                 )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
+                drawRect(
                     Brush.radialGradient(
                         colors = listOf(BitViolet.copy(alpha = 0.12f), Color.Transparent),
-                        center = Offset(100f - drift * 40f, 1500f),
+                        center = Offset(100f - d * 40f, size.height * 0.78f),
                         radius = 620f
                     )
                 )
-        )
-
+            }
+    ) {
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -310,7 +305,9 @@ private fun StepTitle(title: String, desc: String) {
         } else {
             MaterialTheme.typography.bodyMedium
         },
-        color = CloudMuted
+        color = CloudMuted,
+        maxLines = if (compact) 1 else Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis
     )
     Spacer(Modifier.height(if (compact) 8.dp else 22.dp))
 }
@@ -367,12 +364,35 @@ private fun SourcesStep(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val window = LocalBitWindow.current
+    val compact = window.isCompactLandscape
     val scope = rememberCoroutineScope()
 
     var installing by remember { mutableStateOf<String?>(null) }
-    var version by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     val providerVersion = ProviderPrefs.version
+    val disabledSet = remember(providerVersion) { ProviderPrefs.disabled(context) }
+
+    fun pathOf(provider: AvailableProvider): String =
+        PluginManager.getPluginPath(context, provider.internalName, provider.repoUrl).absolutePath
+
+    // Extension catalog names are plugin names, while ProviderPrefs and the feed
+    // key by registered MainAPI names. A multi-provider or renamed extension used
+    // to toggle a key nobody read, so the switch appeared to do nothing.
+    fun apiNamesFor(provider: AvailableProvider): List<String> {
+        val path = pathOf(provider)
+        return APIHolder.apis
+            .filter { it.sourcePlugin == path }
+            .map { it.name }
+            .ifEmpty { listOf(provider.internalName) }
+    }
+
+    fun enabledFor(provider: AvailableProvider): Boolean =
+        apiNamesFor(provider).all { it !in disabledSet }
+
+    var installedPaths by remember(providers) {
+        mutableStateOf(providers.filter { it.installed }.map { pathOf(it) }.toSet())
+    }
 
     // The megarepo can bring hundreds of extensions, so a search field keeps the
     // step usable instead of one enormous scroll.
@@ -383,24 +403,20 @@ private fun SourcesStep(
         } else {
             providers.filter {
                 foldForSearch(it.name).contains(foldedQuery) ||
+                    foldForSearch(it.internalName).contains(foldedQuery) ||
                     foldForSearch(it.language.orEmpty()).contains(foldedQuery)
             }
         }
     }
-
-    // Installed set refreshes whenever something is installed or toggled.
-    val installed = remember(version, providerVersion) {
-        providers.filter { it.installed || PluginManager.getPluginPath(
-            context, it.internalName, it.repoUrl
-        ).exists() }
-    }
+    val installed = providers.filter { pathOf(it) in installedPaths }
     val grouped = remember(visible) {
         ProviderCategories.ORDER.mapNotNull { cat ->
             val list = visible.filter { ProviderCategories.categoryFor(it.tvTypes, it.language) == cat }
             if (list.isEmpty()) null else cat to list
         }
     }
-    val totalEnabled = installed.count { ProviderPrefs.isEnabled(it.name, context) }
+    val totalEnabled = installed.count { enabledFor(it) }
+    val showSearch = providers.size > 8
 
     Column(modifier = Modifier.fillMaxSize()) {
         StepTitle(s.extra.setupSourcesTitle, s.extra.setupSourcesDesc)
@@ -436,37 +452,26 @@ private fun SourcesStep(
             return@Column
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
+        if (!compact) {
+            SourcesControlRow(
                 text = s.extra.setupEnabledCount(totalEnabled, installed.size),
-                style = MaterialTheme.typography.labelLarge,
-                color = CloudFaint,
-                modifier = Modifier.weight(1f)
+                enableAllLabel = s.extra.enableAll,
+                onEnableAll = {
+                    val names = installed.flatMap { apiNamesFor(it) }.distinct()
+                    ProviderPrefs.setEnabledAll(names, true, context)
+                    HomeFeedCache.clear(context)
+                },
+                modifier = Modifier.padding(bottom = 8.dp)
             )
-            Pressable(onClick = {
-                installed.forEach { ProviderPrefs.setEnabled(it.name, true, context) }
-            }) {
-                Text(
-                    text = s.extra.enableAll,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = BitCyan,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-            }
         }
 
-        if (providers.size > 8) {
+        if (showSearch) {
             GlassSearchField(
                 value = query,
                 placeholder = s.extra2.setupSearchProviders,
                 onChange = { query = it }
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
         }
 
         LazyVerticalGrid(
@@ -478,25 +483,60 @@ private fun SourcesStep(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (compact) {
+                // On a 360dp-tall landscape phone the count/search rows outside
+                // the list left the provider grid with almost zero height. Scroll
+                // them with the list so provider rows always get the viewport.
+                item(span = { GridItemSpan(maxLineSpan) }, key = "source-controls") {
+                    SourcesControlRow(
+                        text = s.extra.setupEnabledCount(totalEnabled, installed.size),
+                        enableAllLabel = s.extra.enableAll,
+                        onEnableAll = {
+                            val names = installed.flatMap { apiNamesFor(it) }.distinct()
+                            ProviderPrefs.setEnabledAll(names, true, context)
+                            HomeFeedCache.clear(context)
+                        }
+                    )
+                }
+            }
+            if (grouped.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "source-no-match") {
+                    EmptyState(
+                        message = s.extra2.noMatches,
+                        action = s.extra2.clearFilter,
+                        onAction = { query = "" },
+                        modifier = Modifier.fillMaxWidth().height(140.dp)
+                    )
+                }
+            }
             grouped.forEach { (cat, list) ->
                 item(span = { GridItemSpan(maxLineSpan) }, key = "cat:$cat") {
                     ProviderCategoryHeader(label = s.extra.setupCategoryName(cat))
                 }
                 items(list, key = { "${it.internalName}|${it.repoUrl}" }) { provider ->
+                    val isInstalled = pathOf(provider) in installedPaths
                     ProviderSetupRow(
                         provider = provider,
-                        installed = provider in installed,
-                        enabled = ProviderPrefs.isEnabled(provider.name, context),
+                        installed = isInstalled,
+                        enabled = enabledFor(provider),
                         installing = installing == provider.internalName,
                         onToggle = {
-                            ProviderPrefs.setEnabled(provider.name, !ProviderPrefs.isEnabled(provider.name, context), context)
+                            val names = apiNamesFor(provider)
+                            val current = names.all { it !in disabledSet }
+                            ProviderPrefs.setEnabledAll(names, !current, context)
+                            HomeFeedCache.clear(context)
                         },
                         onInstall = {
                             installing = provider.internalName
                             scope.launch {
-                                val ok = runCatching { installProvider(context, provider) }.getOrDefault(false)
+                                val ok = runCatching { installProvider(context, provider) }
+                                    .getOrDefault(false)
                                 installing = null
-                                if (ok) version++
+                                if (ok) {
+                                    installedPaths = installedPaths + pathOf(provider)
+                                    ProviderPrefs.bumpVersion()
+                                    HomeFeedCache.clear(context)
+                                }
                             }
                         }
                     )
@@ -512,6 +552,36 @@ private fun SourcesStep(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SourcesControlRow(
+    text: String,
+    enableAllLabel: String,
+    onEnableAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = CloudFaint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Pressable(onClick = onEnableAll) {
+            Text(
+                text = enableAllLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = BitCyan,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+            )
         }
     }
 }
@@ -541,12 +611,18 @@ private fun ProviderSetupRow(
     val s = LocalStrings.current
     val content = remember(provider) {
         ProviderCategories.describe(provider.tvTypes).toMutableList().apply {
-            if (provider.tvTypes.contains("NSFW")) add(s.extra4.nsfwLabel)
+            if (isNsfwTypeList(provider.tvTypes)) add(s.extra4.nsfwLabel)
         }
     }
 
     Pressable(
-        onClick = { if (!installed && !installing) onInstall() },
+        onClick = {
+            when {
+                installing -> Unit
+                installed -> onToggle()
+                else -> onInstall()
+            }
+        },
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
     ) {
         Row(

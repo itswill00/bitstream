@@ -48,7 +48,8 @@ sealed interface Route {
         val season: Int? = null,
         val episode: Int? = null,
         val year: Int? = null,
-        val malId: Int? = null
+        val malId: Int? = null,
+        val isNsfw: Boolean = false
     ) : Route
 
     data class Category(
