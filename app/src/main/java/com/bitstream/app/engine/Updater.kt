@@ -166,16 +166,13 @@ object Updater {
         info: UpdateInfo,
         onProgress: (Float) -> Unit
     ): File? = withContext(Dispatchers.IO) {
-        runCatching {
-            val dir = File(context.getExternalFilesDir(null) ?: context.cacheDir, "updates")
-                .apply { mkdirs() }
-            // Keep only the newest download.
-            dir.listFiles()?.forEach { it.delete() }
-
-            // Sanitize the version from the asset name before it becomes a path:
-            // a crafted name with "../" would otherwise write outside updates/.
-            val safeVersion = info.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val target = File(dir, "bitstream-$safeVersion.apk")
+        val dir = File(context.getExternalFilesDir(null) ?: context.cacheDir, "updates")
+            .apply { mkdirs() }
+        // Sanitize the version from the asset name before it becomes a path:
+        // a crafted name with "../" would otherwise write outside updates/.
+        val safeVersion = info.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val target = File(dir, "bitstream-$safeVersion.apk")
+        try {
             val body = app.get(info.apkUrl).okhttpResponse.body
             val total = body.contentLength().takeIf { it > 0 } ?: info.apkSize
 
@@ -196,8 +193,19 @@ object Updater {
                     }
                 }
             }
-            if (target.length() > 0) target else null
-        }.getOrNull()
+            if (target.length() > 0) target else {
+                runCatching { target.delete() }
+                null
+            }
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            // runCatching swallowed this before, leaving a partial APK and
+            // pretending the download had simply failed.
+            runCatching { target.delete() }
+            throw c
+        } catch (_: Throwable) {
+            runCatching { target.delete() }
+            null
+        }
     }
 
     /**
@@ -215,6 +223,13 @@ object Updater {
             AppLog.w(TAG, "Update rejected: signature does not match this build")
             runCatching { file.delete() }
             return null
+        }
+        // Prune older update packages only after the new one is verified, so a
+        // failed download never destroys a previously valid APK.
+        runCatching {
+            file.parentFile?.listFiles()
+                ?.filter { it.isFile && it.name.endsWith(".apk", true) && it != file }
+                ?.forEach { it.delete() }
         }
         return file
     }

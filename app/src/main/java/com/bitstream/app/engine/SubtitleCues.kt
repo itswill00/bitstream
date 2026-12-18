@@ -35,8 +35,12 @@ data class SubtitleCue(
  */
 fun subtitleLineAt(cues: List<SubtitleCue>, positionMs: Long, offsetMs: Long): SubtitleCue? {
     val at = positionMs + offsetMs
-    return cues.lastOrNull { at >= it.startMs && at < it.endMs }
-        ?: cues.lastOrNull { at >= it.startMs && it.durationMs <= 0L }
+    // Only the last cue that started can be on screen. An earlier open-ended cue
+    // must not resurface after a later timed cue has already ended.
+    val index = cues.indexOfLast { it.startMs <= at }
+    if (index < 0) return null
+    val cue = cues[index]
+    return if (cue.durationMs <= 0L || at < cue.endMs) cue else null
 }
 
 /**
@@ -67,13 +71,15 @@ object SubtitleCues {
     }
 
     private suspend fun read(context: Context, url: String, headers: Map<String, String>): String? =
-        runCatching {
+        catchingCancellation {
             if (url.startsWith("content://")) {
                 context.contentResolver.openInputStream(Uri.parse(url))?.use {
-                    it.readBytes().toString(Charsets.UTF_8)
+                    SubtitleFiles.readLimited(it)?.toString(Charsets.UTF_8)
                 }
             } else {
-                app.get(url, headers = headers).text
+                app.get(url, headers = headers).okhttpResponse.body?.let { body ->
+                    SubtitleFiles.readLimited(body)?.toString(Charsets.UTF_8)
+                }
             }
         }.getOrNull()
 

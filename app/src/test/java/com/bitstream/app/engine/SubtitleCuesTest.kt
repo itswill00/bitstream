@@ -63,6 +63,16 @@ class SubtitleCuesTest {
     }
 
     @Test
+    fun `an earlier open cue does not come back after a later timed cue ends`() {
+        val mixed = listOf(
+            SubtitleCue(startMs = 1_000L, durationMs = 0L, text = "A"),
+            SubtitleCue(startMs = 5_000L, durationMs = 1_000L, text = "B")
+        )
+        assertEquals("B", subtitleLineAt(mixed, positionMs = 5_500L, offsetMs = 0L)?.text)
+        assertNull(subtitleLineAt(mixed, positionMs = 6_500L, offsetMs = 0L))
+    }
+
+    @Test
     fun `no cues means no line`() {
         assertNull(subtitleLineAt(emptyList(), positionMs = 1_000L, offsetMs = 0L))
     }

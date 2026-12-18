@@ -5,10 +5,14 @@ import android.media.MediaMetadataRetriever
 import android.os.Build
 import com.lagradost.cloudstream3.utils.M3u8Helper
 import com.lagradost.cloudstream3.utils.M3u8Helper2
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Frame previews for the seek bar.
@@ -25,6 +29,8 @@ object VideoPreview {
     private const val CACHE_MAX = 20
 
     private val mutex = Mutex()
+    private val generation = AtomicInteger(0)
+    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cache = LinkedHashMap<String, Bitmap>()
     private val failed = mutableSetOf<String>()
 
@@ -45,6 +51,7 @@ object VideoPreview {
      */
     suspend fun prepare(url: String, headers: Map<String, String>) {
         if (url.isBlank()) return
+        generation.incrementAndGet()
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 if (url in failed) return@withLock
@@ -73,7 +80,8 @@ object VideoPreview {
         heightPx: Int
     ): Bitmap? {
         if (url.isBlank() || heightPx <= 0) return null
-        val key = "$url|${positionMs.coerceAtLeast(0L) / BUCKET_MS}"
+        generation.incrementAndGet()
+        val key = "$url|${heightPx}|${positionMs.coerceAtLeast(0L) / BUCKET_MS}"
         mutex.withLock { cache[key]?.let { return it } }
 
         return withContext(Dispatchers.IO) {
@@ -182,15 +190,25 @@ object VideoPreview {
         return segments
     }
 
-    /** Releases the decoder; call when the player is disposed. */
+    /**
+     * Releases the decoder when the player is disposed. The cleanup waits for
+     * any in-flight frame decode on the same mutex, and is skipped if a new
+     * player already started a new generation in the meantime.
+     */
     fun release() {
-        runCatching { retriever?.release() }
-        retriever = null
-        retrieverKey = null
-        hlsKey = null
-        hlsSegments = emptyList()
-        cache.clear()
-        failed.clear()
+        val token = generation.incrementAndGet()
+        cleanupScope.launch {
+            mutex.withLock {
+                if (generation.get() != token) return@withLock
+                runCatching { retriever?.release() }
+                retriever = null
+                retrieverKey = null
+                hlsKey = null
+                hlsSegments = emptyList()
+                cache.clear()
+                failed.clear()
+            }
+        }
     }
 
     /** Caller must hold [mutex]. */

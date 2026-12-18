@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 import java.net.URLEncoder
 
 /**
@@ -48,7 +49,7 @@ object WebSubtitles {
             if (query.isBlank() && (imdbId ?: 0) <= 0) return@runCatching emptyList()
             val params = buildList {
                 if (imdbId != null && imdbId > 0) {
-                    add("imdb" to "tt%07d".format(imdbId))
+                    add("imdb" to String.format(Locale.US, "tt%07d", imdbId))
                 } else {
                     add("title" to query)
                 }

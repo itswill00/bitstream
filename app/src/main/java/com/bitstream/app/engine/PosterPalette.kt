@@ -5,9 +5,9 @@ import androidx.palette.graphics.Palette
 import com.lagradost.cloudstream3.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.max
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * Picks a colour out of a poster so the detail page can take on the artwork's own
@@ -25,8 +25,16 @@ object PosterPalette {
         cache[url]?.let { return it }
         return withContext(Dispatchers.IO) {
             val color = runCatching {
-                val bytes = withTimeoutOrNull(6_000) {
-                    app.get(url).okhttpResponse.body?.bytes()
+                // Bound both the request and the body: bytes() buffered an
+                // unbounded poster and ignored the coroutine timeout.
+                val client = app.baseClient.newBuilder()
+                    .callTimeout(6, TimeUnit.SECONDS)
+                    .readTimeout(6, TimeUnit.SECONDS)
+                    .build()
+                val request = okhttp3.Request.Builder().url(url).build()
+                val bytes = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    SubtitleFiles.readLimited(response.body, 4 * 1024 * 1024)
                 } ?: return@runCatching null
 
                 // Decode a small copy: a full poster is wasted work for a palette.
@@ -41,8 +49,11 @@ object PosterPalette {
                     BitmapFactory.Options().apply { inSampleSize = max(1, sample) }
                 ) ?: return@runCatching null
 
-                val palette = Palette.from(bitmap).generate()
-                bitmap.recycle()
+                val palette = try {
+                    Palette.from(bitmap).generate()
+                } finally {
+                    bitmap.recycle()
+                }
                 palette.getVibrantColor(0).takeIf { it != 0 }
                     ?: palette.getDominantColor(0).takeIf { it != 0 }
             }.getOrNull()

@@ -54,26 +54,35 @@ suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatcher
                     Engine.note("Search '${api.name}' error: ${t.message}")
                     emptyList()
                 }
-                results.map { r ->
-                    LiveResult(
-                        name = r.name,
-                        url = r.url,
-                        apiName = r.apiName,
-                        posterUrl = r.posterUrl,
-                        type = r.type?.name,
-                        rating = r.rating10()
-                    )
+                if (!nsfwContentAllowed() && api.isNsfwProvider()) {
+                    emptyList()
+                } else {
+                    results.map { r ->
+                        LiveResult(
+                            name = r.name,
+                            url = r.url,
+                            apiName = r.apiName,
+                            posterUrl = r.posterUrl,
+                            type = r.type?.name,
+                            rating = r.rating10()
+                        )
+                    }
                 }
             }
         }.awaitAll().flatten()
-            .filter { nsfwContentAllowed() || !isNsfwType(it.type) }
+            .filter {
+                nsfwContentAllowed() || !isNsfwContent(it.apiName, it.type)
+            }
             .distinctBy { it.apiName + "|" + it.url }
     }
 }
 
 suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(Dispatchers.IO) {
     val api = APIHolder.getApiFromNameNull(apiName) ?: return@withContext null
-    runCatching { api.load(url) }.getOrNull()
+    if (!nsfwContentAllowed() && api.isNsfwProvider()) return@withContext null
+    val response = runCatching { api.load(url) }.getOrNull() ?: return@withContext null
+    if (!nsfwContentAllowed() && isNsfwType(response.type?.name)) return@withContext null
+    response
 }
 
 /** A single event emitted while a provider resolves playback links. */

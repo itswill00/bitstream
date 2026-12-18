@@ -120,6 +120,18 @@ class TmdbGenresTest {
     }
 
     @Test
+    fun `adult page with no adult rows still reports the next page`() {
+        val body = """
+            {"page":1,"total_pages":2,"results":[
+                {"title":"Normal","adult":false}
+            ]}
+        """.trimIndent()
+        val page = TmdbGenres.parsePage(body, page = 1, adultOnly = true)
+        assertTrue(page.items.isEmpty())
+        assertTrue(page.hasNext)
+    }
+
+    @Test
     fun `the app language maps to the tag tmdb expects`() {
         assertEquals("id-ID", TmdbGenres.tmdbLanguage("in"))
         assertEquals("id-ID", TmdbGenres.tmdbLanguage("ID"))

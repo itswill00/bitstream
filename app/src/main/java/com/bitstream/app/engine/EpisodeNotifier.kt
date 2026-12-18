@@ -23,7 +23,6 @@ import com.lagradost.cloudstream3.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -118,15 +117,17 @@ object EpisodeNotifier {
                     .getOrNull()
                     .orEmpty()
                 if (aired.isEmpty()) return@forEach
-                // Cap a single run so a long absence cannot post a wall of alerts.
-                val recent = aired.takeLast(MAX_PER_RUN)
-                var anyPosted = false
-                recent.forEach { episode ->
-                    if (postNotification(context, entry, episode)) anyPosted = true
+                // Post oldest-first and stop at the first failure. Mark only the
+                // last episode actually posted, so a failed alert is retried next
+                // run and an earlier episode is never skipped by takeLast().
+                var lastPosted: Aired? = null
+                for (episode in aired.take(MAX_PER_RUN)) {
+                    if (!postNotification(context, entry, episode)) break
+                    lastPosted = episode
+                    posted++
                 }
-                if (anyPosted) {
-                    markNotified(context, entry.key, position(aired.last()))
-                    posted += recent.size
+                if (lastPosted != null) {
+                    markNotified(context, entry.key, position(lastPosted))
                 }
             }
         posted
@@ -200,7 +201,7 @@ object EpisodeNotifier {
         return listOf(Aired(season, episode))
     }
 
-    private fun postNotification(
+    private suspend fun postNotification(
         context: Context,
         entry: WatchlistEntry,
         aired: Aired
@@ -209,7 +210,11 @@ object EpisodeNotifier {
         // A missing runtime permission (Android 13+) or a disabled channel would
         // silently drop the notification, yet the caller would still mark the
         // episode as notified. Returning false keeps it eligible for the next run.
-        val allowed = manager.areNotificationsEnabled() &&
+        val channelBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            context.getSystemService(NotificationManager::class.java)
+                ?.getNotificationChannel(CHANNEL_ID)
+                ?.importance == NotificationManager.IMPORTANCE_NONE
+        val allowed = manager.areNotificationsEnabled() && !channelBlocked &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(
                     context,
@@ -262,14 +267,25 @@ object EpisodeNotifier {
         0x2000_0000 + ("$key|$season|$episode".hashCode() and 0x0FFF_FFFF)
 
     /** Downloads a small bitmap for the notification; null on any failure. */
-    private fun loadPoster(url: String?): Bitmap? {
+    private suspend fun loadPoster(url: String?): Bitmap? {
         if (url.isNullOrBlank()) return null
         return runCatching {
-            val connection = URL(url).openConnection().apply {
-                connectTimeout = 4_000
-                readTimeout = 4_000
-            }
-            connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+            // Use the shared client so DoH/proxy settings apply, and bound the
+            // payload before decoding so a huge image cannot exhaust memory.
+            val bytes = SubtitleFiles.readLimited(
+                app.get(url).okhttpResponse.body,
+                maxBytes = 2 * 1024 * 1024
+            ) ?: return@runCatching null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            val largest = maxOf(bounds.outWidth, bounds.outHeight)
+            val sample = if (largest > 256) largest / 256 else 1
+            BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = maxOf(1, sample) }
+            )
         }.getOrNull()
     }
 

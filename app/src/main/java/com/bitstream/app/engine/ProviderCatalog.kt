@@ -96,7 +96,7 @@ suspend fun loadProviderCatalog(
 ): List<AvailableProvider> {
     val rows = ProviderCatalogCache.load(context, force)
     val allowNsfw = nsfwContentAllowed()
-    return rows.filter { allowNsfw || !it.tvTypes.contains("NSFW") }
+    return rows.filter { allowNsfw || !isNsfwTypeList(it.tvTypes) }
 }
 
 /** Fetches the full provider catalog from every configured repository. */
@@ -105,9 +105,12 @@ private suspend fun fetchProviderCatalog(context: Context): List<AvailableProvid
         val repos = RepositoryManager.getRepositories().toList().distinctBy { it.url }
 
         val result = mutableListOf<AvailableProvider>()
+        var succeeded = false
+        var failure: Throwable? = null
         repos.forEach { repo ->
-            runCatching { RepositoryManager.getRepoPlugins(repo) }
-                .getOrDefault(emptyList())
+            val fetched = runCatching { RepositoryManager.getRepoPlugins(repo) }
+            if (fetched.isSuccess) succeeded = true else failure = fetched.exceptionOrNull()
+            fetched.getOrDefault(emptyList())
                 .forEach { (repository, plugin) ->
                     if (plugin.internalName.isBlank() || plugin.url.isBlank()) return@forEach
                     val types = plugin.tvTypes ?: emptyList()
@@ -132,8 +135,12 @@ private suspend fun fetchProviderCatalog(context: Context): List<AvailableProvid
                     )
                 }
         }
-        val network = result.distinctBy { it.internalName }.sortedBy { it.name.lowercase() }
-        network
+        if (!succeeded && repos.isNotEmpty()) {
+            // The UI distinguishes a failed fetch from an empty catalog so it can
+            // offer Retry instead of telling the user to add a repository.
+            throw failure ?: IllegalStateException("Could not read any repository")
+        }
+        result.distinctBy { it.internalName }.sortedBy { it.name.lowercase() }
     }
 
 suspend fun installProvider(context: Context, available: AvailableProvider): Boolean =

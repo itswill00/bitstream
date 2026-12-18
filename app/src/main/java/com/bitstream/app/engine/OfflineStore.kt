@@ -37,7 +37,6 @@ object OfflineStore {
 
     @Volatile private var cacheInstance: SimpleCache? = null
     @Volatile private var managerInstance: DownloadManager? = null
-    @Volatile private var cacheDataSourceFactory: CacheDataSource.Factory? = null
     @Volatile private var databaseInstance: StandaloneDatabaseProvider? = null
 
     private val lock = Any()
@@ -57,7 +56,8 @@ object OfflineStore {
         databaseInstance?.let { return it }
         synchronized(lock) {
             databaseInstance?.let { return it }
-            return StandaloneDatabaseProvider(context).also { databaseInstance = it }
+            return StandaloneDatabaseProvider(context.applicationContext)
+                .also { databaseInstance = it }
         }
     }
 
@@ -65,10 +65,11 @@ object OfflineStore {
         cacheInstance?.let { return it }
         synchronized(lock) {
             cacheInstance?.let { return it }
+            val appContext = context.applicationContext
             val instance = SimpleCache(
-                cacheDir(context),
+                cacheDir(appContext),
                 NoOpCacheEvictor(),
-                database(context)
+                database(appContext)
             )
             cacheInstance = instance
             return instance
@@ -81,17 +82,15 @@ object OfflineStore {
      * too, which is how saved files land in the same store.
      */
     fun cacheDataSourceFactory(context: Context): CacheDataSource.Factory {
-        cacheDataSourceFactory?.let { return it }
-        synchronized(lock) {
-            cacheDataSourceFactory?.let { return it }
-            val upstream = OkHttpDataSource.Factory(app.baseClient)
-                .setUserAgent("Bitstream v1.0")
-            val factory = CacheDataSource.Factory()
-                .setCache(cache(context))
-                .setUpstreamDataSourceFactory(DefaultDataSource.Factory(context, upstream))
-            cacheDataSourceFactory = factory
-            return factory
-        }
+        val appContext = context.applicationContext
+        // Build from the current shared client on every call: Network.apply
+        // replaces app.baseClient when the user changes DNS or proxy, and a
+        // cached factory used to keep the old client for the rest of the process.
+        val upstream = OkHttpDataSource.Factory(app.baseClient)
+            .setUserAgent("Bitstream v1.0")
+        return CacheDataSource.Factory()
+            .setCache(cache(appContext))
+            .setUpstreamDataSourceFactory(DefaultDataSource.Factory(appContext, upstream))
     }
 
     /**
@@ -116,11 +115,12 @@ object OfflineStore {
         managerInstance?.let { return it }
         synchronized(lock) {
             managerInstance?.let { return it }
+            val appContext = context.applicationContext
             val instance = DownloadManager(
-                context,
-                database(context),
-                cache(context),
-                cacheDataSourceFactory(context),
+                appContext,
+                database(appContext),
+                cache(appContext),
+                cacheDataSourceFactory(appContext),
                 Executors.newSingleThreadExecutor()
             )
             managerInstance = instance

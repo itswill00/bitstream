@@ -6,13 +6,15 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.bitstream.app.security.TamperGuard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -117,7 +119,12 @@ object PlaybackResolver {
             return sessions.putIfAbsent(key, session) ?: session
         }
 
-        val job = scope.launch {
+        lateinit var session: Session
+        // Start lazily after the session is in the map: the job's finally block
+        // checks that it still owns the map entry before writing the link cache.
+        // A losing race or a reload-cancelled job must not repopulate LinkCache
+        // with stale links after the cache was invalidated.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val api = APIHolder.getApiFromNameNull(apiName)
                     ?: return@launch
@@ -150,21 +157,24 @@ object PlaybackResolver {
             } catch (_: Throwable) {
                 // Ignored: an empty result surfaces as "no playable link" in the UI.
             } finally {
-                if (linksMap.isNotEmpty()) {
+                // The caller cancelled this job (reload/replace), or it lost the
+                // race and is no longer the session in the map: never cache it.
+                val stillCurrent = isActive && sessions[key] === session
+                if (stillCurrent && linksMap.isNotEmpty()) {
                     LinkCache.put(apiName, data, linksMap.values.toList(), subsMap.values.toList())
                 }
                 flow.tryEmit(PlaybackEvent.Done)
             }
         }
 
-        val session = Session(linksMap, subsMap, flow, job, now)
+        session = Session(linksMap, subsMap, flow, job, now)
         val existing = sessions.putIfAbsent(key, session)
         if (existing != null) {
-            // Two callers raced; keep the first session and drop this job so the
-            // resolution is not run twice.
+            // Two callers raced; keep the first session and never start this job.
             job.cancel()
             return existing
         }
+        job.start()
         return session
     }
 
@@ -184,13 +194,12 @@ object PlaybackResolver {
         data: String,
         timeoutMs: Long = 30_000L
     ): ExtractorLink? = withTimeoutOrNull(timeoutMs) {
-        var found: ExtractorLink? = null
-        session(apiName, data).flow
-            .takeWhile { found == null && it !is PlaybackEvent.Done }
-            .collect { event ->
-                if (event is PlaybackEvent.Link) found = event.link
-            }
-        found
+        // Stop on the first Link or Done. The old takeWhile kept waiting for one
+        // more event after the first link, so a single-link provider that stalled
+        // timed out and returned null even though a playable link was already known.
+        val event = session(apiName, data).flow
+            .firstOrNull { it is PlaybackEvent.Link || it is PlaybackEvent.Done }
+        (event as? PlaybackEvent.Link)?.link
     }
 
     /** Discards the cached session and starts resolving again from scratch. */

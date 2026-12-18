@@ -97,25 +97,39 @@ object TmdbGenres {
         val cacheKey = "$isTv|$lang"
         genreCache[cacheKey]?.let { return@withContext it }
 
-        val localized = runCatching { fetchGenres(isTv, lang) }.getOrDefault(emptyList())
-        val list = if (localized.isNotEmpty()) {
-            localized
-        } else {
-            runCatching { fetchGenres(isTv, "en-US") }.getOrDefault(emptyList())
+        val localizedResult = runCatching { fetchGenres(isTv, lang) }
+        val localized = localizedResult.getOrNull().orEmpty()
+        if (localized.isNotEmpty()) {
+            if (genreCache.size >= MAX_CACHE) genreCache.clear()
+            genreCache[cacheKey] = localized
+            return@withContext localized
         }
+        val fallbackResult = runCatching { fetchGenres(isTv, "en-US") }
+        val list = fallbackResult.getOrNull().orEmpty()
         if (list.isNotEmpty()) {
             if (genreCache.size >= MAX_CACHE) genreCache.clear()
             genreCache[cacheKey] = list
+            return@withContext list
         }
+        // Propagate a network/HTTP failure so the picker can show Retry instead
+        // of a silently empty genre list. A genuinely empty table stays empty.
+        (fallbackResult.exceptionOrNull() ?: localizedResult.exceptionOrNull())?.let { throw it }
         list
     }
 
     private suspend fun fetchGenres(isTv: Boolean, lang: String): List<Genre> {
         val kind = if (isTv) "tv" else "movie"
-        val body = app.get(
+        val response = app.get(
             "$HOST/genre/$kind/list",
             params = mapOf("api_key" to TmdbMeta.API_KEY, "language" to lang)
-        ).text
+        )
+        if (response.code !in 200..299) {
+            throw IllegalStateException("TMDB genres HTTP ${response.code}")
+        }
+        val body = response.text
+        if (!body.contains("\"genres\"")) {
+            throw IllegalStateException("TMDB genres response had no genre list")
+        }
         return parseGenres(body)
     }
 
@@ -153,7 +167,14 @@ object TmdbGenres {
                 }
             }
         }
-        val body = app.get("$HOST/discover/$kind", params = params).text
+        val response = app.get("$HOST/discover/$kind", params = params)
+        if (response.code !in 200..299) {
+            throw IllegalStateException("TMDB discover HTTP ${response.code}")
+        }
+        val body = response.text
+        if (!runCatching { org.json.JSONObject(body).has("results") }.getOrDefault(false)) {
+            throw IllegalStateException("TMDB discover response had no results")
+        }
         val result = parsePage(body, page, adultOnly = adultOnly)
         if (pageCache.size >= MAX_CACHE) pageCache.clear()
         pageCache[cacheKey] = result
@@ -176,6 +197,7 @@ object TmdbGenres {
         val root = runCatching { JSONObject(body) }.getOrNull()
             ?: return Page(emptyList(), hasNext = false)
         val arr = root.optJSONArray("results")
+        val rawCount = arr?.length() ?: 0
         val items = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             if (adultOnly && !o.optBoolean("adult", false)) return@mapNotNull null
@@ -192,7 +214,10 @@ object TmdbGenres {
         val totalPages = root.optInt("total_pages", 1)
         return Page(
             items = items,
-            hasNext = items.isNotEmpty() && page < minOf(totalPages, MAX_PAGE)
+            // The adult filter can empty a page while later pages still have
+            // matches, so next-page depends on TMDB's raw result count, not on
+            // how many rows survived the local filter.
+            hasNext = rawCount > 0 && page < minOf(totalPages, MAX_PAGE)
         )
     }
 

@@ -173,12 +173,18 @@ object Engine {
             }
 
             _state.value = _state.value.copy(syncing = true, message = "Updating sources…")
-            installDefaults(context)
+            val fetched = installDefaults(context)
             PluginManager.loadAllInstalled(context)
-            prefs(context).edit()
-                .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
-                .putInt(KEY_DEFAULTS_VERSION, DEFAULTS_VERSION)
-                .apply()
+            if (fetched) {
+                prefs(context).edit()
+                    .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
+                    .putInt(KEY_DEFAULTS_VERSION, DEFAULTS_VERSION)
+                    .apply()
+            } else {
+                // An offline first run must retry on the next launch rather than
+                // sleep for 24 hours before trying to install the defaults again.
+                log("Repository sync returned no plugins; will retry")
+            }
 
             val providers = APIHolder.apis.size
             log("Providers registered: $providers")
@@ -208,10 +214,25 @@ object Engine {
             }
             try {
                 val target = PluginManager.getPluginPath(context, bundled.internalName, bundled.repoUrl)
-                if (!target.exists()) {
+                // Refresh the bundled copy whenever the asset changes, so an app
+                // update can ship a newer bootstrap extension without requiring a
+                // fresh install. Write through a temp file so a partial copy can
+                // never leave a corrupt .cs3 behind.
+                val assetBytes = context.assets.open("plugins/${bundled.asset}")
+                    .use { it.readBytes() }
+                val currentBytes = if (target.exists()) {
+                    runCatching { target.readBytes() }.getOrNull()
+                } else {
+                    null
+                }
+                if (currentBytes == null || !currentBytes.contentEquals(assetBytes)) {
                     target.parentFile?.mkdirs()
-                    context.assets.open("plugins/${bundled.asset}").use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
+                    val tmp = java.io.File(target.parentFile, target.name + ".tmp")
+                    tmp.outputStream().use { it.write(assetBytes) }
+                    if (target.exists()) runCatching { target.delete() }
+                    if (!tmp.renameTo(target)) {
+                        tmp.copyTo(target, overwrite = true)
+                        tmp.delete()
                     }
                 }
                 val ok = PluginManager.loadPlugin(context, target, bundled.internalName, null)
@@ -230,12 +251,14 @@ object Engine {
     }
 
     /** Fetches every configured repo once, then installs the default provider set. */
-private suspend fun installDefaults(context: Context) {
+    private suspend fun installDefaults(context: Context): Boolean {
         val repos = RepositoryManager.getRepositories().toList().distinctBy { it.url }
 
         val allPlugins = repos.flatMap { repo ->
-            runCatching { RepositoryManager.getRepoPlugins(repo) }.getOrDefault(emptyList())
+            catchingCancellation { RepositoryManager.getRepoPlugins(repo) }
+                .getOrDefault(emptyList())
         }.distinctBy { it.second.internalName.lowercase() }
+        if (allPlugins.isEmpty()) return false
 
         val byName = allPlugins.groupBy { it.second.internalName.lowercase() }
 
@@ -249,9 +272,19 @@ private suspend fun installDefaults(context: Context) {
                 log("Install $name: not found")
                 return@forEach
             }
-            val ok = PluginManager.install(context, entry.second, entry.first)
+            val installed = PluginManager.installedVersion(
+                context,
+                entry.second.internalName,
+                entry.first.url
+            )
+            // Existing default extensions used to be loaded from the old file
+            // forever. Force a download only when the repository advertises a
+            // newer version, so normal startup stays offline and instant.
+            val force = installed != null && entry.second.version > installed
+            val ok = PluginManager.install(context, entry.second, entry.first, force = force)
             log("Install $name: ${if (ok) "ok" else "failed"}")
             delay(250)
         }
+        return true
     }
 }

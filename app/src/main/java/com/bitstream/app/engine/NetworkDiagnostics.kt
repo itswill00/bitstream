@@ -134,7 +134,7 @@ object NetworkDiagnostics {
     suspend fun diagnose(context: Context): Diagnosis = withContext(Dispatchers.IO) {
         val client = runCatching { app.baseClient }.getOrNull() ?: OkHttpClient()
 
-        val dnsChecks = DNS_HOSTS.map { host -> dnsCheck(host) }
+        val dnsChecks = DNS_HOSTS.map { host -> dnsCheck(host, client) }
         val dohCheck = dohEndpointCheck(context, NetworkPrefs.dnsProvider(context), client)
         val endpointChecks = HTTPS_ENDPOINTS.map { (name, url) -> httpsCheck(name, url, client) }
 
@@ -163,10 +163,12 @@ object NetworkDiagnostics {
         )
     }
 
-    private fun dnsCheck(host: String): TimedCheck {
+    private fun dnsCheck(host: String, client: OkHttpClient): TimedCheck {
         val start = System.nanoTime()
         return try {
-            val addresses = InetAddress.getAllByName(host)
+            // Resolve through the app's configured DNS (including DoH) rather than
+            // the system resolver, so the probe reflects the real request path.
+            val addresses = client.dns.lookup(host)
             val first = addresses.firstOrNull()?.hostAddress.orEmpty()
             TimedCheck(
                 name = "DNS",

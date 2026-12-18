@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 
 /**
  * SubSource client (subsource.net), ported from CloudStream's provider.
@@ -40,7 +41,7 @@ object SubSource {
                 json = mapOf(
                     "includeSeasons" to false,
                     "limit" to 15,
-                    "query" to "tt%07d".format(imdbId),
+                    "query" to String.format(Locale.US, "tt%07d", imdbId),
                     "signal" to "{}"
                 )
             ).text
@@ -61,7 +62,11 @@ object SubSource {
                 val fullName = sub.optString("language")
                 if (requested != null && !fullName.equals(requested, ignoreCase = true)) continue
                 val releaseInfo = sub.optString("release_info").takeIf { it.isNotBlank() } ?: continue
-                if (isTv && (episode ?: 0) > 0 && !releaseInfo.contains("E%02d".format(episode))) continue
+                if (isTv && ((season ?: 0) > 0 || (episode ?: 0) > 0)) {
+                    val (parsedSeason, parsedEpisode) = parseSeasonEpisode(releaseInfo)
+                    if ((season ?: 0) > 0 && parsedSeason != season) continue
+                    if ((episode ?: 0) > 0 && parsedEpisode != episode) continue
+                }
                 val subLink = sub.optString("link").takeIf { it.isNotBlank() } ?: continue
                 out.add(
                     Result(
@@ -75,6 +80,17 @@ object SubSource {
             }
             out
         }.getOrDefault(emptyList())
+    }
+
+    /** Parses SxxEyy, 1x05 or bare E05 forms; all case-insensitive. */
+    internal fun parseSeasonEpisode(name: String): Pair<Int?, Int?> {
+        val match = Regex(
+            "(?i)(?:s(\\d{1,2})\\s*[._ -]?e(\\d{1,3})|(\\d{1,2})x(\\d{1,3})|(?<!\\d)e(\\d{1,3}))"
+        ).find(name) ?: return null to null
+        val season = match.groupValues[1].ifBlank { match.groupValues[3] }.toIntOrNull()
+        val episode = match.groupValues[2].ifBlank { match.groupValues[4] }
+            .ifBlank { match.groupValues[5] }.toIntOrNull()
+        return season to episode
     }
 
     /** Resolves a result's download token and extracts the zip into the cache. */

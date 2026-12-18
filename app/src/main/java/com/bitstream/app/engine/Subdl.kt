@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 import java.net.URLEncoder
 
 /**
@@ -89,7 +90,7 @@ object Subdl {
             val params = buildList {
                 add("api_key" to apiKey)
                 if ((imdbId ?: 0) > 0) {
-                    add("imdb_id" to "tt%07d".format(imdbId))
+                    add("imdb_id" to String.format(Locale.US, "tt%07d", imdbId))
                 } else {
                     add("film_name" to query)
                     year?.takeIf { it > 0 }?.let { add("year" to "$it") }

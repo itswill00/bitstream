@@ -43,7 +43,10 @@ object SkipStamps {
         val canAni = aniMal != null && aniEp != null
         if (!canIntro && !canAni) return@withContext emptyList()
 
-        val key = "tmdb=$introId&tv=$isTv&s=$season&e=$episode&mal=$aniMal&an=$aniEp"
+        // AniSkip takes the episode length when known, so a lookup made before
+        // the player reported duration must not be reused after it arrives.
+        val lengthBucket = if (durationMs > 0) durationMs / 1_000L else 0L
+        val key = "tmdb=$introId&tv=$isTv&s=$season&e=$episode&mal=$aniMal&an=$aniEp&len=$lengthBucket"
         cache[key]?.let { return@withContext it }
 
         val stamps = runCatching {
@@ -57,10 +60,13 @@ object SkipStamps {
                 .sortedBy { it.startMs }
         }.getOrDefault(emptyList())
 
-        // Bound the in-memory cache; a long session across many episodes would
-        // otherwise keep every result until the process dies.
-        if (cache.size >= MAX_CACHE && !cache.containsKey(key)) cache.clear()
-        cache[key] = stamps
+        // Do not cache an empty result: it may just be a transient network error,
+        // and the next open should be allowed to load the stamps. Bound the
+        // in-memory cache so a long session cannot keep every episode forever.
+        if (stamps.isNotEmpty()) {
+            if (cache.size >= MAX_CACHE && !cache.containsKey(key)) cache.clear()
+            cache[key] = stamps
+        }
         stamps
     }
 

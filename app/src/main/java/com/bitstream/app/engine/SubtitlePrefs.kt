@@ -51,6 +51,8 @@ object SubtitlePrefs {
     /** Cap on how many per-title subtitle choices to remember. */
     private const val MAX_STATES = 200
 
+    private val lock = Any()
+
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun style(ctx: Context): SubtitleStyle {
@@ -88,7 +90,7 @@ object SubtitlePrefs {
      */
     fun offsetMs(ctx: Context, key: String): Long = allOffsets(ctx)[key] ?: 0L
 
-    fun saveOffset(ctx: Context, key: String, value: Long) {
+    fun saveOffset(ctx: Context, key: String, value: Long) = synchronized(lock) {
         val map = allOffsets(ctx).toMutableMap()
         map.remove(key)
         if (value != 0L) map[key] = value
@@ -123,17 +125,18 @@ object SubtitlePrefs {
      */
     fun titleState(ctx: Context, watchKey: String): SubtitleTitleState? = allStates(ctx)[watchKey]
 
-    fun saveTitleState(ctx: Context, watchKey: String, state: SubtitleTitleState) {
-        val map = allStates(ctx).toMutableMap()
-        map.remove(watchKey) // re-insert so the newest stays last for trimming
-        map[watchKey] = state
-        val trimmed = if (map.size > MAX_STATES) {
-            map.entries.drop(map.size - MAX_STATES).associate { it.key to it.value }
-        } else {
-            map
+    fun saveTitleState(ctx: Context, watchKey: String, state: SubtitleTitleState) =
+        synchronized(lock) {
+            val map = allStates(ctx).toMutableMap()
+            map.remove(watchKey) // re-insert so the newest stays last for trimming
+            map[watchKey] = state
+            val trimmed = if (map.size > MAX_STATES) {
+                map.entries.drop(map.size - MAX_STATES).associate { it.key to it.value }
+            } else {
+                map
+            }
+            persistStates(ctx, trimmed)
         }
-        persistStates(ctx, trimmed)
-    }
 
     private fun allStates(ctx: Context): Map<String, SubtitleTitleState> {
         val raw = prefs(ctx).getString(KEY_STATES, null) ?: return emptyMap()

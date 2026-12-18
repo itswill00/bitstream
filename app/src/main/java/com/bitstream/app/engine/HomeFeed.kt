@@ -60,11 +60,13 @@ object HomeFeedCache {
     @Volatile private var memoryFeeds: Map<String, MemoryEntry> = emptyMap()
 
     /** Last parsed feed for [key], if this process has already loaded it. */
-    fun memory(key: String): List<HomeSection>? = memoryFeeds[key]?.sections
+    fun memory(key: String): List<HomeSection>? =
+        memoryFeeds[key]?.sections?.let(::filterNsfwHomeSections)
 
     /** Memory hit that is still inside the cache TTL, avoiding a disk parse. */
     fun fresh(key: String, now: Long = System.currentTimeMillis()): List<HomeSection>? =
         memoryFeeds[key]?.takeIf { now - it.at < TTL_MS }?.sections
+            ?.let(::filterNsfwHomeSections)
 
     private fun remember(key: String, sections: List<HomeSection>, at: Long) {
         var next = memoryFeeds + (key to MemoryEntry(sections, at))
@@ -147,7 +149,7 @@ object HomeFeedCache {
         peekRaw = raw
         peekSections = sections
         if (sections != null) remember(ALL_PROVIDERS, sections, obj.optLong("at", 0L))
-        sections
+        sections?.let(::filterNsfwHomeSections)
     }
 
     fun get(ctx: Context, key: String): Pair<List<HomeSection>, Long>? = synchronized(writeLock) {
@@ -157,7 +159,7 @@ object HomeFeedCache {
         if (sections.isEmpty()) return@synchronized null
         val at = obj.optLong("at", 0L)
         remember(key, sections, at)
-        sections to at
+        filterNsfwHomeSections(sections) to at
     }
 
     fun put(ctx: Context, key: String, sections: List<HomeSection>) {
@@ -199,12 +201,25 @@ object HomeFeedCache {
     }
 }
 
-private fun cleanHomeSections(sections: List<HomeSection>): List<HomeSection> =
-    dedupeHomeSections(sections).mapNotNull { section ->
-        if (nsfwContentAllowed()) return@mapNotNull section
-        val items = section.items.filterNot { isNsfwType(it.type) }
+/**
+ * Applies the NSFW policy on every read path, including cached feeds and pages
+ * loaded after page one. [HomeFeedCache] can contain a feed written while the
+ * switch was on; filtering here keeps a policy change or restored backup from
+ * flashing adult rows before the next refresh.
+ */
+internal fun filterNsfwHomeSections(sections: List<HomeSection>): List<HomeSection> {
+    if (nsfwContentAllowed()) return sections
+    return sections.mapNotNull { section ->
+        if (isNsfwApiName(section.provider)) return@mapNotNull null
+        val items = section.items.filterNot {
+            isNsfwContent(it.apiName.ifBlank { section.provider }, it.type)
+        }
         if (items.isEmpty()) null else section.copy(items = items)
     }
+}
+
+private fun cleanHomeSections(sections: List<HomeSection>): List<HomeSection> =
+    filterNsfwHomeSections(dedupeHomeSections(sections))
 
 /** Enabled providers that expose a home page, alphabetically. */
 fun homeProviders(): List<String> =
@@ -270,7 +285,8 @@ private suspend fun fetchHomeFeed(provider: String?): List<HomeSection> = corout
 
     val results = targets.map { api ->
         async {
-            api.name to runCatching { loadProviderSections(api) }.getOrDefault(emptyList())
+            api.name to catchingCancellation { loadProviderSections(api) }
+                .getOrDefault(emptyList())
         }
     }.awaitAll().filter { it.second.isNotEmpty() }
 
@@ -310,7 +326,7 @@ private suspend fun loadProviderSections(api: MainAPI): List<HomeSection> = coro
     val responses = requests.mapIndexed { index, mp ->
         async {
             index to withTimeoutOrNull(15_000) {
-                runCatching {
+                catchingCancellation {
                     api.getMainPage(1, MainPageRequest(mp.name, mp.data, mp.horizontalImages))
                 }.getOrNull()
             }
@@ -369,20 +385,26 @@ suspend fun loadSectionPage(
     sourceName: String,
     page: Int
 ): Pair<List<LiveResult>, Boolean> = withContext(Dispatchers.IO) {
+    if (!ProviderPrefs.isEnabled(provider)) return@withContext emptyList<LiveResult>() to false
+    if (!nsfwContentAllowed() && isNsfwApiName(provider)) {
+        return@withContext emptyList<LiveResult>() to false
+    }
     val api = APIHolder.getApiFromNameNull(provider) ?: return@withContext emptyList<LiveResult>() to false
     val request = api.mainPage.getOrNull(requestIndex)
         ?: return@withContext emptyList<LiveResult>() to false
-    val response = runCatching {
+    val response = catchingCancellation {
         withTimeoutOrNull(20_000) {
             api.getMainPage(page, MainPageRequest(request.name, request.data, request.horizontalImages))
         }
-    }.getOrNull() ?: return@withContext emptyList<LiveResult>() to false
+    }.getOrNull() ?: throw IllegalStateException("Category page failed to load")
 
     // Match the section that was paged. Falling back to the first section used to
     // append a completely different row ("Action" load-more pulling "Trending").
     // A single-section response is still accepted: some providers ignore the name.
     val list = response.items.firstOrNull { it.name == sourceName }
         ?: response.items.singleOrNull()
-    val items = list?.list?.mapNotNull { toLive(it) } ?: emptyList()
+    val items = list?.list?.mapNotNull { toLive(it) }
+        ?.filter { nsfwContentAllowed() || !isNsfwContent(it.apiName.ifBlank { provider }, it.type) }
+        ?: emptyList()
     items to response.hasNext
 }

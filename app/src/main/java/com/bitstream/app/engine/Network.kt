@@ -36,8 +36,11 @@ object Network {
             }
 
             fun OkHttpClient.Builder.configured(): OkHttpClient {
-                addDohProvider(doh)
+                // Apply the proxy before installing DoH: addGenericDoh builds its
+                // own resolver client from this builder, and the old order left
+                // that resolver bypassing the configured proxy.
                 if (javaProxy != null) proxy(javaProxy)
+                addDohProvider(doh)
                 return build()
             }
 
