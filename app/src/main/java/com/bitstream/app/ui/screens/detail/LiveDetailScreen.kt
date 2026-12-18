@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
@@ -138,6 +140,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.graphics.graphicsLayer
 import coil3.network.NetworkHeaders
@@ -525,15 +528,15 @@ fun LiveDetailScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Ink)) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(bottom = 32.dp)
-        ) {
-            // ---- Hero: backdrop, poster, title/logo and metadata ----
-            item(key = "hero") {
+    // Landscape phones have the width for two independent reading columns.
+    // The left one carries the poster, actions and synopsis; the right one is
+    // the episode list, so choosing an episode never means scrolling past the
+    // whole hero first. Narrow windows keep the single portrait column.
+    val twoPane = window.isLandscape && window.width >= 780.dp
+    val hPad = if (twoPane) 0.dp else window.contentPadding
+
+        @Composable
+        fun DetailHeroSection() {
                 val logo = response.logoUrl?.takeIf { it.isNotBlank() }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -574,7 +577,7 @@ fun LiveDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = window.contentPadding)
+                                .padding(horizontal = hPad)
                                 .padding(top = heroHeight - heroOverlap),
                             verticalAlignment = Alignment.Top
                         ) {
@@ -640,11 +643,11 @@ fun LiveDetailScreen(
                         }
                     }
                 }
-            }
+                    }
 
-            // ---- Watch, list, share, trailer ----
-            item(key = "actions") {
-                Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
+        @Composable
+        fun DetailActionsSection() {
+                Column(modifier = Modifier.padding(horizontal = hPad)) {
                     Spacer(Modifier.height(blockGap))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -742,11 +745,11 @@ fun LiveDetailScreen(
                         }
                     }
                 }
-            }
+                    }
 
-            // ---- Synopsis ----
-            item(key = "synopsis") {
-                Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
+        @Composable
+        fun DetailSynopsisSection() {
+                Column(modifier = Modifier.padding(horizontal = hPad)) {
                     Spacer(Modifier.height(sectionGap))
                     SectionHeader(title = s.synopsis)
                     Spacer(Modifier.height(8.dp))
@@ -783,12 +786,11 @@ fun LiveDetailScreen(
                         }
                     }
                 }
-            }
+                    }
 
-            // ---- Cast ----
-            if (showCast && actors.isNotEmpty()) {
-                item(key = "cast") {
-                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
+        @Composable
+        fun DetailCastSection() {
+                    Column(modifier = Modifier.padding(horizontal = hPad)) {
                         Spacer(Modifier.height(sectionGap))
                         SectionHeader(title = s.cast)
                         Spacer(Modifier.height(12.dp))
@@ -807,13 +809,11 @@ fun LiveDetailScreen(
                             }
                         }
                     }
-                }
-            }
+                        }
 
-            // ---- Episodes ----
-            if (isEpisodeBased) {
-                item(key = "episodes") {
-                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
+        @Composable
+        fun DetailEpisodesSection() {
+                    Column(modifier = Modifier.padding(horizontal = hPad)) {
                         Spacer(Modifier.height(sectionGap))
                         SectionHeader(
                             title = s.episodes,
@@ -876,12 +876,11 @@ fun LiveDetailScreen(
                             }
                         }
                     }
-                }
-            }
+                        }
 
-            if (isEpisodeBased && episodes.isEmpty()) {
-                item(key = "noEpisodes") {
-                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
+        @Composable
+        fun DetailNoEpisodesSection() {
+                    Column(modifier = Modifier.padding(horizontal = hPad)) {
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = s.extra2.noEpisodesFound,
@@ -889,9 +888,37 @@ fun LiveDetailScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
-                }
-            }
+                        }
 
+        @Composable
+        fun DetailSimilarSection() {
+                    Column(modifier = Modifier.padding(horizontal = hPad)) {
+                        Spacer(Modifier.height(sectionGap))
+                        SectionHeader(title = s.similar)
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            similarItems.forEachIndexed { i, item ->
+                                Pressable(onClick = item.open) {
+                                    RemotePosterCard(
+                                        title = item.name,
+                                        subtitle = item.subtitle,
+                                        posterUrl = item.posterUrl,
+                                        index = i,
+                                        width = posterWidth,
+                                        rating = item.rating
+                                    )
+                                }
+                            }
+                        }
+                    }
+                        }
+
+        fun LazyListScope.DetailEpisodeRows() {
             itemsIndexed(
                 displayEpisodes,
                 key = { index, episode -> "$index|${episode.data}" }
@@ -917,7 +944,8 @@ fun LiveDetailScreen(
                     description = episodeDescriptions.getOrNull(index),
                     progress = progress,
                     watched = watched,
-                    modifier = Modifier.padding(horizontal = window.contentPadding),
+                    compact = twoPane || window.isCompactLandscape,
+                    modifier = Modifier.padding(horizontal = hPad),
                     onClick = { resolve(episode.data, response.name) },
                     onLongClick = {
                         // CloudStream exposes watched options on long-press; the
@@ -927,34 +955,55 @@ fun LiveDetailScreen(
                 )
             }
 
-            // ---- Similar ----
-            if (showSimilar && similarItems.isNotEmpty()) {
-                item(key = "similar") {
-                    Column(modifier = Modifier.padding(horizontal = window.contentPadding)) {
-                        Spacer(Modifier.height(sectionGap))
-                        SectionHeader(title = s.similar)
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            similarItems.forEachIndexed { i, item ->
-                                Pressable(onClick = item.open) {
-                                    RemotePosterCard(
-                                        title = item.name,
-                                        subtitle = item.subtitle,
-                                        posterUrl = item.posterUrl,
-                                        index = i,
-                                        width = posterWidth,
-                                        rating = item.rating
-                                    )
-                                }
-                            }
-                        }
-                    }
+        }
+
+    Box(modifier = Modifier.fillMaxSize().background(Ink)) {
+        if (twoPane) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .padding(horizontal = window.contentPadding),
+                horizontalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                LazyColumn(
+                    modifier = Modifier.weight(0.48f).fillMaxHeight(),
+                    contentPadding = PaddingValues(bottom = window.bottomPadding)
+                ) {
+                    item(key = "hero") { DetailHeroSection() }
+                    item(key = "actions") { DetailActionsSection() }
+                    item(key = "synopsis") { DetailSynopsisSection() }
+                    if (showCast && actors.isNotEmpty()) item(key = "cast") { DetailCastSection() }
                 }
+                LazyColumn(
+                    // The right pane has no hero to bleed under the status bar.
+                    modifier = Modifier
+                        .weight(0.52f)
+                        .fillMaxHeight()
+                        .statusBarsPadding(),
+                    contentPadding = PaddingValues(bottom = window.bottomPadding)
+                ) {
+                    if (isEpisodeBased) item(key = "episodes") { DetailEpisodesSection() }
+                    if (isEpisodeBased && episodes.isEmpty()) item(key = "noEpisodes") { DetailNoEpisodesSection() }
+                    DetailEpisodeRows()
+                    if (showSimilar && similarItems.isNotEmpty()) item(key = "similar") { DetailSimilarSection() }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(bottom = 32.dp)
+            ) {
+                item(key = "hero") { DetailHeroSection() }
+                item(key = "actions") { DetailActionsSection() }
+                item(key = "synopsis") { DetailSynopsisSection() }
+                if (showCast && actors.isNotEmpty()) item(key = "cast") { DetailCastSection() }
+                if (isEpisodeBased) item(key = "episodes") { DetailEpisodesSection() }
+                if (isEpisodeBased && episodes.isEmpty()) item(key = "noEpisodes") { DetailNoEpisodesSection() }
+                DetailEpisodeRows()
+                if (showSimilar && similarItems.isNotEmpty()) item(key = "similar") { DetailSimilarSection() }
             }
         }
 
@@ -1252,6 +1301,9 @@ private fun EpisodeRow(
     description: String? = null,
     progress: Float? = null,
     watched: Boolean = false,
+    // Landscape panes are narrow and short: a shorter row shows more episodes
+    // without shrinking the text into unreadable columns.
+    compact: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ) {
@@ -1259,20 +1311,20 @@ private fun EpisodeRow(
     Pressable(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.fillMaxWidth().padding(vertical = 5.dp)
+        modifier = modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 5.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SmoothCornerShape(18.dp))
                 .background(InkSurface)
-                .padding(10.dp),
+                .padding(if (compact) 8.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .width(120.dp)
-                    .height(68.dp)
+                    .width(if (compact) 96.dp else 120.dp)
+                    .height(if (compact) 54.dp else 68.dp)
                     .clip(SmoothCornerShape(12.dp))
                     .background(InkSurfaceVariant),
                 contentAlignment = Alignment.Center
@@ -1309,7 +1361,7 @@ private fun EpisodeRow(
                     )
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
             Column(Modifier.weight(1f)) {
                 FitTitle(
                     text = name,
@@ -1322,7 +1374,7 @@ private fun EpisodeRow(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
                         color = CloudMuted,
-                        maxLines = 2,
+                        maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
