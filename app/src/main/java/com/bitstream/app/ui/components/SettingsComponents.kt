@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +49,7 @@ import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 
 /**
@@ -61,11 +63,12 @@ import com.bitstream.app.ui.theme.SmoothCornerShape
 /** Back affordance used at the top of every pushed settings screen. */
 @Composable
 fun BackPill(label: String, onClick: () -> Unit) {
+    val compact = LocalBitWindow.current.isCompactLandscape
     Pressable(onClick = onClick) {
         Box(
             modifier = Modifier
                 .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 10.dp)
         ) {
             Text(
                 label,
@@ -172,7 +175,7 @@ fun SettingsRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = if (LocalBitWindow.current.isCompactLandscape) 9.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SettingsIcon(icon)
@@ -187,7 +190,8 @@ fun SettingsRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted,
-                    maxLines = 2
+                    maxLines = if (LocalBitWindow.current.isCompactLandscape) 1 else 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(Modifier.width(10.dp))
@@ -209,7 +213,7 @@ fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = if (LocalBitWindow.current.isCompactLandscape) 9.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIcon(icon)
@@ -225,7 +229,8 @@ fun SettingsToggleRow(
                     text = desc,
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted,
-                    maxLines = 2
+                    maxLines = if (LocalBitWindow.current.isCompactLandscape) 1 else 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -242,8 +247,9 @@ fun SettingsPageHeader(
     desc: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val compactHeader = LocalBitWindow.current.isCompactLandscape
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SettingsIcon(icon, size = 46.dp)
+        SettingsIcon(icon, size = if (compactHeader) 38.dp else 46.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -256,7 +262,9 @@ fun SettingsPageHeader(
                 Text(
                     text = desc,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = CloudMuted
+                    color = CloudMuted,
+                    maxLines = if (compactHeader) 1 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

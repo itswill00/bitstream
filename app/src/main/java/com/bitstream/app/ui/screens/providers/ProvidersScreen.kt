@@ -354,8 +354,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             .background(Ink)
             .systemBarsPadding(),
         contentPadding = PaddingValues(
-            start = window.pagePadding,
-            end = window.pagePadding,
+            start = window.contentPadding,
+            end = window.contentPadding,
             top = if (window.isCompactLandscape) 8.dp else 12.dp,
             bottom = window.bottomPadding
         )
@@ -363,11 +363,15 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         item(key = "header") {
             if (showBack) {
                 BackPill(label = "‹ ${s.back}", onClick = onBack)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
             }
             Text(
                 text = s.providersTitle,
-                style = MaterialTheme.typography.headlineMedium,
+                style = if (window.isCompactLandscape) {
+                    MaterialTheme.typography.headlineSmall
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold
             )
@@ -375,9 +379,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             Text(
                 text = s.extra2.extensionsHint,
                 color = CloudMuted,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = if (window.isCompactLandscape) 1 else Int.MAX_VALUE,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 14.dp))
             val extensionCount = if (catalog.isNotEmpty()) catalog.size else installedPlugins.size
             SegmentedTabs(
                 installedLabel = withCount(s.extra2.tabProviders, apis.size),

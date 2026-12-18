@@ -66,10 +66,10 @@ fun ShimmerHomeFeed() {
     val window = LocalBitWindow.current
     // Mirror the real hero: scaled to the window height in landscape instead
     // of the portrait 500 dp, so loading does not reflow on rotation.
-    val heroHeight = if (window.isLandscape) {
-        (window.height * 0.72f).coerceIn(260.dp, 420.dp)
-    } else {
-        500.dp
+    val heroHeight = when {
+        window.isCompactLandscape -> (window.height * 0.52f).coerceIn(190.dp, 280.dp)
+        window.isLandscape -> (window.height * 0.66f).coerceIn(280.dp, 420.dp)
+        else -> 500.dp
     }
     Column(
         modifier = Modifier
@@ -120,7 +120,7 @@ fun ShimmerDetail() {
                 .fillMaxWidth()
                 .height(
                     when {
-                        window.isCompactLandscape -> 168.dp
+                        window.isCompactLandscape -> 140.dp
                         window.isLandscape -> 200.dp
                         else -> 320.dp
                     }

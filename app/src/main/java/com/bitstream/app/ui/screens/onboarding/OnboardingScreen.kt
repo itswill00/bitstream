@@ -222,10 +222,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 @Composable
 private fun SetupHeader(step: Int, total: Int, onSkip: () -> Unit) {
     val s = LocalStrings.current
+    val compactSetup = LocalBitWindow.current.isCompactLandscape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 14.dp),
+            .padding(top = if (compactSetup) 6.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BitstreamMark(size = 34.dp)
@@ -253,7 +254,7 @@ private fun SetupHeader(step: Int, total: Int, onSkip: () -> Unit) {
             )
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(if (compactSetup) 10.dp else 16.dp))
     StepBar(step = step, total = total)
 }
 
@@ -296,7 +297,7 @@ private fun StepTitle(title: String, desc: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = CloudMuted
     )
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
 }
 
 // ---- Step 1: language -------------------------------------------------------

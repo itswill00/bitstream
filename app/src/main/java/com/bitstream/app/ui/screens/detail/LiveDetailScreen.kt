@@ -183,13 +183,13 @@ fun LiveDetailScreen(
     // Landscape trades the tall cinematic header for a short one so the
     // episodes and actions sit above the fold. The poster scales with it.
     val heroHeight = when {
-        window.isCompactLandscape -> 168.dp
+        window.isCompactLandscape -> 140.dp
         window.isLandscape -> 200.dp
         else -> DetailHeroHeight
     }
-    val heroOverlap = if (window.isCompactLandscape) 44.dp else DetailHeroOverlap
+    val heroOverlap = if (window.isCompactLandscape) 40.dp else DetailHeroOverlap
     val posterHeight = when {
-        window.isCompactLandscape -> 120.dp
+        window.isCompactLandscape -> 96.dp
         window.isLandscape -> 144.dp
         else -> 168.dp
     }

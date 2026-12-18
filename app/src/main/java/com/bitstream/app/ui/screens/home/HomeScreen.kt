@@ -664,10 +664,10 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     // Portrait can afford a tall cinematic banner. In landscape the same 500 dp
     // would fill the whole viewport, so scale it to the available height while
     // keeping a floor that still shows the artwork and the actions.
-    val heroHeight = if (window.isLandscape) {
-        (window.height * 0.72f).coerceIn(260.dp, 420.dp)
-    } else {
-        500.dp
+    val heroHeight = when {
+        window.isCompactLandscape -> (window.height * 0.52f).coerceIn(190.dp, 280.dp)
+        window.isLandscape -> (window.height * 0.66f).coerceIn(280.dp, 420.dp)
+        else -> 500.dp
     }
     val compact = window.isCompactLandscape
     val heroRevision = InterfacePrefs.revision
