@@ -236,15 +236,19 @@ suspend fun loadHomeFeed(
     val key = provider ?: ALL_PROVIDERS
     val now = System.currentTimeMillis()
     if (!force) {
-        HomeFeedCache.fresh(key, now)?.let { return@withContext it }
+        HomeFeedCache.fresh(key, now)?.let {
+            return@withContext dedupeHomeSections(it)
+        }
     }
     val cached = HomeFeedCache.get(context, key)
     if (!force && cached != null && now - cached.second < HomeFeedCache.TTL_MS) {
-        return@withContext cached.first
+        return@withContext dedupeHomeSections(cached.first)
     }
     val fresh = catchingCancellation { fetchHomeFeed(provider) }.getOrDefault(emptyList())
-    if (fresh.isNotEmpty()) HomeFeedCache.put(context, key, fresh)
-    fresh.ifEmpty { cached?.first ?: emptyList() }
+    val chosen = fresh.ifEmpty { cached?.first ?: emptyList() }
+    val clean = dedupeHomeSections(chosen)
+    if (fresh.isNotEmpty()) HomeFeedCache.put(context, key, clean)
+    clean
 }
 
 private suspend fun fetchHomeFeed(provider: String?): List<HomeSection> = coroutineScope {
@@ -304,22 +308,49 @@ private suspend fun loadProviderSections(api: MainAPI): List<HomeSection> = coro
         }
     }.awaitAll()
 
-    responses.flatMap { (index, response) ->
-        val hasNext = response?.hasNext == true
-        response?.items?.mapNotNull { pageList ->
-            val items = pageList.list.mapNotNull { toLive(it) }
-            if (items.isEmpty()) null else HomeSection(
-                name = pageList.name,
-                items = items,
-                horizontal = pageList.isHorizontalImages,
-                provider = api.name,
-                sourceName = pageList.name,
-                requestIndex = index,
-                page = 1,
-                hasNext = hasNext
-            )
-        } ?: emptyList()
-    }.take(MAX_SECTIONS_PER_PROVIDER)
+    dedupeHomeSections(
+        responses.flatMap { (index, response) ->
+            val hasNext = response?.hasNext == true
+            response?.items?.mapNotNull { pageList ->
+                val items = pageList.list.mapNotNull { toLive(it) }
+                if (items.isEmpty()) null else HomeSection(
+                    name = pageList.name,
+                    items = items,
+                    horizontal = pageList.isHorizontalImages,
+                    provider = api.name,
+                    sourceName = pageList.name,
+                    requestIndex = index,
+                    page = 1,
+                    hasNext = hasNext
+                )
+            } ?: emptyList()
+        }
+    ).take(MAX_SECTIONS_PER_PROVIDER)
+}
+
+/**
+ * Drops sections that repeat content the feed has already shown.
+ *
+ * Some providers expose the same endpoint under several main-page names
+ * ("Trending" and "Popular Movies" are a common pair), which used to render two
+ * identical rows. A section whose whole item set was already seen is removed;
+ * a partially overlapping section keeps only its unseen titles, and duplicate
+ * items inside one section collapse to the first occurrence.
+ */
+internal fun dedupeHomeSections(sections: List<HomeSection>): List<HomeSection> {
+    val seenItems = HashSet<String>()
+    val seenSignatures = HashSet<String>()
+    val out = ArrayList<HomeSection>(sections.size)
+    sections.forEach { section ->
+        val items = section.items.filter { item ->
+            seenItems.add(item.apiName + "|" + item.url)
+        }
+        if (items.isEmpty()) return@forEach
+        val signature = items.map { it.apiName + "|" + it.url }.sorted().joinToString("\u0000")
+        if (!seenSignatures.add(signature)) return@forEach
+        out += section.copy(items = items)
+    }
+    return out
 }
 
 /** Loads [page] of a section (page 2, 3, ...). Returns the items and hasNext. */
