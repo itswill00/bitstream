@@ -206,7 +206,8 @@ data class BitStrings(
     // BitStringsExtra).
     val extra: BitStringsExtra = BitStringsExtra(),
     val extra2: BitStringsExtra2 = BitStringsExtra2(),
-    val extra3: BitStringsExtra3 = BitStringsExtra3()
+    val extra3: BitStringsExtra3 = BitStringsExtra3(),
+    val extra4: BitStringsExtra4 = BitStringsExtra4()
 )
 
 /**
@@ -292,41 +293,6 @@ data class BitStringsExtra(
     val proxyTypeSocks: String = "SOCKS",
     val proxyHost: String = "Host",
     val proxyPort: String = "Port",
-    val netConnectionSection: String = "Connection",
-    val netOnline: String = "Online",
-    val netOffline: String = "Offline",
-    val netValidated: String = "Validated",
-    val netNotValidated: String = "Not validated",
-    val netTransportWifi: String = "Wi-Fi",
-    val netTransportCellular: String = "Mobile data",
-    val netTransportEthernet: String = "Ethernet",
-    val netTransportVpn: String = "VPN",
-    val netTransportOther: String = "Network",
-    val netMetered: String = "Metered",
-    val netUnmetered: String = "Unmetered",
-    val netLocalIp: String = "Local IP",
-    val netDnsServers: String = "DNS servers",
-    val netLinkSpeed: String = "Link speed",
-    val netLiveDown: String = "Download now",
-    val netLiveUp: String = "Upload now",
-    val netSessionDown: String = "Downloaded this visit",
-    val netSessionUp: String = "Uploaded this visit",
-    val netTrafficUnsupported: String = "Traffic counters are not reported on this device.",
-    val netRefreshStatus: String = "Refresh",
-    val netDiagnosticsSection: String = "Diagnostics",
-    val netRunDiagnostics: String = "Run diagnostics",
-    val netRunningDiagnostics: String = "Running checks...",
-    val netCopyResults: String = "Copy results",
-    val netCopied: String = "Diagnostics copied",
-    val netVerdictHealthy: String = "Connection looks healthy.",
-    val netVerdictIssues: (Int) -> String = { count -> "$count check(s) need attention." },
-    val netCheckDns: String = "DNS lookup",
-    val netCheckDoh: String = "DNS over HTTPS",
-    val netCheckHttps: String = "HTTPS endpoints",
-    val netCheckDownload: String = "Download speed",
-    val netCheckProxy: String = "Proxy reachable",
-    val netLatency: (Long) -> String = { ms -> "$ms ms" },
-    val netNoDiagnosis: String = "Run a check to test DNS, your DoH provider, HTTPS endpoints and download speed through the app's own network path.",
     val subtitleImportLink: String = "Add from a link",
     val subtitleImportFile: String = "Import a file",
     val subtitleImportLinkHint: String = "https://example.com/subtitle.srt",
@@ -821,6 +787,49 @@ data class BitStringsExtra3(
     val genreMatchSearch: String = "Search all providers",
 
     val allProviders: String = "All providers"
+)
+
+/**
+ * Fourth extras bucket for the network diagnostics strings, split out for the
+ * same Dex register limit that split the others: [BitStringsExtra] passed 255
+ * argument registers in its constructor once these fields were added.
+ */
+data class BitStringsExtra4(
+    val netConnectionSection: String = "Connection",
+    val netOnline: String = "Online",
+    val netOffline: String = "Offline",
+    val netValidated: String = "Validated",
+    val netNotValidated: String = "Not validated",
+    val netTransportWifi: String = "Wi-Fi",
+    val netTransportCellular: String = "Mobile data",
+    val netTransportEthernet: String = "Ethernet",
+    val netTransportVpn: String = "VPN",
+    val netTransportOther: String = "Network",
+    val netMetered: String = "Metered",
+    val netUnmetered: String = "Unmetered",
+    val netLocalIp: String = "Local IP",
+    val netDnsServers: String = "DNS servers",
+    val netLinkSpeed: String = "Link speed",
+    val netLiveDown: String = "Download now",
+    val netLiveUp: String = "Upload now",
+    val netSessionDown: String = "Downloaded this visit",
+    val netSessionUp: String = "Uploaded this visit",
+    val netTrafficUnsupported: String = "Traffic counters are not reported on this device.",
+    val netRefreshStatus: String = "Refresh",
+    val netDiagnosticsSection: String = "Diagnostics",
+    val netRunDiagnostics: String = "Run diagnostics",
+    val netRunningDiagnostics: String = "Running checks...",
+    val netCopyResults: String = "Copy results",
+    val netCopied: String = "Diagnostics copied",
+    val netVerdictHealthy: String = "Connection looks healthy.",
+    val netVerdictIssues: (Int) -> String = { count -> "$count check(s) need attention." },
+    val netCheckDns: String = "DNS lookup",
+    val netCheckDoh: String = "DNS over HTTPS",
+    val netCheckHttps: String = "HTTPS endpoints",
+    val netCheckDownload: String = "Download speed",
+    val netCheckProxy: String = "Proxy reachable",
+    val netLatency: (Long) -> String = { ms -> "$ms ms" },
+    val netNoDiagnosis: String = "Run a check to test DNS, your DoH provider, HTTPS endpoints and download speed through the app's own network path.",
 )
 
 val EnglishStrings = BitStrings(
@@ -1332,5 +1341,6 @@ fun stringsFor(lang: String): BitStrings =
     baseStrings(lang).copy(
         extra = extraFor(lang),
         extra2 = extra2For(lang),
-        extra3 = extra3For(lang)
+        extra3 = extra3For(lang),
+        extra4 = extra4For(lang)
     )

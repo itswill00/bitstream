@@ -151,20 +151,20 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
 
         // ---- Live connection status ----
         Spacer(Modifier.height(22.dp))
-        SectionLabel(s.extra.netConnectionSection, R.drawable.ic_set_wifi)
+        SectionLabel(s.extra4.netConnectionSection, R.drawable.ic_set_wifi)
         ConnectionCard(
             online = connInfo.online,
             validated = connInfo.validated,
             transportLabel = when (connInfo.transport) {
-                ConnectionTransport.WIFI -> s.extra.netTransportWifi
-                ConnectionTransport.CELLULAR -> s.extra.netTransportCellular
-                ConnectionTransport.ETHERNET -> s.extra.netTransportEthernet
-                ConnectionTransport.VPN -> s.extra.netTransportVpn
-                ConnectionTransport.OTHER -> s.extra.netTransportOther
-                ConnectionTransport.NONE -> s.extra.netOffline
+                ConnectionTransport.WIFI -> s.extra4.netTransportWifi
+                ConnectionTransport.CELLULAR -> s.extra4.netTransportCellular
+                ConnectionTransport.ETHERNET -> s.extra4.netTransportEthernet
+                ConnectionTransport.VPN -> s.extra4.netTransportVpn
+                ConnectionTransport.OTHER -> s.extra4.netTransportOther
+                ConnectionTransport.NONE -> s.extra4.netOffline
             },
-            meteredLabel = if (connInfo.metered) s.extra.netMetered else s.extra.netUnmetered,
-            validatedLabel = if (connInfo.validated) s.extra.netValidated else s.extra.netNotValidated,
+            meteredLabel = if (connInfo.metered) s.extra4.netMetered else s.extra4.netUnmetered,
+            validatedLabel = if (connInfo.validated) s.extra4.netValidated else s.extra4.netNotValidated,
             localIp = connInfo.localIp.orEmpty().ifBlank { "-" },
             dnsServers = connInfo.dnsServers.joinToString(", ").ifBlank { "-" },
             linkDown = NetworkFormat.linkKbps(connInfo.linkDownKbps),
@@ -174,31 +174,31 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
             sessionDown = NetworkFormat.traffic(sessionDown),
             sessionUp = NetworkFormat.traffic(sessionUp),
             trafficOk = trafficOk,
-            labels = Triple(s.extra.netLocalIp, s.extra.netDnsServers, s.extra.netLinkSpeed),
-            liveLabels = Triple(s.extra.netLiveDown, s.extra.netLiveUp, s.extra.netRefreshStatus),
-            sessionLabels = Pair(s.extra.netSessionDown, s.extra.netSessionUp),
-            unsupportedLabel = s.extra.netTrafficUnsupported,
+            labels = Triple(s.extra4.netLocalIp, s.extra4.netDnsServers, s.extra4.netLinkSpeed),
+            liveLabels = Triple(s.extra4.netLiveDown, s.extra4.netLiveUp, s.extra4.netRefreshStatus),
+            sessionLabels = Pair(s.extra4.netSessionDown, s.extra4.netSessionUp),
+            unsupportedLabel = s.extra4.netTrafficUnsupported,
             onRefresh = { connInfo = NetworkDiagnostics.connectionInfo(context) }
         )
 
         // ---- Diagnosis ----
         Spacer(Modifier.height(22.dp))
-        SectionLabel(s.extra.netDiagnosticsSection, R.drawable.ic_set_stats)
+        SectionLabel(s.extra4.netDiagnosticsSection, R.drawable.ic_set_stats)
         DiagnosticsCard(
             diagnosis = diagnosis,
             running = diagnosing,
-            runLabel = s.extra.netRunDiagnostics,
-            runningLabel = s.extra.netRunningDiagnostics,
-            copyLabel = s.extra.netCopyResults,
-            emptyHint = s.extra.netNoDiagnosis,
-            healthyVerdict = s.extra.netVerdictHealthy,
-            issuesVerdict = { count -> s.extra.netVerdictIssues(count) },
+            runLabel = s.extra4.netRunDiagnostics,
+            runningLabel = s.extra4.netRunningDiagnostics,
+            copyLabel = s.extra4.netCopyResults,
+            emptyHint = s.extra4.netNoDiagnosis,
+            healthyVerdict = s.extra4.netVerdictHealthy,
+            issuesVerdict = { count -> s.extra4.netVerdictIssues(count) },
             checkLabels = DiagnosisLabels(
-                dns = s.extra.netCheckDns,
-                doh = s.extra.netCheckDoh,
-                https = s.extra.netCheckHttps,
-                download = s.extra.netCheckDownload,
-                proxy = s.extra.netCheckProxy
+                dns = s.extra4.netCheckDns,
+                doh = s.extra4.netCheckDoh,
+                https = s.extra4.netCheckHttps,
+                download = s.extra4.netCheckDownload,
+                proxy = s.extra4.netCheckProxy
             ),
             onRun = {
                 if (!diagnosing) {
@@ -216,7 +216,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                 val text = buildDiagnosisText(result, s)
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("bitstream-diagnostics", text))
-                NoticeBus.show(s.extra.netCopied)
+                NoticeBus.show(s.extra4.netCopied)
             }
         )
 
@@ -710,11 +710,11 @@ private fun buildDiagnosisText(
     appendLine("Local IP: ${result.connection.localIp ?: "-"}  DNS: ${result.connection.dnsServers.joinToString(", ").ifBlank { "-" }}")
     appendLine("Link: down ${NetworkFormat.linkKbps(result.connection.linkDownKbps)} up ${NetworkFormat.linkKbps(result.connection.linkUpKbps)}")
     appendLine()
-    appendLine("${s.extra.netCheckDns}:")
+    appendLine("${s.extra4.netCheckDns}:")
     result.dnsChecks.forEach { appendLine("  ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
-    result.dohCheck?.let { appendLine("${s.extra.netCheckDoh}: ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
-    appendLine("${s.extra.netCheckHttps}:")
+    result.dohCheck?.let { appendLine("${s.extra4.netCheckDoh}: ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
+    appendLine("${s.extra4.netCheckHttps}:")
     result.endpointChecks.forEach { appendLine("  ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
-    appendLine("${s.extra.netCheckDownload}: ${result.downloadMbps?.let { NetworkFormat.megabits(it) } ?: "-"} (${NetworkFormat.traffic(result.downloadBytes)} in ${result.downloadMs}ms)")
-    result.proxyCheck?.let { appendLine("${s.extra.netCheckProxy}: ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
+    appendLine("${s.extra4.netCheckDownload}: ${result.downloadMbps?.let { NetworkFormat.megabits(it) } ?: "-"} (${NetworkFormat.traffic(result.downloadBytes)} in ${result.downloadMs}ms)")
+    result.proxyCheck?.let { appendLine("${s.extra4.netCheckProxy}: ${it.target} ok=${it.ok} ${it.elapsedMs}ms ${it.detail}") }
 }

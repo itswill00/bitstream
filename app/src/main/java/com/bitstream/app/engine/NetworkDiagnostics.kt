@@ -220,7 +220,7 @@ object NetworkDiagnostics {
         val start = System.nanoTime()
         val request = Request.Builder().url(DOWNLOAD_URL).build()
         client.newCall(request).execute().use { response ->
-            val body = response.body ?: return Triple(null, 0L, 0L)
+            val body = response.body
             var bytes = 0L
             body.byteStream().use { input ->
                 val buffer = ByteArray(32 * 1024)

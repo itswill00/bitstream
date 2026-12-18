@@ -47,6 +47,10 @@ internal fun extraFor(lang: String): BitStringsExtra = when (lang) {
 internal fun extra2For(lang: String): BitStringsExtra2 =
     EXTRA2_BY_LANG[lang] ?: BitStringsExtra2()
 
+/** Overrides for the fourth extras bucket, looked up by language code. */
+internal fun extra4For(lang: String): BitStringsExtra4 =
+    EXTRA4_BY_LANG[lang] ?: BitStringsExtra4()
+
 /** Overrides for the third extras bucket, looked up by language code. */
 internal fun extra3For(lang: String): BitStringsExtra3 =
     EXTRA3_BY_LANG[lang] ?: BitStringsExtra3()
@@ -137,6 +141,49 @@ private val EXTRA3_FR = BitStringsExtra3(
     genreMatchEmpty = "Aucun fournisseur actif n'a renvoyé ce titre.",
     genreMatchSearch = "Chercher chez tous les fournisseurs",
     allProviders = "Tous les fournisseurs"
+)
+
+private val EXTRA4_ID = BitStringsExtra4(
+    netConnectionSection = "Koneksi",
+    netOnline = "Online",
+    netOffline = "Offline",
+    netValidated = "Tervalidasi",
+    netNotValidated = "Belum tervalidasi",
+    netTransportWifi = "Wi-Fi",
+    netTransportCellular = "Data seluler",
+    netTransportEthernet = "Ethernet",
+    netTransportVpn = "VPN",
+    netTransportOther = "Jaringan",
+    netMetered = "Metered",
+    netUnmetered = "Tidak metered",
+    netLocalIp = "IP lokal",
+    netDnsServers = "Server DNS",
+    netLinkSpeed = "Kecepatan link",
+    netLiveDown = "Unduh sekarang",
+    netLiveUp = "Unggah sekarang",
+    netSessionDown = "Terunduh kunjungan ini",
+    netSessionUp = "Terunggah kunjungan ini",
+    netTrafficUnsupported = "Counter trafik tidak dilaporkan di perangkat ini.",
+    netRefreshStatus = "Segarkan",
+    netDiagnosticsSection = "Diagnosa",
+    netRunDiagnostics = "Jalankan diagnosa",
+    netRunningDiagnostics = "Menjalankan pemeriksaan...",
+    netCopyResults = "Salin hasil",
+    netCopied = "Hasil diagnosa disalin",
+    netVerdictHealthy = "Koneksi terlihat sehat.",
+    netVerdictIssues = { count -> "$count pemeriksaan perlu perhatian." },
+    netCheckDns = "Lookup DNS",
+    netCheckDoh = "DNS over HTTPS",
+    netCheckHttps = "Endpoint HTTPS",
+    netCheckDownload = "Kecepatan unduh",
+    netCheckProxy = "Proxy terjangkau",
+    netLatency = { ms -> "$ms ms" },
+    netNoDiagnosis = "Jalankan pemeriksaan buat ngetes DNS, provider DoH, endpoint HTTPS, dan kecepatan unduh lewat jalur jaringan aplikasi sendiri.",
+)
+
+private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(
+    "in" to EXTRA4_ID,
+    "id" to EXTRA4_ID
 )
 
 private val EXTRA3_BY_LANG: Map<String, BitStringsExtra3> = mapOf(
@@ -439,41 +486,6 @@ private val EXTRA_ID = BitStringsExtra(
     proxyTypeSocks = "SOCKS",
     proxyHost = "Host",
     proxyPort = "Port",
-    netConnectionSection = "Koneksi",
-    netOnline = "Online",
-    netOffline = "Offline",
-    netValidated = "Tervalidasi",
-    netNotValidated = "Belum tervalidasi",
-    netTransportWifi = "Wi-Fi",
-    netTransportCellular = "Data seluler",
-    netTransportEthernet = "Ethernet",
-    netTransportVpn = "VPN",
-    netTransportOther = "Jaringan",
-    netMetered = "Metered",
-    netUnmetered = "Tidak metered",
-    netLocalIp = "IP lokal",
-    netDnsServers = "Server DNS",
-    netLinkSpeed = "Kecepatan link",
-    netLiveDown = "Unduh sekarang",
-    netLiveUp = "Unggah sekarang",
-    netSessionDown = "Terunduh kunjungan ini",
-    netSessionUp = "Terunggah kunjungan ini",
-    netTrafficUnsupported = "Counter trafik tidak dilaporkan di perangkat ini.",
-    netRefreshStatus = "Segarkan",
-    netDiagnosticsSection = "Diagnosa",
-    netRunDiagnostics = "Jalankan diagnosa",
-    netRunningDiagnostics = "Menjalankan pemeriksaan...",
-    netCopyResults = "Salin hasil",
-    netCopied = "Hasil diagnosa disalin",
-    netVerdictHealthy = "Koneksi terlihat sehat.",
-    netVerdictIssues = { count -> "$count pemeriksaan perlu perhatian." },
-    netCheckDns = "Lookup DNS",
-    netCheckDoh = "DNS over HTTPS",
-    netCheckHttps = "Endpoint HTTPS",
-    netCheckDownload = "Kecepatan unduh",
-    netCheckProxy = "Proxy terjangkau",
-    netLatency = { ms -> "$ms ms" },
-    netNoDiagnosis = "Jalankan pemeriksaan buat ngetes DNS, provider DoH, endpoint HTTPS, dan kecepatan unduh lewat jalur jaringan aplikasi sendiri.",
     subtitleImportLink = "Tambah dari link",
     subtitleImportFile = "Impor file",
     subtitleImportLinkHint = "https://contoh.com/subtitle.srt",
