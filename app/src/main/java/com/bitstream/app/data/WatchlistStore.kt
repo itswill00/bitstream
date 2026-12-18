@@ -24,13 +24,16 @@ object WatchlistStore {
     private const val MAX = 200
 
     private val revisionState = mutableIntStateOf(0)
+    private val lock = Any()
 
     /** Read this in Compose to recompose when the list changes. */
     val revision: Int get() = revisionState.intValue
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun all(ctx: Context): List<WatchlistEntry> {
+    fun all(ctx: Context): List<WatchlistEntry> = synchronized(lock) { allLocked(ctx) }
+
+    private fun allLocked(ctx: Context): List<WatchlistEntry> {
         val raw = prefs(ctx).getString(KEY, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
@@ -54,26 +57,50 @@ object WatchlistStore {
 
     fun add(ctx: Context, entry: WatchlistEntry) {
         runCatching {
-            val trimmed = (all(ctx).filterNot { it.key == entry.key } + entry)
-                .sortedByDescending { it.addedAt }
-                .take(MAX)
-            persist(ctx, trimmed)
+            synchronized(lock) {
+                val trimmed = (allLocked(ctx).filterNot { it.key == entry.key } + entry)
+                    .sortedByDescending { it.addedAt }
+                    .take(MAX)
+                persist(ctx, trimmed)
+            }
         }
     }
 
     fun remove(ctx: Context, key: String) {
-        runCatching { persist(ctx, all(ctx).filterNot { it.key == key }) }
+        runCatching {
+            synchronized(lock) {
+                val current = allLocked(ctx)
+                val next = current.filterNot { it.key == key }
+                if (next.size != current.size) persist(ctx, next)
+            }
+        }
+    }
+
+    /** Removes every saved title in one write instead of one JSON rewrite per row. */
+    fun clear(ctx: Context) {
+        synchronized(lock) {
+            prefs(ctx).edit().remove(KEY).apply()
+            revisionState.intValue++
+        }
     }
 
     /** Adds when missing, removes when present; returns the new membership state. */
     fun toggle(ctx: Context, entry: WatchlistEntry): Boolean {
-        return if (contains(ctx, entry.key)) {
-            remove(ctx, entry.key)
-            false
-        } else {
-            add(ctx, entry)
-            true
-        }
+        return runCatching {
+            synchronized(lock) {
+                val current = allLocked(ctx)
+                if (current.any { it.key == entry.key }) {
+                    persist(ctx, current.filterNot { it.key == entry.key })
+                    false
+                } else {
+                    val trimmed = (current + entry)
+                        .sortedByDescending { it.addedAt }
+                        .take(MAX)
+                    persist(ctx, trimmed)
+                    true
+                }
+            }
+        }.getOrDefault(false)
     }
 
     private fun persist(ctx: Context, list: List<WatchlistEntry>) {

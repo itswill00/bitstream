@@ -70,5 +70,7 @@ data class PlayRequest(
     /** Release year, for accurate subtitle search. */
     val year: Int? = null,
     /** MyAnimeList id when the provider exposes one, for AniSkip. */
-    val malId: Int? = null
+    val malId: Int? = null,
+    /** Adult-content flag, carried into watch history so the NSFW switch hides it. */
+    val isNsfw: Boolean = false
 )

@@ -62,7 +62,9 @@ object SecureSecrets {
         }
     }
 
-    private fun androidKey(): SecretKey {
+    private val keyLock = Any()
+
+    private fun androidKey(): SecretKey = synchronized(keyLock) {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {
             return it.secretKey
@@ -77,7 +79,7 @@ object SecureSecrets {
             .setKeySize(256)
             .build()
         generator.init(spec)
-        return generator.generateKey()
+        generator.generateKey()
     }
 }
 

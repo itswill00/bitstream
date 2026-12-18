@@ -26,7 +26,8 @@ data class WatchEntry(
     val season: Int? = null,
     val episode: Int? = null,
     val year: Int? = null,
-    val malId: Int? = null
+    val malId: Int? = null,
+    val isNsfw: Boolean = false
 ) {
     val progress: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -78,7 +79,8 @@ data class WatchEntry(
         episode = episode,
         // Year is what makes the subtitle search exact, so it survives a resume.
         year = year,
-        malId = malId
+        malId = malId,
+        isNsfw = isNsfw
     )
 }
 
@@ -110,7 +112,10 @@ object WatchStore {
     /** Entries worth showing in Continue watching: started, unfinished, one per title. */
     fun continueWatching(ctx: Context): List<WatchEntry> =
         all(ctx)
-            .filter { it.positionMs >= MIN_PROGRESS_MS && !it.isFinished }
+            .filter {
+                it.positionMs >= MIN_PROGRESS_MS && !it.isFinished &&
+                    com.bitstream.app.engine.nsfwContentVisible(it.apiName, it.type, it.isNsfw)
+            }
             .distinctBy { it.title.trim().lowercase() }
 
     fun get(ctx: Context, key: String): WatchEntry? = all(ctx).firstOrNull { it.key == key }
@@ -177,6 +182,7 @@ object WatchStore {
         put("episode", episode ?: -1)
         put("year", year ?: -1)
         put("malId", malId ?: -1)
+        put("isNsfw", isNsfw)
     }
 
     private fun JSONObject.toEntry(): WatchEntry = WatchEntry(
@@ -200,6 +206,7 @@ object WatchStore {
         season = optInt("season", -1).takeIf { it > 0 },
         episode = optInt("episode", -1).takeIf { it > 0 },
         year = optInt("year", -1).takeIf { it > 0 },
-        malId = optInt("malId", -1).takeIf { it > 0 }
+        malId = optInt("malId", -1).takeIf { it > 0 },
+        isNsfw = optBoolean("isNsfw", false)
     )
 }

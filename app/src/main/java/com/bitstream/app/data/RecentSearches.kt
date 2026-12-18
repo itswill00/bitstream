@@ -28,7 +28,7 @@ object RecentSearches {
 
     fun add(ctx: Context, query: String) {
         val q = query.trim()
-        if (q.length < 2) return
+        if (q.isEmpty()) return
         runCatching {
             val list = (listOf(q) + all(ctx).filterNot { it.equals(q, ignoreCase = true) }).take(MAX)
             val arr = JSONArray().apply { list.forEach { put(it) } }

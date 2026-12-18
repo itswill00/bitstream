@@ -28,7 +28,9 @@ object BackupManager {
         "bitstream_providers",
         "bitstream_sources",
         "bitstream_interface",
-        "bitstream_network"
+        "bitstream_network",
+        "bitstream_audio",
+        "bitstream_plugin_removal"
     )
 
     fun export(ctx: Context): String {
