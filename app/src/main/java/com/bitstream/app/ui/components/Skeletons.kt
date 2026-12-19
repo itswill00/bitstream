@@ -40,7 +40,9 @@ fun ShimmerPosterRow(count: Int = 3) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = window.pagePadding),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(
+            if (window.isCompactLandscape) 10.dp else 14.dp
+        )
     ) {
         repeat(count) {
             ShimmerPosterCard(modifier = Modifier.width(width))
@@ -70,9 +72,9 @@ fun ShimmerHomeFeed() {
         // The compact landscape hero is a banner, not a wall: the first row of
         // the feed has to be visible without scrolling past a portrait-sized
         // banner that happens to be wide.
-        window.isCompactLandscape -> (window.height * 0.42f).coerceIn(150.dp, 250.dp)
+        window.isCompactLandscape -> (window.height * 0.36f).coerceIn(128.dp, 200.dp)
         window.isLandscape -> (window.height * 0.58f).coerceIn(240.dp, 380.dp)
-        else -> 500.dp
+        else -> (window.height * 0.60f).coerceIn(360.dp, 500.dp)
     }
     Column(
         modifier = Modifier
@@ -99,11 +101,12 @@ fun ShimmerHomeFeed() {
 /** Mirrors the search / library result grids, including their adaptive columns. */
 @Composable
 fun ShimmerGrid(count: Int = 12, bottomPadding: Dp = 120.dp) {
+    val compact = LocalBitWindow.current.isCompactLandscape
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
         contentPadding = PaddingValues(bottom = bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp),
         userScrollEnabled = false,
         modifier = Modifier.fillMaxSize()
     ) {
