@@ -619,49 +619,59 @@ fun LiveDetailScreen(
                                 height = posterHeight
                             )
                             Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                if (logo != null) {
-                                    ArtworkImage(
-                                        url = logo,
-                                        headers = response.posterHeaders,
-                                        contentDescription = response.name,
-                                        modifier = Modifier
-                                            .heightIn(max = if (window.isCompactLandscape) 32.dp else 44.dp)
-                                            .fillMaxWidth(),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                } else {
-                                    FitTitle(
-                                        text = response.name,
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = if (window.isCompactLandscape) 1 else 2,
-                                        minFontSize = 16.sp
-                                    )
-                                }
-                                alternateTitle?.let { alt ->
-                                    Spacer(Modifier.height(5.dp))
-                                    Text(
-                                        text = alt,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = CloudMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                if (metaLine.isNotBlank()) {
-                                    Spacer(Modifier.height(7.dp))
-                                    Text(
-                                        text = metaLine,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = CloudMuted,
-                                        maxLines = if (window.isCompactLandscape) 2 else 3,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            // Keep the genre links on the poster's bottom edge so the
+                            // info column fills the hero instead of leaving a dead
+                            // strip above the actions. Long titles still grow past the
+                            // poster height, with a minimum gap before the genres.
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = posterHeight),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                                    if (logo != null) {
+                                        ArtworkImage(
+                                            url = logo,
+                                            headers = response.posterHeaders,
+                                            contentDescription = response.name,
+                                            modifier = Modifier
+                                                .heightIn(max = if (window.isCompactLandscape) 32.dp else 44.dp)
+                                                .fillMaxWidth(),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    } else {
+                                        FitTitle(
+                                            text = response.name,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = if (window.isCompactLandscape) 1 else 2,
+                                            minFontSize = 16.sp
+                                        )
+                                    }
+                                    alternateTitle?.let { alt ->
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(
+                                            text = alt,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = CloudMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (metaLine.isNotBlank()) {
+                                        Spacer(Modifier.height(7.dp))
+                                        Text(
+                                            text = metaLine,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = CloudMuted,
+                                            maxLines = if (window.isCompactLandscape) 2 else 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                                 if (genres.isNotEmpty()) {
-                                    Spacer(Modifier.height(3.dp))
                                     Text(
                                         text = genreText,
                                         style = MaterialTheme.typography.bodySmall,
