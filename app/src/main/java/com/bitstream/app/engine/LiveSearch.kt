@@ -42,17 +42,78 @@ private suspend fun searchOne(api: MainAPI, query: String): List<SearchResponse>
     return emptyList()
 }
 
+private const val SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
+private const val SEARCH_CACHE_MAX = 96
+
+/** Small process-memory LRU for provider query results, including TTL expiry. */
+internal object ProviderSearchCache {
+    private data class Entry(val results: List<LiveResult>, val at: Long)
+
+    private val entries = LinkedHashMap<String, Entry>(SEARCH_CACHE_MAX, 0.75f, true)
+
+    @Synchronized
+    fun get(key: String, now: Long = System.currentTimeMillis()): List<LiveResult>? {
+        val entry = entries[key] ?: return null
+        if (now - entry.at > SEARCH_CACHE_TTL_MS) {
+            entries.remove(key)
+            return null
+        }
+        return entry.results
+    }
+
+    @Synchronized
+    fun put(
+        key: String,
+        results: List<LiveResult>,
+        now: Long = System.currentTimeMillis()
+    ) {
+        entries[key] = Entry(results.toList(), now)
+        while (entries.size > SEARCH_CACHE_MAX) {
+            val oldest = entries.entries.iterator()
+            if (!oldest.hasNext()) break
+            oldest.next()
+            oldest.remove()
+        }
+    }
+
+    @Synchronized
+    fun clear() {
+        entries.clear()
+    }
+}
+
+internal fun providerSearchCacheKey(
+    apiName: String,
+    query: String,
+    nsfwAllowed: Boolean,
+    language: String
+): String = listOf(
+    apiName,
+    query.trim().lowercase(java.util.Locale.ROOT),
+    if (nsfwAllowed) "1" else "0",
+    language
+).joinToString("\u0000")
+
 private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult> {
+    val nsfwAllowed = nsfwContentAllowed()
+    val cacheKey = providerSearchCacheKey(
+        apiName = api.name,
+        query = query,
+        nsfwAllowed = nsfwAllowed,
+        language = java.util.Locale.getDefault().toLanguageTag()
+    )
+    ProviderSearchCache.get(cacheKey)?.let { return it }
+    if (!nsfwAllowed && api.isNsfwProvider()) return emptyList()
     val results = try {
         searchOne(api, query)
     } catch (c: kotlinx.coroutines.CancellationException) {
         throw c
     } catch (t: Throwable) {
         Engine.note("Search '${api.name}' error: ${t.message}")
-        emptyList()
+        // Do not cache a failed request: the provider may recover on retry.
+        return emptyList()
     }
-    if (!nsfwContentAllowed() && api.isNsfwProvider()) return emptyList()
-    return results.map { r ->
+    val mapped = results.map { r ->
         LiveResult(
             name = r.name,
             url = r.url,
@@ -61,7 +122,9 @@ private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult
             type = r.type?.name,
             rating = r.rating10()
         )
-    }.filter { nsfwContentAllowed() || !isNsfwContent(it.apiName, it.type) }
+    }.filter { nsfwAllowed || !isNsfwContent(it.apiName, it.type) }
+    ProviderSearchCache.put(cacheKey, mapped)
+    return mapped
 }
 
 /** Search across every enabled provider, in parallel. */
