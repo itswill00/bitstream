@@ -72,6 +72,7 @@ import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.HomeSection
 import com.bitstream.app.engine.ALL_PROVIDERS
 import com.bitstream.app.engine.LiveResult
+import com.bitstream.app.engine.Performance
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.homeProviders
 import com.bitstream.app.engine.loadHomeFeed
@@ -673,7 +674,10 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     }
     val compact = window.isCompactLandscape
     val heroRevision = InterfacePrefs.revision
-    val autoRotate = remember(heroRevision) { InterfacePrefs.heroAutoRotate(context) }
+    val lowEnd = remember { Performance.isLowEndDevice(context) }
+    val autoRotate = remember(heroRevision, lowEnd) {
+        InterfacePrefs.heroAutoRotate(context) && !lowEnd
+    }
 
     // The banner looks best with the detail art: search results only carry a
     // poster, which a wide banner would crop badly. Loading the detail (like

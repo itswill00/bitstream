@@ -63,6 +63,7 @@ import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.engine.AvailableProvider
 import com.bitstream.app.engine.HomeFeedCache
+import com.bitstream.app.engine.Performance
 import com.bitstream.app.engine.ProviderCategories
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.installProvider
@@ -135,16 +136,23 @@ fun OnboardingScreen(onFinish: () -> Unit) {
         catalogLoading = false
     }
 
-    val driftTransition = rememberInfiniteTransition(label = "setupGlow")
-    val drift = driftTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(11000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "drift"
-    )
+    val lowEnd = remember { Performance.isLowEndDevice(context) }
+    val drift = if (lowEnd) {
+        // Keep the setup artwork still on weak devices instead of running an
+        // infinite full-screen gradient animation.
+        remember { mutableStateOf(0.5f) }
+    } else {
+        val driftTransition = rememberInfiniteTransition(label = "setupGlow")
+        driftTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(11000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "drift"
+        )
+    }
 
     Box(
         modifier = Modifier
