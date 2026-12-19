@@ -338,6 +338,10 @@ fun SearchScreen(
             loading = false
             searchActive = false
             if (live.isNotEmpty()) {
+                // Debounced search runs while the user is still typing. Wait a
+                // moment before recording the query, otherwise every prefix that
+                // produced results would fill the recent history.
+                delay(1_200)
                 RecentSearches.add(context, trimmed)
                 recentVersion++
             }
@@ -616,7 +620,18 @@ fun SearchScreen(
                         // Results exist, the filters just exclude all of them.
                         EmptyState(s.extra2.noFilterMatch)
                     } else {
-                        ResultGrid(typed, gridState, onOpenLive) { actionItem = it }
+                        ResultGrid(
+                            typed,
+                            gridState,
+                            onOpenLive = { api, url ->
+                                val trimmed = query.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    RecentSearches.add(context, trimmed)
+                                    recentVersion++
+                                }
+                                onOpenLive(api, url)
+                            }
+                        ) { actionItem = it }
                     }
                 }
                 else -> EmptyState(s.noResults(query))
