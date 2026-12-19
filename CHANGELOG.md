@@ -3,6 +3,63 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.19-1301](https://github.com/itswill00/bitstream/releases/tag/v2026.12.19-1301)
+
+> **Release focus:** faster adaptive search, a tighter detail hero, smoother
+> playback controls and a broad UI/UX pass across every page.
+>
+> **Full diff:** [v2026.12.19-0203...v2026.12.19-1301](https://github.com/itswill00/bitstream/compare/v2026.12.19-0203...v2026.12.19-1301)
+
+### Added
+
+- **Progressive search**: provider results stream in as they arrive, repeated
+  queries hit a cache, concurrent provider searches are capped, and the result
+  list updates in batches. Provider and type filters are remembered, recent
+  queries stay out of history until they settle, and filter/recent strips adapt
+  to phone width. Immediate submit and recent taps skip the debounce.
+  Commits: [`d0cd1b9`](https://github.com/itswill00/bitstream/commit/d0cd1b9), [`8fc3e0e`](https://github.com/itswill00/bitstream/commit/8fc3e0e), [`bfa2776`](https://github.com/itswill00/bitstream/commit/bfa2776), [`8e4f2c5`](https://github.com/itswill00/bitstream/commit/8e4f2c5), [`5a146da`](https://github.com/itswill00/bitstream/commit/5a146da), [`23daf55`](https://github.com/itswill00/bitstream/commit/23daf55), [`6866185`](https://github.com/itswill00/bitstream/commit/6866185), [`fb373fe`](https://github.com/itswill00/bitstream/commit/fb373fe), [`a61be46`](https://github.com/itswill00/bitstream/commit/a61be46), [`85a8233`](https://github.com/itswill00/bitstream/commit/85a8233), [`405ebfd`](https://github.com/itswill00/bitstream/commit/405ebfd)
+- **Playback and subtitle tools**: the sleep timer fades audio before pausing,
+  auto subtitles prefer release-matching files, smooth motion skips sources
+  already at the target rate, downloads support pause-all and resume-all, and
+  settings search now matches labels inside Player, Smooth Motion, Subtitle,
+  Online Subtitles, Interface, Network and Connections.
+  Commits: [`829eff7`](https://github.com/itswill00/bitstream/commit/829eff7), [`5d75842`](https://github.com/itswill00/bitstream/commit/5d75842), [`d3231d6`](https://github.com/itswill00/bitstream/commit/d3231d6), [`f8acefc`](https://github.com/itswill00/bitstream/commit/f8acefc), [`816c00e`](https://github.com/itswill00/bitstream/commit/816c00e)
+
+### Changed
+
+- **Detail hero**: the portrait hero scales with the viewport, genre links and
+  metadata sit together on the poster's bottom edge, and loading skeletons
+  mirror the adaptive height.
+  Commits: [`d479bcd`](https://github.com/itswill00/bitstream/commit/d479bcd), [`92b26c3`](https://github.com/itswill00/bitstream/commit/92b26c3), [`198eafe`](https://github.com/itswill00/bitstream/commit/198eafe)
+- **Adaptive UI across pages**: Home and detail heroes and skeletons follow the
+  viewport, compact landscape poster grids and search empty states are tighter,
+  Logs content width is aligned, action sheets scroll on short windows, picker
+  overlays and bottom sheets are capped and centred, forms use window metrics,
+  and low-end devices reduce decorative motion.
+  Commits: [`51205ff`](https://github.com/itswill00/bitstream/commit/51205ff), [`eb450d8`](https://github.com/itswill00/bitstream/commit/eb450d8), [`a746c66`](https://github.com/itswill00/bitstream/commit/a746c66), [`87725bb`](https://github.com/itswill00/bitstream/commit/87725bb), [`47b1f1d`](https://github.com/itswill00/bitstream/commit/47b1f1d), [`db479dc`](https://github.com/itswill00/bitstream/commit/db479dc), [`64f6163`](https://github.com/itswill00/bitstream/commit/64f6163), [`a6242b6`](https://github.com/itswill00/bitstream/commit/a6242b6), [`8311916`](https://github.com/itswill00/bitstream/commit/8311916), [`edb2977`](https://github.com/itswill00/bitstream/commit/edb2977), [`40c1957`](https://github.com/itswill00/bitstream/commit/40c1957), [`5af4fa8`](https://github.com/itswill00/bitstream/commit/5af4fa8)
+- **Player and pickers**: smooth motion runs on the library
+  `ComputeMotionEngine`, player state is grouped into holders for verifier
+  safety, overlay offsets follow window height, subtitle sync stacks controls on
+  narrow panels, split pickers shrink on narrow portrait windows, and sheet
+  width caps now apply before filling the window.
+  Commits: [`df6f54d`](https://github.com/itswill00/bitstream/commit/df6f54d), [`a42d3c8`](https://github.com/itswill00/bitstream/commit/a42d3c8), [`235d2cc`](https://github.com/itswill00/bitstream/commit/235d2cc), [`a04077d`](https://github.com/itswill00/bitstream/commit/a04077d), [`17a11ba`](https://github.com/itswill00/bitstream/commit/17a11ba), [`a7a6222`](https://github.com/itswill00/bitstream/commit/a7a6222), [`e37a0ce`](https://github.com/itswill00/bitstream/commit/e37a0ce), [`06280c7`](https://github.com/itswill00/bitstream/commit/06280c7), [`f9b9834`](https://github.com/itswill00/bitstream/commit/f9b9834), [`1670b44`](https://github.com/itswill00/bitstream/commit/1670b44)
+- **Home and Library**: the provider picker moves into the top bar, the hero
+  drops the provider chip, Library keeps grid scroll across Continue, List and
+  Downloads, and compact landscape grid spacing is tighter.
+  Commits: [`c53de89`](https://github.com/itswill00/bitstream/commit/c53de89), [`1c0fcc8`](https://github.com/itswill00/bitstream/commit/1c0fcc8), [`384e4c3`](https://github.com/itswill00/bitstream/commit/384e4c3)
+
+### Fixed
+
+- **Smooth motion stability**: restored and rebuilt playback on the library
+  engine, fixing flicker, stutter and washed-out picture.
+  Commits: [`df6f54d`](https://github.com/itswill00/bitstream/commit/df6f54d), [`a42d3c8`](https://github.com/itswill00/bitstream/commit/a42d3c8), [`235d2cc`](https://github.com/itswill00/bitstream/commit/235d2cc), [`a04077d`](https://github.com/itswill00/bitstream/commit/a04077d)
+- **Search history**: half-typed debounced queries no longer fill recent
+  searches. Commit: [`85a8233`](https://github.com/itswill00/bitstream/commit/85a8233)
+- **Sheets and layout**: fixed width cap ordering so bottom sheets actually cap
+  and centre on wide windows and portrait tablets, aligned pushed-page bottom
+  clearance, and grouped detail metadata with genres at the poster bottom.
+  Commits: [`64f6163`](https://github.com/itswill00/bitstream/commit/64f6163), [`f9b9834`](https://github.com/itswill00/bitstream/commit/f9b9834), [`1670b44`](https://github.com/itswill00/bitstream/commit/1670b44), [`40c1957`](https://github.com/itswill00/bitstream/commit/40c1957), [`198eafe`](https://github.com/itswill00/bitstream/commit/198eafe)
+
 ## [2026.12.19-0203](https://github.com/itswill00/bitstream/releases/tag/v2026.12.19-0203)
 
 > **Release focus:** adaptive landscape polish, smoother playback tools, opt-in
