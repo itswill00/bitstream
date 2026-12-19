@@ -149,7 +149,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        item(key = "sm-master") {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "sm-master") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
