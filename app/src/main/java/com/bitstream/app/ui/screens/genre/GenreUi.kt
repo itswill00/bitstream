@@ -275,8 +275,12 @@ internal fun GenreResults(
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 4.dp, bottom = window.bottomPadding),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (window.isCompactLandscape) 10.dp else 12.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (window.isCompactLandscape) 12.dp else 18.dp
+                )
             ) {
                 itemsIndexed(
                     items = items,
@@ -597,8 +601,12 @@ internal fun ProviderMatchSheet(
                                 top = 4.dp,
                                 bottom = 12.dp
                             ),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(
+                                if (window.isCompactLandscape) 10.dp else 12.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(
+                                if (window.isCompactLandscape) 12.dp else 16.dp
+                            )
                         ) {
                             itemsIndexed(
                                 items = found,

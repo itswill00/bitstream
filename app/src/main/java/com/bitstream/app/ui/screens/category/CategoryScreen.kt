@@ -254,8 +254,12 @@ fun CategoryScreen(
                     top = 4.dp,
                     bottom = if (window.isCompactLandscape) 28.dp else 40.dp
                 ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (window.isCompactLandscape) 10.dp else 12.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (window.isCompactLandscape) 12.dp else 18.dp
+                )
             ) {
                 itemsIndexed(
                     items = items,
