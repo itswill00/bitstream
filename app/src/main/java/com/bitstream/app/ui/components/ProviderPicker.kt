@@ -16,9 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -152,26 +152,28 @@ fun ProviderPickerSheet(
                     modifier = Modifier.padding(horizontal = 20.dp)
                 )
                 Spacer(Modifier.height(12.dp))
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .heightIn(max = sheetScrollMax)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    PickerRow(
-                        title = allLabel,
-                        selected = selected == null,
-                        onClick = { onSelect(null) }
-                    )
-                    providers.forEach { provider ->
+                    item(key = "all") {
+                        PickerRow(
+                            title = allLabel,
+                            selected = selected == null,
+                            onClick = { onSelect(null) }
+                        )
+                    }
+                    items(providers, key = { it }) { provider ->
                         PickerRow(
                             title = provider,
                             selected = selected == provider,
                             onClick = { onSelect(provider) }
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
+                    item(key = "tail") { Spacer(Modifier.height(4.dp)) }
                 }
             }
         }
