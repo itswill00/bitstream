@@ -1635,6 +1635,24 @@ fun PlayerScreen(
         }
     }
 
+    // Ease the player volume down before the sleep timer pauses, then restore it
+    // while paused so the next manual resume is not silent.
+    fun pauseWithFade() {
+        scope.launch {
+            val startVolume = exo.volume.coerceIn(0f, 1f)
+            if (startVolume > 0f && exo.isPlaying) {
+                val steps = 10
+                for (step in 1..steps) {
+                    if (!exo.isPlaying) break
+                    exo.volume = startVolume * (1f - step / steps.toFloat())
+                    delay(80L)
+                }
+            }
+            runCatching { exo.pause() }
+            runCatching { exo.volume = 1f }
+        }
+    }
+
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -1668,7 +1686,7 @@ fun PlayerScreen(
                 // the player to stop here, so advancing would defeat the timer.
                 if (state == Player.STATE_ENDED && sleepEndOfEpisode) {
                     sleepEndOfEpisode = false
-                    runCatching { exo.pause() }
+                    pauseWithFade()
                 } else if (state == Player.STATE_ENDED && prefs.autoNextEpisode &&
                     episodeList.size > 1 && episodeIdx < episodeList.size - 1 &&
                     !autoNextCancelled
@@ -2345,7 +2363,7 @@ fun PlayerScreen(
             remaining = (remaining - 1_000).coerceAtLeast(0L)
             sleepRemainingMs = remaining
         }
-        runCatching { exo.pause() }
+        pauseWithFade()
     }
 
     DisposableEffect(exo) {
