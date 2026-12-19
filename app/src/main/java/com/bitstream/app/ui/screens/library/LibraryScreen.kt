@@ -311,8 +311,12 @@ fun LibraryScreen(
                         end = window.pagePadding,
                         bottom = window.bottomPadding
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(
+                        if (window.isCompactLandscape) 10.dp else 12.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (window.isCompactLandscape) 10.dp else 12.dp
+                    )
                 ) {
                     gridItemsIndexed(continueEntries, key = { _, e -> e.key }) { _, entry ->
                         val remove = {
@@ -385,8 +389,12 @@ fun LibraryScreen(
                             end = window.pagePadding,
                             bottom = window.bottomPadding
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(
+                            if (window.isCompactLandscape) 10.dp else 12.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(
+                            if (window.isCompactLandscape) 12.dp else 16.dp
+                        )
                     ) {
                         gridItemsIndexed(visibleList, key = { _, e -> e.key }) { i, entry ->
                             ListCard(
@@ -433,8 +441,12 @@ fun LibraryScreen(
                             end = window.pagePadding,
                             bottom = window.bottomPadding
                         ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(
+                        if (window.isCompactLandscape) 10.dp else 12.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (window.isCompactLandscape) 10.dp else 12.dp
+                    )
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         val used = downloads.sumOf {
