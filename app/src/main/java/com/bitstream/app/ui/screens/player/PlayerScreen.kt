@@ -122,7 +122,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -248,6 +247,7 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.lagradost.cloudstream3.APIHolder
@@ -5824,7 +5824,7 @@ private fun BoxScope.TelemetryOverlay(
     val s = LocalStrings.current
     val context = LocalContext.current
     val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
+    val window = LocalBitWindow.current
     val status by smoothMotion.status.collectAsState()
     val history = rememberSmoothHistory(smoothMotion)
     val stats = history.lastOrNull()
@@ -5840,8 +5840,8 @@ private fun BoxScope.TelemetryOverlay(
             }
         )
     }
-    val screenWidth = with(density) { configuration.screenWidthDp.dp.toPx() }
-    val screenHeight = with(density) { configuration.screenHeightDp.dp.toPx() }
+    val screenWidth = with(density) { window.width.toPx() }
+    val screenHeight = with(density) { window.height.toPx() }
     fun clamp(value: Offset): Offset = Offset(
         value.x.coerceIn(0f, (screenWidth - size.width).coerceAtLeast(0f)),
         value.y.coerceIn(0f, (screenHeight - size.height).coerceAtLeast(0f))

@@ -100,7 +100,7 @@ fun BugReportScreen(onBack: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                .height((window.height * 0.24f).coerceIn(104.dp, 150.dp))
                 .clip(SmoothCornerShape(16.dp))
                 .background(InkSurface)
                 .padding(14.dp)
