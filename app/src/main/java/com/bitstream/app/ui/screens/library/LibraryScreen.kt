@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -170,6 +171,11 @@ fun LibraryScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmRemoveSelected by remember { mutableStateOf(false) }
+    // Each Library tab has its own list; keep the scroll position when the user
+    // switches between Continue, List and Downloads and comes back.
+    val continueGridState = rememberLazyGridState()
+    val listGridState = rememberLazyGridState()
+    val downloadsGridState = rememberLazyGridState()
     LaunchedEffect(tab) {
         selecting = false
         selectedKeys = emptySet()
@@ -305,6 +311,7 @@ fun LibraryScreen(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 320.dp),
+                    state = continueGridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = window.pagePadding,
@@ -383,6 +390,7 @@ fun LibraryScreen(
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
+                        state = listGridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = window.pagePadding,
@@ -435,6 +443,7 @@ fun LibraryScreen(
                     // columns are still readable in landscape and halve the
                     // scrolling.
                     columns = GridCells.Adaptive(minSize = 320.dp),
+                    state = downloadsGridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                             start = window.pagePadding,
