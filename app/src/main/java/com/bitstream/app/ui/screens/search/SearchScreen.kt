@@ -303,13 +303,25 @@ fun SearchScreen(
             live = emptyList()
             SearchMemory.liveQuery = trimmed
             if (!immediate) delay(350)
-            searchLiveProgressive(trimmed).collect { partial ->
+            var lastUiAt = 0L
+            var pending: List<LiveResult>? = null
+            fun applyPartial(partial: List<LiveResult>) {
                 live = partial.filter {
                     nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
                 }
                 SearchMemory.live = live
                 if (live.isNotEmpty()) loading = false
             }
+            searchLiveProgressive(trimmed).collect { partial ->
+                pending = partial
+                val now = android.os.SystemClock.uptimeMillis()
+                if (live.isEmpty() || now - lastUiAt >= 90L) {
+                    applyPartial(partial)
+                    lastUiAt = now
+                    pending = null
+                }
+            }
+            pending?.let { applyPartial(it) }
             loading = false
             if (live.isNotEmpty()) {
                 RecentSearches.add(context, trimmed)
