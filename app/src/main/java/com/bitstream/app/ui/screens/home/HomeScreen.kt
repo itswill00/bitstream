@@ -859,6 +859,7 @@ private fun HeroSlide(
     val banner = details?.backgroundPosterUrl?.takeIf { it.isNotBlank() } ?: item.posterUrl
     val logo = details?.logoUrl?.takeIf { it.isNotBlank() }
     val tags = details?.tags?.filter { it.isNotBlank() }?.distinct()?.take(4).orEmpty()
+    val pixelDensity = LocalDensity.current.density
 
     Box(
         modifier = modifier
@@ -920,6 +921,20 @@ private fun HeroSlide(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                // Foreground depth layer: as the card turns away, the artwork
+                // drifts one way while the logo, title and genre chips float
+                // the other way with an extra Y turn, so the text never reads
+                // as paint stuck flat onto the image.
+                .graphicsLayer {
+                    val signed = pageOffset().coerceIn(-1f, 1f)
+                    val depth = 1f - signed.absoluteValue
+                    translationX = signed * size.width * 0.045f
+                    val fgScale = 0.97f + 0.03f * depth
+                    scaleX = fgScale
+                    scaleY = fgScale
+                    rotationY = signed * 11f
+                    cameraDistance = 14f * pixelDensity
+                }
                 .padding(
                     start = 20.dp,
                     end = 20.dp,
