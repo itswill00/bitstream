@@ -967,7 +967,10 @@ private fun HeroSlide(
                 Spacer(Modifier.height(9.dp))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.spacedBy(
+                        8.dp,
+                        Alignment.CenterHorizontally
+                    ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     tags.forEach { tag ->
