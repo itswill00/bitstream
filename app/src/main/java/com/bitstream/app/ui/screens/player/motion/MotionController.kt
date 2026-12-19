@@ -13,7 +13,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.ivorisnoob.smoothmotion.core.FrameInterpolationPolicy
-import io.github.ivorisnoob.smoothmotion.core.MotionEngine
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationControl
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,14 +46,6 @@ internal class MotionController(
 
     private val _videoAspectRatio = MutableStateFlow<Float?>(null)
     val videoAspectRatio: StateFlow<Float?> = _videoAspectRatio.asStateFlow()
-
-    private val _engine = MutableStateFlow<MotionEngine?>(null)
-    val engine: StateFlow<MotionEngine?> = _engine.asStateFlow()
-
-    /** Called by the effect factory when it creates the selected backend. */
-    fun attachEngine(engine: MotionEngine) {
-        _engine.value = engine
-    }
 
     private val displayManager = context.getSystemService(DisplayManager::class.java)
 
@@ -112,7 +103,6 @@ internal class MotionController(
         player.removeListener(playerListener)
         handler.removeCallbacksAndMessages(null)
         control.active = false
-        _engine.value = null
     }
 
     private fun tick() {

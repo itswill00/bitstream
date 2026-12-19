@@ -617,7 +617,7 @@ data class BitStringsExtra2(
     },
     val smOpenSheet: String = "Open full sheet",
     val smAutoNote: String =
-        "Smooth motion keeps the rate you pick. If the live stats show out below tgt, drop the cap or the smoothness mode.",
+        "Smooth motion keeps the rate you pick. If the live stats show out below tgt, drop the cap.",
     val smShortSource: String = "src",
     val smShortOutput: String = "out",
     val smShortTarget: String = "tgt",
@@ -677,7 +677,7 @@ data class BitStringsExtra2(
         "GPU runs the shaders and is the default. CPU estimates and warps in software, which helps a weak or hot GPU, but full-frame readback can cost smoothness at 1080p. Applies the next time a video opens.",
     val smBackendCurrent: String = "Backend",
     val smStaysOnNote: String =
-        "Interpolation stays on until you switch it off. It is skipped only when the video already plays at the output rate or the GPU cannot run it.",
+        "Interpolation stays on until you switch it off. It is skipped when the video already plays at the output rate, is HDR, or the GPU cannot run it.",
     val emptyCategory: String = "No titles in this category yet.",
     val addedToList: String = "Added to My list",
     val emptyNoSources: String = "No sources enabled yet. Turn one on to get started.",
