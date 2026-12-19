@@ -18,8 +18,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
@@ -49,12 +49,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.zIndex
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.AppLanguage
@@ -112,7 +114,9 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.BitWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
@@ -280,7 +284,11 @@ class MainActivity : ComponentActivity() {
                         // Predictive back: the current page follows the system
                         // gesture and the destination is drawn behind it, so a
                         // cancelled swipe snaps back instead of navigating.
-                        val predictiveProgress = remember { Animatable(0f) }
+                        // Plain float states updated on the frame the flow emits:
+                        // the graphics layers below read them in the draw phase,
+                        // so gesture progress never recomposes the page tree.
+                        var predictiveProgress by remember { mutableFloatStateOf(0f) }
+                        var predictiveDismiss by remember { mutableFloatStateOf(0f) }
                         var predictiveTarget by remember { mutableStateOf<Route?>(null) }
                         var predictiveDirection by remember { mutableFloatStateOf(1f) }
                         var predictiveGeneration by remember { mutableIntStateOf(0) }
@@ -293,7 +301,8 @@ class MainActivity : ComponentActivity() {
                             val generation = ++predictiveGeneration
                             predictiveTarget = target
                             predictiveDirection = 1f
-                            predictiveProgress.snapTo(0f)
+                            predictiveProgress = 0f
+                            predictiveDismiss = 0f
                             try {
                                 progressFlow.collect { event ->
                                     predictiveDirection =
@@ -302,34 +311,68 @@ class MainActivity : ComponentActivity() {
                                         } else {
                                             1f
                                         }
-                                    predictiveProgress.snapTo(
-                                        event.progress.coerceIn(0f, 1f)
-                                    )
+                                    predictiveProgress = event.progress.coerceIn(0f, 1f)
                                 }
-                                // The gesture committed. Finish the travel and
-                                // swap routes without playing the normal page
-                                // transition a second time.
-                                predictiveProgress.animateTo(
-                                    1f,
-                                    tween(Motion.Exit, easing = FastOutLinearInEasing)
-                                )
+                                // The gesture committed. Finish the travel while
+                                // fading the leaving page out over the destination,
+                                // then swap without a duplicate page transition.
+                                coroutineScope {
+                                    launch {
+                                        animate(
+                                            initialValue = predictiveProgress,
+                                            targetValue = 1f,
+                                            animationSpec = tween(
+                                                Motion.Exit,
+                                                easing = FastOutLinearInEasing
+                                            )
+                                        ) { value, _ ->
+                                            if (generation == predictiveGeneration) {
+                                                predictiveProgress = value
+                                            }
+                                        }
+                                    }
+                                    launch {
+                                        animate(
+                                            initialValue = predictiveDismiss,
+                                            targetValue = 1f,
+                                            animationSpec = tween(
+                                                Motion.Exit,
+                                                easing = FastOutLinearInEasing
+                                            )
+                                        ) { value, _ ->
+                                            if (generation == predictiveGeneration) {
+                                                predictiveDismiss = value
+                                            }
+                                        }
+                                    }
+                                }
                                 suppressNextTransition = target
                                 nav.back()
                                 if (generation == predictiveGeneration) {
                                     predictiveTarget = null
                                     predictiveDirection = 1f
-                                    predictiveProgress.snapTo(0f)
+                                    predictiveProgress = 0f
+                                    predictiveDismiss = 0f
                                 }
                             } catch (e: CancellationException) {
                                 // The user let go before committing: settle the
                                 // current page back and stay on this route.
                                 withContext(NonCancellable) {
-                                    predictiveProgress.animateTo(0f, Motion.settle())
-                                    predictiveProgress.snapTo(0f)
+                                    animate(
+                                        initialValue = predictiveProgress,
+                                        targetValue = 0f,
+                                        animationSpec = Motion.settle()
+                                    ) { value, _ ->
+                                        if (generation == predictiveGeneration) {
+                                            predictiveProgress = value
+                                        }
+                                    }
                                 }
                                 if (generation == predictiveGeneration) {
                                     predictiveTarget = null
                                     predictiveDirection = 1f
+                                    predictiveProgress = 0f
+                                    predictiveDismiss = 0f
                                 }
                                 throw e
                             }
@@ -430,11 +473,12 @@ class MainActivity : ComponentActivity() {
                                             }
                                         )
                                         .graphicsLayer {
-                                            val p = predictiveProgress.value.coerceIn(0f, 1f)
-                                            val s = 0.96f + 0.04f * p
+                                            val p = (predictiveProgress +
+                                                predictiveDismiss).coerceIn(0f, 1f)
+                                            val s = 0.94f + 0.06f * p
                                             scaleX = s
                                             scaleY = s
-                                            alpha = 0.78f + 0.22f * p
+                                            alpha = 0.82f + 0.18f * p
                                         }
                                         .clipToBounds()
                                         .background(Ink)
@@ -480,19 +524,31 @@ class MainActivity : ComponentActivity() {
                                     )
                                     .graphicsLayer {
                                         if (predictiveTarget != null) {
-                                            val p = predictiveProgress.value.coerceIn(0f, 1f)
-                                            translationX = size.width *
-                                                PREDICTIVE_BACK_TRAVEL *
-                                                p * predictiveDirection
-                                            val s = 1f - PREDICTIVE_BACK_SCALE * p
+                                            val p = predictiveProgress.coerceIn(0f, 1f)
+                                            val d = predictiveDismiss.coerceIn(0f, 1f)
+                                            translationX = size.width * (
+                                                PREDICTIVE_BACK_TRAVEL * p +
+                                                    PREDICTIVE_BACK_DISMISS_TRAVEL * d
+                                                ) * predictiveDirection
+                                            val s = 1f -
+                                                PREDICTIVE_BACK_SCALE * p -
+                                                PREDICTIVE_BACK_DISMISS_SCALE * d
                                             scaleX = s
                                             scaleY = s
-                                            alpha = 1f - PREDICTIVE_BACK_FADE * p
+                                            alpha = 1f - d
+                                            val corner = PREDICTIVE_BACK_CORNER * p
+                                            shape = RoundedCornerShape(corner)
+                                            clip = p > 0.001f || d > 0.001f
+                                            shadowElevation =
+                                                PREDICTIVE_BACK_SHADOW.toPx() * p
                                         } else {
                                             translationX = 0f
                                             scaleX = 1f
                                             scaleY = 1f
                                             alpha = 1f
+                                            shape = RectangleShape
+                                            clip = false
+                                            shadowElevation = 0f
                                         }
                                     }
                                     .then(
@@ -650,10 +706,13 @@ class MainActivity : ComponentActivity() {
 
 private const val DEEP_LINK_SCHEME = "bitstream"
 
-/** Predictive back travel as a fraction of the page width, and its scale/fade. */
+/** Predictive back geometry, all scaled by gesture progress. */
 private const val PREDICTIVE_BACK_TRAVEL = 0.32f
+private const val PREDICTIVE_BACK_DISMISS_TRAVEL = 0.20f
 private const val PREDICTIVE_BACK_SCALE = 0.08f
-private const val PREDICTIVE_BACK_FADE = 0.12f
+private const val PREDICTIVE_BACK_DISMISS_SCALE = 0.04f
+private val PREDICTIVE_BACK_CORNER = 24.dp
+private val PREDICTIVE_BACK_SHADOW = 18.dp
 
 /**
  * One route's UI, reusable for the current page and for the page revealed behind
