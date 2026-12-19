@@ -290,7 +290,6 @@ class MainActivity : ComponentActivity() {
                         var exitArmedAt by remember { mutableLongStateOf(0L) }
                         PredictiveBackHandler(enabled = predictiveEnabled) { progressFlow ->
                             val target = nav.backTarget ?: return@PredictiveBackHandler
-                            val wasOverlay = nav.hasOverlay
                             val generation = ++predictiveGeneration
                             predictiveTarget = target
                             predictiveDirection = 1f
@@ -315,7 +314,7 @@ class MainActivity : ComponentActivity() {
                                     tween(Motion.Exit, easing = FastOutLinearInEasing)
                                 )
                                 suppressNextTransition = target
-                                if (wasOverlay) nav.back() else nav.selectTab(BitTab.Home)
+                                nav.back()
                                 if (generation == predictiveGeneration) {
                                     predictiveTarget = null
                                     predictiveDirection = 1f
@@ -340,20 +339,16 @@ class MainActivity : ComponentActivity() {
                         // lock state. Non-Home tabs and overlays use predictive
                         // back above.
                         BackHandler(enabled = !predictiveEnabled) {
-                            when {
-                                nav.hasOverlay -> nav.back()
-                                nav.tab != BitTab.Home -> nav.selectTab(BitTab.Home)
-                                else -> {
-                                    val now = SystemClock.uptimeMillis()
-                                    if (exitArmedAt > 0L &&
-                                        now - exitArmedAt <= BACK_EXIT_WINDOW_MS
-                                    ) {
-                                        (context as? Activity)?.finish()
-                                    } else {
-                                        exitArmedAt = now
-                                        haptics.play(Haptic.Tick)
-                                        NoticeBus.show(s.extra2.pressBackAgainToExit)
-                                    }
+                            if (!nav.back()) {
+                                val now = SystemClock.uptimeMillis()
+                                if (exitArmedAt > 0L &&
+                                    now - exitArmedAt <= BACK_EXIT_WINDOW_MS
+                                ) {
+                                    (context as? Activity)?.finish()
+                                } else {
+                                    exitArmedAt = now
+                                    haptics.play(Haptic.Tick)
+                                    NoticeBus.show(s.extra2.pressBackAgainToExit)
                                 }
                             }
                         }
