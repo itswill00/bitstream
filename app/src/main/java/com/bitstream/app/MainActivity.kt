@@ -9,12 +9,19 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -30,9 +37,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
@@ -45,6 +55,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
@@ -99,7 +110,10 @@ import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.BitWindow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.lagradost.cloudstream3.CommonActivity
@@ -263,12 +277,69 @@ class MainActivity : ComponentActivity() {
                             (if (navCompact) 120.dp else 150.dp).toPx()
                         }
                         val haptics = rememberHaptics()
-                        // Back, in order: close the page on top, go Home from
-                        // another tab, and only leave the app after a second
-                        // back. With gesture navigation an edge swipe is a back,
-                        // so one swipe at a tab root used to close the app.
+                        // Predictive back: the current page follows the system
+                        // gesture and the destination is drawn behind it, so a
+                        // cancelled swipe snaps back instead of navigating.
+                        val predictiveProgress = remember { Animatable(0f) }
+                        var predictiveTarget by remember { mutableStateOf<Route?>(null) }
+                        var predictiveDirection by remember { mutableFloatStateOf(1f) }
+                        var predictiveGeneration by remember { mutableIntStateOf(0) }
+                        var suppressNextTransition by remember { mutableStateOf<Route?>(null) }
+                        val predictiveEnabled = nav.current !is Route.Play &&
+                            nav.backTarget != null
                         var exitArmedAt by remember { mutableLongStateOf(0L) }
-                        BackHandler {
+                        PredictiveBackHandler(enabled = predictiveEnabled) { progressFlow ->
+                            val target = nav.backTarget ?: return@PredictiveBackHandler
+                            val wasOverlay = nav.hasOverlay
+                            val generation = ++predictiveGeneration
+                            predictiveTarget = target
+                            predictiveDirection = 1f
+                            predictiveProgress.snapTo(0f)
+                            try {
+                                progressFlow.collect { event ->
+                                    predictiveDirection =
+                                        if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) {
+                                            -1f
+                                        } else {
+                                            1f
+                                        }
+                                    predictiveProgress.snapTo(
+                                        event.progress.coerceIn(0f, 1f)
+                                    )
+                                }
+                                // The gesture committed. Finish the travel and
+                                // swap routes without playing the normal page
+                                // transition a second time.
+                                predictiveProgress.animateTo(
+                                    1f,
+                                    tween(Motion.Exit, easing = FastOutLinearInEasing)
+                                )
+                                suppressNextTransition = target
+                                if (wasOverlay) nav.back() else nav.selectTab(BitTab.Home)
+                                if (generation == predictiveGeneration) {
+                                    predictiveTarget = null
+                                    predictiveDirection = 1f
+                                    predictiveProgress.snapTo(0f)
+                                }
+                            } catch (e: CancellationException) {
+                                // The user let go before committing: settle the
+                                // current page back and stay on this route.
+                                withContext(NonCancellable) {
+                                    predictiveProgress.animateTo(0f, Motion.settle())
+                                    predictiveProgress.snapTo(0f)
+                                }
+                                if (generation == predictiveGeneration) {
+                                    predictiveTarget = null
+                                    predictiveDirection = 1f
+                                }
+                                throw e
+                            }
+                        }
+                        // Fallback for the Home root (double-back exit guard) and
+                        // the player, whose own back handler owns its sheets and
+                        // lock state. Non-Home tabs and overlays use predictive
+                        // back above.
+                        BackHandler(enabled = !predictiveEnabled) {
                             when {
                                 nav.hasOverlay -> nav.back()
                                 nav.tab != BitTab.Home -> nav.selectTab(BitTab.Home)
@@ -288,7 +359,12 @@ class MainActivity : ComponentActivity() {
                         }
                         // Moving anywhere disarms the exit guard, so a stray
                         // first back cannot be finished off much later.
-                        LaunchedEffect(nav.current) { exitArmedAt = 0L }
+                        LaunchedEffect(nav.current) {
+                            exitArmedAt = 0L
+                            if (suppressNextTransition == nav.current) {
+                                suppressNextTransition = null
+                            }
+                        }
 
                         // Freeze the page window while the player is open, then
                         // wait out the rotate-back before applying the final
@@ -339,10 +415,62 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .background(Ink)
                         ) {
+                            val predictiveRoute = predictiveTarget
+                            if (predictiveRoute != null) {
+                                // The destination is composed behind the current
+                                // page only while a back gesture is in flight.
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .then(
+                                            if (window.isLandscape &&
+                                                predictiveRoute.isTabRoot &&
+                                                predictiveRoute !is Route.Play
+                                            ) {
+                                                Modifier.padding(
+                                                    start = window.navRailWidth + 12.dp
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .graphicsLayer {
+                                            val p = predictiveProgress.value.coerceIn(0f, 1f)
+                                            val s = 0.96f + 0.04f * p
+                                            scaleX = s
+                                            scaleY = s
+                                            alpha = 0.78f + 0.22f * p
+                                        }
+                                        .clipToBounds()
+                                        .background(Ink)
+                                        .then(
+                                            if (nav.hasOverlay &&
+                                                predictiveRoute.isTabRoot &&
+                                                glassEnabled
+                                            ) {
+                                                Modifier.appBackdrop(appBackdrop)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                ) {
+                                    RouteDestination(
+                                        route = predictiveRoute,
+                                        nav = nav,
+                                        destinationState = destinationState,
+                                        inPip = pipMode.value,
+                                        onReplayOnboarding = {
+                                            OnboardingPrefs.setDone(context, false)
+                                            onboarding = true
+                                        }
+                                    )
+                                }
+                            }
                             AnimatedContent(
                                 targetState = nav.current,
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .zIndex(if (nav.hasOverlay) 2f else 1f)
                                     // Landscape reserves the left edge for the
                                     // vertical nav rail. The player is exempt: it
                                     // owns the full frame in every orientation.
@@ -355,6 +483,23 @@ class MainActivity : ComponentActivity() {
                                             Modifier
                                         }
                                     )
+                                    .graphicsLayer {
+                                        if (predictiveTarget != null) {
+                                            val p = predictiveProgress.value.coerceIn(0f, 1f)
+                                            translationX = size.width *
+                                                PREDICTIVE_BACK_TRAVEL *
+                                                p * predictiveDirection
+                                            val s = 1f - PREDICTIVE_BACK_SCALE * p
+                                            scaleX = s
+                                            scaleY = s
+                                            alpha = 1f - PREDICTIVE_BACK_FADE * p
+                                        } else {
+                                            translationX = 0f
+                                            scaleX = 1f
+                                            scaleY = 1f
+                                            alpha = 1f
+                                        }
+                                    }
                                     .then(
                                         if (navAutoHide) Modifier.nestedScroll(navFold)
                                         else Modifier
@@ -379,7 +524,9 @@ class MainActivity : ComponentActivity() {
                                 // a pushed page because Home and Search are much heavier
                                 // than the settings screens behind them.
                                 transitionSpec = {
-                                    if (initialState.isTabRoot && targetState.isTabRoot) {
+                                    if (suppressNextTransition == targetState) {
+                                        EnterTransition.None togetherWith ExitTransition.None
+                                    } else if (initialState.isTabRoot && targetState.isTabRoot) {
                                         Motion.tabEnter(navDirection >= 0) togetherWith Motion.tabExit()
                                     } else {
                                         Motion.pageEnter(navDirection >= 0) togetherWith
@@ -388,150 +535,21 @@ class MainActivity : ComponentActivity() {
                                 },
                                 label = "route"
                             ) { route ->
-                                destinationState.SaveableStateProvider(route.saveKey) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            // A landscape phone can put the camera
-                                            // cutout on the left, under the rail.
-                                            // Pages keep clear of it, but the player
-                                            // owns the whole frame edge to edge.
-                                            .then(
-                                                if (route is Route.Play) Modifier
-                                                else Modifier.windowInsetsPadding(
-                                                    WindowInsets.displayCutout.only(
-                                                        WindowInsetsSides.Horizontal
-                                                    )
-                                                )
-                                            )
-                                    ) {
-                                        when (route) {
-                                    Route.Home -> HomeScreen(
-                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
-                                        onOpenSearch = { nav.selectTab(BitTab.Search) },
-                                        onOpenGenres = {
-                                            GenreRequest.openPicker()
-                                            nav.selectTab(BitTab.Search)
-                                        },
-                                        onOpenSources = { nav.selectTab(BitTab.Sources) },
-                                        onResumePlay = { request -> nav.push(request.toRoute()) },
-                                        onOpenCategory = { api, idx, source, title ->
-                                            nav.push(Route.Category(api, idx, source, title))
-                                        },
-                                        onSeeAllContinue = {
-                                            LibraryTabRequest.request(0)
-                                            nav.selectTab(BitTab.Library)
-                                        },
-                                        onSeeAllList = {
-                                            LibraryTabRequest.request(1)
-                                            nav.selectTab(BitTab.Library)
-                                        }
-                                    )
-
-                                    Route.Search -> SearchScreen(
-                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
-                                    )
-
-                                    Route.Library -> LibraryScreen(
-                                        onResumePlay = { request -> nav.push(request.toRoute()) },
-                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
-                                    )
-
-                                    Route.Settings -> SettingsScreen(
-                                        onOpenProviders = { nav.push(Route.Providers) },
-                                        onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
-                                        onOpenSmoothMotion = { nav.push(Route.SmoothMotion) },
-                                        onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
-                                        onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
-                                        onOpenLanguage = { nav.push(Route.Language) },
-                                        onOpenNetwork = { nav.push(Route.Network) },
-                                        onOpenConnections = { nav.push(Route.Connections) },
-                                        onOpenInterface = { nav.push(Route.Interface) },
-                                        onOpenBackup = { nav.push(Route.Backup) },
-                                        onOpenAbout = { nav.push(Route.About) },
-                                        onOpenLogs = { nav.push(Route.Logs) },
-                                        onOpenBugReport = { nav.push(Route.BugReport) }
-                                    )
-
-                                    Route.Providers -> ProvidersScreen(
-                                        onBack = { nav.back() },
-                                        showBack = nav.hasOverlay
-                                    )
-                                    Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
-                                    Route.SmoothMotion -> SmoothMotionSettingsScreen(onBack = { nav.back() })
-                                    Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
-                                    Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
-                                    Route.Connections -> ConnectionsScreen(onBack = { nav.back() })
-                                    Route.Language -> LanguageScreen(onBack = { nav.back() })
-                                    Route.Network -> NetworkSettingsScreen(onBack = { nav.back() })
-                                    Route.Interface -> InterfaceSettingsScreen(onBack = { nav.back() })
-                                    Route.Backup -> BackupScreen(onBack = { nav.back() })
-                                    Route.About -> AboutScreen(
-                                        onBack = { nav.back() },
-                                        onReplayOnboarding = {
-                                            OnboardingPrefs.setDone(context, false)
-                                            onboarding = true
-                                        }
-                                    )
-                                    Route.Logs -> LogsScreen(onBack = { nav.back() })
-                                    Route.BugReport -> BugReportScreen(onBack = { nav.back() })
-
-                                    is Route.LiveDetail -> LiveDetailScreen(
-                                        apiName = route.apiName,
-                                        url = route.url,
-                                        onBack = { nav.back() },
-                                        onOpenDetail = { api, detailUrl ->
-                                            nav.push(Route.LiveDetail(api, detailUrl))
-                                        },
-                                        onSearch = { query ->
-                                            SearchRequest.request(query)
-                                            nav.selectTab(BitTab.Search)
-                                        },
-                                        onOpenGenre = { name, isTv ->
-                                            GenreRequest.browse(name, isTv)
-                                            nav.selectTab(BitTab.Search)
-                                        },
-                                        onPlay = { request -> nav.push(request.toRoute()) }
-                                    )
-
-                                    is Route.Category -> CategoryScreen(
-                                        apiName = route.apiName,
-                                        requestIndex = route.requestIndex,
-                                        sourceName = route.sourceName,
-                                        title = route.title,
-                                        onBack = { nav.back() },
-                                        onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
-                                    )
-
-                                    is Route.Play -> PlayerScreen(
-                                        title = route.title,
-                                        url = route.url,
-                                        referer = route.referer,
-                                        headers = route.headers,
-                                        subtitles = route.subtitles,
-                                        key = route.key,
-                                        posterUrl = route.posterUrl,
-                                        apiName = route.apiName,
-                                        source = route.source,
-                                        type = route.type,
-                                        resolveData = route.resolveData,
-                                        detailUrl = route.detailUrl,
-                                        episodes = route.episodes,
-                                        episodeIndex = route.episodeIndex,
-                                        season = route.season,
-                                        episode = route.episode,
-                                        year = route.year,
-                                        malId = route.malId,
-                                        isNsfw = route.isNsfw,
-                                        inPip = pipMode.value,
-                                        onBack = { nav.back() }
-                                    )
-                                        }
+                                RouteDestination(
+                                    route = route,
+                                    nav = nav,
+                                    destinationState = destinationState,
+                                    inPip = pipMode.value,
+                                    onReplayOnboarding = {
+                                        OnboardingPrefs.setDone(context, false)
+                                        onboarding = true
                                     }
-                                }
+                                )
                             }
 
-                            if (!nav.hasOverlay) {
+                            if (!nav.hasOverlay ||
+                                predictiveRoute?.isTabRoot == true
+                            ) {
                                 BitGlassNavigationBar(
                                     backdrop = appBackdrop,
                                     active = nav.tab,
@@ -543,6 +561,7 @@ class MainActivity : ComponentActivity() {
                                     compact = navCompact,
                                     vertical = window.isLandscape,
                                     modifier = Modifier
+                                        .zIndex(if (nav.hasOverlay) 1f else 3f)
                                         .align(
                                             if (window.isLandscape) Alignment.CenterStart
                                             else Alignment.BottomCenter
@@ -635,6 +654,160 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val DEEP_LINK_SCHEME = "bitstream"
+
+/** Predictive back travel as a fraction of the page width, and its scale/fade. */
+private const val PREDICTIVE_BACK_TRAVEL = 0.32f
+private const val PREDICTIVE_BACK_SCALE = 0.08f
+private const val PREDICTIVE_BACK_FADE = 0.12f
+
+/**
+ * One route's UI, reusable for the current page and for the page revealed behind
+ * a predictive back gesture. The saveable state provider restores scroll and
+ * rememberSaveable state for both without sharing a live instance.
+ */
+@Composable
+private fun RouteDestination(
+    route: Route,
+    nav: AppNavigator,
+    destinationState: SaveableStateHolder,
+    inPip: Boolean,
+    onReplayOnboarding: () -> Unit
+) {
+    destinationState.SaveableStateProvider(route.saveKey) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                // A landscape phone can put the camera cutout on the left, under the rail.
+                // Pages keep clear of it, but the player owns the whole frame edge to edge.
+                .then(
+                    if (route is Route.Play) Modifier
+                    else Modifier.windowInsetsPadding(
+                        WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                    )
+                )
+        ) {
+            when (route) {
+            Route.Home -> HomeScreen(
+                onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
+                onOpenSearch = { nav.selectTab(BitTab.Search) },
+                onOpenGenres = {
+                    GenreRequest.openPicker()
+                    nav.selectTab(BitTab.Search)
+                },
+                onOpenSources = { nav.selectTab(BitTab.Sources) },
+                onResumePlay = { request -> nav.push(request.toRoute()) },
+                onOpenCategory = { api, idx, source, title ->
+                    nav.push(Route.Category(api, idx, source, title))
+                },
+                onSeeAllContinue = {
+                    LibraryTabRequest.request(0)
+                    nav.selectTab(BitTab.Library)
+                },
+                onSeeAllList = {
+                    LibraryTabRequest.request(1)
+                    nav.selectTab(BitTab.Library)
+                }
+            )
+
+            Route.Search -> SearchScreen(
+                onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
+            )
+
+            Route.Library -> LibraryScreen(
+                onResumePlay = { request -> nav.push(request.toRoute()) },
+                onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
+            )
+
+            Route.Settings -> SettingsScreen(
+                onOpenProviders = { nav.push(Route.Providers) },
+                onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
+                onOpenSmoothMotion = { nav.push(Route.SmoothMotion) },
+                onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
+                onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
+                onOpenLanguage = { nav.push(Route.Language) },
+                onOpenNetwork = { nav.push(Route.Network) },
+                onOpenConnections = { nav.push(Route.Connections) },
+                onOpenInterface = { nav.push(Route.Interface) },
+                onOpenBackup = { nav.push(Route.Backup) },
+                onOpenAbout = { nav.push(Route.About) },
+                onOpenLogs = { nav.push(Route.Logs) },
+                onOpenBugReport = { nav.push(Route.BugReport) }
+            )
+
+            Route.Providers -> ProvidersScreen(
+                onBack = { nav.back() },
+                showBack = nav.hasOverlay
+            )
+            Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
+            Route.SmoothMotion -> SmoothMotionSettingsScreen(onBack = { nav.back() })
+            Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })
+            Route.OnlineSubtitles -> OnlineSubtitlesScreen(onBack = { nav.back() })
+            Route.Connections -> ConnectionsScreen(onBack = { nav.back() })
+            Route.Language -> LanguageScreen(onBack = { nav.back() })
+            Route.Network -> NetworkSettingsScreen(onBack = { nav.back() })
+            Route.Interface -> InterfaceSettingsScreen(onBack = { nav.back() })
+            Route.Backup -> BackupScreen(onBack = { nav.back() })
+            Route.About -> AboutScreen(
+                onBack = { nav.back() },
+                onReplayOnboarding = onReplayOnboarding
+            )
+            Route.Logs -> LogsScreen(onBack = { nav.back() })
+            Route.BugReport -> BugReportScreen(onBack = { nav.back() })
+
+            is Route.LiveDetail -> LiveDetailScreen(
+                apiName = route.apiName,
+                url = route.url,
+                onBack = { nav.back() },
+                onOpenDetail = { api, detailUrl ->
+                    nav.push(Route.LiveDetail(api, detailUrl))
+                },
+                onSearch = { query ->
+                    SearchRequest.request(query)
+                    nav.selectTab(BitTab.Search)
+                },
+                onOpenGenre = { name, isTv ->
+                    GenreRequest.browse(name, isTv)
+                    nav.selectTab(BitTab.Search)
+                },
+                onPlay = { request -> nav.push(request.toRoute()) }
+            )
+
+            is Route.Category -> CategoryScreen(
+                apiName = route.apiName,
+                requestIndex = route.requestIndex,
+                sourceName = route.sourceName,
+                title = route.title,
+                onBack = { nav.back() },
+                onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
+            )
+
+            is Route.Play -> PlayerScreen(
+                title = route.title,
+                url = route.url,
+                referer = route.referer,
+                headers = route.headers,
+                subtitles = route.subtitles,
+                key = route.key,
+                posterUrl = route.posterUrl,
+                apiName = route.apiName,
+                source = route.source,
+                type = route.type,
+                resolveData = route.resolveData,
+                detailUrl = route.detailUrl,
+                episodes = route.episodes,
+                episodeIndex = route.episodeIndex,
+                season = route.season,
+                episode = route.episode,
+                year = route.year,
+                malId = route.malId,
+                isNsfw = route.isNsfw,
+                inPip = inPip,
+                onBack = { nav.back() }
+            )
+            }
+        }
+    }
+}
 
 /**
  * Shows the optional support prompt once the user has some history, and only
