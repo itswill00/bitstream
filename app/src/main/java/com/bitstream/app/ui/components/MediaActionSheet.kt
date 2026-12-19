@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +57,11 @@ fun MediaActionSheet(
     onDismiss: () -> Unit
 ) {
     val window = LocalBitWindow.current
+    val actionsMaxHeight = if (window.isLandscape) {
+        (window.height * 0.58f).coerceIn(120.dp, 320.dp)
+    } else {
+        (window.height * 0.55f).coerceIn(200.dp, 420.dp)
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -103,35 +111,41 @@ fun MediaActionSheet(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                actions.forEach { action ->
-                    Pressable(
-                        onClick = {
-                            onDismiss()
-                            action.onClick()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = actionsMaxHeight)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    actions.forEach { action ->
+                        Pressable(
+                            onClick = {
+                                onDismiss()
+                                action.onClick()
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (action.icon != null) {
-                                Icon(
-                                    painter = painterResource(action.icon),
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                if (action.icon != null) {
+                                    Icon(
+                                        painter = painterResource(action.icon),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(16.dp))
+                                }
+                                Text(
+                                    text = action.label,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
                                 )
-                                Spacer(Modifier.width(16.dp))
                             }
-                            Text(
-                                text = action.label,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
-                            )
                         }
                     }
                 }
