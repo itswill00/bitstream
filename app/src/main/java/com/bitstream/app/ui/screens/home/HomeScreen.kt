@@ -3,7 +3,6 @@ package com.bitstream.app.ui.screens.home
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -82,6 +80,8 @@ import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.ProviderPickerPill
+import com.bitstream.app.ui.components.ProviderPickerSheet
 import com.bitstream.app.ui.components.continueWatchingActions
 import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.components.watchlistActions
@@ -141,11 +141,13 @@ fun HomeScreen(
 ) {
     val engineState by Engine.state.collectAsState()
     val context = LocalContext.current
+    val s = LocalStrings.current
     var reload by remember { mutableIntStateOf(0) }
     // Drives the pull-to-refresh spinner. Set when a pull starts, cleared once
     // the feed has been rebuilt.
     var refreshing by remember { mutableStateOf(false) }
     var selectedProvider by remember { mutableStateOf(InterfacePrefs.homeProvider(context)) }
+    var providerSheet by remember { mutableStateOf(false) }
     var actionTarget by remember { mutableStateOf<HomePoster?>(null) }
 
     val revision = WatchStore.revision
@@ -165,6 +167,7 @@ fun HomeScreen(
             selectedProvider = null
             InterfacePrefs.setHomeProvider(context, null)
         }
+        if (providers.isEmpty()) providerSheet = false
     }
     // Start from the in-memory feed when Home is re-entered, so a tab switch
     // does not flash the shimmer skeleton over the transition. The network
@@ -227,19 +230,10 @@ fun HomeScreen(
                 val pool = readySections?.flatMap { it.items }.orEmpty()
                 pool.randomOrNull()?.let { onOpenLive(it.apiName, it.url) }
             },
-            randomEnabled = !readySections.isNullOrEmpty()
+            randomEnabled = !readySections.isNullOrEmpty(),
+            providerLabel = if (providers.isNotEmpty()) selectedProvider ?: s.all else null,
+            onOpenProviders = { providerSheet = true }
         )
-
-        if (providers.isNotEmpty()) {
-            ProviderChips(
-                providers = providers,
-                selected = selectedProvider,
-                onSelect = {
-                    selectedProvider = it
-                    InterfacePrefs.setHomeProvider(context, it)
-                }
-            )
-        }
 
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -283,6 +277,21 @@ fun HomeScreen(
         }
     }
 
+    if (providerSheet) {
+        ProviderPickerSheet(
+            title = s.extra4.homeSource,
+            providers = providers,
+            selected = selectedProvider,
+            allLabel = s.extra3.allProviders,
+            onSelect = { provider ->
+                providerSheet = false
+                selectedProvider = provider
+                InterfacePrefs.setHomeProvider(context, provider)
+            },
+            onDismiss = { providerSheet = false }
+        )
+    }
+
     actionTarget?.let { target ->
         val title: String
         val subtitle: String?
@@ -313,53 +322,13 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ProviderChips(
-    providers: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit
-) {
-    val s = LocalStrings.current
-    val window = LocalBitWindow.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = window.pagePadding, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        ProviderChip(label = s.all, selected = selected == null) { onSelect(null) }
-        providers.forEach { name ->
-            ProviderChip(label = name, selected = selected == name) { onSelect(name) }
-        }
-    }
-}
-
-@Composable
-private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (selected) BitCyan else InkSurfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Text(
-                text = label,
-                color = if (selected) Ink else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
 private fun TopBar(
     onOpenSearch: () -> Unit,
     onOpenGenres: () -> Unit,
     onRandom: () -> Unit,
-    randomEnabled: Boolean
+    randomEnabled: Boolean,
+    providerLabel: String?,
+    onOpenProviders: () -> Unit
 ) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
@@ -375,15 +344,25 @@ private fun TopBar(
     ) {
         BitstreamMark(size = 34.dp)
         Spacer(Modifier.width(12.dp))
-        Text(
-            text = s.appName,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        if (providerLabel != null) {
+            Box(modifier = Modifier.weight(1f)) {
+                ProviderPickerPill(
+                    label = providerLabel,
+                    onClick = onOpenProviders,
+                    contentDescription = "${s.extra4.homeSource}: $providerLabel"
+                )
+            }
+        } else {
+            Text(
+                text = s.appName,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
         if (randomEnabled) {
             // CloudStream's random button: open one item from the current feed.
             Pressable(

@@ -182,6 +182,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     nsfwTitle = "Konten NSFW",
     nsfwDesc = "Tampilkan provider dan hasil 18+",
     nsfwLabel = "18+",
+    homeSource = "Sumber beranda",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(

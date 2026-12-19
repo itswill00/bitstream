@@ -866,6 +866,7 @@ data class BitStringsExtra4(
     val nsfwTitle: String = "NSFW content",
     val nsfwDesc: String = "Show 18+ providers and results",
     val nsfwLabel: String = "18+",
+    val homeSource: String = "Home source",
 )
 
 val EnglishStrings = BitStrings(
