@@ -64,6 +64,7 @@ import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.RecentSearches
+import com.bitstream.app.data.SearchPrefs
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.ProviderPrefs
@@ -139,11 +140,14 @@ fun SearchScreen(
         mutableStateOf(if (memoryFresh) SearchMemory.live else emptyList())
     }
     var loading by remember { mutableStateOf(false) }
+    var searchActive by remember { mutableStateOf(false) }
+    val savedFilterProvider = remember { SearchPrefs.provider(context) }
+    val savedFilterType = remember { SearchPrefs.type(context) }
     var selectedApi by remember {
-        mutableStateOf<String?>(if (memoryFresh) SearchMemory.selectedApi else null)
+        mutableStateOf(if (memoryFresh) SearchMemory.selectedApi else savedFilterProvider)
     }
     var selectedType by remember {
-        mutableStateOf<String?>(if (memoryFresh) SearchMemory.selectedType else null)
+        mutableStateOf(if (memoryFresh) SearchMemory.selectedType else savedFilterType)
     }
     var skipInitialSearch by remember { mutableStateOf(memoryFresh) }
     var searchEpoch by remember { mutableIntStateOf(0) }
@@ -216,6 +220,7 @@ fun SearchScreen(
             selectedGenreId = 0
             browsingGenre = false
         }
+        if (!nsfwAllowed && selectedType == "nsfw") selectedType = null
     }
 
     LaunchedEffect(genreList, genreFailed, pendingGenreName) {
@@ -272,14 +277,21 @@ fun SearchScreen(
         SearchMemory.providerVersion = providerVersion
         SearchMemory.nsfwAllowed = nsfwAllowed
     }
-    LaunchedEffect(live, loading) {
-        if (!loading && selectedApi != null && live.none { it.apiName == selectedApi }) {
-            selectedApi = null
-        }
-        if (selectedType != null && !typeBuckets.contains(selectedType)) selectedType = null
+    LaunchedEffect(selectedApi, selectedType) {
+        SearchPrefs.setProvider(context, selectedApi)
+        SearchPrefs.setType(context, selectedType)
     }
-    LaunchedEffect(typeBuckets) {
-        if (selectedType != null && !typeBuckets.contains(selectedType)) selectedType = null
+    LaunchedEffect(live, selectedApi, selectedType, searchActive) {
+        // Keep the user's chosen filter while providers are still arriving; only
+        // drop a scope that is truly absent once the search has completed.
+        if (!searchActive && live.isNotEmpty()) {
+            if (selectedApi != null && live.none { it.apiName == selectedApi }) {
+                selectedApi = null
+            }
+            if (selectedType != null && !typeBuckets.contains(selectedType)) {
+                selectedType = null
+            }
+        }
     }
 
     // The header counts the providers that are actually enabled. engineState
@@ -300,6 +312,7 @@ fun SearchScreen(
         val trimmed = query.trim()
         if (trimmed.isNotEmpty() && hasProviders) {
             loading = true
+            searchActive = true
             live = emptyList()
             SearchMemory.liveQuery = trimmed
             if (!immediate) delay(350)
@@ -323,6 +336,7 @@ fun SearchScreen(
             }
             pending?.let { applyPartial(it) }
             loading = false
+            searchActive = false
             if (live.isNotEmpty()) {
                 RecentSearches.add(context, trimmed)
                 recentVersion++
@@ -332,6 +346,7 @@ fun SearchScreen(
             SearchMemory.live = emptyList()
             SearchMemory.liveQuery = ""
             loading = false
+            searchActive = false
         }
     }
 
