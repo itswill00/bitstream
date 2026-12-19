@@ -85,7 +85,9 @@ what a user would notice. Skip internal-only work unless it changes behaviour.
 
 The GitHub release body follows `docs/release-notes.md`: a summary paragraph, then
 `Highlights`, `Changes`, `Install` and `Build`. It must not repeat the release
-title, because GitHub already prints it above the body.
+title, because GitHub already prints it above the body. The Telegram announcement
+follows `docs/telegram-release.md`: a Rich Message in English with the evergreen
+`assets/telegram-banner.jpg` banner, sent with credentials from the environment.
 
 ## Build and test
 

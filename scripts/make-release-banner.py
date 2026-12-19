@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Render a Bitstream release banner for Telegram (landscape by default).
+"""Render an optional fallback Bitstream banner for Telegram (landscape by default).
 
-The banner is brand-matched to the in-app BitstreamMark and rendered
-deterministically (no AI), so the version text is always crisp. The only hard
+Normal release posts reuse the evergreen `assets/telegram-banner.jpg`; this
+script is a deterministic fallback and avatar/asset renderer. The banner is
+brand-matched to the in-app BitstreamMark and rendered with Pillow, so the
+version text is always crisp. The only hard
 dependency is Pillow; numpy is used for the background glow when available and
 falls back to a plain gradient otherwise.
 

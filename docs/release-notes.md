@@ -5,11 +5,11 @@ longest to shortest:
 
 1. `CHANGELOG.md`, the full history, grouped `Added` / `Changed` / `Fixed`.
 2. The GitHub release body, built from the template below.
-3. The Telegram caption (`docs/telegram-release.md`), a short summary that links to
-   the release.
+3. The Telegram rich message (`docs/telegram-release.md`), a structured summary
+   that links to the release and uses the evergreen banner.
 
-The GitHub body and the Telegram caption are written fresh for the release; neither
-is a copy of the changelog. Keep them user-facing: say what someone will notice, not
+The GitHub body and the Telegram rich message are written fresh for the release;
+neither is a copy of the changelog. Keep them user-facing: say what someone will notice, not
 which function moved.
 
 ## Rules

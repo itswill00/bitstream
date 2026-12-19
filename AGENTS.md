@@ -94,15 +94,16 @@ app/                         Android application (com.bitstream.app)
     plugins/                 extension loader + registry (host compatibility)
     syncproviders/ utils/ network/ ui/settings/   compatibility stubs
   src/main/assets/plugins/   bundled default extensions (.cs3)
-assets/                      repository assets (logo)
+assets/                      repository assets (logo, README hero, evergreen Telegram banner)
 docs/                        guides (telegram-release.md, release-notes.md)
 .githooks/commit-msg         rejects a commit message that breaks the rules
 .gitmessage                  commit message template
 library/                     vendored CloudStream extension API (GPL-3.0)
 scripts/build.sh             the only supported build entry point
 scripts/check-commit-msg.py  commit message validator (the hook calls it)
-scripts/make-release-banner.py  Telegram release banner generator
-scripts/telegram-release.sh  sends (and pins) the Telegram release post
+assets/telegram-banner.jpg    evergreen banner used in every Telegram release post
+scripts/make-release-banner.py  optional fallback/avatar banner renderer
+scripts/telegram-release.sh  sends (and pins) a Telegram Rich Message post
 gradle/libs.versions.toml    version catalog (SDK levels, dependencies)
 ```
 
@@ -188,8 +189,8 @@ Only when the maintainer explicitly asks.
 5. Follow `docs/release-notes.md`: a summary paragraph, then `## Highlights`,
    `## Changes` (as `<Area>: <what changed>`, ending with `General stability
    fixes.` when true), a compare link, `## Install` and `## Build`, which records
-   the commit and the signing certificate SHA-256. The Telegram caption is written
-   separately and links to the release.
+   the commit and the signing certificate SHA-256. The Telegram rich message is
+   written separately and links to the release.
 
 ### Signing
 - Keystore path: `$BITSTREAM_KEYSTORE` (default
@@ -200,16 +201,22 @@ Only when the maintainer explicitly asks.
 
 ### Announcing (Telegram)
 The public channel is **@bitstreamapp**. Release announcements are English only.
-See `docs/telegram-release.md` for the full workflow. Two scripts cover it:
+See `docs/telegram-release.md` for the full workflow. Posts use Telegram
+**Rich Messages** (`sendRichMessage`, Bot API 10.3+), with markdown, headings,
+tables, collapsible details, inline buttons and a footer. Rich message limits:
+**32768 characters**, **500 blocks**, **16 nesting levels**, **50 media
+attachments**; there is no 1024-character photo-caption limit.
 
-- `scripts/make-release-banner.py` renders the landscape banner (Pillow; numpy
-  optional) from `--version`, `--tagline` and `--chips`.
-- `scripts/telegram-release.sh -c <caption.html> -p <banner.png> [--pin]` sends
-  the photo plus caption and optionally pins it. Credentials come from
-  `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (env only, never committed).
-
-Photo captions are capped at **1024 characters**, so keep the caption short and
-link to the release for the full notes.
+- `assets/telegram-banner.jpg` is the single **evergreen** banner reused in every
+  update post. Keep versions, dates and feature lists out of the image; the
+  rich message carries them.
+- `scripts/make-release-banner.py` is an optional fallback/avatar renderer, not
+  the normal release banner path.
+- `scripts/telegram-release.sh -c <post.md> -p assets/telegram-banner.jpg [--pin]`
+  sends the rich message, uploads the banner as media id `banner` via multipart,
+  and optionally pins the post. `--dry-run` and `--no-notify` are supported.
+  Credentials come from `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (env only,
+  never committed). Use `--caption` as an alias for `--content`.
 
 ## 5. Architecture
 
@@ -317,13 +324,16 @@ The most delicate area. Key facts:
   excluded from cloud backup and device transfer.
 
 ### Internationalization (`ui/i18n/`)
-- `BitStrings` is one large data class; `EnglishStrings` (in `Strings.kt`) is the
-  default; `stringsFor(lang)` maps locale codes; `LocalStrings` is the
-  `CompositionLocal`.
+- `BitStrings` and its optional buckets `BitStringsExtra`, `BitStringsExtra2`,
+  `BitStringsExtra3` and `BitStringsExtra4` live in `Strings.kt`.
+  `EnglishStrings` provides defaults; `stringsFor(lang)` maps locale codes and
+  merges the extras; `LocalStrings` is the `CompositionLocal`.
 - 34 languages total (English plus 33).
-- **When adding a new UI string, add it to `BitStrings` with an English default
-  value**, placed at the end, so the other 33 language files keep compiling
-  without edits. Do not hand-edit every language file for a new key.
+- **When adding a new UI string, put it in the smallest matching extras bucket
+  with an English default**, or add a new bucket if the constructor is near the
+  Dex 255-argument limit. `BitStringsExtra2` is already close to that limit;
+  never push a bucket over it. `ExtraTranslations.kt` holds per-language
+  overrides; languages without an override fall back to English.
 
 ### Updater (`engine/Updater.kt`)
 - Reads GitHub `releases/latest` (stable only), compares numeric version stamps,
@@ -350,8 +360,9 @@ The most delicate area. Key facts:
 
 ## 9. Task recipes
 
-**Add a UI string**: add the field plus an English default to `BitStrings`, then
-use it via `LocalStrings.current`.
+**Add a UI string**: add the field plus an English default to the smallest
+matching extras bucket in `Strings.kt` (see the i18n rules above), then use it
+via `LocalStrings.current`.
 
 **Quick check after an edit**:
 ```bash
@@ -360,10 +371,11 @@ cd /root/bitstream && ANDROID_HOME=/opt/android-sdk ./gradlew :app:compileDebugK
 
 **Ship a test build**:
 ```bash
-BITSTREAM_KEY_PASS=<pass> scripts/build.sh -t release -s
+BITSTREAM_KEY_PASS=<pass> scripts/build.sh -t release -s -u
 ```
-then upload the ABI APKs to gofile.
+then upload the single universal APK to gofile.
 
 **Ship a release (only when asked)**: add a changelog entry, commit, push, then
 `gh release create` with the title once and a body that does not repeat the
-heading.
+heading. For the Telegram announcement, use the rich message workflow in
+`docs/telegram-release.md` with `assets/telegram-banner.jpg`.
