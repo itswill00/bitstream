@@ -211,6 +211,7 @@ import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
 import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
+import com.bitstream.app.engine.releaseHintFromUrl
 import com.bitstream.app.engine.resolutionOptions
 import com.bitstream.app.engine.SourceProbe
 import com.bitstream.app.engine.encodeHeaders
@@ -2253,7 +2254,8 @@ fun PlayerScreen(
                 year = if (isTv) null else year,
                 season = currentSubSeason,
                 episode = currentSubEpisode,
-                isTv = isTv
+                isTv = isTv,
+                releaseHint = releaseHintFromUrl(variant.url)
             )
         ) ?: return@LaunchedEffect
         val file = picked.first

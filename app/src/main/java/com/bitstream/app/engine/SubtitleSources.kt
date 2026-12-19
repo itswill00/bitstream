@@ -32,7 +32,9 @@ data class SubtitleRequest(
     val year: Int? = null,
     val season: Int? = null,
     val episode: Int? = null,
-    val isTv: Boolean = false
+    val isTv: Boolean = false,
+    /** File or release name of the playing stream, when the URL exposes one. */
+    val releaseHint: String? = null
 )
 
 /** One provider result, tagged with where it came from. */
@@ -110,7 +112,10 @@ object SubtitleSources {
         val candidates = searchAll(context, request)
             .filter { it.token.isNotBlank() }
             .sortedWith(
-                compareByDescending<SubtitleHit> { it.downloads }
+                compareByDescending<SubtitleHit> {
+                    releaseMatchScore(request.releaseHint, it)
+                }
+                    .thenByDescending { it.downloads }
                     .thenBy { it.hearingImpaired }
             )
         // Try the few most downloaded, so one bad provider does not sink the pick.
@@ -122,6 +127,39 @@ object SubtitleSources {
         null
     }
 }
+
+/** Release/file name at the end of a stream URL, without extension or query. */
+internal fun releaseHintFromUrl(url: String): String? {
+    val path = runCatching { java.net.URI(url).path }.getOrNull()
+        ?: url.substringBefore('?').substringBefore('#')
+    val file = path.substringAfterLast('/').substringBeforeLast('.')
+    val decoded = runCatching {
+        java.net.URLDecoder.decode(file, "UTF-8")
+    }.getOrDefault(file).trim()
+    return decoded.takeIf { it.length >= 3 && releaseTokens(it).size >= 2 }
+}
+
+/** How many release tokens a provider hit shares with the playing file. */
+internal fun releaseMatchScore(hint: String?, hit: SubtitleHit): Int {
+    if (hint.isNullOrBlank()) return 0
+    val hintTokens = releaseTokens(hint)
+    if (hintTokens.size < 2) return 0
+    val hitTokens = releaseTokens(
+        listOfNotNull(hit.release, hit.name).joinToString(" ")
+    )
+    return hintTokens.count { it in hitTokens }
+}
+
+private val RELEASE_STOP_WORDS = setOf(
+    "the", "and", "video", "movie", "series", "watch", "stream", "index",
+    "master", "manifest", "play", "file"
+)
+
+private fun releaseTokens(text: String): Set<String> =
+    Regex("[a-z0-9]+").findAll(text.lowercase())
+        .map { it.value }
+        .filter { it.length >= 2 && it !in RELEASE_STOP_WORDS }
+        .toSet()
 
 // ---------------------------------------------------------------------------
 // Providers
