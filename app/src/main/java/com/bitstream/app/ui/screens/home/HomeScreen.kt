@@ -222,7 +222,7 @@ fun HomeScreen(
         refreshing = false
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(Ink)) {
         val readySections = (feed as? FeedState.Ready)?.sections
         TopBar(
             onOpenSearch = onOpenSearch,

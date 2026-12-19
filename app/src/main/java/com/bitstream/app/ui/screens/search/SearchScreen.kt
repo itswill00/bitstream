@@ -357,6 +357,7 @@ fun SearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Ink)
             .statusBarsPadding()
             .padding(horizontal = window.pagePadding)
     ) {
