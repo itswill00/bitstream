@@ -476,10 +476,11 @@ fun SearchScreen(
             when {
                 loading -> SkeletonGrid()
                 live.isNotEmpty() -> {
-                    // Landscape folds the result count, the provider filter and
-                    // the type chips onto one scrollable line. Portrait keeps
-                    // the wrapping rows, where there is room for them.
-                    if (window.isLandscape) {
+                    // Short landscape and phone-width portrait fold the result
+                    // count, provider filter and type chips onto one scrollable
+                    // line. Wider portrait/tablet windows keep wrapping rows.
+                    val compactFilters = window.isLandscape || !window.isWide
+                    if (compactFilters) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -725,10 +726,10 @@ private fun BlankState(
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "recent-chips") {
-                if (window.isLandscape) {
-                    // A landscape window is short. Keep recents to one scrollable
-                    // strip instead of letting a long history wrap into a wall
-                    // that pushes the trending grid off screen.
+                if (window.isLandscape || !window.isWide) {
+                    // A short landscape or phone-width window keeps recents to
+                    // one scrollable strip instead of letting a long history wrap
+                    // into a wall that pushes the trending grid off screen.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
