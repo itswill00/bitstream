@@ -471,6 +471,8 @@ fun RemotePosterCard(
     rating: Double? = null,
     /** Poster aspect (2:3 portrait by default; 16:9 for horizontal rows). */
     aspectRatio: Float = 2f / 3f,
+    /** Use single-pass fading text instead of per-card auto-size measurement. */
+    autoSizeTitle: Boolean = true,
     footer: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -542,12 +544,22 @@ fun RemotePosterCard(
             }
         }
         if (showTitle) {
-            FitTitle(
-                text = title,
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2
-            )
+            if (autoSizeTitle) {
+                FitTitle(
+                    text = title,
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2
+                )
+            } else {
+                FadingText(
+                    text = title,
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    minLines = 2
+                )
+            }
         }
         if (showProvider && subtitle.isNotBlank()) {
             Text(

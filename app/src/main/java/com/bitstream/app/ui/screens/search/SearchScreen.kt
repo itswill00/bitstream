@@ -804,7 +804,8 @@ private fun BlankState(
                         posterUrl = item.posterUrl,
                         index = index,
                         fillWidth = true,
-                        rating = item.rating
+                        rating = item.rating,
+                        autoSizeTitle = false
                     )
                 }
             }
@@ -927,7 +928,8 @@ private fun ResultGrid(
                     posterUrl = item.posterUrl,
                     index = i,
                     fillWidth = true,
-                    rating = item.rating
+                    rating = item.rating,
+                    autoSizeTitle = false
                 )
             }
         }
