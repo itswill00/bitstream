@@ -123,13 +123,27 @@ class AppNavigator internal constructor(
     val hasOverlay: Boolean get() = overlay.isNotEmpty()
 
     val current: Route
-        get() = overlay.lastOrNull() ?: when (tab) {
-            BitTab.Home -> Route.Home
-            BitTab.Search -> Route.Search
-            BitTab.Library -> Route.Library
-            BitTab.Sources -> Route.Providers
-            BitTab.Settings -> Route.Settings
+        get() = overlay.lastOrNull() ?: routeForTab(tab)
+
+    /**
+     * The destination a back gesture would reveal, or null when back at the Home
+     * root. Used by predictive back to draw the previous page behind the current
+     * one while the gesture is still in progress.
+     */
+    val backTarget: Route?
+        get() = when {
+            overlay.isNotEmpty() -> overlay.getOrNull(overlay.size - 2) ?: routeForTab(tab)
+            tab != BitTab.Home -> routeForTab(BitTab.Home)
+            else -> null
         }
+
+    private fun routeForTab(target: BitTab): Route = when (target) {
+        BitTab.Home -> Route.Home
+        BitTab.Search -> Route.Search
+        BitTab.Library -> Route.Library
+        BitTab.Sources -> Route.Providers
+        BitTab.Settings -> Route.Settings
+    }
 
     fun selectTab(newTab: BitTab) {
         direction = newTab.ordinal.compareTo(tab.ordinal)
