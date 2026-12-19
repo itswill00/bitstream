@@ -2105,51 +2105,43 @@ fun PlayerScreen(
         trackInfo?.groups?.filter { it.type == C.TRACK_TYPE_AUDIO } ?: emptyList()
     }
     val audioEntries = remember(audioGroups) {
-        buildList {
-            audioGroups.forEach { group ->
-                for (i in 0 until group.length) {
-                    val format = group.getTrackFormat(i)
-                    val label = format.label ?: format.language ?: s.extra2.audioNumber(size + 1)
-                    add(
-                        AudioEntry(
-                            key = trackKey(format),
-                            label = label,
-                            lang = format.language,
-                            selected = group.isSelected && group.isTrackSelected(i)
-                        )
+        buildAudioTrackOptions(
+            audioGroups.flatMap { group ->
+                (0 until group.length).map { index ->
+                    val format = group.getTrackFormat(index)
+                    AudioTrackCandidate(
+                        handle = group,
+                        trackIndex = index,
+                        key = audioTrackKey(format.id, format.language, format.label),
+                        label = format.label,
+                        lang = format.language,
+                        selected = group.isSelected && group.isTrackSelected(index)
                     )
                 }
             }
-        }.distinctBy { it.label.trim().lowercase() }
+        ) { number -> s.extra2.audioNumber(number) }
     }
     val activeAudio = audioEntries.firstOrNull { it.selected }?.label
 
     fun selectAudio(
-        key: String,
-        label: String? = null,
-        lang: String? = null,
+        group: Tracks.Group,
+        trackIndex: Int,
         persist: Boolean = true
     ) {
-        for (group in audioGroups) {
-            for (i in 0 until group.length) {
-                val format = group.getTrackFormat(i)
-                if (trackKey(format) != key) continue
-                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
-                    .build()
-                if (persist) {
-                    val state = AudioTitleState(
-                        key = key,
-                        label = label ?: format.label,
-                        lang = lang ?: format.language,
-                        episode = currentData
-                    )
-                    AudioPrefs.saveTitleState(context, watchKeyValue, state)
-                    savedAudioState = state
-                }
-                return
-            }
+        val format = group.getTrackFormat(trackIndex)
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, trackIndex))
+            .build()
+        if (persist) {
+            val state = AudioTitleState(
+                key = audioTrackKey(format.id, format.language, format.label),
+                label = format.label ?: format.language,
+                lang = format.language,
+                episode = currentData
+            )
+            AudioPrefs.saveTitleState(context, watchKeyValue, state)
+            savedAudioState = state
         }
     }
 
@@ -2177,17 +2169,20 @@ fun PlayerScreen(
                 }
             }
         }
-        if (wantKey != null) scan { trackKey(it) == wantKey }
+        if (wantKey != null) {
+            scan { audioTrackKey(it.id, it.language, it.label) == wantKey }
+        }
         if (group == null && wantLabel != null) {
-            scan { (it.label ?: "").trim().equals(wantLabel.trim(), ignoreCase = true) }
+            scan {
+                (it.label ?: it.language)?.trim().equals(wantLabel.trim(), ignoreCase = true) == true
+            }
         }
         if (group == null && wantLang != null) scan { it.language?.equals(wantLang, true) == true }
         val found = group ?: return@LaunchedEffect
         val i = index
         // Already active: leave it, so the user's own change is not fought.
         if (found.isSelected && found.isTrackSelected(i)) return@LaunchedEffect
-        val format = found.getTrackFormat(i)
-        selectAudio(trackKey(format), format.label, format.language, persist = false)
+        selectAudio(found, i, persist = false)
     }
 
     // Restore the subtitle the user picked for this title last time, so Continue
@@ -3847,7 +3842,7 @@ fun PlayerScreen(
                         title = entry.label,
                         selected = entry.selected
                     ) {
-                        selectAudio(entry.key, entry.label, entry.lang)
+                        selectAudio(entry.handle, entry.trackIndex)
                         sheets.showAudioSheet = false
                         resumeAfterSheetIfNeeded()
                     }
@@ -4584,13 +4579,6 @@ private data class SubtitleEntry(
     val key: String,
     val label: String,
     val lang: String? = null,
-    val selected: Boolean
-)
-
-private data class AudioEntry(
-    val key: String,
-    val label: String,
-    val lang: String?,
     val selected: Boolean
 )
 
