@@ -29,17 +29,6 @@ object SettingsPrefs {
     private const val KEY_BUFFER_PROFILE = "buffer_profile"
     private const val KEY_SMOOTH_MOTION = "smooth_motion"
     private const val KEY_SMOOTH_MOTION_MAX_FPS = "smooth_motion_max_fps"
-    private const val KEY_SMOOTH_MOTION_SMOOTHNESS = "smooth_motion_smoothness"
-    private const val KEY_SMOOTH_MOTION_BACKEND = "smooth_motion_backend"
-    private const val KEY_SMOOTH_COMPARE = "smooth_motion_compare"
-    private const val KEY_SMOOTH_SPLIT = "smooth_motion_split"
-    private const val KEY_SMOOTH_VECTORS = "smooth_motion_vectors"
-    private const val KEY_SMOOTH_VECTOR_GRID = "smooth_motion_vector_grid"
-    private const val KEY_SMOOTH_SHUTTER = "smooth_motion_shutter"
-    private const val KEY_SMOOTH_CONTRAST = "smooth_motion_contrast"
-    private const val KEY_SMOOTH_SATURATION = "smooth_motion_saturation"
-    private const val KEY_SMOOTH_WARMTH = "smooth_motion_warmth"
-    private const val KEY_SMOOTH_SHARPNESS = "smooth_motion_sharpness"
 
     // Controls
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -216,100 +205,6 @@ object SettingsPrefs {
 
     fun setSmoothMotionMaxFps(ctx: Context, value: Int) {
         prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_MAX_FPS, value.coerceIn(0, 120)).apply()
-    }
-
-    /**
-     * How hard the engine leans toward fluidity on fast motion: 0 keeps
-     * upstream's artifact-first tuning, 1 and 2 keep more warped pixels and
-     * re-time less, trading artifacts for a steadier pan.
-     */
-    fun smoothMotionSmoothness(ctx: Context): Int =
-        prefs(ctx).getInt(KEY_SMOOTH_MOTION_SMOOTHNESS, 0).coerceIn(0, 2)
-
-    fun setSmoothMotionSmoothness(ctx: Context, value: Int) {
-        prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_SMOOTHNESS, value.coerceIn(0, 2)).apply()
-    }
-
-    /**
-     * Where interpolation runs: 0 is the GPU shader engine (default), 1 is the
-     * software engine on the CPU. The CPU path is the fallback for a weak or
-     * thermally throttled GPU; it still needs the same device support because
-     * the Media3 effect pipeline itself is GL-based.
-     */
-    fun smoothMotionBackend(ctx: Context): Int =
-        prefs(ctx).getInt(KEY_SMOOTH_MOTION_BACKEND, 0).coerceIn(0, 1)
-
-    fun setSmoothMotionBackend(ctx: Context, value: Int) {
-        prefs(ctx).edit().putInt(KEY_SMOOTH_MOTION_BACKEND, value.coerceIn(0, 1)).apply()
-    }
-
-    /** A/B split: native source on the left, interpolated output on the right. */
-    fun smoothCompare(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_SMOOTH_COMPARE, false)
-
-    fun setSmoothCompare(ctx: Context, value: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_SMOOTH_COMPARE, value).apply()
-    }
-
-    /** Where the compare divider sits, 0.1 .. 0.9 of the frame width. */
-    fun smoothSplit(ctx: Context): Float =
-        prefs(ctx).getFloat(KEY_SMOOTH_SPLIT, 0.5f).coerceIn(0.1f, 0.9f)
-
-    fun setSmoothSplit(ctx: Context, value: Float) {
-        prefs(ctx).edit().putFloat(KEY_SMOOTH_SPLIT, value.coerceIn(0.1f, 0.9f)).apply()
-    }
-
-    /** Draw a live motion-vector grid over the interpolated picture. */
-    fun smoothVectors(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_SMOOTH_VECTORS, false)
-
-    fun setSmoothVectors(ctx: Context, value: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_SMOOTH_VECTORS, value).apply()
-    }
-
-    /** Vector overlay density: 12, 18 or 24 cells across the picture. */
-    fun smoothVectorGrid(ctx: Context): Int =
-        prefs(ctx).getInt(KEY_SMOOTH_VECTOR_GRID, 16).coerceIn(8, 32)
-
-    fun setSmoothVectorGrid(ctx: Context, value: Int) {
-        prefs(ctx).edit().putInt(KEY_SMOOTH_VECTOR_GRID, value.coerceIn(8, 32)).apply()
-    }
-
-    /** 180-degree film shutter blend strength; 0 disables it. */
-    fun smoothShutter(ctx: Context): Float =
-        prefs(ctx).getFloat(KEY_SMOOTH_SHUTTER, 0f).coerceIn(0f, 1f)
-
-    fun setSmoothShutter(ctx: Context, value: Float) {
-        prefs(ctx).edit().putFloat(KEY_SMOOTH_SHUTTER, value.coerceIn(0f, 1f)).apply()
-    }
-
-    /** In-shader picture grade applied after interpolation. */
-    fun smoothContrast(ctx: Context): Float =
-        prefs(ctx).getFloat(KEY_SMOOTH_CONTRAST, 1f).coerceIn(0.7f, 1.4f)
-
-    fun setSmoothContrast(ctx: Context, value: Float) {
-        prefs(ctx).edit().putFloat(KEY_SMOOTH_CONTRAST, value.coerceIn(0.7f, 1.4f)).apply()
-    }
-
-    fun smoothSaturation(ctx: Context): Float =
-        prefs(ctx).getFloat(KEY_SMOOTH_SATURATION, 1f).coerceIn(0f, 1.6f)
-
-    fun setSmoothSaturation(ctx: Context, value: Float) {
-        prefs(ctx).edit().putFloat(KEY_SMOOTH_SATURATION, value.coerceIn(0f, 1.6f)).apply()
-    }
-
-    fun smoothWarmth(ctx: Context): Float =
-        prefs(ctx).getFloat(KEY_SMOOTH_WARMTH, 0f).coerceIn(-1f, 1f)
-
-    fun setSmoothWarmth(ctx: Context, value: Float) {
-        prefs(ctx).edit().putFloat(KEY_SMOOTH_WARMTH, value.coerceIn(-1f, 1f)).apply()
-    }
-
-    fun smoothSharpness(ctx: Context): Float =
-        prefs(ctx).getFloat(KEY_SMOOTH_SHARPNESS, 0f).coerceIn(0f, 1f)
-
-    fun setSmoothSharpness(ctx: Context, value: Float) {
-        prefs(ctx).edit().putFloat(KEY_SMOOTH_SHARPNESS, value.coerceIn(0f, 1f)).apply()
     }
 
     fun keepScreenOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_SCREEN_ON, true)

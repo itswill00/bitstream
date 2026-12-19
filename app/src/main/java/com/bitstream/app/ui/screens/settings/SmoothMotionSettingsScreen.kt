@@ -37,7 +37,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.annotation.DrawableRes
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -48,35 +47,31 @@ import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.ui.components.BackPill
-import com.bitstream.app.ui.components.SettingsIcon
-import com.bitstream.app.ui.components.SettingsPageHeader
-import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
+import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsPageHeader
+import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
-import com.bitstream.app.ui.screens.player.motion.MotionTuning
-import com.bitstream.app.ui.screens.player.motion.SmoothMotionEstimate
 import com.bitstream.app.ui.theme.BitCyan
-import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.CloudWhite
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
+import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import io.github.ivorisnoob.smoothmotion.core.FrameInterpolationSupport
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The dedicated smooth motion page, laid out as a dense control surface:
- * a status summary with a load estimate, the master switches, one-tap
- * presets, and a single engine group holding backend, smoothness and cap.
- * Blocks flow into two columns on wide windows. The player sheet remains
- * the quick remote while a video plays.
+ * The dedicated smooth motion page: support and panel status, the master
+ * switches, and the frame rate cap. Frame interpolation itself is the
+ * interpolation library's compute engine behind Media3's effect pipeline.
  */
 @Composable
 fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
@@ -88,26 +83,8 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
     var enabled by remember { mutableStateOf(SettingsPrefs.smoothMotion(context)) }
     var cap by remember { mutableIntStateOf(SettingsPrefs.smoothMotionMaxFps(context)) }
     var showStats by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
-    var smoothness by remember { mutableIntStateOf(SettingsPrefs.smoothMotionSmoothness(context)) }
-    var backend by remember { mutableIntStateOf(SettingsPrefs.smoothMotionBackend(context)) }
     val panelHz = rememberPanelHz(context)
     val maxHz = remember { maxPanelHz(context) }
-
-    fun applyPreset(newBackend: Int, newSmoothness: Int, newCap: Int) {
-        backend = newBackend
-        SettingsPrefs.setSmoothMotionBackend(context, newBackend)
-        smoothness = newSmoothness
-        SettingsPrefs.setSmoothMotionSmoothness(context, newSmoothness)
-        cap = newCap
-        SettingsPrefs.setSmoothMotionMaxFps(context, newCap)
-    }
-
-    val presets = listOf(
-        SmoothPreset(s.extra4.smPresetLite, MotionTuning.BACKEND_GPU, MotionTuning.BALANCED, 60),
-        SmoothPreset(s.extra4.smPresetSmooth, MotionTuning.BACKEND_GPU, MotionTuning.SMOOTHER, 0),
-        SmoothPreset(s.extra4.smPresetMaximum, MotionTuning.BACKEND_GPU, MotionTuning.SMOOTHEST, 0),
-        SmoothPreset(s.extra4.smPresetCpuFallback, MotionTuning.BACKEND_CPU, MotionTuning.BALANCED, 60)
-    )
 
     val maxRounded = maxHz
     val lowRam = remember {
@@ -119,18 +96,6 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
         cap == 0 -> matchStart
         maxRounded <= 0 -> cap
         else -> min(cap, maxRounded)
-    }
-    val estimate = SmoothMotionEstimate.estimate(backend, smoothness, effective, maxRounded)
-    val costLabel = when (estimate.level) {
-        SmoothMotionEstimate.LEVEL_MEDIUM -> s.extra4.smCostMedium
-        SmoothMotionEstimate.LEVEL_HIGH -> s.extra4.smCostHigh
-        SmoothMotionEstimate.LEVEL_VERY_HIGH -> s.extra4.smCostVeryHigh
-        else -> s.extra4.smCostLow
-    }
-    val costColor = when (estimate.level) {
-        SmoothMotionEstimate.LEVEL_HIGH -> Color(0xFFFFB74D)
-        SmoothMotionEstimate.LEVEL_VERY_HIGH -> Color(0xFFE2574C)
-        else -> BitCyan
     }
 
     LazyVerticalGrid(
@@ -181,52 +146,6 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                     label = s.extra2.smRateCap,
                     value = s.extra2.smCapEffective(effective)
                 )
-                RowDivider()
-                InfoRow(
-                    icon = R.drawable.ic_set_motion,
-                    label = s.extra2.smBackendCurrent,
-                    value = if (backend == MotionTuning.BACKEND_CPU) {
-                        s.extra2.smBackendCpu
-                    } else {
-                        s.extra2.smBackendGpu
-                    },
-                    accent = backend == MotionTuning.BACKEND_CPU
-                )
-                RowDivider()
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SettingsIcon(R.drawable.ic_set_stats, size = 38.dp)
-                        Spacer(Modifier.width(13.dp))
-                        Text(
-                            text = s.extra4.smCostLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = costLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = costColor,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(InkOutline)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth((estimate.level + 1) / 4f)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(costColor)
-                        )
-                    }
-                }
             }
         }
 
@@ -264,97 +183,9 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        item(key = "sm-presets") {
-            SettingsGroup(s.extra4.smPresetSection, R.drawable.ic_set_sparkles) {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "sm-cap") {
+            SettingsGroup(s.extra2.smRateCap, R.drawable.ic_set_gauge) {
                 Column(Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        presets.forEach { preset ->
-                            val selected = backend == preset.backend &&
-                                smoothness == preset.smoothness && cap == preset.cap
-                            CapPill(label = preset.label, selected = selected) {
-                                applyPreset(preset.backend, preset.smoothness, preset.cap)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = s.extra4.smPresetDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CloudMuted
-                    )
-                }
-            }
-        }
-
-        item(span = { GridItemSpan(maxLineSpan) }, key = "sm-engine") {
-            SettingsGroup(s.extra2.smInterpolationSection, R.drawable.ic_set_motion) {
-                Column(Modifier.padding(16.dp)) {
-                    SegmentLabel(s.extra2.smBackendSection)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CapPill(
-                            label = s.extra2.smBackendGpu,
-                            selected = backend == MotionTuning.BACKEND_GPU
-                        ) {
-                            backend = MotionTuning.BACKEND_GPU
-                            SettingsPrefs.setSmoothMotionBackend(context, MotionTuning.BACKEND_GPU)
-                        }
-                        CapPill(
-                            label = s.extra2.smBackendCpu,
-                            selected = backend == MotionTuning.BACKEND_CPU
-                        ) {
-                            backend = MotionTuning.BACKEND_CPU
-                            SettingsPrefs.setSmoothMotionBackend(context, MotionTuning.BACKEND_CPU)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (backend == MotionTuning.BACKEND_CPU) {
-                            s.extra4.smBackendCpuDesc
-                        } else {
-                            s.extra4.smBackendGpuDesc
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CloudMuted
-                    )
-
-                    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
-                    SegmentLabel(s.extra2.smSmoothnessSection)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            s.extra2.smSmoothnessBalanced to MotionTuning.BALANCED,
-                            s.extra2.smSmoothnessSmoother to MotionTuning.SMOOTHER,
-                            s.extra2.smSmoothnessSmoothest to MotionTuning.SMOOTHEST,
-                        ).forEach { (label, value) ->
-                            CapPill(label = label, selected = smoothness == value) {
-                                smoothness = value
-                                SettingsPrefs.setSmoothMotionSmoothness(context, value)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = s.extra2.smSmoothnessDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CloudMuted
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = s.extra2.smSmoothnessApplyNote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CloudMuted
-                    )
-
-                    Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
-                    SegmentLabel(s.extra2.smRateCap)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -376,7 +207,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = s.extra2.smCapEffective(effective),
                         style = MaterialTheme.typography.bodyMedium,
@@ -414,26 +245,13 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-private data class SmoothPreset(
-    val label: String,
-    val backend: Int,
-    val smoothness: Int,
-    val cap: Int,
-)
-
 @Composable
-private fun SegmentLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurface,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(bottom = 8.dp)
-    )
-}
-
-@Composable
-private fun InfoRow(@DrawableRes icon: Int, label: String, value: String, accent: Boolean = false) {
+private fun InfoRow(
+    icon: Int,
+    label: String,
+    value: String,
+    accent: Boolean = false
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

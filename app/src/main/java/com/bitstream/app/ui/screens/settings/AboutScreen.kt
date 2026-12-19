@@ -151,7 +151,6 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             CreditLine("CloudStream extension API")
             CreditLine("Kyant0/backdrop (Apache-2.0)")
             CreditLine("Ivorisnoob/smoothmotion-android (Apache-2.0)")
-            CreditLine("askairt/flowsync (GPL-3.0)")
         }
 
         Column(
