@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -220,53 +221,81 @@ private fun DelayPanel(
         else -> s.extra.subtitleDelayNone
     }
 
-    Column(
-        modifier = modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            text = s.extra.subtitleDelayTitle,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = hint,
-            style = MaterialTheme.typography.bodySmall,
-            color = CloudMuted,
-            textAlign = TextAlign.Center
-        )
-
-        // Uniform row: four same-size icon buttons flanking the value field.
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+    BoxWithConstraints(modifier = modifier) {
+        // On a short landscape phone the panel is narrow, and one row of four
+        // 44dp buttons left the offset field too thin to read. Stack the field
+        // above the buttons there; wider panels keep the original single row.
+        val compactControls = maxWidth < 320.dp
+        val hPad = if (compactControls) 14.dp else 20.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = hPad, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(Modifier.weight(1f))
+
+            Text(
+                text = s.extra.subtitleDelayTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = CloudMuted,
+                textAlign = TextAlign.Center
+            )
+
             // Positive offset adds to the playback position, which shows a cue
             // earlier. "Earlier" therefore increases the offset and "Later" lowers it.
-            SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
-            SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
-            OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
-            SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
-            SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
-        }
+            Spacer(Modifier.height(18.dp))
+            if (compactControls) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OffsetField(offsetMs, onOffsetChange, Modifier.fillMaxWidth())
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
+                        SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
+                        SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
+                        SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
+                    SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
+                    OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
+                    SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
+                    SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
+                }
+            }
 
-        Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
 
-        // Equal-width actions, primary first.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            PrimaryButton(s.extra.applyBtn, Modifier.weight(1f), onClick = onApply)
-            GhostButton(s.reset, Modifier.weight(1f), onClick = onReset)
-            GhostButton(s.cancel, Modifier.weight(1f), onClick = onCancel)
+            // Equal-width actions, primary first.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PrimaryButton(s.extra.applyBtn, Modifier.weight(1f), onClick = onApply)
+                GhostButton(s.reset, Modifier.weight(1f), onClick = onReset)
+                GhostButton(s.cancel, Modifier.weight(1f), onClick = onCancel)
+            }
         }
     }
 }
