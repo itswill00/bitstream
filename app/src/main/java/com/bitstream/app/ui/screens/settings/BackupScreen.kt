@@ -118,7 +118,7 @@ fun BackupScreen(onBack: () -> Unit) {
             ) { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
         }
 
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 18.dp else 40.dp))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 
     pendingImport?.let { uri ->

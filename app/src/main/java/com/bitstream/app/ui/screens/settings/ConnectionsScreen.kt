@@ -168,7 +168,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     color = CloudMuted
                 )
             }
-            Spacer(Modifier.height(window.bottomPadding))
+            Spacer(Modifier.height(window.overlayBottomPadding))
             return@Column
         }
 
@@ -285,7 +285,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(window.bottomPadding))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 
     if (confirmDisconnect) {

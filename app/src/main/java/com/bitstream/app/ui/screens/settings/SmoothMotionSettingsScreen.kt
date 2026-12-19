@@ -108,7 +108,7 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
             start = window.contentPadding,
             end = window.contentPadding,
             top = 12.dp,
-            bottom = window.bottomPadding
+            bottom = window.overlayBottomPadding
         ),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)

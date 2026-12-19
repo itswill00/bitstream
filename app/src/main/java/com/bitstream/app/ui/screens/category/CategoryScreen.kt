@@ -252,7 +252,7 @@ fun CategoryScreen(
                     start = window.pagePadding,
                     end = window.pagePadding,
                     top = 4.dp,
-                    bottom = if (window.isCompactLandscape) 28.dp else 40.dp
+                    bottom = window.overlayBottomPadding
                 ),
                 horizontalArrangement = Arrangement.spacedBy(
                     if (window.isCompactLandscape) 10.dp else 12.dp

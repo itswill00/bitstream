@@ -180,7 +180,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             modifier = Modifier.padding(horizontal = 4.dp)
         )
 
-        Spacer(Modifier.height(window.bottomPadding))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 }
 

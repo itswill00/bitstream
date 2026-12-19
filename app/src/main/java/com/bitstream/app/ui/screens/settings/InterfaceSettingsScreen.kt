@@ -269,7 +269,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
         }
 
         }
-        Spacer(Modifier.height(window.bottomPadding))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 }
 

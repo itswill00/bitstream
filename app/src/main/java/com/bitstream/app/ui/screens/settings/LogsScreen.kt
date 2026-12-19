@@ -227,7 +227,7 @@ private fun AppLogList(lines: List<AppLog.Line>, crash: String?) {
             start = window.contentPadding,
             end = window.contentPadding,
             top = 4.dp,
-            bottom = 40.dp
+            bottom = window.overlayBottomPadding
         ),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -303,7 +303,7 @@ private fun SystemLogList(lines: List<String>, loading: Boolean) {
             start = window.contentPadding,
             end = window.contentPadding,
             top = 4.dp,
-            bottom = 40.dp
+            bottom = window.overlayBottomPadding
         )
     ) {
         items(lines) { line ->

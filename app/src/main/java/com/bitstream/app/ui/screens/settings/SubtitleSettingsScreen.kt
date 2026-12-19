@@ -129,7 +129,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = BitCyan
         )
-        Spacer(Modifier.height(window.bottomPadding))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 
     if (showLangPicker) {

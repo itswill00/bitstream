@@ -34,7 +34,13 @@ data class BitWindow(
     val contentPadding: Dp,
     /** Width of the vertical navigation rail in landscape, 0 in portrait. */
     val navRailWidth: Dp,
-    val bottomPadding: Dp
+    /** Bottom clearance for tab roots, which sit above the bottom navigation. */
+    val bottomPadding: Dp,
+    /**
+     * Bottom clearance for pushed pages (detail, settings), which cover the
+     * bottom navigation and only need breathing room above the system bar.
+     */
+    val overlayBottomPadding: Dp
 ) {
     companion object {
         fun from(widthDp: Int, heightDp: Int): BitWindow {
@@ -82,7 +88,8 @@ data class BitWindow(
                     basePadding
                 },
                 navRailWidth = railWidth,
-                bottomPadding = if (landscape) 32.dp else 120.dp
+                bottomPadding = if (landscape) 32.dp else 120.dp,
+                overlayBottomPadding = if (landscape) 28.dp else 40.dp
             )
         }
     }

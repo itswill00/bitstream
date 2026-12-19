@@ -289,7 +289,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(window.bottomPadding))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 }
 

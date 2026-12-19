@@ -75,7 +75,7 @@ fun LanguageScreen(onBack: () -> Unit) {
             }
         }
         }
-        Spacer(Modifier.height(if (window.isCompactLandscape) 16.dp else 40.dp))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 }
 

@@ -1015,7 +1015,7 @@ fun LiveDetailScreen(
             ) {
                 LazyColumn(
                     modifier = Modifier.weight(0.48f).fillMaxHeight(),
-                    contentPadding = PaddingValues(bottom = window.bottomPadding)
+                    contentPadding = PaddingValues(bottom = window.overlayBottomPadding)
                 ) {
                     item(key = "hero") { DetailHeroSection() }
                     item(key = "actions") { DetailActionsSection() }
@@ -1028,7 +1028,7 @@ fun LiveDetailScreen(
                         .weight(0.52f)
                         .fillMaxHeight()
                         .statusBarsPadding(),
-                    contentPadding = PaddingValues(bottom = window.bottomPadding)
+                    contentPadding = PaddingValues(bottom = window.overlayBottomPadding)
                 ) {
                     if (isEpisodeBased) item(key = "episodes") { DetailEpisodesSection() }
                     if (isEpisodeBased && episodes.isEmpty()) item(key = "noEpisodes") { DetailNoEpisodesSection() }

@@ -104,7 +104,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
             ProviderCard(provider = provider, version = version, onChange = { version++ })
         }
         }
-        Spacer(Modifier.height(window.bottomPadding))
+        Spacer(Modifier.height(window.overlayBottomPadding))
     }
 }
 
