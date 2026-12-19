@@ -73,7 +73,7 @@ import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.ALL_PROVIDERS
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.providerNames
-import com.bitstream.app.engine.searchLive
+import com.bitstream.app.engine.searchLiveProgressive
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.MediaActionSheet
@@ -270,8 +270,10 @@ fun SearchScreen(
         SearchMemory.providerVersion = providerVersion
         SearchMemory.nsfwAllowed = nsfwAllowed
     }
-    LaunchedEffect(live) {
-        if (selectedApi != null && live.none { it.apiName == selectedApi }) selectedApi = null
+    LaunchedEffect(live, loading) {
+        if (!loading && selectedApi != null && live.none { it.apiName == selectedApi }) {
+            selectedApi = null
+        }
         if (selectedType != null && !typeBuckets.contains(selectedType)) selectedType = null
     }
     LaunchedEffect(typeBuckets) {
@@ -294,13 +296,16 @@ fun SearchScreen(
         val trimmed = query.trim()
         if (trimmed.isNotEmpty() && hasProviders) {
             loading = true
-            delay(350)
-            val results = searchLive(trimmed)
-            live = results.filter {
-                nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
-            }
+            live = emptyList()
             SearchMemory.liveQuery = trimmed
-            SearchMemory.live = live
+            delay(350)
+            searchLiveProgressive(trimmed).collect { partial ->
+                live = partial.filter {
+                    nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
+                }
+                SearchMemory.live = live
+                if (live.isNotEmpty()) loading = false
+            }
             loading = false
             if (live.isNotEmpty()) {
                 RecentSearches.add(context, trimmed)

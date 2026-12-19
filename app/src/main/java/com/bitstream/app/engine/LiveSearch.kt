@@ -13,6 +13,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class LiveResult(
@@ -40,40 +42,58 @@ private suspend fun searchOne(api: MainAPI, query: String): List<SearchResponse>
     return emptyList()
 }
 
+private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult> {
+    val results = try {
+        searchOne(api, query)
+    } catch (c: kotlinx.coroutines.CancellationException) {
+        throw c
+    } catch (t: Throwable) {
+        Engine.note("Search '${api.name}' error: ${t.message}")
+        emptyList()
+    }
+    if (!nsfwContentAllowed() && api.isNsfwProvider()) return emptyList()
+    return results.map { r ->
+        LiveResult(
+            name = r.name,
+            url = r.url,
+            apiName = r.apiName,
+            posterUrl = r.posterUrl,
+            type = r.type?.name,
+            rating = r.rating10()
+        )
+    }.filter { nsfwContentAllowed() || !isNsfwContent(it.apiName, it.type) }
+}
+
 /** Search across every enabled provider, in parallel. */
 suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatchers.IO) {
     val apis = ProviderPrefs.enabledApis()
     coroutineScope {
-        apis.map { api ->
-            async {
-                val results = try {
-                    searchOne(api, query)
-                } catch (c: kotlinx.coroutines.CancellationException) {
-                    throw c
-                } catch (t: Throwable) {
-                    Engine.note("Search '${api.name}' error: ${t.message}")
-                    emptyList()
-                }
-                if (!nsfwContentAllowed() && api.isNsfwProvider()) {
-                    emptyList()
-                } else {
-                    results.map { r ->
-                        LiveResult(
-                            name = r.name,
-                            url = r.url,
-                            apiName = r.apiName,
-                            posterUrl = r.posterUrl,
-                            type = r.type?.name,
-                            rating = r.rating10()
-                        )
-                    }
-                }
-            }
-        }.awaitAll().flatten()
-            .filter {
-                nsfwContentAllowed() || !isNsfwContent(it.apiName, it.type)
-            }
+        apis.map { api -> async { searchProvider(api, query) } }.awaitAll().flatten()
             .distinctBy { it.apiName + "|" + it.url }
+    }
+}
+
+/**
+ * Emits the merged results after each provider finishes, so a slow provider no
+ * longer holds back results that are already ready. The first emission arrives
+ * as early as the fastest provider; the flow completes once all providers end.
+ */
+fun searchLiveProgressive(query: String): Flow<List<LiveResult>> = channelFlow {
+    val apis = ProviderPrefs.enabledApis()
+    val merged = LinkedHashMap<String, LiveResult>()
+    val lock = Any()
+    coroutineScope {
+        apis.map { api ->
+            launch(Dispatchers.IO) {
+                val results = searchProvider(api, query)
+                if (results.isEmpty()) return@launch
+                val snapshot = synchronized(lock) {
+                    results.forEach { merged.putIfAbsent(it.apiName + "|" + it.url, it) }
+                    merged.values.toList()
+                }
+                send(snapshot)
+            }
+        }.forEach { it.join() }
     }
 }
 
