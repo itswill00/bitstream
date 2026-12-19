@@ -112,12 +112,15 @@ internal class MotionController(
         val hdr = isHdrVideo()
         control.targetFps = target
         control.speed = speed
+        val sourceFps = control.sourceFps
+        val atTargetRate = isSourceAtTargetRate(sourceFps, speed, target)
         // The effect pipeline can wash HDR out or pump its brightness on some
         // GPUs, so HDR never enters interpolation even when the engine is
         // installed. With the switch off the effect is not installed at all.
-        control.active = enabled && effectInstalled && !hdr
+        // A source already at the target rate has nothing to synthesize, so stop
+        // the engine instead of letting it run its estimation passes for nothing.
+        control.active = enabled && effectInstalled && !hdr && !atTargetRate
 
-        val sourceFps = control.sourceFps
         val outputFps = control.outputFps
         _status.value = when {
             control.unsupported -> FrameInterpolationStatus.Unsupported
@@ -125,6 +128,8 @@ internal class MotionController(
             !effectInstalled -> FrameInterpolationStatus.NeedsRestart
             hdr -> FrameInterpolationStatus.Hdr
             sourceFps <= 0f -> FrameInterpolationStatus.Measuring
+            atTargetRate ->
+                FrameInterpolationStatus.NotNeeded((sourceFps * speed).roundToInt())
             outputFps > 0 -> FrameInterpolationStatus.Active(
                 sourceFps = (sourceFps * speed).roundToInt(),
                 outputFps = outputFps,
@@ -135,8 +140,6 @@ internal class MotionController(
                 },
                 targetFps = target,
             )
-            sourceFps * speed * FrameInterpolationPolicy.PASS_THROUGH_MARGIN >= target ->
-                FrameInterpolationStatus.NotNeeded((sourceFps * speed).roundToInt())
             else -> FrameInterpolationStatus.Measuring
         }
     }
@@ -195,3 +198,7 @@ internal class MotionController(
         const val POLL_MS = 500L
     }
 }
+
+internal fun isSourceAtTargetRate(sourceFps: Float, speed: Float, targetFps: Int): Boolean =
+    sourceFps > 0f &&
+        sourceFps * speed * FrameInterpolationPolicy.PASS_THROUGH_MARGIN >= targetFps
