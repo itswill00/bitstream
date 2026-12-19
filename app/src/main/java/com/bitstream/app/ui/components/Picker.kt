@@ -264,10 +264,13 @@ fun PickerSplitOverlay(
     onClose: () -> Unit,
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
     panelWidth: Dp = LocalBitWindow.current.let { window ->
+        // A narrow portrait window cannot spare a 220dp panel: the list beside
+        // it would be too thin to read. Let the panel shrink with the window.
+        val minWidth = if (window.width < 480.dp) 136f else 220f
         (
             window.width.value *
                 if (window.isLandscape) 0.30f else 0.34f
-            ).coerceIn(220f, 340f).dp
+            ).coerceIn(minWidth, 340f).dp
     },
     showPanel: Boolean = true,
     contentState: LazyListState = rememberLazyListState(),
@@ -296,7 +299,7 @@ fun PickerSplitOverlay(
                         panel()
                         item { Spacer(Modifier.height(24.dp)) }
                     }
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(if (window.width < 480.dp) 10.dp else 16.dp))
                 }
                 // Right: the list.
                 LazyColumn(
