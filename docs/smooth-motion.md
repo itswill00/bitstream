@@ -32,11 +32,13 @@ makes the phone warmer.
 `ui/screens/player/PlayerScreen.kt`:
 
 - `MotionController(context, exo)` (in `ui/screens/player/motion/`) is created
-  right after `ExoPlayer.Builder(...).build()` and before the first `prepare()`,
-  and the effect is installed with `exo.setVideoEffects(...)`. Media3 decides on
-  the first prepare whether video goes through an effect pipeline, so installing
-  later throws. The initial media item and `prepare()` live in a one-shot
-  `LaunchedEffect` so the install still happens first.
+  right after `ExoPlayer.Builder(...).build()` and before the first `prepare()`.
+  The effect is installed with `exo.setVideoEffects(...)` only when the feature
+  is enabled at that point: Media3 decides once, before the first prepare,
+  whether video goes through an effect pipeline, and an installed effect routes
+  every frame through GL even while switched off (which can wash HDR out on
+  some GPUs). Turning it on during playback reports `NeedsRestart` and applies
+  on the next player.
 - `smoothMotion?.release()` runs before `exo.release()`.
 - The `PlayerView` keeps its shape through `keepKnownAspectRatio`, fed from the
   controller's `videoAspectRatio`; `releaseKnownAspectRatio` runs in `onRelease`.
@@ -77,9 +79,11 @@ fine those trips are invisible and then sudden, so the app does not use it.
 `ui/screens/player/motion/MotionController.kt` drives the same control surface
 itself:
 
-- The only gate is the user's switch, plus a report from the shader program that
-  the GPU cannot run it. Nothing pauses for heat, battery saver, live video, HDR
-  or dropped frames.
+- The gates are the user's switch, the effect being installed, an HDR video
+  track (PQ/HLG, reported as `Paused: HDR video` because Media3's GL path can
+  wash HDR out differently per GPU), and a report from the shader program that
+  the GPU cannot run it. Nothing pauses for heat, battery saver, live video or
+  dropped frames.
 - The output target is the lower of the stored cap and the panel's fastest mode
   at the current resolution, and never under 60.
 - A source that already plays at the output rate is reported as not needed, and
@@ -208,7 +212,7 @@ Then confirm the acceptance points:
    embedded caption position.
 4. The resolution badge still shows the real size.
 5. A 60 fps video reads "Not needed". Nothing pauses on battery saver, a warm
-   phone, a live stream or dropped frames; the switch is the only control.
+   phone, a live stream or dropped frames; HDR reads "Paused: HDR video".
 
 ## Removing it
 
@@ -236,4 +240,7 @@ Two FlowSync diagnostics are available while interpolating:
 The same sheet exposes the GPU shader's film shutter blend and in-shader picture
 grade (contrast, saturation, warmth and sharpness). They apply immediately on
 the GPU backend; the CPU backend applies the split, vectors and colour grade,
-while sharpness stays a GPU-only pass.
+while sharpness stays a GPU-only pass. With every picture control at its neutral
+default the grade is a strict pass-through, so interpolated and real frames stay
+identical in colour instead of alternating between a graded and an ungraded
+frame.

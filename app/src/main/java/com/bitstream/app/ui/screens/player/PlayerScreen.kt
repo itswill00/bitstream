@@ -876,19 +876,26 @@ fun PlayerScreen(
                 maxFps = initialTarget
             }
             try {
-                val tuning = MotionTuning.fromMode(smoothnessMode)
-                val effects: List<Effect> = listOf(
-                    FrameInterpolationEffect(motion.control) {
-                        val engine = if (backendMode == MotionTuning.BACKEND_CPU) {
-                            CpuMotionEngine(tuning)
-                        } else {
-                            FlowMotionEngine(tuning)
+                // Install the effect only when the feature is actually on. An
+                // installed effect routes every frame through Media3's GL
+                // pipeline even while switched off, which changes the picture
+                // path (and washes out HDR on some GPUs) for no benefit.
+                if (smoothEnabled) {
+                    val tuning = MotionTuning.fromMode(smoothnessMode)
+                    val effects: List<Effect> = listOf(
+                        FrameInterpolationEffect(motion.control) {
+                            val engine = if (backendMode == MotionTuning.BACKEND_CPU) {
+                                CpuMotionEngine(tuning)
+                            } else {
+                                FlowMotionEngine(tuning)
+                            }
+                            motion.attachEngine(engine)
+                            engine
                         }
-                        motion.attachEngine(engine)
-                        engine
-                    }
-                )
-                exo.setVideoEffects(effects)
+                    )
+                    exo.setVideoEffects(effects)
+                    motion.effectInstalled = true
+                }
                 motion
             } catch (t: Throwable) {
                 // MotionController registers a listener and a 500ms poll in init;
@@ -936,9 +943,10 @@ fun PlayerScreen(
     // Ask the panel to run in a mode that matches the engine's output. Without
     // this a 120 Hz phone can stay at 90 or 60 and the output beats against the
     // panel, which is exactly the periodic hitch the user feels.
-    LaunchedEffect(smoothEnabled, smoothTargetFps, activity) {
+    LaunchedEffect(smoothEnabled, smoothTargetFps, activity, smoothMotion) {
         val maxHz = maxDisplayHz(context)
-        val target = if (smoothEnabled) minOf(smoothTargetFps.toFloat(), maxHz) else 0f
+        val installed = smoothMotion?.effectInstalled == true
+        val target = if (smoothEnabled && installed) minOf(smoothTargetFps.toFloat(), maxHz) else 0f
         applyPreferredMode(activity, target)
     }
     // Interpolation runs until the user switches it off. The old governor also
@@ -2369,6 +2377,7 @@ fun PlayerScreen(
     // needs its facade; the known-aspect keeper underneath it is public.
     LaunchedEffect(smoothMotion, playerView) {
         val motion = smoothMotion ?: return@LaunchedEffect
+        if (!motion.effectInstalled) return@LaunchedEffect
         val view = playerView ?: return@LaunchedEffect
         motion.videoAspectRatio.collect { view.keepKnownAspectRatio(it) }
     }

@@ -72,9 +72,13 @@ internal class CpuMotionEngine(
     private var copyProgram = 0
     private var blitTex = 0
     private var quadVbo = 0
+    private var readFbo = 0
 
     override fun build() {
         copyProgram = program(COPY_VS, COPY_FS)
+        val fbo = IntArray(1)
+        GLES20.glGenFramebuffers(1, fbo, 0)
+        readFbo = fbo[0]
         val tex = IntArray(1)
         GLES20.glGenTextures(1, tex, 0)
         blitTex = tex[0]
@@ -202,6 +206,10 @@ internal class CpuMotionEngine(
             GLES20.glDeleteBuffers(1, intArrayOf(quadVbo), 0)
             quadVbo = 0
         }
+        if (readFbo != 0) {
+            GLES20.glDeleteFramebuffers(1, intArrayOf(readFbo), 0)
+            readFbo = 0
+        }
         refPixels = null
         currPixels = null
         outPixels = null
@@ -216,7 +224,19 @@ internal class CpuMotionEngine(
     }
 
     private fun readInto(frame: GlFrame, dest: ByteArray) {
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, frame.fboId)
+        val targetFbo = if (frame.fboId >= 0) {
+            frame.fboId
+        } else {
+            // Some pipeline versions hand a texture without an FBO; attach it
+            // to our own so the readback still targets this frame.
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, readFbo)
+            GLES20.glFramebufferTexture2D(
+                GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
+                GLES20.GL_TEXTURE_2D, frame.texId, 0
+            )
+            readFbo
+        }
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, targetFbo)
         GLES20.glPixelStorei(GLES20.GL_PACK_ALIGNMENT, 4)
         GLES20.glReadPixels(
             0, 0, frameW, frameH,
@@ -479,6 +499,14 @@ internal class CpuMotionEngine(
 
     private fun blit(target: GlFrame) {
         val out = outPixels ?: return
+        // Media3 shares this context with the input stage and final compositor.
+        // Reset state that would otherwise blend or clip the blit.
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glColorMask(true, true, true, true)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, blitTex)
         GLES20.glTexSubImage2D(
             GLES20.GL_TEXTURE_2D, 0, 0, 0, frameW, frameH,
@@ -489,7 +517,6 @@ internal class CpuMotionEngine(
         GLES20.glUseProgram(copyProgram)
         val texLoc = GLES20.glGetUniformLocation(copyProgram, "uTex")
         if (texLoc >= 0) GLES20.glUniform1i(texLoc, 0)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, blitTex)
         drawQuad()
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
@@ -501,7 +528,11 @@ internal class CpuMotionEngine(
         val posLoc = GLES20.glGetAttribLocation(copyProgram, "aPos")
         if (posLoc >= 0) {
             GLES20.glEnableVertexAttribArray(posLoc)
-            GLES20.glVertexAttribPointer(posLoc, 2, GLES20.GL_FLOAT, false, 0, 0)
+            // Each vertex stores x, y, u, v (16 bytes); aPos is the first two.
+            // Stride 0 read u/v as the next vertex position, which drew two
+            // stray triangles and left most of the output texture stale, so
+            // the picture flickered and looked washed out.
+            GLES20.glVertexAttribPointer(posLoc, 2, GLES20.GL_FLOAT, false, 16, 0)
         }
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6)
         if (posLoc >= 0) GLES20.glDisableVertexAttribArray(posLoc)

@@ -4,6 +4,8 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.view.Display
+import androidx.media3.common.C
+import androidx.media3.common.ColorInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -56,8 +58,19 @@ internal class MotionController(
 
     private val displayManager = context.getSystemService(DisplayManager::class.java)
 
-    /** The user's switch. There is no other gate. */
+    /** The user's switch. */
     var enabled: Boolean = true
+        set(value) {
+            field = value
+            tick()
+        }
+
+    /**
+     * True when the effect was installed before the player's first prepare.
+     * Media3 decides that once per player, so turning the switch on afterwards
+     * needs a fresh player; the status reports [FrameInterpolationStatus.NeedsRestart].
+     */
+    var effectInstalled: Boolean = false
         set(value) {
             field = value
             tick()
@@ -106,15 +119,21 @@ internal class MotionController(
         updateAspectRatio()
         val speed = player.playbackParameters.speed
         val target = FrameInterpolationPolicy.targetFps(maxFps, displayMaxHz())
+        val hdr = isHdrVideo()
         control.targetFps = target
         control.speed = speed
-        control.active = enabled
+        // The effect pipeline can wash HDR out or pump its brightness on some
+        // GPUs, so HDR never enters interpolation even when the engine is
+        // installed. With the switch off the effect is not installed at all.
+        control.active = enabled && effectInstalled && !hdr
 
         val sourceFps = control.sourceFps
         val outputFps = control.outputFps
         _status.value = when {
             control.unsupported -> FrameInterpolationStatus.Unsupported
             !enabled -> FrameInterpolationStatus.Disabled
+            !effectInstalled -> FrameInterpolationStatus.NeedsRestart
+            hdr -> FrameInterpolationStatus.Hdr
             sourceFps <= 0f -> FrameInterpolationStatus.Measuring
             outputFps > 0 -> FrameInterpolationStatus.Active(
                 sourceFps = (sourceFps * speed).roundToInt(),
@@ -147,6 +166,27 @@ internal class MotionController(
         if (ratio != null && ratio.isFinite() && ratio > 0f && ratio != _videoAspectRatio.value) {
             _videoAspectRatio.value = ratio
         }
+    }
+
+    /**
+     * An HDR transfer (PQ or HLG) has to stay out of the interpolation pipeline:
+     * Media3 routes HDR through tone mapping differently per GPU and the picture
+     * can wash out or pump brightness. The selected video track is authoritative
+     * once the player is prepared; the fallback covers the first frames.
+     */
+    private fun isHdrVideo(): Boolean {
+        val format = player.videoFormat
+        val colorInfo = format?.colorInfo
+        if (colorInfo != null && ColorInfo.isTransferHdr(colorInfo)) return true
+        for (group in player.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_VIDEO) continue
+            for (i in 0 until group.length) {
+                if (!group.isTrackSelected(i)) continue
+                val trackColor = group.getTrackFormat(i).colorInfo ?: continue
+                if (ColorInfo.isTransferHdr(trackColor)) return true
+            }
+        }
+        return false
     }
 
     private fun displayMaxHz(): Float {

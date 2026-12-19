@@ -244,6 +244,7 @@ internal class FlowMotionEngine(
     }
 
     private fun drawPresent(prevTex: Int, currTex: Int, target: GlFrame, alpha: Float) {
+        prepareGlState()
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, target.fboId)
         GLES20.glViewport(0, 0, target.width, target.height)
         val p = presentProgram
@@ -273,11 +274,30 @@ internal class FlowMotionEngine(
         GLES20.glUniform1f(loc(p, "uPictureSharpness"), pictureSharpness.coerceIn(0f, 1f))
         GLES20.glUniform2f(loc(p, "uVideoTexelSize"), 1f / frameW, 1f / frameH)
         drawQuad(p)
+        // Leave the pipeline's own framebuffer current for whatever copies or
+        // composites the frame next.
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     }
 
     // -------------------------------------------------------------------- gl
 
+    /**
+     * Media3 shares one GL context between the input stage, every effect and
+     * the final compositor, and its focus helper only binds the FBO and sets
+     * the viewport. Reset the rest of the draw state per pass so a scissor or
+     * blend left behind elsewhere can never clip or wash out an intermediate.
+     */
+    private fun prepareGlState() {
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glColorMask(true, true, true, true)
+    }
+
     private fun bindTarget(tex: Tex) {
+        prepareGlState()
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, tex.fbo)
         GLES20.glViewport(0, 0, tex.w, tex.h)
     }
@@ -790,6 +810,17 @@ void main() {
         varying highp vec2 vTexCoord;
 
         mediump vec3 applyPictureGrade(mediump vec3 color, highp vec2 uv, bool usePrevForSharp) {
+            // Neutral settings must be an exact pass-through. Even the neutral
+            // contrast/saturation expression below runs in mediump and can
+            // round dark tones or tint interpolated frames relative to the
+            // untouched real frames, which shows up as a dull picture that
+            // flickers at the output cadence.
+            if (uPictureSharpness <= 0.01 &&
+                abs(uPictureContrast - 1.0) < 0.0005 &&
+                abs(uPictureSaturation - 1.0) < 0.0005 &&
+                abs(uPictureWarmth) < 0.0005) {
+                return color;
+            }
             mediump vec3 c = color;
             if (uPictureSharpness > 0.01) {
                 highp vec2 dx = vec2(uVideoTexelSize.x, 0.0);
