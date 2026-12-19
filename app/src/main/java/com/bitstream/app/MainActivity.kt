@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,16 +45,19 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.OnboardingPrefs
 import com.bitstream.app.data.PlayRequest
+import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.BitTab
 import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.NoticeHost
+import com.bitstream.app.ui.components.SupportPromptDialog
 import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.glass.BitGlassNavigationBar
 import com.bitstream.app.ui.glass.GlassPolicy
@@ -61,6 +65,7 @@ import com.bitstream.app.ui.glass.appBackdrop
 import com.bitstream.app.ui.glass.rememberAppBackdrop
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.i18n.stringsFor
+import com.bitstream.app.ui.navigation.AppNavigator
 import com.bitstream.app.ui.navigation.GenreRequest
 import com.bitstream.app.ui.navigation.LibraryTabRequest
 import com.bitstream.app.ui.navigation.Route
@@ -181,6 +186,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         CommonActivity.activity = this
+        // Existing installs record their first launch after the update, so the
+        // optional support prompt never appears right after upgrading.
+        SupportPromptPrefs.ensureFirstLaunch(this)
 
         setContent {
             val context = LocalContext.current
@@ -217,6 +225,7 @@ class MainActivity : ComponentActivity() {
                         )
                     } else {
                         val nav = rememberAppNavigator(BitTab.Home)
+                        SupportPromptHost(nav)
                         // Read before the animated content so the transition that
                         // starts this frame sees the direction of this move.
                         val navDirection = nav.direction
@@ -626,6 +635,45 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val DEEP_LINK_SCHEME = "bitstream"
+
+/**
+ * Shows the optional support prompt once the user has some history, and only
+ * while a tab root is visible. The dialog is a separate window so it never
+ * competes with the navigation transition or a player overlay.
+ */
+@Composable
+private fun SupportPromptHost(nav: AppNavigator) {
+    val context = LocalContext.current
+    var visible by remember { mutableStateOf(false) }
+    val route = nav.current
+    LaunchedEffect(route) {
+        if (!route.isTabRoot || visible) return@LaunchedEffect
+        if (!SupportPromptPrefs.shouldShow(context)) return@LaunchedEffect
+        delay(1_200L)
+        if (nav.current == route && SupportPromptPrefs.shouldShow(context)) {
+            SupportPromptPrefs.markShown(context)
+            visible = true
+        }
+    }
+    if (visible) {
+        SupportPromptDialog(
+            onSupport = {
+                SupportPromptPrefs.markSupportOpened(context)
+                visible = false
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(AppInfo.DONATION_URL))
+                    )
+                }
+            },
+            onLater = { visible = false },
+            onNever = {
+                SupportPromptPrefs.stopForever(context)
+                visible = false
+            }
+        )
+    }
+}
 
 /** How long the second back still leaves the app. */
 private const val BACK_EXIT_WINDOW_MS = 2_000L

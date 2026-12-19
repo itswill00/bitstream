@@ -172,6 +172,7 @@ import io.github.ivorisnoob.smoothmotion.ui.keepKnownAspectRatio
 import io.github.ivorisnoob.smoothmotion.ui.releaseKnownAspectRatio
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.InterfacePrefs
@@ -345,6 +346,9 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle, inPip: Bo
 
 /** Lift (dp) applied to captions while the controls are on screen. */
 private const val SUBTITLE_RAISED_LIFT = 94
+
+/** Watch time that makes leaving the player count as a real support-prompt session. */
+private const val SUPPORT_SESSION_MIN_MS = 60_000L
 
 /**
  * Live caption position, kept outside Compose state on purpose. Reading window
@@ -2371,6 +2375,11 @@ fun PlayerScreen(
 
     DisposableEffect(exo) {
         onDispose {
+            // Count a session only when the user actually watched for a while,
+            // not when a source failed to open or they immediately backed out.
+            if (exo.currentPosition >= SUPPORT_SESSION_MIN_MS) {
+                SupportPromptPrefs.recordPlaybackSession(context)
+            }
             persistProgressNow()
             scrobbler.stopAsync()
             // Release the interpolation engine before the player it is attached to.
