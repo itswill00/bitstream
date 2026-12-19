@@ -38,6 +38,7 @@ import coil3.compose.AsyncImage
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.AppInfo
+import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
@@ -129,7 +130,10 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
             gap = if (window.isCompactLandscape) 12.dp else 20.dp
         ) {
-        SupportCard { openUrl(AppInfo.SOCIALBUZZ_URL) }
+        SupportCard {
+            SupportPromptPrefs.markSupportOpened(context)
+            openUrl(AppInfo.DONATION_URL)
+        }
 
         DeveloperCard { openUrl(AppInfo.GITHUB_USER_URL) }
 

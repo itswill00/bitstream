@@ -10,7 +10,7 @@ object AppInfo {
     const val CLOUDSTREAM_URL = "https://github.com/recloudstream/cloudstream"
     const val BACKDROP_URL = "https://github.com/Kyant0/backdrop"
     const val OPENSUBTITLES_API_URL = "https://www.opensubtitles.com/en/consumers"
-    const val SOCIALBUZZ_URL = "https://sociabuzz.com/noticesa/tribe"
+    const val DONATION_URL = "https://saweria.co/noticesa"
     const val TELEGRAM_CHANNEL_URL = "https://t.me/bitstreamapp"
     const val TELEGRAM_SUPPORT_URL = "https://t.me/bitstreamsupport"
 }

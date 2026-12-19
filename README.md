@@ -325,14 +325,14 @@ assets/readme/                 README visuals
 ## Community and support
 
 Bitstream is **free and ad-free**. If it helps you, you can support development
-on **[Sociabuzz](https://sociabuzz.com/noticesa/tribe)**; the same link is in the
-app under Settings and About.
+on **[Saweria](https://saweria.co/noticesa)**; the same link is in the app under
+Settings and About.
 
 <p align="center">
   <a href="https://itswill00.github.io/bitstream"><img alt="Project site" src="https://img.shields.io/badge/Project%20site-Visit-5B8CFF?style=flat-square"></a>
   <a href="https://t.me/bitstreamapp"><img alt="Telegram channel" src="https://img.shields.io/badge/Telegram-Channel-22D3EE?style=flat-square&logo=telegram&logoColor=white"></a>
   <a href="https://t.me/bitstreamsupport"><img alt="Telegram support" src="https://img.shields.io/badge/Telegram-Support-A78BFA?style=flat-square&logo=telegram&logoColor=white"></a>
-  <a href="https://sociabuzz.com/noticesa/tribe"><img alt="Support on Sociabuzz" src="https://img.shields.io/badge/Support-Sociabuzz-5B8CFF?style=flat-square"></a>
+  <a href="https://saweria.co/noticesa"><img alt="Support on Saweria" src="https://img.shields.io/badge/Support-Saweria-5B8CFF?style=flat-square"></a>
 </p>
 
 ## Credits

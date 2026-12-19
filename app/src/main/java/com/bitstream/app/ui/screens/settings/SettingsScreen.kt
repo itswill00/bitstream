@@ -46,6 +46,7 @@ import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.data.UpdatePrefs
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistStore
@@ -273,7 +274,10 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
             Pressable(
-                onClick = { openUrl(AppInfo.SOCIALBUZZ_URL) },
+                onClick = {
+                    SupportPromptPrefs.markSupportOpened(context)
+                    openUrl(AppInfo.DONATION_URL)
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
