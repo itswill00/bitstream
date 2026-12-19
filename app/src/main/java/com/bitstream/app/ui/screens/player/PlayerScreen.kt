@@ -596,6 +596,7 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
+    val playerWindow = LocalBitWindow.current
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     val watchKeyValue = key ?: watchKey(apiName, title)
@@ -2919,15 +2920,23 @@ fun PlayerScreen(
     fun BoxScope.PlayerNotices() {
         // Transient notices share one top-centre column, so resume and auto-next
         // can never land on top of each other. They drop below the telemetry
-        // readout when it is on, so the two never touch on a narrow screen.
+        // readout when it is on, and the clearance follows the window height so
+        // short landscape screens keep more of the video clear.
+        val statsSpace = showStatsOverlay && smoothMotion != null
+        val noticeTop = if (statsSpace) {
+            (playerWindow.height * 0.28f).coerceIn(96.dp, 120.dp)
+        } else {
+            (playerWindow.height * 0.16f).coerceIn(56.dp, 72.dp)
+        }
+        val noticePad = if (playerWindow.isCompactLandscape) 12.dp else 16.dp
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(
-                    top = if (showStatsOverlay && smoothMotion != null) 120.dp else 72.dp,
-                    start = 16.dp,
-                    end = 16.dp
+                    top = noticeTop,
+                    start = noticePad,
+                    end = noticePad
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3107,6 +3116,7 @@ fun PlayerScreen(
         }
         LaunchedEffect(stamp) { if (stamp == null) hiddenFor = null }
 
+        val skipBottom = (playerWindow.height * 0.33f).coerceIn(104.dp, 132.dp)
         AnimatedVisibility(
             visible = label != null && !locked && (stamp == null || hiddenFor != stamp),
             enter = fadeIn(Motion.fade(Motion.Standard)),
@@ -3114,7 +3124,7 @@ fun PlayerScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                .padding(end = 18.dp, bottom = 132.dp)
+                .padding(end = 18.dp, bottom = skipBottom)
         ) {
             OptionChip(
                 icon = R.drawable.ic_player_skip_intro,
@@ -5014,11 +5024,16 @@ private fun BoxScope.SeekPreviewLayer(
     } else {
         "  ${if (deltaMs > 0) "+" else "−"}${abs(deltaMs) / 1000}s"
     }
+    val previewBottom = if (controlsVisible) {
+        (LocalBitWindow.current.height * 0.32f).coerceIn(112.dp, 128.dp)
+    } else {
+        40.dp
+    }
     Column(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .windowInsetsPadding(rememberSymmetricSafeDrawing())
-            .padding(bottom = if (controlsVisible) 128.dp else 40.dp),
+            .padding(bottom = previewBottom),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         frame?.let { bitmap ->
