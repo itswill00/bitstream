@@ -220,10 +220,14 @@ fun LogsScreen(onBack: () -> Unit) {
 @Composable
 private fun AppLogList(lines: List<AppLog.Line>, crash: String?) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 20.dp, end = 20.dp, top = 4.dp, bottom = 40.dp
+            start = window.contentPadding,
+            end = window.contentPadding,
+            top = 4.dp,
+            bottom = 40.dp
         ),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -282,6 +286,7 @@ private fun AppLogList(lines: List<AppLog.Line>, crash: String?) {
 @Composable
 private fun SystemLogList(lines: List<String>, loading: Boolean) {
     val s = LocalStrings.current
+    val window = LocalBitWindow.current
     if (lines.isEmpty() && !loading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -295,7 +300,10 @@ private fun SystemLogList(lines: List<String>, loading: Boolean) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 20.dp, end = 20.dp, top = 4.dp, bottom = 40.dp
+            start = window.contentPadding,
+            end = window.contentPadding,
+            top = 4.dp,
+            bottom = 40.dp
         )
     ) {
         items(lines) { line ->
