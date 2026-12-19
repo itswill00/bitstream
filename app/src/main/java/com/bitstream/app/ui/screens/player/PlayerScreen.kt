@@ -517,6 +517,55 @@ private class MutableDataSourceFactory(initial: DataSource.Factory) : DataSource
     override fun createDataSource(): DataSource = delegate.createDataSource()
 }
 
+private data class PlayerScreenPrefs(
+    val doubleTapMs: Int,
+    val keepScreenOnPref: Boolean,
+    val longPressEnabled: Boolean,
+    val controlsTimeoutSec: Int,
+    val gestureSeekEnabled: Boolean,
+    val gestureBrightnessEnabled: Boolean,
+    val gestureVolumeEnabled: Boolean,
+    val autoNextSource: Boolean,
+    val autoNextEpisode: Boolean,
+    val skipIntroSeconds: Int,
+    val skipStampsEnabled: Boolean,
+    val autoSkipEnabled: Boolean,
+    val autoSkipCountdownSec: Int,
+    val defaultQuality: Int,
+    val showPlayerSource: Boolean,
+    val showPlayerEpisode: Boolean,
+    val showPlayerResolution: Boolean,
+    val showPlayerProgress: Boolean,
+    val showPlayerChips: Boolean,
+    val playerIconsOnly: Boolean,
+    val showSmoothChip: Boolean,
+    val showPlayerTitle: Boolean,
+    val showPlayerLock: Boolean,
+    val showPlayerSettings: Boolean,
+    val orientationPref: Int,
+    val autoSubtitle: Boolean,
+    val pipEnabled: Boolean,
+    val autoPip: Boolean,
+)
+
+private class PlayerSheetState {
+    var showSubtitleSheet by mutableStateOf(false)
+    var showSourceSheet by mutableStateOf(false)
+    var showQualitySheet by mutableStateOf(false)
+    var showSpeedSheet by mutableStateOf(false)
+    var showSyncSheet by mutableStateOf(false)
+    var showAudioSheet by mutableStateOf(false)
+    var showSubtitleStyleSheet by mutableStateOf(false)
+    var showDownloadSheet by mutableStateOf(false)
+    var showImportLinkSheet by mutableStateOf(false)
+    var importLink by mutableStateOf("")
+    var showEpisodeSheet by mutableStateOf(false)
+    var showBoostSheet by mutableStateOf(false)
+    var showSleepSheet by mutableStateOf(false)
+    var showSettingsSheet by mutableStateOf(false)
+    var showSmoothSheet by mutableStateOf(false)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -550,6 +599,39 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val watchKeyValue = key ?: watchKey(apiName, title)
 
+    // Player preferences (read once; settings aren't reachable from the player).
+    val prefs = remember {
+        PlayerScreenPrefs(
+            doubleTapMs = SettingsPrefs.doubleTapSeekMs(context),
+            keepScreenOnPref = SettingsPrefs.keepScreenOn(context),
+            longPressEnabled = SettingsPrefs.longPressSpeed(context),
+            controlsTimeoutSec = SettingsPrefs.controlsTimeoutSec(context),
+            gestureSeekEnabled = SettingsPrefs.gestureSeek(context),
+            gestureBrightnessEnabled = SettingsPrefs.gestureBrightness(context),
+            gestureVolumeEnabled = SettingsPrefs.gestureVolume(context),
+            autoNextSource = SettingsPrefs.autoPlayNextSource(context),
+            autoNextEpisode = SettingsPrefs.autoNextEpisode(context),
+            skipIntroSeconds = SettingsPrefs.skipIntroSeconds(context),
+            skipStampsEnabled = SettingsPrefs.skipStamps(context),
+            autoSkipEnabled = SettingsPrefs.autoSkip(context),
+            autoSkipCountdownSec = SettingsPrefs.autoSkipCountdown(context),
+            defaultQuality = SettingsPrefs.defaultQualityHeight(context),
+            showPlayerSource = InterfacePrefs.playerShowSource(context),
+            showPlayerEpisode = InterfacePrefs.playerShowEpisode(context),
+            showPlayerResolution = InterfacePrefs.playerShowResolution(context),
+            showPlayerProgress = InterfacePrefs.playerShowProgress(context),
+            showPlayerChips = InterfacePrefs.playerShowChips(context),
+            playerIconsOnly = InterfacePrefs.playerIconsOnly(context),
+            showSmoothChip = InterfacePrefs.playerShowSmooth(context),
+            showPlayerTitle = InterfacePrefs.playerShowTitle(context),
+            showPlayerLock = InterfacePrefs.playerShowLock(context),
+            showPlayerSettings = InterfacePrefs.playerShowMore(context),
+            orientationPref = SettingsPrefs.orientation(context),
+            autoSubtitle = SettingsPrefs.autoSubtitle(context),
+            pipEnabled = SettingsPrefs.pipEnabled(context),
+            autoPip = SettingsPrefs.autoPip(context),
+        )
+    }
     // Outlives the composition, so the last progress write still lands when the
     // player is closed (a composition-scoped job would be cancelled mid-write).
     val progressScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
@@ -557,34 +639,9 @@ fun PlayerScreen(
         onDispose { progressScope.cancel() }
     }
 
-    // Player preferences (read once; settings aren't reachable from the player).
-    val doubleTapMs = remember { SettingsPrefs.doubleTapSeekMs(context) }
-    val keepScreenOnPref = remember { SettingsPrefs.keepScreenOn(context) }
-    val longPressEnabled = remember { SettingsPrefs.longPressSpeed(context) }
-    val controlsTimeoutSec = remember { SettingsPrefs.controlsTimeoutSec(context) }
-    val gestureSeekEnabled = remember { SettingsPrefs.gestureSeek(context) }
-    val gestureBrightnessEnabled = remember { SettingsPrefs.gestureBrightness(context) }
-    val gestureVolumeEnabled = remember { SettingsPrefs.gestureVolume(context) }
-    val autoNextSource = remember { SettingsPrefs.autoPlayNextSource(context) }
-    val autoNextEpisode = remember { SettingsPrefs.autoNextEpisode(context) }
-    val skipIntroSeconds = remember { SettingsPrefs.skipIntroSeconds(context) }
-    val skipStampsEnabled = remember { SettingsPrefs.skipStamps(context) }
-    val autoSkipEnabled = remember { SettingsPrefs.autoSkip(context) }
-    val autoSkipCountdownSec = remember { SettingsPrefs.autoSkipCountdown(context) }
     var volumeBoostDb by remember { mutableIntStateOf(SettingsPrefs.volumeBoostDb(context)) }
     LaunchedEffect(volumeBoostDb) { VolumeBoost.setGainDb(volumeBoostDb.toFloat()) }
-    val defaultQuality = remember { SettingsPrefs.defaultQualityHeight(context) }
     // Which player elements to show, from Settings > Interface.
-    val showPlayerSource = remember { InterfacePrefs.playerShowSource(context) }
-    val showPlayerEpisode = remember { InterfacePrefs.playerShowEpisode(context) }
-    val showPlayerResolution = remember { InterfacePrefs.playerShowResolution(context) }
-    val showPlayerProgress = remember { InterfacePrefs.playerShowProgress(context) }
-    val showPlayerChips = remember { InterfacePrefs.playerShowChips(context) }
-    val playerIconsOnly = remember { InterfacePrefs.playerIconsOnly(context) }
-    val showSmoothChip = remember { InterfacePrefs.playerShowSmooth(context) }
-    val showPlayerTitle = remember { InterfacePrefs.playerShowTitle(context) }
-    val showPlayerLock = remember { InterfacePrefs.playerShowLock(context) }
-    val showPlayerSettings = remember { InterfacePrefs.playerShowMore(context) }
     // Live stats overlay: toggled here so the sheet switch applies without reopening.
     var showStatsOverlay by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
     // Smooth motion choices are hoisted so the player sheet, the engine and the
@@ -715,12 +772,12 @@ fun PlayerScreen(
     val headerTitle = buildString {
         append(title)
         episodeTag?.let { append(' ').append(it) }
-        if (showPlayerEpisode) {
+        if (prefs.showPlayerEpisode) {
             episodeName?.let { append(" - ").append(it) }
         }
     }
     val headerSource = (variant.source ?: source)
-        ?.takeIf { it.isNotBlank() && showPlayerSource }
+        ?.takeIf { it.isNotBlank() && prefs.showPlayerSource }
 
     // Mirror CloudStream: app OkHttp client (+provider interceptor), real UA.
     val dataSourceFactory = remember(variant) {
@@ -1000,28 +1057,15 @@ fun PlayerScreen(
     var trackInfo by remember { mutableStateOf<Tracks?>(null) }
     // Community intro/recap/credits timestamps (TheIntroDB) for the skip buttons.
     var skipStamps by remember { mutableStateOf<List<SkipStamps.Stamp>>(emptyList()) }
-    var showSubtitleSheet by remember { mutableStateOf(false) }
-    var showSourceSheet by remember { mutableStateOf(false) }
-    var showQualitySheet by remember { mutableStateOf(false) }
-    var showSpeedSheet by remember { mutableStateOf(false) }
-    var showSyncSheet by remember { mutableStateOf(false) }
-    var showAudioSheet by remember { mutableStateOf(false) }
-    var showSubtitleStyleSheet by remember { mutableStateOf(false) }
-    var showDownloadSheet by remember { mutableStateOf(false) }
-    var showImportLinkSheet by remember { mutableStateOf(false) }
-    var importLink by remember { mutableStateOf("") }
-    var showEpisodeSheet by remember { mutableStateOf(false) }
-    var showBoostSheet by remember { mutableStateOf(false) }
-    var showSleepSheet by remember { mutableStateOf(false) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
-    var showSmoothSheet by remember { mutableStateOf(false) }
+    val sheets = remember { PlayerSheetState() }
     // Any picker/sheet open. While one is open the player gestures are disabled
     // and Back closes the sheet instead of leaving the player.
-    val anySheetOpen = showSubtitleSheet || showSourceSheet || showQualitySheet ||
-        showSpeedSheet || showSyncSheet || showAudioSheet || showSubtitleStyleSheet ||
-        showDownloadSheet || showImportLinkSheet || showEpisodeSheet ||
-        showBoostSheet || showSleepSheet || showSettingsSheet || showSmoothSheet
+    val anySheetOpen = sheets.showSubtitleSheet || sheets.showSourceSheet || sheets.showQualitySheet ||
+        sheets.showSpeedSheet || sheets.showSyncSheet || sheets.showAudioSheet || sheets.showSubtitleStyleSheet ||
+        sheets.showDownloadSheet || sheets.showImportLinkSheet || sheets.showEpisodeSheet ||
+        sheets.showBoostSheet || sheets.showSleepSheet || sheets.showSettingsSheet || sheets.showSmoothSheet
     // Sleep timer: ms still left to play before pausing. 0 = off.
+
     var sleepRemainingMs by remember { mutableLongStateOf(0L) }
     // True = stop when the current episode finishes instead of a fixed countdown.
     var sleepEndOfEpisode by remember { mutableStateOf(false) }
@@ -1057,8 +1101,8 @@ fun PlayerScreen(
 
     // Load skip timestamps for the current title/episode: TheIntroDB by TMDB id,
     // plus AniSkip by MyAnimeList id for anime. Best effort.
-    LaunchedEffect(skipStampsEnabled, title, currentSubSeason, currentSubEpisode, malId) {
-        if (!skipStampsEnabled) {
+    LaunchedEffect(prefs.skipStampsEnabled, title, currentSubSeason, currentSubEpisode, malId) {
+        if (!prefs.skipStampsEnabled) {
             skipStamps = emptyList()
             return@LaunchedEffect
         }
@@ -1222,15 +1266,15 @@ fun PlayerScreen(
         if (now - lastTapMs.longValue < 260L) {
             lastTapMs.longValue = 0L
             val fraction = x / width.coerceAtLeast(1)
-            val secs = doubleTapMs / 1000
+            val secs = prefs.doubleTapMs / 1000
             when {
                 fraction < 0.35f -> {
-                    val target = (exo.currentPosition - doubleTapMs).coerceAtLeast(0)
+                    val target = (exo.currentPosition - prefs.doubleTapMs).coerceAtLeast(0)
                     exo.seekTo(target)
                     seekFlash = "−${secs}s"
                 }
                 fraction > 0.65f -> {
-                    val raw = exo.currentPosition + doubleTapMs
+                    val raw = exo.currentPosition + prefs.doubleTapMs
                     // Unknown durations (live streams) report TIME_UNSET, which is
                     // negative. Clamping to it used to send the seek to 0.
                     val target = if (exo.duration > 0) raw.coerceAtMost(exo.duration) else raw
@@ -1255,7 +1299,7 @@ fun PlayerScreen(
     fun switchVariant(link: ExtractorLink) {
         playbackError = null
         buffering = true
-        showSourceSheet = false
+        sheets.showSourceSheet = false
         // A manual source switch supersedes a pending next-episode resolution.
         episodeSwitchJob?.cancel()
         episodeSwitchJob = null
@@ -1318,7 +1362,7 @@ fun PlayerScreen(
     }
 
     // Warm and populate the source list as soon as playback starts. Without
-    // this, autoNextSource had nothing to switch to on an error and the settings
+    // this, prefs.autoNextSource had nothing to switch to on an error and the settings
     // hub opened an empty Sources sheet until the user visited the bottom chip.
     LaunchedEffect(apiName, currentData) {
         loadSources(reload = false)
@@ -1350,7 +1394,7 @@ fun PlayerScreen(
         }
         if (apiName != null && !currentData.isNullOrBlank()) {
             loadSources(reload = true)
-            showSourceSheet = true
+            sheets.showSourceSheet = true
         }
     }
 
@@ -1427,10 +1471,9 @@ fun PlayerScreen(
 
     // Auto-rotate for playback. The default forces landscape, like CloudStream;
     // the user can instead follow the device or lock to portrait.
-    val orientationPref = remember { SettingsPrefs.orientation(context) }
     DisposableEffect(activity) {
         val previous = activity?.requestedOrientation
-        val target = when (orientationPref) {
+        val target = when (prefs.orientationPref) {
             0 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -1444,9 +1487,9 @@ fun PlayerScreen(
 
     // The sync screen is a left/right layout, so force landscape while it is open
     // (the player already defaults to landscape) and restore the choice on close.
-    DisposableEffect(showSyncSheet) {
+    DisposableEffect(sheets.showSyncSheet) {
         val act = activity
-        if (showSyncSheet && act != null) {
+        if (sheets.showSyncSheet && act != null) {
             val previous = act.requestedOrientation
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             onDispose {
@@ -1598,7 +1641,7 @@ fun PlayerScreen(
                 Engine.note(
                     "Player error: ${error.errorCodeName} ${error.message} @ ${variant.url}"
                 )
-                val next = if (autoNextSource) nextUntriedSource() else null
+                val next = if (prefs.autoNextSource) nextUntriedSource() else null
                 if (next != null) {
                     buffering = true
                     switchVariant(next)
@@ -1626,7 +1669,7 @@ fun PlayerScreen(
                 if (state == Player.STATE_ENDED && sleepEndOfEpisode) {
                     sleepEndOfEpisode = false
                     runCatching { exo.pause() }
-                } else if (state == Player.STATE_ENDED && autoNextEpisode &&
+                } else if (state == Player.STATE_ENDED && prefs.autoNextEpisode &&
                     episodeList.size > 1 && episodeIdx < episodeList.size - 1 &&
                     !autoNextCancelled
                 ) {
@@ -1718,7 +1761,7 @@ fun PlayerScreen(
     LaunchedEffect(exo, episodeIdx, currentData) {
         val api = apiName
         val next = episodeList.getOrNull(episodeIdx + 1)
-        if (!autoNextEpisode || api == null || next == null) return@LaunchedEffect
+        if (!prefs.autoNextEpisode || api == null || next == null) return@LaunchedEffect
         while (true) {
             val duration = exo.duration
             val position = exo.currentPosition
@@ -1738,9 +1781,9 @@ fun PlayerScreen(
 
     // Countdown to the next episode for the last stretch of the current one. The
     // actual advance still happens on STATE_ENDED; this only drives the card.
-    LaunchedEffect(exo, episodeIdx, currentData, autoNextEpisode, autoNextCancelled) {
+    LaunchedEffect(exo, episodeIdx, currentData, prefs.autoNextEpisode, autoNextCancelled) {
         nextCountdown = null
-        if (!autoNextEpisode || !hasNextEpisode || autoNextCancelled) return@LaunchedEffect
+        if (!prefs.autoNextEpisode || !hasNextEpisode || autoNextCancelled) return@LaunchedEffect
         while (true) {
             val duration = exo.duration
             val position = exo.currentPosition
@@ -2014,13 +2057,13 @@ fun PlayerScreen(
     // can be applied live and the position is not tied to the video zoom mode.
     val sideSubtitleActive =
         !subtitlesOff && selectedSideSubtitleUrl != null && syncCues.isNotEmpty()
-    val overlayOffsetMs = if (showSyncSheet) syncEditMs else subOffset
+    val overlayOffsetMs = if (sheets.showSyncSheet) syncEditMs else subOffset
 
     // Fast position ticker for the sync screen's cue highlight (only while it is
     // open). The on-screen overlay keeps its own ticker so it can update without
     // recomposing the whole player.
-    LaunchedEffect(showSyncSheet) {
-        while (showSyncSheet) {
+    LaunchedEffect(sheets.showSyncSheet) {
+        while (sheets.showSyncSheet) {
             syncPosition = exo.currentPosition.coerceAtLeast(0)
             delay(100)
         }
@@ -2157,10 +2200,9 @@ fun PlayerScreen(
     // Auto-select a subtitle matching the device language, once per stream, when
     // enabled and the user has not chosen one. If the stream carries no matching
     // track, fetch one from the enabled providers instead.
-    val autoSubtitle = remember { SettingsPrefs.autoSubtitle(context) }
     var autoSubtitleAppliedFor by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(trackInfo, autoSubtitle, selectedSubtitleKey, subtitlesOff) {
-        if (!autoSubtitle || subtitlesOff || selectedSubtitleKey != null) return@LaunchedEffect
+    LaunchedEffect(trackInfo, prefs.autoSubtitle, selectedSubtitleKey, subtitlesOff) {
+        if (!prefs.autoSubtitle || subtitlesOff || selectedSubtitleKey != null) return@LaunchedEffect
         val mediaId = exo.currentMediaItem?.mediaId ?: return@LaunchedEffect
         if (autoSubtitleAppliedFor == mediaId) return@LaunchedEffect
         val wantLang = SettingsPrefs.preferredSubtitleLang(context)
@@ -2231,17 +2273,17 @@ fun PlayerScreen(
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setMaxVideoSize(Int.MAX_VALUE, if (height > 0) height else Int.MAX_VALUE)
             .build()
-        showQualitySheet = false
+        sheets.showQualitySheet = false
         resumeAfterSheetIfNeeded()
     }
 
     // Apply the preferred default quality once per stream, as soon as qualities are
     // known. episodeIdx is a key because a new episode resets maxHeight to Auto and
     // the height list can compare equal, which used to skip the reapply.
-    LaunchedEffect(videoHeights, defaultQuality, episodeIdx) {
-        if (!appliedDefaultQuality && defaultQuality > 0 && videoHeights.isNotEmpty()) {
+    LaunchedEffect(videoHeights, prefs.defaultQuality, episodeIdx) {
+        if (!appliedDefaultQuality && prefs.defaultQuality > 0 && videoHeights.isNotEmpty()) {
             appliedDefaultQuality = true
-            val target = videoHeights.firstOrNull { it <= defaultQuality } ?: videoHeights.last()
+            val target = videoHeights.firstOrNull { it <= prefs.defaultQuality } ?: videoHeights.last()
             maxHeight = target
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setMaxVideoSize(Int.MAX_VALUE, target)
@@ -2254,15 +2296,15 @@ fun PlayerScreen(
     // controlsVisible, so the screen body does not subscribe to the visibility
     // flag; reading it inside the block is not a composition read.
     LaunchedEffect(
-        controlsEpoch, isPlaying, playbackError, controlsTimeoutSec,
-        showSyncSheet, showEpisodeSheet, showSettingsSheet, showSmoothSheet,
+        controlsEpoch, isPlaying, playbackError, prefs.controlsTimeoutSec,
+        sheets.showSyncSheet, sheets.showEpisodeSheet, sheets.showSettingsSheet, sheets.showSmoothSheet,
         seekPreviewMs
     ) {
-        if (controlsVisible && isPlaying && playbackError == null && controlsTimeoutSec > 0 &&
+        if (controlsVisible && isPlaying && playbackError == null && prefs.controlsTimeoutSec > 0 &&
             seekPreviewMs == null &&
-            !showSyncSheet && !showEpisodeSheet && !showSettingsSheet && !showSmoothSheet
+            !sheets.showSyncSheet && !sheets.showEpisodeSheet && !sheets.showSettingsSheet && !sheets.showSmoothSheet
         ) {
-            delay(controlsTimeoutSec * 1000L)
+            delay(prefs.controlsTimeoutSec * 1000L)
             controlsVisible = false
         }
     }
@@ -2374,20 +2416,20 @@ fun PlayerScreen(
     PlayerBackHandler(enabled = !inPip) {
         when {
             anySheetOpen -> {
-                showSubtitleSheet = false
-                showSourceSheet = false
-                showQualitySheet = false
-                showSpeedSheet = false
-                showSyncSheet = false
-                showAudioSheet = false
-                showSubtitleStyleSheet = false
-                showDownloadSheet = false
-                showImportLinkSheet = false
-                showEpisodeSheet = false
-                showBoostSheet = false
-                showSleepSheet = false
-                showSettingsSheet = false
-                showSmoothSheet = false
+                sheets.showSubtitleSheet = false
+                sheets.showSourceSheet = false
+                sheets.showQualitySheet = false
+                sheets.showSpeedSheet = false
+                sheets.showSyncSheet = false
+                sheets.showAudioSheet = false
+                sheets.showSubtitleStyleSheet = false
+                sheets.showDownloadSheet = false
+                sheets.showImportLinkSheet = false
+                sheets.showEpisodeSheet = false
+                sheets.showBoostSheet = false
+                sheets.showSleepSheet = false
+                sheets.showSettingsSheet = false
+                sheets.showSmoothSheet = false
                 resumeAfterSheetIfNeeded()
             }
             locked -> locked = false
@@ -2494,8 +2536,6 @@ fun PlayerScreen(
 
     // Keep the system's PiP parameters current, so while a video plays a swipe home
     // enters PiP automatically (Android 12+) instead of leaving the app.
-    val pipEnabled = remember { SettingsPrefs.pipEnabled(context) }
-    val autoPip = remember { SettingsPrefs.autoPip(context) }
     LaunchedEffect(isPlaying, buffering, videoSize, trackVideoSize, playbackError, anySheetOpen) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
@@ -2504,7 +2544,7 @@ fun PlayerScreen(
                 pipParams(
                     // A dialog would break the PiP transition, so do not enter while
                     // a picker is open. Buffering counts as active, like CloudStream.
-                    autoEnter = pipPossible && pipEnabled && autoPip &&
+                    autoEnter = pipPossible && prefs.pipEnabled && prefs.autoPip &&
                         (isPlaying || buffering) && playbackError == null && !anySheetOpen
                 )
             )
@@ -2643,7 +2683,7 @@ fun PlayerScreen(
             ) {
                 CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
                 Spacer(Modifier.width(12.dp))
-                if (showPlayerTitle) {
+                if (prefs.showPlayerTitle) {
                     Column(modifier = Modifier.weight(1f)) {
                         FitTitle(
                             text = headerTitle,
@@ -2667,7 +2707,7 @@ fun PlayerScreen(
                     Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.width(10.dp))
-                if (showPlayerResolution) {
+                if (prefs.showPlayerResolution) {
                     val label = resolutionLabel
                     when {
                         label != null -> {
@@ -2682,14 +2722,14 @@ fun PlayerScreen(
                         }
                     }
                 }
-                if (showPlayerLock) {
+                if (prefs.showPlayerLock) {
                     CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
                         locked = true
                         controlsVisible = false
                         lockHintEpoch++
                     }
                 }
-                if (showPlayerSettings) {
+                if (prefs.showPlayerSettings) {
                     Spacer(Modifier.width(10.dp))
                     CircleButton(
                         R.drawable.ic_player_settings,
@@ -2697,7 +2737,7 @@ fun PlayerScreen(
                         contentDescription = s.extra2.playbackSettings
                     ) {
                         pauseForSheet()
-                        showSettingsSheet = true
+                        sheets.showSettingsSheet = true
                         bumpControls()
                     }
                 }
@@ -2720,7 +2760,7 @@ fun PlayerScreen(
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp)
             ) {
-                if (showPlayerProgress) {
+                if (prefs.showPlayerProgress) {
                     PlayerProgressRow(
                         exo = exo,
                         onScrub = { seekPreviewMs = it },
@@ -2730,7 +2770,7 @@ fun PlayerScreen(
                         }
                     )
                 }
-                if (showPlayerChips) {
+                if (prefs.showPlayerChips) {
                     Spacer(Modifier.height(10.dp))
                     // One centred, scrollable action bar, like ExoPlayer's bottom
                     // bar and MX Player's option row. The direct buttons are the
@@ -2746,48 +2786,48 @@ fun PlayerScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (smoothMotion != null && showSmoothChip) {
+                            if (smoothMotion != null && prefs.showSmoothChip) {
                                 SmoothMotionChip(smoothMotion) {
                                     pauseForSheet()
-                                    showSmoothSheet = true
+                                    sheets.showSmoothSheet = true
                                     bumpControls()
                                 }
                             }
                             OptionChip(
                                 icon = R.drawable.ic_player_cc,
-                                label = if (playerIconsOnly) null else "CC",
+                                label = if (prefs.playerIconsOnly) null else "CC",
                                 active = activeSubtitle != null,
                                 contentDescription = s.subtitles
                             ) {
                                 pauseForSheet()
-                                showSubtitleSheet = true
+                                sheets.showSubtitleSheet = true
                                 bumpControls()
                             }
                             if (audioEntries.size > 1) {
                                 OptionChip(
                                     icon = R.drawable.ic_player_audio,
-                                    label = if (playerIconsOnly) null else s.audio,
+                                    label = if (prefs.playerIconsOnly) null else s.audio,
                                     active = false,
                                     contentDescription = s.audio
                                 ) {
                                     pauseForSheet()
-                                    showAudioSheet = true
+                                    sheets.showAudioSheet = true
                                     bumpControls()
                                 }
                             }
                             OptionChip(
                                 icon = R.drawable.ic_player_speed,
-                                label = if (playerIconsOnly) null else speedLabel(SPEEDS[speedIndex]),
+                                label = if (prefs.playerIconsOnly) null else speedLabel(SPEEDS[speedIndex]),
                                 active = SPEEDS[speedIndex] != 1.0f,
                                 contentDescription = s.speed
                             ) {
                                 pauseForSheet()
-                                showSpeedSheet = true
+                                sheets.showSpeedSheet = true
                                 bumpControls()
                             }
                             OptionChip(
                                 icon = R.drawable.ic_player_aspect,
-                                label = if (playerIconsOnly) null else ASPECT_LABELS[aspectIndex],
+                                label = if (prefs.playerIconsOnly) null else ASPECT_LABELS[aspectIndex],
                                 active = aspectIndex != 0,
                                 contentDescription = s.extra2.aspectLabel
                             ) {
@@ -2797,7 +2837,7 @@ fun PlayerScreen(
                             if (videoHeights.size > 1) {
                                 OptionChip(
                                     icon = R.drawable.ic_player_quality,
-                                    label = if (playerIconsOnly) {
+                                    label = if (prefs.playerIconsOnly) {
                                         null
                                     } else if (maxHeight > 0) {
                                         "${maxHeight}p"
@@ -2808,27 +2848,27 @@ fun PlayerScreen(
                                     contentDescription = s.quality
                                 ) {
                                     pauseForSheet()
-                                    showQualitySheet = true
+                                    sheets.showQualitySheet = true
                                     bumpControls()
                                 }
                             }
                             if (apiName != null && !currentData.isNullOrBlank()) {
                                 OptionChip(
                                     icon = R.drawable.ic_player_sources,
-                                    label = if (playerIconsOnly) null else s.source,
+                                    label = if (prefs.playerIconsOnly) null else s.source,
                                     active = false,
                                     contentDescription = s.source
                                 ) {
                                     pauseForSheet()
                                     loadSources(reload = false)
-                                    showSourceSheet = true
+                                    sheets.showSourceSheet = true
                                     bumpControls()
                                 }
                             }
                             if (hasNextEpisode) {
                                 OptionChip(
                                     icon = R.drawable.ic_player_next,
-                                    label = if (playerIconsOnly) null else s.nextEpisode,
+                                    label = if (prefs.playerIconsOnly) null else s.nextEpisode,
                                     active = false,
                                     contentDescription = s.nextEpisode
                                 ) {
@@ -2839,12 +2879,12 @@ fun PlayerScreen(
                             if (episodeList.isNotEmpty()) {
                                 OptionChip(
                                     icon = R.drawable.ic_player_episodes,
-                                    label = if (playerIconsOnly) null else s.episodes,
-                                    active = showEpisodeSheet,
+                                    label = if (prefs.playerIconsOnly) null else s.episodes,
+                                    active = sheets.showEpisodeSheet,
                                     contentDescription = s.episodes
                                 ) {
                                     pauseForSheet()
-                                    showEpisodeSheet = true
+                                    sheets.showEpisodeSheet = true
                                     bumpControls()
                                 }
                             }
@@ -2992,8 +3032,8 @@ fun PlayerScreen(
         // the video and there is an episode after this one.
         val toNextEpisode = stamp != null && hasNextEpisode && duration > 0 &&
             duration - stamp.endMs < NEXT_EPISODE_TAIL_MS
-        val fallbackActive = stamp == null && skipIntroSeconds > 0 &&
-            pos in 1L..(skipIntroSeconds * 1000L)
+        val fallbackActive = stamp == null && prefs.skipIntroSeconds > 0 &&
+            pos in 1L..(prefs.skipIntroSeconds * 1000L)
         val baseLabel = when {
             toNextEpisode -> s.nextEpisode
             stamp != null -> when (stamp.kind) {
@@ -3014,7 +3054,7 @@ fun PlayerScreen(
                 exo.seekTo(if (end > 0) end else stamp.endMs)
             } else {
                 val end = duration.coerceAtLeast(0L)
-                exo.seekTo((skipIntroSeconds * 1000L).coerceIn(0L, end))
+                exo.seekTo((prefs.skipIntroSeconds * 1000L).coerceIn(0L, end))
             }
             bumpControls()
         }
@@ -3022,10 +3062,10 @@ fun PlayerScreen(
         // Auto-skip runs a short countdown once per segment, and cancels if the
         // user pauses. CloudStream's "auto skip intro/outro".
         var countdown by remember { mutableStateOf<Int?>(null) }
-        LaunchedEffect(stamp, toNextEpisode, autoSkipEnabled, autoSkipCountdownSec, isPlaying) {
+        LaunchedEffect(stamp, toNextEpisode, prefs.autoSkipEnabled, prefs.autoSkipCountdownSec, isPlaying) {
             countdown = null
-            if (!autoSkipEnabled || stamp == null || !isPlaying) return@LaunchedEffect
-            for (i in autoSkipCountdownSec downTo 1) {
+            if (!prefs.autoSkipEnabled || stamp == null || !isPlaying) return@LaunchedEffect
+            for (i in prefs.autoSkipCountdownSec downTo 1) {
                 countdown = i
                 delay(1_000)
             }
@@ -3040,8 +3080,8 @@ fun PlayerScreen(
         // CloudStream hides the button a few seconds after it appears so it does
         // not sit on screen through a long intro. It comes back on the next segment.
         var hiddenFor by remember { mutableStateOf<SkipStamps.Stamp?>(null) }
-        LaunchedEffect(stamp, autoSkipEnabled, isPlaying) {
-            if (stamp == null || !isPlaying || autoSkipEnabled) return@LaunchedEffect
+        LaunchedEffect(stamp, prefs.autoSkipEnabled, isPlaying) {
+            if (stamp == null || !isPlaying || prefs.autoSkipEnabled) return@LaunchedEffect
             delay(6_000)
             hiddenFor = stamp
         }
@@ -3105,7 +3145,7 @@ fun PlayerScreen(
     fun BoxScope.PlayerTransport() {
         // Center transport controls (hidden while the sync panel is open).
         AnimatedVisibility(
-            visible = controlsVisible && !locked && !showSyncSheet,
+            visible = controlsVisible && !locked && !sheets.showSyncSheet,
             enter = fadeIn(Motion.fade(Motion.Standard)),
             exit = fadeOut(Motion.fade(Motion.Exit)),
             modifier = Modifier.align(Alignment.Center)
@@ -3118,7 +3158,7 @@ fun PlayerScreen(
                     icon = R.drawable.ic_player_replay,
                     contentDescription = s.extra.rewind,
                     direction = -1,
-                    stepMs = doubleTapMs.toLong()
+                    stepMs = prefs.doubleTapMs.toLong()
                 ) { seekBy(it); controlsEpoch++ }
                 PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
                     if (exo.isPlaying) exo.pause() else exo.play()
@@ -3128,7 +3168,7 @@ fun PlayerScreen(
                     icon = R.drawable.ic_player_forward,
                     contentDescription = s.extra.forward,
                     direction = 1,
-                    stepMs = doubleTapMs.toLong()
+                    stepMs = prefs.doubleTapMs.toLong()
                 ) { seekBy(it); controlsEpoch++ }
             }
         }
@@ -3223,7 +3263,7 @@ fun PlayerScreen(
                     screenHz = screenHz,
                     onOpen = {
                         pauseForSheet()
-                        showSmoothSheet = true
+                        sheets.showSmoothSheet = true
                     }
                 )
             }
@@ -3326,7 +3366,7 @@ fun PlayerScreen(
                             val event = withTimeoutOrNull(45L) { awaitPointerEvent() }
                             if (event == null) {
                                 if (!longPress && !pinching && mode == 0 && !inSystemGestureEdge &&
-                                    exo.isPlaying && longPressEnabled &&
+                                    exo.isPlaying && prefs.longPressEnabled &&
                                     System.currentTimeMillis() - startTime >= 450L
                                 ) {
                                     longPress = true
@@ -3367,13 +3407,13 @@ fun PlayerScreen(
                             val total = change.position - startPos
                             if (!moved && (abs(total.x) > slop || abs(total.y) > slop)) moved = true
                             if (!longPress && mode == 0 && !inSystemGestureEdge) {
-                                if (gestureSeekEnabled && exo.duration > 0 && abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
+                                if (prefs.gestureSeekEnabled && exo.duration > 0 && abs(total.x) > slop && abs(total.x) >= abs(total.y)) {
                                     mode = 1
                                     startPositionMs = exo.currentPosition
                                     controlsVisible = false
                                 } else if (abs(total.y) > slop && abs(total.y) > abs(total.x)) {
                                     val right = startPos.x > size.width / 2f
-                                    if ((right && gestureVolumeEnabled) || (!right && gestureBrightnessEnabled)) {
+                                    if ((right && prefs.gestureVolumeEnabled) || (!right && prefs.gestureBrightnessEnabled)) {
                                         mode = if (right) 2 else 3
                                         if (mode == 2) volumeLevel = currentVolumeFraction()
                                         controlsVisible = false
@@ -3431,7 +3471,7 @@ fun PlayerScreen(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
-                    keepScreenOn = keepScreenOnPref
+                    keepScreenOn = prefs.keepScreenOnPref
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     // Keep the caption view out of the aspect-ratio frame. In Zoom
                     // mode that frame grows past the screen, which pushed the
@@ -3469,7 +3509,7 @@ fun PlayerScreen(
                 if (view.player !== exo) {
                     view.player = exo
                 }
-                if (view.keepScreenOn != keepScreenOnPref) view.keepScreenOn = keepScreenOnPref
+                if (view.keepScreenOn != prefs.keepScreenOnPref) view.keepScreenOn = prefs.keepScreenOnPref
                 if (view.resizeMode != ASPECT_MODES[aspectIndex]) {
                     view.resizeMode = ASPECT_MODES[aspectIndex]
                 }
@@ -3536,7 +3576,7 @@ fun PlayerScreen(
     fun PlayerSheets() {
         // Deleting a saved download removes the file, so it is confirmed.
         var confirmRemoveDownload by remember { mutableStateOf(false) }
-        if (showSyncSheet) {
+        if (sheets.showSyncSheet) {
             SubtitleSyncDialog(
                 cues = syncCues,
                 loading = syncLoading,
@@ -3549,17 +3589,17 @@ fun PlayerScreen(
                 },
                 onApply = {
                     updateOffset(syncEditMs)
-                    showSyncSheet = false
+                    sheets.showSyncSheet = false
                     resumeAfterSheetIfNeeded()
                 },
                 onReset = {
                     syncEditMs = 0L
                     updateOffset(0L)
-                    showSyncSheet = false
+                    sheets.showSyncSheet = false
                     resumeAfterSheetIfNeeded()
                 },
                 onCancel = {
-                    showSyncSheet = false
+                    sheets.showSyncSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             )
@@ -3569,7 +3609,7 @@ fun PlayerScreen(
         // so their entrance and exit are animated here. An `if` cut them in and
         // out between frames while the dialog pickers slid in.
         AnimatedVisibility(
-            visible = showSubtitleSheet,
+            visible = sheets.showSubtitleSheet,
             enter = Motion.sheetEnter(),
             exit = Motion.sheetExit()
         ) {
@@ -3613,53 +3653,53 @@ fun PlayerScreen(
                 canSync = selectedSideSubtitleUrl != null,
                 onSelectOff = {
                     disableSubtitles()
-                    showSubtitleSheet = false
+                    sheets.showSubtitleSheet = false
                     resume()
                 },
                 onSelectTrack = { track ->
                     chooseSubtitle(track.key, track.label, track.lang)
-                    showSubtitleSheet = false
+                    sheets.showSubtitleSheet = false
                     resume()
                 },
                 onStyle = {
-                    showSubtitleSheet = false
+                    sheets.showSubtitleSheet = false
                     pauseForSheet()
-                    showSubtitleStyleSheet = true
+                    sheets.showSubtitleStyleSheet = true
                 },
                 onSync = {
-                    showSubtitleSheet = false
+                    sheets.showSubtitleSheet = false
                     pauseForSheet()
                     syncEditMs = subOffset
                     // Set the position before the sheet composes. The ticker starts
                     // a frame later, so the cue list would otherwise centre on the
                     // first cue instead of the line that is actually showing.
                     syncPosition = exo.currentPosition.coerceAtLeast(0L)
-                    showSyncSheet = true
+                    sheets.showSyncSheet = true
                 },
                 onImportLink = {
-                    showSubtitleSheet = false
-                    importLink = ""
-                    showImportLinkSheet = true
+                    sheets.showSubtitleSheet = false
+                    sheets.importLink = ""
+                    sheets.showImportLinkSheet = true
                 },
                 onImportFile = {
-                    showSubtitleSheet = false
+                    sheets.showSubtitleSheet = false
                     subtitleImportLauncher.launch(
                         arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*")
                     )
                 },
                 onDownload = {
-                    showSubtitleSheet = false
-                    showDownloadSheet = true
+                    sheets.showSubtitleSheet = false
+                    sheets.showDownloadSheet = true
                 },
                 onClose = {
-                    showSubtitleSheet = false
+                    sheets.showSubtitleSheet = false
                     resume()
                 }
             )
         }
 
         AnimatedVisibility(
-            visible = showDownloadSheet,
+            visible = sheets.showDownloadSheet,
             enter = Motion.sheetEnter(),
             exit = Motion.sheetExit()
         ) {
@@ -3670,7 +3710,7 @@ fun PlayerScreen(
                 episode = currentSubEpisode,
                 year = year,
                 onDismiss = {
-                    showDownloadSheet = false
+                    sheets.showDownloadSheet = false
                     resumeAfterSheetIfNeeded()
                 },
                 onPicked = { file, lang ->
@@ -3687,37 +3727,37 @@ fun PlayerScreen(
                     downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
                     // The downloaded track's media id is its URL; select it by key.
                     chooseSubtitle(url, lang.ifBlank { s.subtitles }, lang.ifBlank { null })
-                    showDownloadSheet = false
+                    sheets.showDownloadSheet = false
                     Toast.makeText(context, s.done, Toast.LENGTH_SHORT).show()
                     resumeAfterSheetIfNeeded()
                 }
             )
         }
 
-        if (showImportLinkSheet) {
+        if (sheets.showImportLinkSheet) {
             PickerOverlay(
                 title = s.extra.subtitleImportLink,
                 windowInsets = rememberSymmetricSafeDrawing(),
                 onClose = {
-                    showImportLinkSheet = false
+                    sheets.showImportLinkSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
-                DownloadField(importLink, s.extra.subtitleImportLinkHint) { importLink = it }
+                DownloadField(sheets.importLink, s.extra.subtitleImportLinkHint) { sheets.importLink = it }
                 Spacer(Modifier.height(12.dp))
                 GhostPill(s.add) {
-                    importSubtitleLink(importLink)
-                    showImportLinkSheet = false
+                    importSubtitleLink(sheets.importLink)
+                    sheets.showImportLinkSheet = false
                 }
             }
         }
 
-        if (showSubtitleStyleSheet) {
+        if (sheets.showSubtitleStyleSheet) {
             PickerOverlay(
                     windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.subtitleStyle,
                 onClose = {
-                    showSubtitleStyleSheet = false
+                    sheets.showSubtitleStyleSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -3728,12 +3768,12 @@ fun PlayerScreen(
             }
         }
 
-        if (showSpeedSheet) {
+        if (sheets.showSpeedSheet) {
             PickerOverlay(
                     windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.speed,
                 onClose = {
-                    showSpeedSheet = false
+                    sheets.showSpeedSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -3745,7 +3785,7 @@ fun PlayerScreen(
                         speedIndex = SPEEDS.indexOf(speed)
                         exo.setPlaybackSpeed(speed)
                         SettingsPrefs.setPlaybackSpeed(context, speed)
-                        showSpeedSheet = false
+                        sheets.showSpeedSheet = false
                         resumeAfterSheetIfNeeded()
                     }
                     Spacer(Modifier.height(8.dp))
@@ -3753,13 +3793,13 @@ fun PlayerScreen(
             }
         }
 
-        if (showAudioSheet) {
+        if (sheets.showAudioSheet) {
             PickerOverlay(
                     windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.audio,
                 subtitle = activeAudio,
                 onClose = {
-                    showAudioSheet = false
+                    sheets.showAudioSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -3769,7 +3809,7 @@ fun PlayerScreen(
                         selected = entry.selected
                     ) {
                         selectAudio(entry.key, entry.label, entry.lang)
-                        showAudioSheet = false
+                        sheets.showAudioSheet = false
                         resumeAfterSheetIfNeeded()
                     }
                     Spacer(Modifier.height(8.dp))
@@ -3778,7 +3818,7 @@ fun PlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = showEpisodeSheet,
+            visible = sheets.showEpisodeSheet,
             enter = Motion.sheetEnter(),
             exit = Motion.sheetExit()
         ) {
@@ -3792,12 +3832,12 @@ fun PlayerScreen(
                 currentIndex = episodeIdx,
                 progress = episodeProgress,
                 onPick = { index ->
-                    showEpisodeSheet = false
+                    sheets.showEpisodeSheet = false
                     resumeAfterSheetIfNeeded()
                     if (index != episodeIdx) playEpisode(index)
                 },
                 onClose = {
-                    showEpisodeSheet = false
+                    sheets.showEpisodeSheet = false
                     resumeAfterSheetIfNeeded()
                 },
                 onToggleWatched = { index ->
@@ -3816,13 +3856,13 @@ fun PlayerScreen(
             )
         }
 
-        if (showBoostSheet) {
+        if (sheets.showBoostSheet) {
             PickerOverlay(
                     windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra.volumeBoost,
                 subtitle = s.extra.volumeBoostDesc,
                 onClose = {
-                    showBoostSheet = false
+                    sheets.showBoostSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -3866,7 +3906,7 @@ fun PlayerScreen(
             }
         }
 
-        if (showSmoothSheet && smoothMotion != null) {
+        if (sheets.showSmoothSheet && smoothMotion != null) {
             val status by smoothMotion.status.collectAsState()
             val history = rememberSmoothHistory(smoothMotion)
             val stats = history.lastOrNull()
@@ -3881,7 +3921,7 @@ fun PlayerScreen(
                 title = s.extra2.smoothMotion,
                 subtitle = s.extra2.smoothMotionDesc,
                 onClose = {
-                    showSmoothSheet = false
+                    sheets.showSmoothSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -4049,7 +4089,7 @@ fun PlayerScreen(
             }
         }
 
-        if (showSourceSheet) {
+        if (sheets.showSourceSheet) {
             val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
                 ?.let { it.name.ifBlank { it.source } }
                 ?.takeIf { it.isNotBlank() }
@@ -4082,7 +4122,7 @@ fun PlayerScreen(
                 title = s.source,
                 subtitle = currentSourceName?.let { "${s.extra.sourcesNowPlaying}: $it" },
                 onClose = {
-                    showSourceSheet = false
+                    sheets.showSourceSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -4093,9 +4133,9 @@ fun PlayerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         GhostPill(s.quality) {
-                            showSourceSheet = false
+                            sheets.showSourceSheet = false
                             pauseForSheet()
-                            showQualitySheet = true
+                            sheets.showQualitySheet = true
                         }
                         if (sourcesLoading) {
                             androidx.compose.material3.CircularProgressIndicator(
@@ -4161,12 +4201,12 @@ fun PlayerScreen(
             }
         }
 
-        if (showQualitySheet) {
+        if (sheets.showQualitySheet) {
             PickerOverlay(
                     windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.quality,
                 onClose = {
-                    showQualitySheet = false
+                    sheets.showQualitySheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -4184,13 +4224,13 @@ fun PlayerScreen(
             }
         }
 
-        if (showSleepSheet) {
+        if (sheets.showSleepSheet) {
             PickerOverlay(
                     windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra.sleepTimer,
                 subtitle = playingTitle,
                 onClose = {
-                    showSleepSheet = false
+                    sheets.showSleepSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
@@ -4203,7 +4243,7 @@ fun PlayerScreen(
                     sleepRemainingMs = 0L
                     sleepEndOfEpisode = false
                     sleepEpoch++
-                    showSleepSheet = false
+                    sheets.showSleepSheet = false
                     resumeAfterSheetIfNeeded()
                 }
                 listOf(15, 30, 45, 60).forEach { minutes ->
@@ -4216,7 +4256,7 @@ fun PlayerScreen(
                         sleepRemainingMs = minutes * 60_000L
                         sleepEndOfEpisode = false
                         sleepEpoch++
-                        showSleepSheet = false
+                        sheets.showSleepSheet = false
                         resumeAfterSheetIfNeeded()
                     }
                 }
@@ -4230,23 +4270,23 @@ fun PlayerScreen(
                     sleepRemainingMs = 0L
                     sleepEndOfEpisode = true
                     sleepEpoch++
-                    showSleepSheet = false
+                    sheets.showSleepSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             }
         }
 
-        if (showSettingsSheet) {
+        if (sheets.showSettingsSheet) {
             // One hub for everything the player can change, like ExoPlayer's
             // settings menu and MX Player's options list. The direct buttons on the
             // action bar are shortcuts into these same sheets, so there is one
             // implementation per concern.
             val closeAndResume = {
-                showSettingsSheet = false
+                sheets.showSettingsSheet = false
                 resumeAfterSheetIfNeeded()
             }
             // Opening a subsection keeps the pause; the sub-sheet resumes on close.
-            val into: () -> Unit = { showSettingsSheet = false }
+            val into: () -> Unit = { sheets.showSettingsSheet = false }
             PickerOverlay(
                 windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra2.playbackSettings,
@@ -4260,7 +4300,7 @@ fun PlayerScreen(
                     speedLabel(SPEEDS[speedIndex])
                 ) {
                     into()
-                    showSpeedSheet = true
+                    sheets.showSpeedSheet = true
                 }
                 Spacer(Modifier.height(8.dp))
                 MoreActionRow(
@@ -4279,7 +4319,7 @@ fun PlayerScreen(
                         if (maxHeight > 0) "${maxHeight}p" else s.auto
                     ) {
                         into()
-                        showQualitySheet = true
+                        sheets.showQualitySheet = true
                     }
                 }
                 if (apiName != null && !currentData.isNullOrBlank()) {
@@ -4287,7 +4327,7 @@ fun PlayerScreen(
                     MoreActionRow(R.drawable.ic_player_sources, s.source) {
                         into()
                         loadSources(reload = false)
-                        showSourceSheet = true
+                        sheets.showSourceSheet = true
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -4297,26 +4337,26 @@ fun PlayerScreen(
                     s.extra.volumeBoostDb(volumeBoostDb)
                 ) {
                     into()
-                    showBoostSheet = true
+                    sheets.showBoostSheet = true
                 }
 
                 Spacer(Modifier.height(18.dp))
                 SheetSection(s.extra2.tracksSection)
                 MoreActionRow(R.drawable.ic_player_cc, s.subtitles, activeSubtitle) {
                     into()
-                    showSubtitleSheet = true
+                    sheets.showSubtitleSheet = true
                 }
                 if (audioEntries.size > 1) {
                     Spacer(Modifier.height(8.dp))
                     MoreActionRow(R.drawable.ic_player_audio, s.audio, activeAudio) {
                         into()
-                        showAudioSheet = true
+                        sheets.showAudioSheet = true
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 MoreActionRow(R.drawable.ic_player_subtitle_style, s.subtitleStyle) {
                     into()
-                    showSubtitleStyleSheet = true
+                    sheets.showSubtitleStyleSheet = true
                 }
                 if (selectedSideSubtitleUrl != null) {
                     Spacer(Modifier.height(8.dp))
@@ -4329,7 +4369,7 @@ fun PlayerScreen(
                         syncEditMs = subOffset
                         // Set before the sheet composes, like the left-rail button.
                         syncPosition = exo.currentPosition.coerceAtLeast(0L)
-                        showSyncSheet = true
+                        sheets.showSyncSheet = true
                     }
                 }
 
@@ -4342,7 +4382,7 @@ fun PlayerScreen(
                         null
                     ) {
                         into()
-                        showSmoothSheet = true
+                        sheets.showSmoothSheet = true
                     }
                 }
 
@@ -4351,7 +4391,7 @@ fun PlayerScreen(
                 if (episodeList.isNotEmpty()) {
                     MoreActionRow(R.drawable.ic_player_episodes, s.episodes) {
                         into()
-                        showEpisodeSheet = true
+                        sheets.showEpisodeSheet = true
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -4394,15 +4434,15 @@ fun PlayerScreen(
                     }
                 ) {
                     // The sleep sheet resumes playback on its own close.
-                    showSettingsSheet = false
-                    showSleepSheet = true
+                    sheets.showSettingsSheet = false
+                    sheets.showSleepSheet = true
                 }
-                if (pipPossible && pipEnabled && playbackError == null &&
+                if (pipPossible && prefs.pipEnabled && playbackError == null &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ) {
                     Spacer(Modifier.height(8.dp))
                     MoreActionRow(R.drawable.ic_player_pip, s.extra.pictureInPicture) {
-                        showSettingsSheet = false
+                        sheets.showSettingsSheet = false
                         resumeAfterSheetIfNeeded()
                         enterPip()
                     }
@@ -4411,7 +4451,7 @@ fun PlayerScreen(
                 MoreActionRow(R.drawable.ic_player_external, s.extra.externalPlayer) {
                     // Handing the stream to another app must silence the internal
                     // player; resuming it here left both playing at once.
-                    showSettingsSheet = false
+                    sheets.showSettingsSheet = false
                     resumeAfterSheet = false
                     sheetPauseHeld = false
                     runCatching { exo.pause() }
@@ -4430,7 +4470,7 @@ fun PlayerScreen(
                     confirmRemoveDownload = false
                     OfflineStore.remove(context, variant.url)
                     downloadState = Download.STATE_STOPPED
-                    showSettingsSheet = false
+                    sheets.showSettingsSheet = false
                     resumeAfterSheetIfNeeded()
                 },
                 onCancel = { confirmRemoveDownload = false }
