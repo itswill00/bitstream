@@ -120,6 +120,9 @@ class AppNavigator internal constructor(
     private val overlay: SnapshotStateList<Route> =
         mutableStateListOf<Route>().apply { addAll(initialOverlay) }
 
+    /** Visited tabs behind the active tab, newest last, capped so it cannot grow forever. */
+    private val tabBackStack = mutableStateListOf<BitTab>()
+
     val hasOverlay: Boolean get() = overlay.isNotEmpty()
 
     val current: Route
@@ -133,7 +136,7 @@ class AppNavigator internal constructor(
     val backTarget: Route?
         get() = when {
             overlay.isNotEmpty() -> overlay.getOrNull(overlay.size - 2) ?: routeForTab(tab)
-            tab != BitTab.Home -> routeForTab(BitTab.Home)
+            tab != BitTab.Home -> routeForTab(tabBackStack.lastOrNull() ?: BitTab.Home)
             else -> null
         }
 
@@ -147,6 +150,23 @@ class AppNavigator internal constructor(
 
     fun selectTab(newTab: BitTab) {
         direction = newTab.ordinal.compareTo(tab.ordinal)
+        if (newTab != tab) {
+            if (newTab == BitTab.Home) {
+                tabBackStack.clear()
+            } else {
+                // Tapping a tab that is already in history moves it to the
+                // current position instead of leaving a stale copy behind.
+                while (tabBackStack.remove(newTab)) {
+                    // remove all older occurrences
+                }
+                if (tab != BitTab.Home && tabBackStack.lastOrNull() != tab) {
+                    tabBackStack.add(tab)
+                    while (tabBackStack.size > MAX_TAB_HISTORY) {
+                        tabBackStack.removeAt(0)
+                    }
+                }
+            }
+        }
         tab = newTab
         overlay.clear()
     }
@@ -156,10 +176,27 @@ class AppNavigator internal constructor(
         overlay.add(route)
     }
 
-    fun back() {
-        if (overlay.isEmpty()) return
-        direction = -1
-        overlay.removeAt(overlay.size - 1)
+    /**
+     * Navigates back through overlays first, then through the tab history, and
+     * finally to the Home root. Returns false only at the Home root, where the
+     * caller owns the double-back exit guard.
+     */
+    fun back(): Boolean {
+        if (overlay.isNotEmpty()) {
+            direction = -1
+            overlay.removeAt(overlay.size - 1)
+            return true
+        }
+        if (tab == BitTab.Home) return false
+        val target = tabBackStack.removeLastOrNull() ?: BitTab.Home
+        direction = target.ordinal.compareTo(tab.ordinal)
+        tab = target
+        overlay.clear()
+        return true
+    }
+
+    private companion object {
+        const val MAX_TAB_HISTORY = 10
     }
 }
 

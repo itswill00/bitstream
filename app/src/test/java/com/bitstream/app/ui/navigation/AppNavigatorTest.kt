@@ -2,7 +2,9 @@ package com.bitstream.app.ui.navigation
 
 import com.bitstream.app.ui.components.BitTab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppNavigatorTest {
@@ -19,6 +21,31 @@ class AppNavigatorTest {
         assertEquals(Route.Home, navigator(BitTab.Library).backTarget)
         assertEquals(Route.Home, navigator(BitTab.Sources).backTarget)
         assertEquals(Route.Home, navigator(BitTab.Settings).backTarget)
+    }
+
+    @Test
+    fun tabHistoryReturnsToPreviousTabsBeforeHome() {
+        val nav = navigator(BitTab.Home)
+        nav.selectTab(BitTab.Search)
+        nav.selectTab(BitTab.Library)
+        assertEquals(Route.Search, nav.backTarget)
+        assertTrue(nav.back())
+        assertEquals(Route.Search, nav.current)
+        assertEquals(Route.Home, nav.backTarget)
+        assertTrue(nav.back())
+        assertEquals(Route.Home, nav.current)
+        assertNull(nav.backTarget)
+        assertFalse(nav.back())
+    }
+
+    @Test
+    fun selectingHomeClearsTabHistory() {
+        val nav = navigator(BitTab.Home)
+        nav.selectTab(BitTab.Search)
+        nav.selectTab(BitTab.Library)
+        nav.selectTab(BitTab.Home)
+        assertNull(nav.backTarget)
+        assertFalse(nav.back())
     }
 
     @Test
