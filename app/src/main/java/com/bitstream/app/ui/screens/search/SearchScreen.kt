@@ -146,6 +146,8 @@ fun SearchScreen(
         mutableStateOf<String?>(if (memoryFresh) SearchMemory.selectedType else null)
     }
     var skipInitialSearch by remember { mutableStateOf(memoryFresh) }
+    var searchEpoch by remember { mutableIntStateOf(0) }
+    var handledSearchEpoch by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         SearchRequest.consume()?.let { requested ->
             // A request from another screen is a new search, never a restored one.
@@ -288,7 +290,9 @@ fun SearchScreen(
     }
     val hasProviders = activeProviders > 0
 
-    LaunchedEffect(query, hasProviders, providerVersion, interfaceRevision) {
+    LaunchedEffect(query, hasProviders, providerVersion, interfaceRevision, searchEpoch) {
+        val immediate = searchEpoch != handledSearchEpoch
+        handledSearchEpoch = searchEpoch
         if (skipInitialSearch) {
             skipInitialSearch = false
             if (query.trim().isNotEmpty() && hasProviders) return@LaunchedEffect
@@ -298,7 +302,7 @@ fun SearchScreen(
             loading = true
             live = emptyList()
             SearchMemory.liveQuery = trimmed
-            delay(350)
+            if (!immediate) delay(350)
             searchLiveProgressive(trimmed).collect { partial ->
                 live = partial.filter {
                     nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
@@ -367,7 +371,16 @@ fun SearchScreen(
                     SearchBar(
                         query = query,
                         placeholder = s.searchPlaceholder,
-                        onQueryChange = { query = it }
+                        onQueryChange = { query = it },
+                        onSearch = {
+                            focusManager.clearFocus()
+                            val trimmed = query.trim()
+                            if (trimmed.isNotEmpty() &&
+                                (loading || trimmed != SearchMemory.liveQuery.trim())
+                            ) {
+                                searchEpoch++
+                            }
+                        }
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -415,7 +428,16 @@ fun SearchScreen(
                     SearchBar(
                         query = query,
                         placeholder = s.searchPlaceholder,
-                        onQueryChange = { query = it }
+                        onQueryChange = { query = it },
+                        onSearch = {
+                            focusManager.clearFocus()
+                            val trimmed = query.trim()
+                            if (trimmed.isNotEmpty() &&
+                                (loading || trimmed != SearchMemory.liveQuery.trim())
+                            ) {
+                                searchEpoch++
+                            }
+                        }
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -461,7 +483,10 @@ fun SearchScreen(
                     recentVersion = recentVersion,
                     hasProviders = hasProviders,
                     providerVersion = providerVersion,
-                    onPickQuery = { query = it },
+                    onPickQuery = {
+                        query = it
+                        searchEpoch++
+                    },
                     onClearRecents = { confirmClearRecents = true },
                     onRemoveRecent = { q ->
                         RecentSearches.remove(context, q)
@@ -639,6 +664,7 @@ fun SearchScreen(
             onOpenSearch = {
                 matchTitle = null
                 query = title
+                searchEpoch++
             }
         )
     }
@@ -944,7 +970,12 @@ private fun SkeletonGrid() {
 }
 
 @Composable
-private fun SearchBar(query: String, placeholder: String, onQueryChange: (String) -> Unit) {
+private fun SearchBar(
+    query: String,
+    placeholder: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit
+) {
     val s = LocalStrings.current
     val focusManager = LocalFocusManager.current
     Row(
@@ -979,7 +1010,7 @@ private fun SearchBar(query: String, placeholder: String, onQueryChange: (String
                 ),
                 cursorBrush = SolidColor(BitCyan),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.fillMaxWidth()
                     .semantics { contentDescription = placeholder }
             )
