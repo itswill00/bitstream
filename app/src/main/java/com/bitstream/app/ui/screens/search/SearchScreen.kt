@@ -704,14 +704,16 @@ private fun BlankState(
         trendingLoading = false
     }
 
+    val compact = window.isCompactLandscape
+    val emptyHeight = if (compact) 96.dp else 180.dp
     // The recents live in the same scrolling grid as the trending titles, so a
     // long list pushes the section down instead of squeezing or covering it.
     LazyVerticalGrid(
         state = state,
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
         contentPadding = PaddingValues(bottom = window.bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         if (recents.isNotEmpty()) {
@@ -769,7 +771,7 @@ private fun BlankState(
                     message = s.preparingProviders,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .height(emptyHeight)
                 )
             }
 
@@ -784,7 +786,7 @@ private fun BlankState(
                     message = s.extra2.emptyTrending,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .height(emptyHeight)
                 )
             }
 
@@ -905,12 +907,13 @@ private fun ResultGrid(
     onLongPress: (LiveResult) -> Unit
 ) {
     val window = LocalBitWindow.current
+    val compact = window.isCompactLandscape
     LazyVerticalGrid(
         state = state,
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
         contentPadding = PaddingValues(bottom = window.bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(items, key = { _, item -> "${item.apiName}|${item.url}" }) { i, item ->

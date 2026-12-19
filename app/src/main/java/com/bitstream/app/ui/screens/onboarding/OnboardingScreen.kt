@@ -505,7 +505,9 @@ private fun SourcesStep(
                         message = s.extra2.noMatches,
                         action = s.extra2.clearFilter,
                         onAction = { query = "" },
-                        modifier = Modifier.fillMaxWidth().height(140.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (compact) 96.dp else 140.dp)
                     )
                 }
             }
