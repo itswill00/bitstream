@@ -3,7 +3,10 @@ package com.bitstream.app.ui.screens.home
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -750,25 +753,27 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
             // inside graphicsLayer (draw phase), not in the page body, so swiping
             // does not recompose the slide and its two images every frame.
             val item = items[Math.floorMod(page, count)]
+            val pageOffset = {
+                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+            }
             HeroSlide(
                 item = item,
                 details = details["${item.apiName}|${item.url}"],
                 compact = compact,
+                pageOffset = pageOffset,
                 modifier = Modifier.graphicsLayer {
-                    val signedOffset = (
-                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                        ).coerceIn(-1f, 1f)
+                    val signedOffset = pageOffset().coerceIn(-1f, 1f)
                     val depth = 1f - signedOffset.absoluteValue
-                    // CloudStream lays the slides out as a shallow carousel:
-                    // the neighbours sit slightly smaller and angled away from
-                    // the viewer. Keep the centre slide perfectly flat so text
-                    // and logo artwork stay crisp while it is resting.
-                    val scale = lerp(0.88f, 1f, depth)
+                    // A shallow 3D coverflow: neighbours sit smaller, slightly
+                    // dimmed and angled away, while the centre slide rests flat
+                    // so logo artwork and genre chips stay crisp. The whole read
+                    // happens in the draw phase, never in composition.
+                    val scale = lerp(0.86f, 1f, depth)
                     scaleX = scale
                     scaleY = scale
-                    rotationY = signedOffset * 16f
-                    cameraDistance = 20f * pixelDensity
-                    alpha = lerp(0.45f, 1f, depth)
+                    rotationY = signedOffset * 22f
+                    cameraDistance = 16f * pixelDensity
+                    alpha = lerp(0.58f, 1f, depth)
                 }
             )
         }
@@ -842,34 +847,49 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroSlide(
     item: LiveResult,
     details: LoadResponse?,
     compact: Boolean,
+    pageOffset: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val banner = details?.backgroundPosterUrl?.takeIf { it.isNotBlank() } ?: item.posterUrl
     val logo = details?.logoUrl?.takeIf { it.isNotBlank() }
-    val tags = details?.tags?.filter { it.isNotBlank() }?.take(3).orEmpty()
+    val tags = details?.tags?.filter { it.isNotBlank() }?.distinct()?.take(4).orEmpty()
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .clip(SmoothCornerShape(26.dp))
             .background(Ink)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), SmoothCornerShape(26.dp))
     ) {
         if (!banner.isNullOrBlank()) {
             AsyncImage(
                 model = banner,
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Parallax the artwork inside the card as the pager moves.
+                    // The extra 14% scale leaves a 7% margin on every side, more
+                    // than the 5.5% horizontal travel, so the card edge can never
+                    // expose a transparent strip.
+                    .graphicsLayer {
+                        val signed = pageOffset().coerceIn(-1f, 1f)
+                        scaleX = 1.14f
+                        scaleY = 1.14f
+                        translationX = -signed * size.width * 0.055f
+                        translationY = -signed * size.height * 0.012f
+                    }
             )
         }
 
-        // CloudStream-style shadows: a short one at the top for the chips and a
-        // taller one at the bottom for the logo, title and tags.
+        // CloudStream-style shadows: a short one at the top for the type chip and
+        // a taller one at the bottom for the logo, title and genre chips.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -895,14 +915,14 @@ private fun HeroSlide(
         }
 
         // Centered block: the provider's logo when there is one (the title image
-        // CloudStream shows), otherwise the title text, plus the tags.
+        // CloudStream shows), otherwise the title text, plus the genre chips.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(
-                    start = 24.dp,
-                    end = 24.dp,
+                    start = 20.dp,
+                    end = 20.dp,
                     bottom = if (compact) 54.dp else 86.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -914,7 +934,7 @@ private fun HeroSlide(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .heightIn(max = if (compact) 34.dp else 64.dp)
-                        .widthIn(max = 240.dp)
+                        .widthIn(max = 250.dp)
                 )
             } else {
                 Text(
@@ -929,16 +949,35 @@ private fun HeroSlide(
                 )
             }
             if (tags.isNotEmpty() && !compact) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = tags.joinToString(" • "),
-                    color = Color.White.copy(alpha = 0.78f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Spacer(Modifier.height(9.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tags.forEach { tag ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x2EFFFFFF))
+                                .border(
+                                    1.dp,
+                                    Color.White.copy(alpha = 0.16f),
+                                    RoundedCornerShape(50)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = tag,
+                                color = Color.White.copy(alpha = 0.90f),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
     }
