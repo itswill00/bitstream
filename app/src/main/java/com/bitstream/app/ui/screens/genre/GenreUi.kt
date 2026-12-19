@@ -377,9 +377,9 @@ internal fun GenrePickerSheet(
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
+                    .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .padding(12.dp)
-                    .widthIn(max = 760.dp)
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
                     .padding(vertical = if (window.isCompactLandscape) 10.dp else 16.dp)
@@ -534,10 +534,10 @@ internal fun ProviderMatchSheet(
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
+                    .widthIn(max = 860.dp)
                     .fillMaxWidth()
                     .fillMaxHeight(if (window.isCompactLandscape) 0.90f else 0.78f)
                     .padding(12.dp)
-                    .widthIn(max = 860.dp)
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
                     .padding(top = 16.dp)

@@ -82,9 +82,9 @@ fun MediaActionSheet(
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
+                    .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .widthIn(max = 640.dp)
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
                     .padding(vertical = if (window.isCompactLandscape) 8.dp else 12.dp)
