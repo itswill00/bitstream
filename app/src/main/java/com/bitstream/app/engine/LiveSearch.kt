@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 data class LiveResult(
@@ -94,6 +96,9 @@ internal fun providerSearchCacheKey(
     language
 ).joinToString("\u0000")
 
+private const val MAX_CONCURRENT_SEARCHES = 6
+private val searchGate = Semaphore(MAX_CONCURRENT_SEARCHES)
+
 private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult> {
     val nsfwAllowed = nsfwContentAllowed()
     val cacheKey = providerSearchCacheKey(
@@ -104,27 +109,31 @@ private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult
     )
     ProviderSearchCache.get(cacheKey)?.let { return it }
     if (!nsfwAllowed && api.isNsfwProvider()) return emptyList()
-    val results = try {
-        searchOne(api, query)
-    } catch (c: kotlinx.coroutines.CancellationException) {
-        throw c
-    } catch (t: Throwable) {
-        Engine.note("Search '${api.name}' error: ${t.message}")
-        // Do not cache a failed request: the provider may recover on retry.
-        return emptyList()
+    return searchGate.withPermit {
+        // Another provider search may have filled this entry while we waited.
+        ProviderSearchCache.get(cacheKey)?.let { return@withPermit it }
+        val results = try {
+            searchOne(api, query)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Engine.note("Search '${api.name}' error: ${t.message}")
+            // Do not cache a failed request: the provider may recover on retry.
+            return@withPermit emptyList()
+        }
+        val mapped = results.map { r ->
+            LiveResult(
+                name = r.name,
+                url = r.url,
+                apiName = r.apiName,
+                posterUrl = r.posterUrl,
+                type = r.type?.name,
+                rating = r.rating10()
+            )
+        }.filter { nsfwAllowed || !isNsfwContent(it.apiName, it.type) }
+        ProviderSearchCache.put(cacheKey, mapped)
+        mapped
     }
-    val mapped = results.map { r ->
-        LiveResult(
-            name = r.name,
-            url = r.url,
-            apiName = r.apiName,
-            posterUrl = r.posterUrl,
-            type = r.type?.name,
-            rating = r.rating10()
-        )
-    }.filter { nsfwAllowed || !isNsfwContent(it.apiName, it.type) }
-    ProviderSearchCache.put(cacheKey, mapped)
-    return mapped
 }
 
 /** Search across every enabled provider, in parallel. */
