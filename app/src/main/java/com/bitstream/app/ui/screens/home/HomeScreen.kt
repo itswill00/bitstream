@@ -878,14 +878,13 @@ private fun HeroSlide(
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
         )
 
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            GlassChip(item.apiName)
-            item.type?.takeIf { it.isNotBlank() }?.let { typeLabel(it) }?.let { GlassChip(it) }
+        item.type?.takeIf { it.isNotBlank() }?.let { typeLabel(it) }?.let { label ->
+            GlassChip(
+                label,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(14.dp)
+            )
         }
 
         // Centered block: the provider's logo when there is one (the title image
@@ -939,9 +938,9 @@ private fun HeroSlide(
 }
 
 @Composable
-private fun GlassChip(text: String) {
+private fun GlassChip(text: String, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(Color(0x3DFFFFFF))
             .padding(horizontal = 12.dp, vertical = 6.dp)
