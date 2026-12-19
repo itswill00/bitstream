@@ -439,6 +439,7 @@ private fun FeedContent(
     val window = LocalBitWindow.current
     val sectionGap = if (window.isCompactLandscape) 14.dp else 22.dp
     val rowGap = if (window.isCompactLandscape) 8.dp else 12.dp
+    val posterSpacing = if (window.isCompactLandscape) 10.dp else 14.dp
     val interfaceRevision = InterfacePrefs.revision
     val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
     val showMyList = remember(interfaceRevision) { InterfacePrefs.showMyList(context) }
@@ -511,7 +512,7 @@ private fun FeedContent(
                 LazyRow(
                     modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
                     contentPadding = PaddingValues(horizontal = window.pagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(posterSpacing)
                 ) {
                     itemsIndexed(continueEntries, key = { _, entry -> entry.key }) { i, entry ->
                         val extra = s.extra
@@ -569,7 +570,7 @@ private fun FeedContent(
                 LazyRow(
                     modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
                     contentPadding = PaddingValues(horizontal = window.pagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(posterSpacing)
                 ) {
                     itemsIndexed(savedEntries, key = { _, entry -> entry.key }) { index, entry ->
                         Pressable(
@@ -614,7 +615,7 @@ private fun FeedContent(
                 LazyRow(
                     modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
                     contentPadding = PaddingValues(horizontal = window.pagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(posterSpacing)
                 ) {
                     itemsIndexed(
                         section.items,
@@ -666,7 +667,9 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
         // banner that happens to be wide.
         window.isCompactLandscape -> (window.height * 0.36f).coerceIn(128.dp, 200.dp)
         window.isLandscape -> (window.height * 0.58f).coerceIn(240.dp, 380.dp)
-        else -> 500.dp
+        // Keep the first poster row within reach on short portrait phones instead
+        // of letting a fixed 500 dp banner fill most of the screen.
+        else -> (window.height * 0.60f).coerceIn(360.dp, 500.dp)
     }
     val compact = window.isCompactLandscape
     val heroRevision = InterfacePrefs.revision
