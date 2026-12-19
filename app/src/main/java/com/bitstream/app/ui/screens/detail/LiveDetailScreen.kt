@@ -660,25 +660,32 @@ fun LiveDetailScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    if (metaLine.isNotBlank()) {
-                                        Spacer(Modifier.height(7.dp))
-                                        Text(
-                                            text = metaLine,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = CloudMuted,
-                                            maxLines = if (window.isCompactLandscape) 2 else 3,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
                                 }
-                                if (genres.isNotEmpty()) {
-                                    Text(
-                                        text = genreText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = CloudMuted,
-                                        maxLines = if (window.isCompactLandscape) 1 else 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                // Keep the metadata and genres together on the
+                                // poster's lower edge instead of spreading them
+                                // across the column and leaving a gap in the middle.
+                                if (metaLine.isNotBlank() || genres.isNotEmpty()) {
+                                    Column(modifier = Modifier.padding(top = 6.dp)) {
+                                        if (metaLine.isNotBlank()) {
+                                            Text(
+                                                text = metaLine,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = CloudMuted,
+                                                maxLines = if (window.isCompactLandscape) 2 else 3,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (genres.isNotEmpty()) {
+                                            if (metaLine.isNotBlank()) Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = genreText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = CloudMuted,
+                                                maxLines = if (window.isCompactLandscape) 1 else 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
