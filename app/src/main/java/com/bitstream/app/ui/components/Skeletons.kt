@@ -128,7 +128,7 @@ fun ShimmerDetail() {
                     when {
                         window.isCompactLandscape -> 140.dp
                         window.isLandscape -> 200.dp
-                        else -> 320.dp
+                        else -> (window.height * 0.36f).coerceIn(200.dp, 300.dp)
                     }
                 ),
             corner = 0.dp

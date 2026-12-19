@@ -192,7 +192,9 @@ fun LiveDetailScreen(
     val heroHeight = when {
         window.isCompactLandscape -> 140.dp
         window.isLandscape -> 200.dp
-        else -> DetailHeroHeight
+        // Scale the portrait header with the viewport so short phones reach the
+        // actions and episodes sooner while tall screens keep the cinematic size.
+        else -> (window.height * 0.36f).coerceIn(200.dp, 300.dp)
     }
     val heroOverlap = if (window.isCompactLandscape) 40.dp else DetailHeroOverlap
     val posterHeight = when {
@@ -1780,7 +1782,6 @@ private fun formatAiring(waitMs: Long): String {
 }
 
 /** Header geometry: the backdrop height and how far the poster overlaps it. */
-private val DetailHeroHeight = 216.dp
 private val DetailHeroOverlap = 60.dp
 
 /** How many lines a collapsed synopsis shows. */
