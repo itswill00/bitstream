@@ -140,22 +140,26 @@ fun PickerOverlay(
 ) {
     val window = LocalBitWindow.current
     PickerFrame(onClose = onClose, windowInsets = windowInsets) { hide ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = window.pagePadding)
-        ) {
-            Spacer(Modifier.height(if (window.isCompactLandscape) 6.dp else 12.dp))
-            PickerHeader(title, subtitle, hide)
-            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = 760.dp)
                     .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = window.pagePadding)
             ) {
-                content()
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (window.isCompactLandscape) 6.dp else 12.dp))
+                PickerHeader(title, subtitle, hide)
+                Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    content()
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     }
@@ -179,21 +183,25 @@ fun PickerOverlayLazy(
 ) {
     val window = LocalBitWindow.current
     PickerFrame(onClose = onClose, windowInsets = windowInsets) { hide ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = window.pagePadding)
-        ) {
-            Spacer(Modifier.height(if (window.isCompactLandscape) 6.dp else 12.dp))
-            PickerHeader(title, subtitle, hide)
-            Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
-            LazyColumn(
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
                 modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = 760.dp)
                     .fillMaxWidth()
-                    .weight(1f)
+                    .padding(horizontal = window.pagePadding)
             ) {
-                content()
-                item { Spacer(Modifier.height(24.dp)) }
+                Spacer(Modifier.height(if (window.isCompactLandscape) 6.dp else 12.dp))
+                PickerHeader(title, subtitle, hide)
+                Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 16.dp))
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    content()
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
         }
     }
