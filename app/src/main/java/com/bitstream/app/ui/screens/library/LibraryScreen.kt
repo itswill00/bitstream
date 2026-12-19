@@ -440,6 +440,13 @@ fun LibraryScreen(
                         val used = downloads.sumOf {
                             (if (it.totalBytes > 0) it.totalBytes else it.bytesDownloaded)
                         }
+                        val activeDownloads = downloads.filter {
+                            it.state == Download.STATE_DOWNLOADING ||
+                                it.state == Download.STATE_QUEUED
+                        }
+                        val pausedDownloads = downloads.filter {
+                            it.state == Download.STATE_STOPPED
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -454,15 +461,46 @@ fun LibraryScreen(
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = CloudMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
+                            if (activeDownloads.isNotEmpty()) {
+                                Spacer(Modifier.width(10.dp))
+                                Pressable(onClick = {
+                                    activeDownloads.forEach { OfflineStore.pause(context, it.url) }
+                                }) {
+                                    Text(
+                                        text = s.extra4.downloadsPauseAll,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BitCyan,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            } else if (pausedDownloads.isNotEmpty()) {
+                                Spacer(Modifier.width(10.dp))
+                                Pressable(onClick = {
+                                    pausedDownloads.forEach { OfflineStore.resume(context, it.url) }
+                                }) {
+                                    Text(
+                                        text = s.extra4.downloadsResumeAll,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BitCyan,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                             if (downloads.any { it.state == Download.STATE_COMPLETED }) {
+                                Spacer(Modifier.width(10.dp))
                                 Pressable(onClick = { confirmRemoveFinished = true }) {
                                     Text(
                                         text = extra.removeFinished,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = BitCyan,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
                                     )
                                 }
                             }
