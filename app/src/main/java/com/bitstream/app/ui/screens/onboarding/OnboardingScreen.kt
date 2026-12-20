@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -94,6 +95,8 @@ import com.bitstream.app.ui.theme.InkOutline
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.tvInitialFocus
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.plugins.PluginManager
 import kotlinx.coroutines.CoroutineScope
@@ -882,6 +885,8 @@ private fun SetupRow(
 private fun SetupFooter(step: Int, onBack: () -> Unit, onNext: () -> Unit) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
+    val isTv = LocalIsTv.current
+    val primaryFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -901,6 +906,7 @@ private fun SetupFooter(step: Int, onBack: () -> Unit, onNext: () -> Unit) {
                 }
                 GlassButton(
                     text = if (step == STEP_COUNT - 1) s.extra.setupFinish else s.extra.setupNext,
+                    modifier = Modifier.tvInitialFocus(primaryFocus, enabled = isTv),
                     onClick = onNext
                 )
             }
@@ -908,6 +914,7 @@ private fun SetupFooter(step: Int, onBack: () -> Unit, onNext: () -> Unit) {
         } else {
             GlassButton(
                 text = if (step == STEP_COUNT - 1) s.extra.setupFinish else s.extra.setupNext,
+                modifier = Modifier.tvInitialFocus(primaryFocus, enabled = isTv),
                 onClick = onNext
             )
             Spacer(Modifier.height(10.dp))

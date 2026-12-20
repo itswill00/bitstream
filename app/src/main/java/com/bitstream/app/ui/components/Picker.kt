@@ -414,7 +414,12 @@ fun PickerRow(
  * choice has maximum contrast and does not rely on white text on a grey tint.
  */
 @Composable
-fun PickerChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun PickerChoiceChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val bg by animateColorAsState(
         targetValue = if (selected) BitCyan else InkSurfaceVariant,
         animationSpec = tween(Motion.Standard),
@@ -433,7 +438,7 @@ fun PickerChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Pressable(
         onClick = onClick,
-        modifier = Modifier.semantics { this.selected = selected }
+        modifier = modifier.semantics { this.selected = selected }
     ) {
         Box(
             modifier = Modifier

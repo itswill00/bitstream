@@ -39,6 +39,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +63,8 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.tvInitialFocus
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -107,6 +110,8 @@ fun CategoryScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val isTv = LocalIsTv.current
+    val backFocus = remember { FocusRequester() }
     val window = LocalBitWindow.current
     val memoryKey = "$apiName|$requestIndex|$sourceName|$title"
     val restored = remember(memoryKey) { CategoryMemory.get(memoryKey) }
@@ -204,7 +209,9 @@ fun CategoryScreen(
         ) {
             Pressable(
                 onClick = onBack,
-                modifier = Modifier.semantics { contentDescription = s.back }
+                modifier = Modifier
+                    .semantics { contentDescription = s.back }
+                    .tvInitialFocus(backFocus, enabled = isTv)
             ) {
                 Box(
                     modifier = Modifier

@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,6 +54,8 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.tvInitialFocus
 import kotlinx.coroutines.launch
 
 /**
@@ -160,9 +163,11 @@ fun GlassDialogButton(
     enabled: Boolean = true,
     busy: Boolean = false
 ) {
+    val isTv = LocalIsTv.current
+    val requester = remember { FocusRequester() }
     Pressable(
         onClick = { if (enabled && !busy) onClick() },
-        modifier = modifier
+        modifier = modifier.tvInitialFocus(requester, enabled = isTv && primary && enabled)
     ) {
         Box(
             modifier = Modifier

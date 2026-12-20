@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -125,6 +126,8 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.theme.rememberPosterCardWidth
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.tvInitialFocus
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Actor
 import com.lagradost.cloudstream3.Episode
@@ -172,6 +175,8 @@ fun LiveDetailScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val isTv = LocalIsTv.current
+    val watchFocus = remember { FocusRequester() }
     var reload by remember { mutableIntStateOf(0) }
     val detailKey = "$apiName\u0000$url"
     val cachedDetail = remember(detailKey) { DetailMemory.get(detailKey) }
@@ -725,7 +730,9 @@ fun LiveDetailScreen(
                             label = watchLabel,
                             busy = resolving && !response.comingSoon,
                             enabled = !response.comingSoon,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .tvInitialFocus(watchFocus, enabled = isTv)
                         ) {
                             val entry = resumeEntry
                             if (entry != null) {
@@ -1081,23 +1088,24 @@ fun LiveDetailScreen(
         }
 
         // Always-reachable back: the header scrolls, this does not.
-        Box(
+        Pressable(
+            onClick = onBack,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .systemBarsPadding()
                 .padding(start = 16.dp, top = 8.dp)
                 .size(40.dp)
                 .glassSurface(RoundedCornerShape(50), tint = Color(0x66000000))
-                .clickable { onBack() }
-                .semantics { contentDescription = s.back },
-            contentAlignment = Alignment.Center
+                .semantics { contentDescription = s.back }
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_player_back),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
-            )
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_player_back),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 
@@ -1313,13 +1321,18 @@ private object DetailMemory {
 @Composable
 private fun DetailError(onBack: () -> Unit, onRetry: () -> Unit) {
     val s = LocalStrings.current
+    val isTv = LocalIsTv.current
+    val retryFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(text = s.errorLoading, color = CloudMuted, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GhostButton(text = s.back) { onBack() }
-                GhostButton(text = s.retry) { onRetry() }
+                GhostButton(
+                    text = s.retry,
+                    modifier = Modifier.tvInitialFocus(retryFocus, enabled = isTv)
+                ) { onRetry() }
             }
         }
     }
@@ -1586,14 +1599,16 @@ private fun EpisodePlayBadge(
 
 @Composable
 private fun CastItem(actor: Actor, role: String?, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(86.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.width(86.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         Box(
             modifier = Modifier
                 .size(76.dp)
@@ -1636,6 +1651,7 @@ private fun CastItem(actor: Actor, role: String?, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
+        }
         }
     }
 }

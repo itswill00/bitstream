@@ -46,6 +46,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
@@ -77,6 +78,8 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.tvInitialFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -360,6 +363,8 @@ internal fun GenrePickerSheet(
 ) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
+    val isTvMode = LocalIsTv.current
+    val firstFocus = remember { FocusRequester() }
     // The scroll area must fit a short landscape window: title, switch and
     // sort already spend part of the height before the chips start.
     val genreScrollMax = if (window.isLandscape) {
@@ -427,7 +432,11 @@ internal fun GenrePickerSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PickerChoiceChip(label = s.all, selected = selectedGenreId == 0) {
+                        PickerChoiceChip(
+                            label = s.all,
+                            selected = selectedGenreId == 0,
+                            modifier = Modifier.tvInitialFocus(firstFocus, enabled = isTvMode)
+                        ) {
                             onSelectGenre(null)
                         }
                         if (InterfacePrefs.nsfwEnabled(LocalContext.current)) {
@@ -516,6 +525,8 @@ internal fun ProviderMatchSheet(
 ) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
+    val isTvMode = LocalIsTv.current
+    val firstFocus = remember { FocusRequester() }
     var results by remember(title) { mutableStateOf<List<LiveResult>?>(null) }
 
     LaunchedEffect(title) {
@@ -614,7 +625,14 @@ internal fun ProviderMatchSheet(
                                 items = found,
                                 key = { index, item -> "$index|${item.apiName}|${item.url}" }
                             ) { index, item ->
-                                Pressable(onClick = { onOpen(item) }) {
+                                Pressable(
+                                    onClick = { onOpen(item) },
+                                    modifier = if (index == 0 && isTvMode) {
+                                        Modifier.tvInitialFocus(firstFocus, enabled = true)
+                                    } else {
+                                        Modifier
+                                    }
+                                ) {
                                     RemotePosterCard(
                                         title = item.name,
                                         subtitle = item.apiName,
