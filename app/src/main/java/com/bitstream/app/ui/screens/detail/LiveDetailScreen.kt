@@ -92,6 +92,7 @@ import com.bitstream.app.engine.SourceProbe
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
+import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.PickerBadge
 import com.bitstream.app.ui.components.PickerChoiceChip
@@ -172,14 +173,31 @@ fun LiveDetailScreen(
     val s = LocalStrings.current
     val context = LocalContext.current
     var reload by remember { mutableIntStateOf(0) }
-    val state by produceState<DetailState>(DetailState.Loading, apiName, url, reload) {
+    val detailKey = "$apiName\u0000$url"
+    val cachedDetail = remember(detailKey) { DetailMemory.get(detailKey) }
+    val state by produceState<DetailState>(
+        initialValue = cachedDetail?.let { DetailState.Ready(it) } ?: DetailState.Loading,
+        apiName, url, reload
+    ) {
+        if (reload == 0 && cachedDetail != null) return@produceState
         value = DetailState.Loading
         val loaded = loadLive(apiName, url)
+        if (loaded != null) DetailMemory.put(detailKey, loaded)
         value = if (loaded == null) DetailState.Error else DetailState.Ready(loaded)
     }
 
     if (state is DetailState.Loading) {
-        Box(Modifier.fillMaxSize().background(Ink)) { ShimmerDetail() }
+        Box(Modifier.fillMaxSize().background(Ink)) {
+            ShimmerDetail()
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(16.dp)
+            ) {
+                BackPill(label = "‹ ${s.back}", onClick = onBack)
+            }
+        }
         return
     }
     if (state is DetailState.Error) {
@@ -1275,6 +1293,21 @@ private sealed interface DetailState {
     data object Loading : DetailState
     data object Error : DetailState
     data class Ready(val data: LoadResponse) : DetailState
+}
+
+/** Keeps a loaded detail page alive while the player opens on top of it. */
+private object DetailMemory {
+    private const val MAX = 20
+    private val map = object : LinkedHashMap<String, LoadResponse>(MAX, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LoadResponse>?) =
+            size > MAX
+    }
+
+    @Synchronized fun get(key: String): LoadResponse? = map[key]
+
+    @Synchronized fun put(key: String, value: LoadResponse) {
+        map[key] = value
+    }
 }
 
 @Composable
