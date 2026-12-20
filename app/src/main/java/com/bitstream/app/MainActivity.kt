@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.displayCutout
@@ -273,7 +274,7 @@ class MainActivity : ComponentActivity() {
                         }
                         // A folded bar always comes back on a tab change, so the
                         // new page never starts with the nav out of reach.
-                        LaunchedEffect(nav.tab, navAutoHide) { navFold.reset() }
+                        LaunchedEffect(nav.tab, navAutoHide, nav.hasOverlay) { navFold.reset() }
                         val foldFraction by animateFloatAsState(
                             targetValue = if (navAutoHide && navFold.isFolded) 1f else 0f,
                             animationSpec = Motion.settle(),
@@ -737,9 +738,11 @@ private fun RouteDestination(
                 // Pages keep clear of it, but the player owns the whole frame edge to edge.
                 .then(
                     if (route is Route.Play) Modifier
-                    else Modifier.windowInsetsPadding(
-                        WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                    )
+                    else Modifier
+                        .windowInsetsPadding(
+                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                        )
+                        .imePadding()
                 )
         ) {
             when (route) {
