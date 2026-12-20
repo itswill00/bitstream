@@ -56,6 +56,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         runCatching {
             if (keepNotification) {
                 // Paused playback: leave the media notification in the shade so it
@@ -86,18 +87,31 @@ class PlaybackService : Service() {
         @Volatile
         private var keepNotification = false
 
+        // Notification updates arrive for every player event. Calling
+        // startForeground again for each one reposts the notification and makes
+        // Android shed the rapid updates, so only start or stop on transitions.
+        @Volatile
+        private var running = false
+
         fun start(context: Context, notificationId: Int, notification: Notification) {
+            if (running) return
             keepNotification = false
+            running = true
             val intent = Intent(context, PlaybackService::class.java).apply {
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)
                 putExtra(EXTRA_NOTIFICATION, notification)
             }
             runCatching { ContextCompat.startForegroundService(context, intent) }
-                .onFailure { AppLog.w(TAG, "Could not start: ${it.message}") }
+                .onFailure {
+                    running = false
+                    AppLog.w(TAG, "Could not start: ${it.message}")
+                }
         }
 
         fun stop(context: Context, keepNotification: Boolean = false) {
             this.keepNotification = keepNotification
+            if (!running) return
+            running = false
             val intent = Intent(context, PlaybackService::class.java)
             runCatching { context.stopService(intent) }
         }
