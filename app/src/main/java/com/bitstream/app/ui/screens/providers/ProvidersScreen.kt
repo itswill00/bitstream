@@ -124,6 +124,16 @@ private data class InstalledPlugin(
     val version: Int
 )
 
+/**
+ * State an extension had before the user installed or updated it in this view.
+ * Keeping it for filtering and sorting stops the row jumping away or to the top
+ * while the user is going through several extensions in a row.
+ */
+private data class KeptExtensionState(
+    val installed: Boolean,
+    val updateAvailable: Boolean
+)
+
 private sealed interface ProviderItem {
     data class Header(val label: String, val count: Int) : ProviderItem
     data class Row(val api: MainAPI) : ProviderItem
@@ -159,6 +169,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showSort by remember { mutableStateOf(false) }
+    // Rows installed individually stay where they were until the user changes
+    // the filter, search, sort or tab.
+    var keptStates by remember { mutableStateOf<Map<String, KeptExtensionState>>(emptyMap()) }
 
     var providerSort by remember { mutableIntStateOf(SourcesPrefs.providerSort(context)) }
     var providerFilter by remember { mutableIntStateOf(SourcesPrefs.providerFilter(context)) }
@@ -193,9 +206,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     // Each tab is its own list; start it at the top instead of keeping the
     // previous tab's scroll offset.
     LaunchedEffect(tab) {
+        keptStates = emptyMap()
         listState.scrollToItem(0)
     }
     LaunchedEffect(query, providerFilter, extensionFilter, providerSort, extensionSort) {
+        keptStates = emptyMap()
         listState.scrollToItem(0)
     }
 
@@ -295,12 +310,16 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         }
     }
 
-    val availableItems = remember(catalog, extensionFilter, query, extensionSort) {
+    val availableItems = remember(catalog, extensionFilter, query, extensionSort, keptStates) {
         val q = foldForSearch(query)
+        fun wasInstalled(provider: AvailableProvider) =
+            keptStates[provider.internalName]?.installed ?: provider.installed
+        fun wasUpdateAvailable(provider: AvailableProvider) =
+            keptStates[provider.internalName]?.updateAvailable ?: provider.updateAvailable
         val filtered = catalog.filter { provider ->
             val matchesFilter = when (extensionFilter) {
-                EXTENSION_FILTER_NOT_INSTALLED -> !provider.installed
-                EXTENSION_FILTER_UPDATES -> provider.updateAvailable
+                EXTENSION_FILTER_NOT_INSTALLED -> !wasInstalled(provider)
+                EXTENSION_FILTER_UPDATES -> wasUpdateAvailable(provider)
                 else -> true
             }
             val matchesQuery = q.isBlank() ||
@@ -313,12 +332,12 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         when (extensionSort) {
             EXTENSION_SORT_NAME_DESC -> filtered.sortedByDescending { it.name.lowercase() }
             EXTENSION_SORT_UPDATES_FIRST -> filtered.sortedWith(
-                compareByDescending<AvailableProvider> { it.updateAvailable }
-                    .thenByDescending { it.installed }
+                compareByDescending<AvailableProvider> { wasUpdateAvailable(it) }
+                    .thenByDescending { wasInstalled(it) }
                     .thenBy { it.name.lowercase() }
             )
             EXTENSION_SORT_INSTALLED_FIRST -> filtered.sortedWith(
-                compareByDescending<AvailableProvider> { it.installed }
+                compareByDescending<AvailableProvider> { wasInstalled(it) }
                     .thenBy { it.name.lowercase() }
             )
             EXTENSION_SORT_REPO -> filtered.sortedWith(
@@ -333,6 +352,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     fun reload() {
         if (reloading) return
         reloading = true
+        keptStates = emptyMap()
         scope.launch {
             runCatching { Engine.resyncAndWait(context) }
             version++
@@ -357,6 +377,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             PluginManager.uninstallByPath(path)
         }
         HomeFeedCache.clear(context)
+        keptStates = emptyMap()
         version++
         clearSelection()
     }
@@ -375,6 +396,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 }
             } finally {
                 updatingAll = false
+                keptStates = emptyMap()
                 version++
             }
             NoticeBus.show(if (failed == 0) s.done else s.extra2.providerInstallFailed)
@@ -776,12 +798,20 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             updateLabel = s.extra.providerUpdate,
                             onInstall = {
                                 if (installing == null) {
+                                    val previous = KeptExtensionState(
+                                        installed = provider.installed,
+                                        updateAvailable = provider.updateAvailable
+                                    )
                                     installing = provider.internalName
                                     scope.launch {
                                         val ok = runCatching {
                                             installProvider(context, provider)
                                         }.getOrDefault(false)
                                         installing = null
+                                        if (ok) {
+                                            keptStates = keptStates +
+                                                (provider.internalName to previous)
+                                        }
                                         version++
                                         if (!ok) NoticeBus.show(s.extra2.providerInstallFailed)
                                     }
