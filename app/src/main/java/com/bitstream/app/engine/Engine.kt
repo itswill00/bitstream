@@ -108,6 +108,8 @@ object Engine {
     fun resync(context: Context) {
         HomeFeedCache.clear(context)
         ProviderCatalogCache.clear()
+        PlaybackResolver.clear()
+        ProviderSearchCache.clear()
         scope.launch { sync(context.applicationContext, force = true) }
     }
 
@@ -119,6 +121,8 @@ object Engine {
     suspend fun resyncAndWait(context: Context) {
         HomeFeedCache.clear(context)
         ProviderCatalogCache.clear()
+        PlaybackResolver.clear()
+        ProviderSearchCache.clear()
         sync(context.applicationContext, force = true)
     }
 
@@ -174,7 +178,10 @@ object Engine {
 
             _state.value = _state.value.copy(syncing = true, message = "Updating sources…")
             val fetched = installDefaults(context)
-            PluginManager.loadAllInstalled(context)
+            val failedAfter = PluginManager.loadAllInstalled(context)
+            if (failedAfter.isNotEmpty()) {
+                log("Failed after sync: ${failedAfter.joinToString()}")
+            }
             if (fetched) {
                 prefs(context).edit()
                     .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
@@ -254,9 +261,14 @@ object Engine {
     private suspend fun installDefaults(context: Context): Boolean {
         val repos = RepositoryManager.getRepositories().toList().distinctBy { it.url }
 
+        var failed = false
         val allPlugins = repos.flatMap { repo ->
-            catchingCancellation { RepositoryManager.getRepoPlugins(repo) }
-                .getOrDefault(emptyList())
+            val result = catchingCancellation { RepositoryManager.getRepoPlugins(repo) }
+            if (result.isFailure) {
+                failed = true
+                log("Repository ${repo.name}: ${result.exceptionOrNull()?.message}")
+            }
+            result.getOrDefault(emptyList())
         }.distinctBy { it.second.internalName.lowercase() }
         if (allPlugins.isEmpty()) return false
 
@@ -283,8 +295,9 @@ object Engine {
             val force = installed != null && entry.second.version > installed
             val ok = PluginManager.install(context, entry.second, entry.first, force = force)
             log("Install $name: ${if (ok) "ok" else "failed"}")
+            if (!ok) failed = true
             delay(250)
         }
-        return true
+        return !failed
     }
 }

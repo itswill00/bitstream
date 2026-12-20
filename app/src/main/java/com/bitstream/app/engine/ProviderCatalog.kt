@@ -63,8 +63,10 @@ object ProviderCatalogCache {
                 }
             }
             val fetched = withContext(Dispatchers.IO) { fetchProviderCatalog(context) }
-            if (fetched.isNotEmpty()) entry = fetched to currentNow
-            val rows = fetched.ifEmpty { current?.first.orEmpty() }
+            // A partial catalog (one repo failed) is still useful for this load,
+            // but must not be cached for 30 minutes as if it were complete.
+            if (fetched.complete && fetched.rows.isNotEmpty()) entry = fetched.rows to currentNow
+            val rows = fetched.rows.ifEmpty { current?.first.orEmpty() }
             withContext(Dispatchers.IO) { refreshInstalled(context, rows) }
         }
     }
@@ -99,17 +101,23 @@ suspend fun loadProviderCatalog(
     return rows.filter { allowNsfw || !isNsfwTypeList(it.tvTypes) }
 }
 
+private data class CatalogFetch(val rows: List<AvailableProvider>, val complete: Boolean)
+
 /** Fetches the full provider catalog from every configured repository. */
-private suspend fun fetchProviderCatalog(context: Context): List<AvailableProvider> =
+private suspend fun fetchProviderCatalog(context: Context): CatalogFetch =
     withContext(Dispatchers.IO) {
         val repos = RepositoryManager.getRepositories().toList().distinctBy { it.url }
 
         val result = mutableListOf<AvailableProvider>()
         var succeeded = false
+        var failedRepos = 0
         var failure: Throwable? = null
         repos.forEach { repo ->
-            val fetched = runCatching { RepositoryManager.getRepoPlugins(repo) }
-            if (fetched.isSuccess) succeeded = true else failure = fetched.exceptionOrNull()
+            val fetched = catchingCancellation { RepositoryManager.getRepoPlugins(repo) }
+            if (fetched.isSuccess) succeeded = true else {
+                failure = fetched.exceptionOrNull()
+                failedRepos++
+            }
             fetched.getOrDefault(emptyList())
                 .forEach { (repository, plugin) ->
                     if (plugin.internalName.isBlank() || plugin.url.isBlank()) return@forEach
@@ -140,7 +148,10 @@ private suspend fun fetchProviderCatalog(context: Context): List<AvailableProvid
             // offer Retry instead of telling the user to add a repository.
             throw failure ?: IllegalStateException("Could not read any repository")
         }
-        result.distinctBy { it.internalName }.sortedBy { it.name.lowercase() }
+        CatalogFetch(
+            rows = result.distinctBy { it.internalName }.sortedBy { it.name.lowercase() },
+            complete = failedRepos == 0
+        )
     }
 
 suspend fun installProvider(context: Context, available: AvailableProvider): Boolean =
