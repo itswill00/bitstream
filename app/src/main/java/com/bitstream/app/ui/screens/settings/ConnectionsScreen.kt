@@ -102,6 +102,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
         val code = device ?: return@LaunchedEffect
         val deadline = System.currentTimeMillis() + code.expiresIn * 1000L
         var interval = code.interval.coerceAtLeast(5)
+        var consecutiveErrors = 0
         while (System.currentTimeMillis() < deadline) {
             delay(interval * 1000L)
             when (val result = Trakt.pollDeviceToken(code.deviceCode)) {
@@ -119,8 +120,14 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     status = ""
                     return@LaunchedEffect
                 }
-                Trakt.PollResult.Pending -> Unit
-                Trakt.PollResult.SlowDown -> interval += 2
+                Trakt.PollResult.Pending -> {
+                    consecutiveErrors = 0
+                    status = s.extra2.traktWaiting
+                }
+                Trakt.PollResult.SlowDown -> {
+                    consecutiveErrors = 0
+                    interval = (interval + 2).coerceAtMost(30)
+                }
                 Trakt.PollResult.Expired -> {
                     status = s.extra2.traktExpired
                     device = null
@@ -132,11 +139,22 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     return@LaunchedEffect
                 }
                 Trakt.PollResult.Invalid,
-                Trakt.PollResult.AlreadyUsed,
-                Trakt.PollResult.Error -> {
+                Trakt.PollResult.AlreadyUsed -> {
                     status = s.extra2.traktError
                     device = null
                     return@LaunchedEffect
+                }
+                Trakt.PollResult.Error -> {
+                    // A single network blip should not throw away the code; retry
+                    // with backoff and only stop after repeated failures.
+                    consecutiveErrors++
+                    if (consecutiveErrors >= 5) {
+                        status = s.extra2.traktError
+                        device = null
+                        return@LaunchedEffect
+                    }
+                    interval = (interval + 3).coerceAtMost(30)
+                    status = s.extra2.traktWaiting
                 }
             }
         }
@@ -274,6 +292,11 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = CloudMuted
                     )
+                }
+                Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 6.dp else 12.dp))
+                GhostButton(text = s.cancel, modifier = Modifier.fillMaxWidth()) {
+                    device = null
+                    status = ""
                 }
             }
         } else if (status.isNotBlank()) {
