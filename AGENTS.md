@@ -125,6 +125,7 @@ Always go through the script:
 ```bash
 scripts/build.sh                         # incremental debug
 scripts/build.sh -t release -s           # incremental release + auto-sign
+scripts/build.sh -t release -s -u --tv   # TV test build with bitstream-tv-* name
 scripts/build.sh -t release -v 2026.12.10-2230 -s
 scripts/build.sh -i                      # incremental debug, then install via adb
 ```
@@ -161,6 +162,11 @@ in-app updater compares the numeric stamp.
   `scripts/build.sh -t release -s -u`. The `-u/--universal` flag turns off the ABI
   splits, so only `dist/bitstream-<version>-release.apk` is produced. This is the
   default way to hand a build to the maintainer.
+- **TV builds use their own filename**: add `--tv` to any build command. Output
+  names become `bitstream-tv-<version>[-<abi>]-<type>.apk`. Never share a TV
+  hand-off build under the plain `bitstream-*` name. The adaptive release that
+  ships to both phones and TV keeps the standard asset names unless the
+  maintainer explicitly asks for a separate TV asset.
 - **Release builds keep the ABI variants**: without `-u`, the build emits
   `-arm64-v8a`, `-armeabi-v7a` and a universal `-release.apk`.
 - For hands-on testing, **upload the test APK to gofile** and share the link(s).
@@ -170,6 +176,7 @@ in-app updater compares the numeric stamp.
   SERVER=$(curl -s https://api.gofile.io/servers | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['servers'][0]['name'])")
   curl -s -F "file=@dist/bitstream-<ver>-release.apk" "https://$SERVER.gofile.io/uploadFile"
   ```
+  For TV hand-off builds upload `dist/bitstream-tv-<ver>-release.apk`.
 
 ### Releasing (GitHub)
 Only when the maintainer explicitly asks.

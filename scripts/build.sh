@@ -10,6 +10,7 @@
 #   scripts/build.sh                      # incremental debug build
 #   scripts/build.sh -t release           # incremental release + auto-sign (if keystore)
 #   scripts/build.sh -t release -s -u     # TEST build: one universal APK only
+#   scripts/build.sh -t release -s -u --tv # TV test build, bitstream-tv-* name
 #   scripts/build.sh -t release -v 2026.12.10-2152 -s
 #   scripts/build.sh -i                   # build debug and install via adb
 #   scripts/build.sh --config-cache       # enable Gradle configuration cache
@@ -28,6 +29,9 @@ DO_CLEAN=0
 CONFIG_CACHE=0
 # Test builds ship a single universal APK; releases build the per-ABI variants.
 UNIVERSAL_ONLY=0
+# TV hand-off builds carry a distinct bitstream-tv-* filename so they are never
+# confused with the regular phone/adaptive APK.
+TV_BUILD=0
 
 DIST="$PROJECT_DIR/dist"
 KEYSTORE="${BITSTREAM_KEYSTORE:-$HOME/.bitstream-keys/bitstream-release.jks}"
@@ -36,7 +40,7 @@ KS_ALIAS="${BITSTREAM_KEY_ALIAS:-bitstream}"
 KS_PASS="${BITSTREAM_KEY_PASS:-}"
 
 usage() {
-  sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -47,6 +51,7 @@ while [ $# -gt 0 ]; do
     --no-sign)        DO_SIGN=0; shift ;;
     -i|--install)     DO_INSTALL=1; shift ;;
     -u|--universal)   UNIVERSAL_ONLY=1; shift ;;
+    --tv)             TV_BUILD=1; shift ;;
     -c|--clean)       DO_CLEAN=1; shift ;;
     --config-cache)   CONFIG_CACHE=1; shift ;;
     -h|--help)        usage; exit 0 ;;
@@ -59,6 +64,9 @@ case "$TYPE" in
   release) TASK=":app:assembleRelease" ;;
   *) echo "Tipe harus 'debug' atau 'release'"; exit 1 ;;
 esac
+
+NAME_PREFIX="bitstream"
+[ "$TV_BUILD" = 1 ] && NAME_PREFIX="bitstream-tv"
 
 # --- SDK detection -----------------------------------------------------------
 if [ -z "${ANDROID_HOME:-}" ]; then
@@ -184,18 +192,18 @@ emit() { # $1 = input apk, $2 = output basename
 
 if [ "$TYPE" = "release" ]; then
   OUTDIR="$PROJECT_DIR/app/build/outputs/apk/release"
-  DEFAULT_OUT="$DIST/bitstream-$VERSION-release.apk" # universal (updater default)
+  DEFAULT_OUT="$DIST/$NAME_PREFIX-$VERSION-release.apk" # universal (updater default)
   ARM64_OUT=""
   FOUND=0
   for apk in "$OUTDIR"/*.apk; do
     FOUND=1
     base="$(basename "$apk")"
     case "$base" in
-      *armeabi-v7a*) name="bitstream-$VERSION-armeabi-v7a-release.apk" ;;
-      *arm64-v8a*)   name="bitstream-$VERSION-arm64-v8a-release.apk"; ARM64_OUT="$DIST/$name" ;;
-      *x86_64*)      name="bitstream-$VERSION-x86_64-release.apk" ;;
-      *x86*)         name="bitstream-$VERSION-x86-release.apk" ;;
-      *)             name="bitstream-$VERSION-release.apk" ;;
+      *armeabi-v7a*) name="$NAME_PREFIX-$VERSION-armeabi-v7a-release.apk" ;;
+      *arm64-v8a*)   name="$NAME_PREFIX-$VERSION-arm64-v8a-release.apk"; ARM64_OUT="$DIST/$name" ;;
+      *x86_64*)      name="$NAME_PREFIX-$VERSION-x86_64-release.apk" ;;
+      *x86*)         name="$NAME_PREFIX-$VERSION-x86-release.apk" ;;
+      *)             name="$NAME_PREFIX-$VERSION-release.apk" ;;
     esac
     emit "$apk" "$name"
   done
@@ -207,7 +215,7 @@ if [ "$TYPE" = "release" ]; then
   fi
   OUTPUT="$DEFAULT_OUT"
   echo "▶ Artifacts:"
-  for f in "$DIST"/bitstream-"$VERSION"-*.apk; do echo "  $(basename "$f")"; done
+  for f in "$DIST/$NAME_PREFIX-$VERSION"-*.apk; do echo "  $(basename "$f")"; done
 else
   OUTDIR="$PROJECT_DIR/app/build/outputs/apk/debug"
   APK_IN=""
@@ -215,7 +223,7 @@ else
     [ -f "$cand" ] && APK_IN="$cand" && break
   done
   [ -n "$APK_IN" ] || { echo "APK debug tidak ditemukan." >&2; exit 1; }
-  OUTPUT="$DIST/bitstream-$VERSION-debug.apk"
+  OUTPUT="$DIST/$NAME_PREFIX-$VERSION-debug.apk"
   cp "$APK_IN" "$OUTPUT"
 fi
 
@@ -237,7 +245,7 @@ fi
 SIZE="$(du -h "$OUTPUT" | cut -f1)"
 echo ""
 echo "────────────────────────────────────────────"
-echo " Bitstream $TYPE build"
+echo " Bitstream $TYPE build$([ "$TV_BUILD" = 1 ] && echo ' (TV)')"
 echo " version : $VERSION"
 echo " output  : $OUTPUT  ($SIZE)"
 echo " time    : ${ELAPSED}s ($([ "$DO_CLEAN" = 1 ] && echo clean || echo incremental))"

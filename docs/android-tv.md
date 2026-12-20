@@ -102,6 +102,22 @@ inside the controls.
 - Use flat surfaces, static gradients and short fades.
 - Keep lists lazy and avoid loading full detail payloads for every poster.
 
+## Build naming
+
+TV hand-off and TV test APKs use a distinct filename so they are never confused
+with the regular phone/adaptive APK:
+
+```bash
+scripts/build.sh -t release -s -u --tv
+# -> dist/bitstream-tv-<version>-release.apk
+```
+
+Release builds with `--tv` keep the same tag on every ABI variant:
+`bitstream-tv-<version>-<abi>-release.apk` and
+`bitstream-tv-<version>-release.apk`. Do not publish a TV build under the plain
+`bitstream-*` name. The official adaptive release stays on the standard names
+so the in-app updater keeps matching its assets.
+
 ## Testing
 
 ### Unit tests
