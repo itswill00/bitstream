@@ -3,6 +3,7 @@ package com.bitstream.app.ui.screens.settings
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,8 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -343,6 +351,7 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
             label = s.extra2.subdlEmail,
             value = email,
             placeholder = s.extra2.subdlEmail,
+            keyboardType = KeyboardType.Email,
             onValueChange = { email = it }
         )
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
@@ -363,15 +372,23 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
             label = s.osApiKey,
             value = apiKey,
             placeholder = s.osApiKey,
-            onValueChange = { value ->
-                apiKey = value
-                SubtitleProviderPrefs.put(context, SubdlSource.id, "api_key", value)
-                connected = value.isNotBlank()
-                onChange()
-            }
+            onValueChange = { apiKey = it }
         )
         Spacer(Modifier.height(6.dp))
-        TextLink("${s.extra2.providerGetKey} ›", onClick = ::openKeyPage)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextLink("${s.extra2.providerGetKey} ›", onClick = ::openKeyPage)
+            if (apiKey.isNotBlank()) {
+                TextLink(s.extra.applyBtn) {
+                    SubtitleProviderPrefs.put(context, SubdlSource.id, "api_key", apiKey.trim())
+                    connected = true
+                    onChange()
+                }
+            }
+        }
     }
 
     if (confirmSignOut) {
@@ -474,8 +491,10 @@ private fun LabeledField(
     placeholder: String,
     hint: String? = null,
     isPassword: Boolean = false,
+    keyboardType: KeyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text,
     onValueChange: (String) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = CloudMuted)
         Spacer(Modifier.height(6.dp))
@@ -493,12 +512,19 @@ private fun LabeledField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = keyboardType,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 textStyle = TextStyle(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize
                 ),
                 cursorBrush = SolidColor(BitCyan),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = label }
             )
         }
         if (!hint.isNullOrBlank()) {
