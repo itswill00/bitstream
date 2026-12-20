@@ -50,24 +50,36 @@ object ProviderCatalogCache {
     suspend fun load(context: Context, force: Boolean = false): List<AvailableProvider> {
         val now = System.currentTimeMillis()
         if (!force) {
-            entry?.takeIf { now - it.second < TTL_MS }?.let {
-                return withContext(Dispatchers.IO) { refreshInstalled(context, it.first) }
+            entry?.takeIf { now - it.second < TTL_MS }?.let { cached ->
+                val refreshed = withContext(Dispatchers.IO) {
+                    refreshInstalled(context, cached.first)
+                }
+                // Keep peek() in sync with installs so reopening or bumping the
+                // version does not briefly show the old installed flags.
+                entry = refreshed to cached.second
+                return refreshed
             }
         }
         return mutex.withLock {
             val current = entry
             val currentNow = System.currentTimeMillis()
             if (!force && current != null && currentNow - current.second < TTL_MS) {
-                return@withLock withContext(Dispatchers.IO) {
+                val refreshed = withContext(Dispatchers.IO) {
                     refreshInstalled(context, current.first)
                 }
+                entry = refreshed to current.second
+                return@withLock refreshed
             }
             val fetched = withContext(Dispatchers.IO) { fetchProviderCatalog(context) }
+            val rows = fetched.rows.ifEmpty { current?.first.orEmpty() }
+            val refreshed = withContext(Dispatchers.IO) { refreshInstalled(context, rows) }
             // A partial catalog (one repo failed) is still useful for this load,
             // but must not be cached for 30 minutes as if it were complete.
-            if (fetched.complete && fetched.rows.isNotEmpty()) entry = fetched.rows to currentNow
-            val rows = fetched.rows.ifEmpty { current?.first.orEmpty() }
-            withContext(Dispatchers.IO) { refreshInstalled(context, rows) }
+            when {
+                fetched.complete && fetched.rows.isNotEmpty() -> entry = refreshed to currentNow
+                current != null -> entry = refreshed to current.second
+            }
+            refreshed
         }
     }
 
