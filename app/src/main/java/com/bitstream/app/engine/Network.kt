@@ -2,6 +2,7 @@ package com.bitstream.app.engine
 
 import android.content.Context
 import com.bitstream.app.data.NetworkPrefs
+import com.lagradost.cloudstream3.UnsafeSSL
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.insecureApp
 import okhttp3.OkHttpClient
@@ -21,6 +22,7 @@ object Network {
     private var original: OkHttpClient? = null
     private var originalInsecure: OkHttpClient? = null
 
+    @OptIn(UnsafeSSL::class)
     fun apply(context: Context) {
         runCatching {
             val base = original ?: app.baseClient.also { original = it }

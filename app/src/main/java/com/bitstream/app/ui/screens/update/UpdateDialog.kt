@@ -150,14 +150,14 @@ fun UpdateDialog(
             if (downloading) {
                 Spacer(Modifier.height(18.dp))
                 LinearProgressIndicator(
-                    progress = { progress ?: 0f },
+                    progress = { progress },
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)),
                     color = BitCyan,
                     trackColor = InkSurfaceVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "${s.downloadingUpdate} ${((progress ?: 0f) * 100).toInt()}%",
+                    text = "${s.downloadingUpdate} ${(progress * 100).toInt()}%",
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted
                 )

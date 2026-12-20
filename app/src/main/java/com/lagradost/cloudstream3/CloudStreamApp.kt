@@ -47,6 +47,7 @@ class CloudStreamApp {
             prefs("default")?.edit()?.remove(path)?.apply()
         }
 
+        @Suppress("UNCHECKED_CAST")
         fun <T : Any> getKey(path: String, valueType: Class<T>): T? {
             val store = prefs("default") ?: return null
             return runCatching {

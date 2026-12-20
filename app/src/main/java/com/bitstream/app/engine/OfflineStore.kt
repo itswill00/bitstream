@@ -263,7 +263,7 @@ object OfflineStore {
         index.getDownloads().use { cursor ->
             while (cursor.moveToNext()) {
                 val d = cursor.download
-                val title = d.request.data?.toString(Charsets.UTF_8)?.takeIf { it.isNotBlank() }
+                val title = d.request.data.toString(Charsets.UTF_8).takeIf { it.isNotBlank() }
                     ?: d.request.uri.lastPathSegment ?: d.request.id
                 out.add(
                     DownloadRow(

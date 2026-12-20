@@ -85,9 +85,8 @@ object SubtitleCues {
                     }
                 }
                 else -> {
-                    app.get(url, headers = headers).okhttpResponse.body?.let { body ->
-                        SubtitleFiles.readLimited(body)?.toString(Charsets.UTF_8)
-                    }
+                    val body = app.get(url, headers = headers).okhttpResponse.body
+                    SubtitleFiles.readLimited(body)?.toString(Charsets.UTF_8)
                 }
             }
         }.getOrNull()

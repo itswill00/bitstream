@@ -51,8 +51,8 @@ object SkipStamps {
 
         val stamps = catchingCancellation {
             buildList {
-                if (canIntro) addAll(theIntroDb(introId!!, isTv, season, episode))
-                if (canAni) addAll(aniSkip(aniMal!!, aniEp!!, durationMs))
+                if (canIntro) addAll(theIntroDb(introId, isTv, season, episode))
+                if (canAni) addAll(aniSkip(aniMal, aniEp, durationMs))
             }
                 // Both sources can carry the same segment; keep one per kind/range,
                 // otherwise the player would stack two identical buttons.

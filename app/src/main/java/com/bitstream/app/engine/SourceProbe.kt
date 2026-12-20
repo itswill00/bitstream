@@ -88,7 +88,7 @@ object SourceProbe {
             if (!response.isSuccessful) {
                 return SourceHealth(playable = false, latencyMs = latency, bytesPerSec = null)
             }
-            val body = response.body ?: return SourceHealth(false, latency, null)
+            val body = response.body
             val limit = if (isManifest) MANIFEST_MAX_BYTES else VIDEO_SAMPLE_BYTES
             val buffer = ByteArray(16 * 1024)
             var total = 0L

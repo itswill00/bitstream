@@ -473,6 +473,9 @@ private fun subtitleSourceDetail(raw: String): String? {
         .takeIf { it.isNotBlank() }
 }
 
+@Suppress("DEPRECATION")
+private fun subtitleFile(lang: String, url: String): SubtitleFile = SubtitleFile(lang, url)
+
 /** Stable identity for a text track, independent of the track list order. */
 private fun trackKey(format: Format): String =
     stripSubtitleIndex(format.id ?: "${format.language.orEmpty()}|${format.label.orEmpty()}")
@@ -729,7 +732,7 @@ fun PlayerScreen(
                 // A file that is gone or not a subtitle would make media3 disable
                 // the track, so it is dropped instead of re-attached.
                 ?.filter { SubtitleFiles.isUsableRef(context, it.url) }
-                ?.map { SubtitleFile(it.lang, it.url) }
+                ?.map { subtitleFile(it.lang, it.url) }
                 ?: emptyList()
         )
     }
@@ -1362,7 +1365,7 @@ fun PlayerScreen(
         pendingSeekMs = exo.currentPosition
         variant = StreamVariant(
             url = link.url,
-            referer = link.referer?.takeIf { it.isNotBlank() },
+            referer = link.referer.takeIf { it.isNotBlank() },
             headers = encodeHeaders(link.getAllHeaders()),
             source = link.source.takeIf { it.isNotBlank() },
             type = when {
@@ -1491,7 +1494,7 @@ fun PlayerScreen(
             sheetPauseHeld = false
             variant = StreamVariant(
                 url = link.url,
-                referer = link.referer?.takeIf { it.isNotBlank() },
+                referer = link.referer.takeIf { it.isNotBlank() },
                 headers = encodeHeaders(link.getAllHeaders()),
                 source = link.source.takeIf { it.isNotBlank() },
                 type = when {
@@ -1530,8 +1533,7 @@ fun PlayerScreen(
             val previous = act.requestedOrientation
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             onDispose {
-                act.requestedOrientation =
-                    previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                act.requestedOrientation = previous
             }
         } else {
             onDispose { }
@@ -2036,7 +2038,7 @@ fun PlayerScreen(
         val url = runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copied).toString()
         }.getOrElse { Uri.fromFile(copied).toString() }
-        downloadedSubs = downloadedSubs + SubtitleFile(s.extra.subtitleImported, url)
+        downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, url)
         chooseSubtitle(url, s.extra.subtitleImported, null)
         resumeAfterSheetIfNeeded()
     }
@@ -2056,7 +2058,7 @@ fun PlayerScreen(
             resumeAfterSheetIfNeeded()
             return
         }
-        downloadedSubs = downloadedSubs + SubtitleFile(s.extra.subtitleImported, link)
+        downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, link)
         chooseSubtitle(link, s.extra.subtitleImported, null)
         resumeAfterSheetIfNeeded()
     }
@@ -2316,7 +2318,7 @@ fun PlayerScreen(
         AppLog.i("Subtitles", "Auto subtitle (${picked.second.language}) -> ${file.name}")
         val lang = picked.second.language.ifBlank { wantLang }
         autoSubtitleAppliedFor = mediaId
-        downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
+        downloadedSubs = downloadedSubs + subtitleFile(lang, url)
         // Persist the downloaded track so reopening the title reuses the file instead
         // of searching and downloading again; the saved entry is dropped if the file
         // is pruned later.
@@ -3812,7 +3814,7 @@ fun PlayerScreen(
                         ).toString()
                     }.getOrElse { Uri.fromFile(file).toString() }
                     AppLog.i("Subtitles", "Downloaded subtitle ($lang) -> ${file.name} (${file.length()} bytes)")
-                    downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
+                    downloadedSubs = downloadedSubs + subtitleFile(lang, url)
                     // The downloaded track's media id is its URL; select it by key.
                     chooseSubtitle(url, lang.ifBlank { s.subtitles }, lang.ifBlank { null })
                     sheets.showDownloadSheet = false

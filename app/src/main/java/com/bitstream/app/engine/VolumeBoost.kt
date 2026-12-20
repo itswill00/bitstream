@@ -110,14 +110,13 @@ internal class VolumeBoostProcessor : AudioProcessor {
     override fun isEnded(): Boolean =
         inputEnded && outputBuffer === AudioProcessor.EMPTY_BUFFER
 
-    @Suppress("DEPRECATION")
-    override fun flush() {
+    override fun flush(streamMetadata: AudioProcessor.StreamMetadata) {
         outputBuffer = AudioProcessor.EMPTY_BUFFER
         inputEnded = false
     }
 
     override fun reset() {
-        flush()
+        flush(AudioProcessor.StreamMetadata.DEFAULT)
         format = AudioFormat.NOT_SET
         encoding = C.ENCODING_INVALID
     }
@@ -177,7 +176,7 @@ class BoostRenderersFactory(
                 DefaultAudioSink.DefaultAudioProcessorChain(VolumeBoostProcessor())
             )
             .setEnableFloatOutput(enableFloatOutput)
-            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
             .build()
     }
 }

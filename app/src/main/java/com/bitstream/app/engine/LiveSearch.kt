@@ -184,7 +184,7 @@ suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(
     val api = APIHolder.getApiFromNameNull(apiName) ?: return@withContext null
     if (!nsfwContentAllowed() && api.isNsfwProvider()) return@withContext null
     val response = catchingCancellation { api.load(url) }.getOrNull() ?: return@withContext null
-    if (!nsfwContentAllowed() && isNsfwType(response.type?.name)) return@withContext null
+    if (!nsfwContentAllowed() && isNsfwType(response.type.name)) return@withContext null
     response
 }
 

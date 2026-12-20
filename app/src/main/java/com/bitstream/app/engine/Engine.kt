@@ -135,7 +135,8 @@ object Engine {
     }
 
     private val syncMutex = Mutex()
-    private suspend fun sync(context: Context, force: Boolean) = syncMutex.withLock {
+    private suspend fun sync(context: Context, force: Boolean) {
+        syncMutex.withLock {
         _state.value = EngineState(syncing = true, message = "Loading plugins…")
         try {
             // Fast, local path: bundled + installed plugins.
@@ -209,6 +210,7 @@ object Engine {
                 providers = APIHolder.apis.size,
                 message = "Failed: ${t.message}"
             )
+        }
         }
     }
 

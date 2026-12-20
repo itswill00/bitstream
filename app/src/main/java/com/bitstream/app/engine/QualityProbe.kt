@@ -72,7 +72,6 @@ suspend fun probeResolution(link: ExtractorLink): String? {
     val text = withTimeoutOrNull(6_000) {
         catchingCancellation {
             val body = app.get(link.url, headers = link.getAllHeaders()).okhttpResponse.body
-                ?: return@catchingCancellation null
             SubtitleFiles.readLimited(body, MANIFEST_MAX_BYTES)?.toString(Charsets.UTF_8)
         }.getOrNull()
     } ?: return null

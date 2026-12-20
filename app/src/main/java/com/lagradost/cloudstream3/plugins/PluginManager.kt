@@ -204,7 +204,7 @@ object PluginManager {
         suspend fun fetch(target: String): ByteArray? = runCatching {
             val response = app.get(target)
             if (response.code !in 200..299) return@runCatching null
-            val bytes = response.okhttpResponse.body?.bytes() ?: return@runCatching null
+            val bytes = response.okhttpResponse.body.bytes()
             if (bytes.isEmpty()) return@runCatching null
             // A .cs3 is a zip archive. A 200 HTML error page must never be saved as
             // a plugin file, or it can never be loaded again.

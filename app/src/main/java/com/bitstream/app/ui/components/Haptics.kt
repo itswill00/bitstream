@@ -118,6 +118,7 @@ private object HapticsProvider {
     @Volatile
     private var instance: Haptics? = null
 
+    @Suppress("DEPRECATION")
     fun get(context: Context): Haptics {
         instance?.let { return it }
         synchronized(this) {
@@ -160,6 +161,7 @@ private object HapticsProvider {
  * From API 33 the USAGE_TOUCH attribute lets the platform apply it itself, but
  * the app also needs the value to decide whether to buzz at all.
  */
+@Suppress("DEPRECATION")
 private fun readSystemHaptics(resolver: ContentResolver): Boolean = runCatching {
     Settings.System.getInt(resolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
 }.getOrDefault(true)

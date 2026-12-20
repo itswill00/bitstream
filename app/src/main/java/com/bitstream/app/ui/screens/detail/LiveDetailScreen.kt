@@ -371,7 +371,7 @@ fun LiveDetailScreen(
                 episode = current?.episode,
                 year = response.year,
                 malId = response.getMalId()?.toIntOrNull(),
-                isNsfw = com.bitstream.app.engine.isNsfwType(response.type?.name) ||
+                isNsfw = com.bitstream.app.engine.isNsfwType(response.type.name) ||
                     com.bitstream.app.engine.isNsfwApiName(apiName)
             )
         )
@@ -492,7 +492,7 @@ fun LiveDetailScreen(
     // same facts at a fraction of the height.
     val metaLine = buildList {
         add(apiName)
-        typeLabel(response.type?.name)?.let { add(it) }
+        typeLabel(response.type.name)?.let { add(it) }
         response.year?.let { add(it.toString()) }
         runtimeText?.let { add(it) }
         statusText?.let { add(it) }
@@ -752,7 +752,7 @@ fun LiveDetailScreen(
                                     url = response.url,
                                     posterUrl = response.posterUrl,
                                     apiName = apiName,
-                                    type = response.type?.name,
+                                    type = response.type.name,
                                     addedAt = System.currentTimeMillis(),
                                     year = response.year
                                 )
@@ -997,7 +997,7 @@ fun LiveDetailScreen(
                     null
                 } else {
                     savedProgress?.fraction
-                        ?: if (isResumeEpisode) resumeEntry?.progress else null
+                        ?: if (isResumeEpisode) resumeEntry.progress else null
                 }
                 val fallbackNumber = currentEpisodes
                     .indexOfFirst { it.data == episode.data }
