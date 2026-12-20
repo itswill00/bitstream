@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -76,6 +77,7 @@ import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
  * The compact genre control that sits beside the search field. When a genre is
@@ -185,6 +187,7 @@ internal fun GenreResults(
     // the new load owns, or append to the fresh list.
     var generation by remember { mutableIntStateOf(0) }
     val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
 
     suspend fun loadPage(gen: Int, scanEmpty: Boolean = false) {
         try {
@@ -222,6 +225,7 @@ internal fun GenreResults(
     }
 
     LaunchedEffect(isTv, genreId, sort, reload) {
+        gridState.scrollToItem(0)
         generation++
         val gen = generation
         items = emptyList()
@@ -265,7 +269,7 @@ internal fun GenreResults(
             items.isEmpty() && failed -> EmptyState(
                 message = s.extra3.genreLoadFailed,
                 action = s.retry,
-                onAction = { reload++ }
+                onAction = { scope.launch { loadNext() } }
             )
 
             items.isEmpty() -> EmptyState(message = s.extra3.genreEmpty)
@@ -322,7 +326,9 @@ internal fun GenreResults(
                                 .padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            GhostButton(text = s.retry) { reload++ }
+                            GhostButton(text = s.retry) {
+                                scope.launch { loadNext() }
+                            }
                         }
                     }
                 }

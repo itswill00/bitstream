@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
  * "See all" grid for a home section. Loads the next pages of the provider's main
@@ -122,6 +124,7 @@ fun CategoryScreen(
     var generation by remember { mutableIntStateOf(0) }
     var actionItem by remember { mutableStateOf<LiveResult?>(null) }
     val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
 
     suspend fun loadPage(gen: Int) {
         try {
@@ -150,6 +153,7 @@ fun CategoryScreen(
     suspend fun loadNext() {
         if (loading || !hasNext) return
         loading = true
+        failed = false
         loadPage(generation)
     }
 
@@ -160,6 +164,7 @@ fun CategoryScreen(
             return@LaunchedEffect
         }
         skipInitialLoad = false
+        gridState.scrollToItem(0)
         generation++
         val gen = generation
         items = emptyList()
@@ -302,7 +307,9 @@ fun CategoryScreen(
                                 .padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            GhostButton(text = s.retry) { reload++ }
+                            GhostButton(text = s.retry) {
+                                scope.launch { loadNext() }
+                            }
                         }
                     }
                 } else if (!hasNext && items.isEmpty()) {
