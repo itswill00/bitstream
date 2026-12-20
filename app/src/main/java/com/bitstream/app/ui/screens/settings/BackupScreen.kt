@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,9 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BackupScreen(onBack: () -> Unit) {
@@ -61,6 +65,8 @@ fun BackupScreen(onBack: () -> Unit) {
     // Restoring overwrites settings, lists and history, so confirm after the file
     // has been picked and before anything is applied.
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     fun toast(message: String) {
         NoticeBus.show(message)
@@ -69,14 +75,20 @@ fun BackupScreen(onBack: () -> Unit) {
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val ok = runCatching {
-            val data = BackupManager.export(context).toByteArray()
-            context.contentResolver.openOutputStream(uri)?.use { it.write(data) }
-                ?: error("no output stream")
-            true
-        }.getOrDefault(false)
-        toast(if (ok) s.extra.backupExported else s.extra.backupFailed)
+        if (uri == null || busy) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val data = BackupManager.export(context).toByteArray()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(data) }
+                        ?: error("no output stream")
+                    true
+                }.getOrDefault(false)
+            }
+            busy = false
+            toast(if (ok) s.extra.backupExported else s.extra.backupFailed)
+        }
     }
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -109,13 +121,13 @@ fun BackupScreen(onBack: () -> Unit) {
                 icon = R.drawable.ic_set_upload,
                 title = s.extra.backupExport,
                 subtitle = s.extra.backupExportDesc
-            ) { exportLauncher.launch("bitstream-backup.json") }
+            ) { if (!busy) exportLauncher.launch("bitstream-backup.json") }
 
             BackupAction(
                 icon = R.drawable.ic_set_download,
                 title = s.extra.backupImport,
                 subtitle = s.extra.backupImportDesc
-            ) { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
+            ) { if (!busy) importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
         }
 
         Spacer(Modifier.height(window.overlayBottomPadding))
@@ -129,37 +141,44 @@ fun BackupScreen(onBack: () -> Unit) {
             cancelLabel = s.cancel,
             onConfirm = {
                 pendingImport = null
-                val oldLanguage = com.bitstream.app.data.AppLanguage.tag(context)
-                val ok = runCatching {
-                    val text = context.contentResolver.openInputStream(uri)?.use {
-                        it.readBytes().decodeToString()
-                    } ?: error("no input stream")
-                    BackupManager.import(context, text)
-                    true
-                }.getOrDefault(false)
-                if (ok) {
-                    // Restoring writes SharedPreferences directly, so runtime copies of
-                    // these settings must be refreshed before the activity is rebuilt.
-                    InterfacePrefs.syncNsfw(context)
-                    Network.apply(context)
-                    HomeFeedCache.clear(context)
-                    ProviderCatalogCache.clear()
-                    PlaybackResolver.clear()
-                    ProviderPrefs.bumpVersion()
-                    if (SettingsPrefs.episodeNotifications(context)) {
-                        EpisodeCheckScheduler.schedule(context)
-                    } else {
-                        EpisodeCheckScheduler.cancel(context)
+                if (busy) return@ConfirmDialog
+                busy = true
+                scope.launch {
+                    val oldLanguage = com.bitstream.app.data.AppLanguage.tag(context)
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val text = context.contentResolver.openInputStream(uri)?.use {
+                                it.readBytes().decodeToString()
+                            } ?: error("no input stream")
+                            BackupManager.import(context, text)
+                            true
+                        }.getOrDefault(false)
                     }
-                    // Only a language change needs a full activity rebuild; keeping
-                    // the screen alive otherwise lets the imported notice stay visible.
-                    if (com.bitstream.app.data.AppLanguage.tag(context) != oldLanguage) {
-                        context.findActivity()?.recreate()
+                    if (ok) {
+                        // Restoring writes SharedPreferences directly, so runtime copies of
+                        // these settings must be refreshed before the activity is rebuilt.
+                        InterfacePrefs.syncNsfw(context)
+                        Network.apply(context)
+                        HomeFeedCache.clear(context)
+                        ProviderCatalogCache.clear()
+                        PlaybackResolver.clear()
+                        ProviderPrefs.bumpVersion()
+                        if (SettingsPrefs.episodeNotifications(context)) {
+                            EpisodeCheckScheduler.schedule(context)
+                        } else {
+                            EpisodeCheckScheduler.cancel(context)
+                        }
+                        // Only a language change needs a full activity rebuild; keeping
+                        // the screen alive otherwise lets the imported notice stay visible.
+                        if (com.bitstream.app.data.AppLanguage.tag(context) != oldLanguage) {
+                            context.findActivity()?.recreate()
+                        } else {
+                            toast(s.extra.backupImported)
+                        }
                     } else {
-                        toast(s.extra.backupImported)
+                        toast(s.extra.backupFailed)
                     }
-                } else {
-                    toast(s.extra.backupFailed)
+                    busy = false
                 }
             },
             onCancel = { pendingImport = null }
