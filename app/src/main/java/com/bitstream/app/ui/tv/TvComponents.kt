@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -176,10 +177,9 @@ fun TvButton(
                     painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = foreground,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .padding(end = 2.dp)
+                    modifier = Modifier.size(20.dp)
                 )
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
             }
             Text(
                 text = text,
@@ -187,6 +187,37 @@ fun TvButton(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
+            )
+        }
+    }
+}
+
+/** Square icon button for TV headers and toolbars. */
+@Composable
+fun TvIconButton(
+    iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp
+) {
+    TvFocusable(
+        onClick = onClick,
+        modifier = modifier.semantics { this.contentDescription = contentDescription },
+        shape = TvDimens.ButtonShape,
+        focusedScale = 1.06f
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .background(InkSurfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = CloudWhite,
+                modifier = Modifier.size(23.dp)
             )
         }
     }

@@ -107,6 +107,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -143,6 +144,19 @@ fun HomeScreen(
     onSeeAllContinue: () -> Unit,
     onSeeAllList: () -> Unit
 ) {
+    if (LocalIsTv.current) {
+        TvHomeScreen(
+            onOpenLive = onOpenLive,
+            onOpenSearch = onOpenSearch,
+            onOpenGenres = onOpenGenres,
+            onOpenSources = onOpenSources,
+            onResumePlay = onResumePlay,
+            onOpenCategory = onOpenCategory,
+            onSeeAllContinue = onSeeAllContinue,
+            onSeeAllList = onSeeAllList
+        )
+        return
+    }
     val engineState by Engine.state.collectAsState()
     val context = LocalContext.current
     val s = LocalStrings.current
