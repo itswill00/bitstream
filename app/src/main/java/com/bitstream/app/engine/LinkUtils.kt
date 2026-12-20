@@ -80,3 +80,34 @@ fun subtitleDisplayLabel(track: SubtitleTrack, index: Int): String {
 
 /** Key used to persist watch progress for a title. */
 fun watchKey(apiName: String?, title: String): String = "${apiName ?: "?"}|$title"
+
+private fun urlPath(url: String): String =
+    url.substringBefore('#').substringBefore('?').lowercase()
+
+/** True when the URL path names an HLS playlist, including .m3u endpoints. */
+fun isHlsUrl(url: String): Boolean {
+    val path = urlPath(url)
+    return path.endsWith(".m3u8") || path.endsWith(".m3u")
+}
+
+/** True when the URL path names a DASH manifest. */
+fun isDashUrl(url: String): Boolean = urlPath(url).endsWith(".mpd")
+
+/**
+ * Playback type stored in PlayRequest/StreamVariant. Some extensions hand out
+ * .m3u or .mpd endpoints without marking the extractor link type; media3 only
+ * infers .m3u8 and .mpd itself, so infer them from the path here.
+ */
+fun playbackTypeFor(url: String, isM3u8: Boolean, isDash: Boolean): String = when {
+    isDash || isDashUrl(url) -> "DASH"
+    isM3u8 || isHlsUrl(url) -> "M3U8"
+    else -> "VIDEO"
+}
+
+/** Repairs routes or saved entries whose type predates URL inference. */
+fun normalizePlaybackType(type: String?, url: String): String? = when {
+    type == "M3U8" || type == "DASH" -> type
+    isDashUrl(url) -> "DASH"
+    isHlsUrl(url) -> "M3U8"
+    else -> type
+}

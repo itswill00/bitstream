@@ -92,6 +92,7 @@ import com.bitstream.app.engine.linkHeight
 import com.bitstream.app.engine.resolutionOptions
 import com.bitstream.app.engine.SourceProbe
 import com.bitstream.app.engine.loadLive
+import com.bitstream.app.engine.playbackTypeFor
 import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.BackPill
@@ -367,11 +368,7 @@ fun LiveDetailScreen(
                 posterUrl = response.posterUrl,
                 apiName = apiName,
                 source = link.source,
-                type = when {
-                    link.isM3u8 -> "M3U8"
-                    link.isDash -> "DASH"
-                    else -> "VIDEO"
-                },
+                type = playbackTypeFor(link.url, link.isM3u8, link.isDash),
                 resolveData = data,
                 detailUrl = response.url,
                 episodes = encodeEpisodes(epList),

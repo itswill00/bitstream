@@ -58,12 +58,14 @@ fun resolutionOptions(links: List<ExtractorLink>): List<Int> =
  * best-effort (returns null on any failure or timeout).
  */
 suspend fun probeResolution(link: ExtractorLink): String? {
-    if (!link.isM3u8 && !link.isDash) return null
+    val isHls = link.isM3u8 || isHlsUrl(link.url)
+    val isDash = link.isDash || isDashUrl(link.url)
+    if (!isHls && !isDash) return null
 
     // Only fetch when the URL clearly points to a manifest; some providers
     // mislabel direct media as HLS and we must not download the whole file.
-    val looksLikeManifest = if (link.isM3u8) {
-        link.url.contains("m3u8", ignoreCase = true)
+    val looksLikeManifest = if (isHls) {
+        link.url.contains("m3u", ignoreCase = true)
     } else {
         link.url.contains(".mpd", ignoreCase = true)
     }
@@ -76,7 +78,7 @@ suspend fun probeResolution(link: ExtractorLink): String? {
         }.getOrNull()
     } ?: return null
 
-    return manifestResolution(text, link.isM3u8)
+    return manifestResolution(text, isHls)
 }
 
 /** Highest declared height in an already-fetched playlist or manifest text. */

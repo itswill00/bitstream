@@ -150,8 +150,7 @@ object VideoPreview {
         }
     }
 
-    private fun isHls(url: String): Boolean =
-        url.contains("m3u8", ignoreCase = true)
+    private fun isHls(url: String): Boolean = isHlsUrl(url)
 
     /**
      * MediaMetadataRetriever cannot open an HLS playlist as a whole. CloudStream

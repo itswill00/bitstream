@@ -198,6 +198,8 @@ import com.bitstream.app.engine.OfflineStore
 import com.bitstream.app.engine.OpenSubtitlesSource
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
+import com.bitstream.app.engine.normalizePlaybackType
+import com.bitstream.app.engine.playbackTypeFor
 import com.bitstream.app.engine.SkipStamps
 import com.bitstream.app.engine.SubtitleCue
 import com.bitstream.app.engine.SubtitleCues
@@ -698,7 +700,9 @@ fun PlayerScreen(
 
     // The currently playing stream; swapping a source / episode replaces this.
     var variant by remember {
-        mutableStateOf(StreamVariant(url, referer, headers, source, type))
+        mutableStateOf(
+            StreamVariant(url, referer, headers, source, normalizePlaybackType(type, url))
+        )
     }
     var playingTitle by remember { mutableStateOf(title) }
     // Resolve-data + subtitles for the current episode (change when auto-advancing).
@@ -1449,11 +1453,7 @@ fun PlayerScreen(
             referer = link.referer.takeIf { it.isNotBlank() },
             headers = encodeHeaders(link.getAllHeaders()),
             source = link.source.takeIf { it.isNotBlank() },
-            type = when {
-                link.isM3u8 -> "M3U8"
-                link.isDash -> "DASH"
-                else -> "VIDEO"
-            }
+            type = playbackTypeFor(link.url, link.isM3u8, link.isDash)
         )
         if (resume) runCatching { exo.play() }
     }
@@ -1590,11 +1590,7 @@ fun PlayerScreen(
                 referer = link.referer.takeIf { it.isNotBlank() },
                 headers = encodeHeaders(link.getAllHeaders()),
                 source = link.source.takeIf { it.isNotBlank() },
-                type = when {
-                    link.isM3u8 -> "M3U8"
-                    link.isDash -> "DASH"
-                    else -> "VIDEO"
-                }
+                type = playbackTypeFor(link.url, link.isM3u8, link.isDash)
             )
         }
     }

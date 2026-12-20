@@ -76,7 +76,8 @@ object SourceProbe {
         val client = app.baseClient.newBuilder()
             .callTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
-        val isManifest = link.isM3u8 || link.isDash
+        val isHls = link.isM3u8 || isHlsUrl(link.url)
+        val isManifest = isHls || link.isDash || isDashUrl(link.url)
         val request = Request.Builder().url(link.url).get().apply {
             link.getAllHeaders().forEach { (key, value) -> runCatching { header(key, value) } }
             if (!isManifest) header("Range", "bytes=0-${VIDEO_SAMPLE_BYTES - 1}")
@@ -106,7 +107,7 @@ object SourceProbe {
                 playable = total > 0,
                 latencyMs = latency,
                 bytesPerSec = if (total > 0) total * 1000L / elapsed else null,
-                resolution = text?.toString()?.let { manifestResolution(it, link.isM3u8) }
+                resolution = text?.toString()?.let { manifestResolution(it, isHls) }
             )
         }
     }
