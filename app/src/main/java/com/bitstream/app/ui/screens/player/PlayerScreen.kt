@@ -712,6 +712,9 @@ fun PlayerScreen(
     // subtitles (e.g. Continue watching), resolve them from the provider and
     // attach them so the subtitle picker is populated.
     var extraSubtitles by remember { mutableStateOf<String?>(null) }
+    val subtitleResolveKey = "$apiName|${currentData.orEmpty()}"
+    var subtitlesResolvingFor by remember { mutableStateOf<String?>(null) }
+    val subtitlesResolving = subtitlesResolvingFor == subtitleResolveKey
     val effectiveSubtitles = currentSubtitles?.takeIf { it.isNotBlank() } ?: extraSubtitles
     val effectiveTracks = remember(effectiveSubtitles) { decodeSubtitles(effectiveSubtitles) }
     // Side-loaded subtitles remembered for this title (downloads, imports), so
@@ -744,20 +747,28 @@ fun PlayerScreen(
     LaunchedEffect(apiName, currentData) {
         val api = apiName ?: return@LaunchedEffect
         val data = currentData?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val episodeData = currentData
         val needSubs = currentSubtitles.isNullOrBlank()
-        val collected = mutableListOf<SubtitleFile>()
-        // Subscribing also warms the session so the Sources list opens instantly.
-        withTimeoutOrNull(if (needSubs) 20_000 else 6_000) {
-            PlaybackResolver.session(api, data).flow
-                .takeWhile { it !is PlaybackEvent.Done }
-                .collect { event ->
-                    if (needSubs && event is PlaybackEvent.Subtitle) {
-                        if (collected.none { it.url == event.file.url }) {
-                            collected.add(event.file)
-                            extraSubtitles = encodeSubtitles(collected)
+        if (needSubs) subtitlesResolvingFor = subtitleResolveKey
+        try {
+            val collected = mutableListOf<SubtitleFile>()
+            // Subscribing also warms the session so the Sources list opens instantly.
+            withTimeoutOrNull(if (needSubs) 20_000 else 6_000) {
+                PlaybackResolver.session(api, data).flow
+                    .takeWhile { it !is PlaybackEvent.Done }
+                    .collect { event ->
+                        if (needSubs && event is PlaybackEvent.Subtitle &&
+                            currentData == episodeData
+                        ) {
+                            if (collected.none { it.url == event.file.url }) {
+                                collected.add(event.file)
+                                extraSubtitles = encodeSubtitles(collected)
+                            }
                         }
                     }
-                }
+            }
+        } finally {
+            if (subtitlesResolvingFor == subtitleResolveKey) subtitlesResolvingFor = null
         }
     }
 
@@ -2106,7 +2117,7 @@ fun PlayerScreen(
                 if (keys.none { it.equals("referer", true) }) put("referer", ref)
             }
         }
-        syncCues = SubtitleCues.load(context, selectedSideSubtitleUrl, headers)
+        syncCues = SubtitleCues.load(context, fixedSubtitleUrl(selectedSideSubtitleUrl), headers)
         syncLoading = false
     }
 
@@ -2275,7 +2286,6 @@ fun PlayerScreen(
         // No embedded track in the wanted language. A download is a network round
         // trip, so it only happens when a provider is configured and enabled.
         if (SubtitleSources.enabled(context).isEmpty()) return@LaunchedEffect
-        autoSubtitleAppliedFor = mediaId
         val isTv = episodeList.isNotEmpty()
         val imdb = runCatching { TmdbMeta.imdbId(title, year, isTv) }.getOrNull()
         val picked = SubtitleSources.autoDownload(
@@ -2303,6 +2313,7 @@ fun PlayerScreen(
         }.getOrElse { Uri.fromFile(file).toString() }
         AppLog.i("Subtitles", "Auto subtitle (${picked.second.language}) -> ${file.name}")
         val lang = picked.second.language.ifBlank { wantLang }
+        autoSubtitleAppliedFor = mediaId
         downloadedSubs = downloadedSubs + SubtitleFile(lang, url)
         // Persist the downloaded track so reopening the title reuses the file instead
         // of searching and downloading again; the saved entry is dropped if the file
@@ -3724,7 +3735,7 @@ fun PlayerScreen(
                 activeName = activeSubtitle,
                 offSelected = activeSubtitle == null,
                 tracks = pickerTracks,
-                loading = trackInfo == null,
+                loading = trackInfo == null || subtitlesResolving,
                 canSync = selectedSideSubtitleUrl != null,
                 onSelectOff = {
                     disableSubtitles()
