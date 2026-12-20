@@ -88,11 +88,25 @@ object SubtitleFiles {
         }.getOrDefault(false)
     }
 
-    /** Keeps only the newest [MAX_CACHED] files, matching the downloaders. */
-    fun prune(context: Context) {        dir(context).listFiles()
+    /** Keeps only the newest [MAX_CACHED] files, never dropping a remembered one. */
+    fun prune(context: Context) {
+        val protectedNames = SubtitlePrefs.referencedRefs(context)
+            .mapNotNull { ref ->
+                ref.substringBefore('?').substringAfterLast('/').takeIf { it.isNotBlank() }
+            }
+            .toSet()
+        var kept = 0
+        dir(context).listFiles()
             ?.sortedByDescending { it.lastModified() }
-            ?.drop(MAX_CACHED)
-            ?.forEach { runCatching { it.delete() } }
+            ?.forEach { file ->
+                if (file.name in protectedNames) {
+                    kept++
+                } else if (kept < MAX_CACHED) {
+                    kept++
+                } else {
+                    runCatching { file.delete() }
+                }
+            }
     }
 
     /**

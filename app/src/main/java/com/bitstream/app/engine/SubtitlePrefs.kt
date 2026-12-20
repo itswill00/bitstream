@@ -138,6 +138,16 @@ object SubtitlePrefs {
             persistStates(ctx, trimmed)
         }
 
+    /** Side-loaded file references currently remembered for any title. */
+    fun referencedRefs(ctx: Context): Set<String> = allStates(ctx).values
+        .flatMap { state ->
+            listOfNotNull(state.key) + state.files.map { it.url }
+        }
+        .filter {
+            it.startsWith("content://") || it.startsWith("file://")
+        }
+        .toSet()
+
     private fun allStates(ctx: Context): Map<String, SubtitleTitleState> {
         val raw = prefs(ctx).getString(KEY_STATES, null) ?: return emptyMap()
         return runCatching {
