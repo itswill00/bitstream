@@ -1654,7 +1654,7 @@ fun PlayerScreen(
             // thread, while the player values are still consistent.
             progressScope.launch {
                 WatchStore.save(context, entry)
-                EpisodeProgressStore.save(context, episodeKey, p, d)
+                EpisodeProgressStore.save(context, episodeKey, p, d, entry.updatedAt)
             }
         }
     }
@@ -1664,12 +1664,14 @@ fun PlayerScreen(
         val d = exo.duration
         val p = exo.currentPosition
         if (d > 0 && p > 0) {
-            WatchStore.save(context, currentWatchEntry(p, d))
+            val entry = currentWatchEntry(p, d)
+            WatchStore.save(context, entry)
             EpisodeProgressStore.save(
                 context,
                 EpisodeProgressStore.key(watchKeyValue, currentData),
                 p,
-                d
+                d,
+                entry.updatedAt
             )
         }
     }

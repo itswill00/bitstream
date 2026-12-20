@@ -123,12 +123,16 @@ object WatchStore {
     fun save(ctx: Context, entry: WatchEntry) {
         runCatching {
             synchronized(lock) {
+                val current = all(ctx)
+                val existing = current.firstOrNull { it.key == entry.key }
+                // A delayed periodic snapshot must not overwrite a newer final save.
+                if (existing != null && existing.updatedAt > entry.updatedAt) return
                 // Finished titles should not linger in Continue watching.
                 if (entry.isFinished) {
                     removeLocked(ctx, entry.key)
                     return
                 }
-                val trimmed = (all(ctx).filterNot { it.key == entry.key } + entry)
+                val trimmed = (current.filterNot { it.key == entry.key } + entry)
                     .sortedByDescending { it.updatedAt }
                     .take(MAX)
                 persist(ctx, trimmed)

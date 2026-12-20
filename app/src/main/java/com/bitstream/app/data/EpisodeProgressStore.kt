@@ -5,7 +5,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONObject
 
 /** Playback progress for a single episode, used to mark episodes on the detail page. */
-data class EpisodeProgress(val positionMs: Long, val durationMs: Long) {
+data class EpisodeProgress(
+    val positionMs: Long,
+    val durationMs: Long,
+    val updatedAt: Long = 0L
+) {
     val fraction: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
@@ -45,13 +49,21 @@ object EpisodeProgressStore {
             .mapKeys { it.key.removePrefix(prefix) }
     }
 
-    fun save(ctx: Context, key: String, positionMs: Long, durationMs: Long) {
+    fun save(
+        ctx: Context,
+        key: String,
+        positionMs: Long,
+        durationMs: Long,
+        updatedAt: Long = System.currentTimeMillis()
+    ) {
         if (durationMs <= 0L || positionMs <= 0L) return
         runCatching {
             synchronized(lock) {
                 val map = all(ctx).toMutableMap()
+                val existing = map[key]
+                if (existing != null && existing.updatedAt > updatedAt) return
                 map.remove(key) // re-insert so the newest stays last for trimming
-                map[key] = EpisodeProgress(positionMs, durationMs)
+                map[key] = EpisodeProgress(positionMs, durationMs, updatedAt)
                 persist(ctx, trim(map))
             }
         }
@@ -78,9 +90,10 @@ object EpisodeProgressStore {
         runCatching {
             synchronized(lock) {
                 val map = all(ctx).toMutableMap()
+                val now = System.currentTimeMillis()
                 keys.forEach {
                     map.remove(it) // re-insert so the newest stays last for trimming
-                    map[it] = EpisodeProgress(positionMs = 1L, durationMs = 1L)
+                    map[it] = EpisodeProgress(positionMs = 1L, durationMs = 1L, updatedAt = now)
                 }
                 persist(ctx, trim(map))
             }
@@ -124,7 +137,14 @@ object EpisodeProgressStore {
             buildMap {
                 for (key in obj.keys()) {
                     val entry = obj.optJSONObject(key) ?: continue
-                    put(key, EpisodeProgress(entry.optLong("p"), entry.optLong("d")))
+                    put(
+                        key,
+                        EpisodeProgress(
+                            entry.optLong("p"),
+                            entry.optLong("d"),
+                            entry.optLong("u")
+                        )
+                    )
                 }
             }
         }.getOrDefault(emptyMap())
@@ -133,7 +153,10 @@ object EpisodeProgressStore {
     private fun persist(ctx: Context, map: Map<String, EpisodeProgress>) {
         val obj = JSONObject()
         map.forEach { (k, v) ->
-            obj.put(k, JSONObject().put("p", v.positionMs).put("d", v.durationMs))
+            obj.put(
+                k,
+                JSONObject().put("p", v.positionMs).put("d", v.durationMs).put("u", v.updatedAt)
+            )
         }
         prefs(ctx).edit().putString(KEY, obj.toString()).apply()
         revisionState.intValue++
