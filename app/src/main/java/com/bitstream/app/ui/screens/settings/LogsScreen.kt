@@ -76,21 +76,20 @@ fun LogsScreen(onBack: () -> Unit) {
     var systemLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var onlyApp by remember { mutableStateOf(true) }
     var loading by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
     var confirmClear by remember { mutableStateOf(false) }
 
     val appLines = remember(revision) { AppLog.snapshot() }
     val crash = remember(revision) { CrashLog.read(context) }
 
-    fun loadSystem() {
-        scope.launch {
-            loading = true
+    LaunchedEffect(tab, onlyApp, reload) {
+        if (tab != 1) return@LaunchedEffect
+        loading = true
+        try {
             systemLines = LogcatReader.read(onlyThisApp = onlyApp, context = context)
+        } finally {
             loading = false
         }
-    }
-
-    LaunchedEffect(tab, onlyApp) {
-        if (tab == 1) loadSystem()
     }
 
     fun toast(message: String) {
@@ -160,7 +159,7 @@ fun LogsScreen(onBack: () -> Unit) {
                 ActionPill(s.btnShare, R.drawable.ic_set_share) {
                     share(context, "$s.settingsLogs (Bitstream)", systemLines.joinToString("\n"))
                 }
-                ActionPill(s.refresh, R.drawable.ic_set_refresh) { loadSystem() }
+                ActionPill(s.refresh, R.drawable.ic_set_refresh) { reload++ }
                 ActionPill(s.clear, R.drawable.ic_set_trash) { confirmClear = true }
             }
         }
@@ -207,7 +206,7 @@ fun LogsScreen(onBack: () -> Unit) {
                 } else {
                     scope.launch {
                         LogcatReader.clear()
-                        loadSystem()
+                        reload++
                         toast(s.done)
                     }
                 }
