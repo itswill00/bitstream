@@ -22,6 +22,8 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -114,6 +116,10 @@ import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.BitWindow
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.TvMode
+import com.bitstream.app.ui.tv.TvNavigationRail
+import com.bitstream.app.ui.tv.TvRailWidth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -227,10 +233,12 @@ class MainActivity : ComponentActivity() {
             // fallback only covers the first frame before onCreate seeds it.
             val window = windowState.value ?: windowFromConfig(configuration)
             val navCompact = window.isCompactLandscape
+            val isTv = remember { TvMode.isTv(context) }
 
             CompositionLocalProvider(
                 LocalStrings provides stringsFor(lang),
-                LocalBitWindow provides window
+                LocalBitWindow provides window,
+                LocalIsTv provides isTv
             ) {
                 BitstreamTheme {
                     val s = LocalStrings.current
@@ -296,7 +304,8 @@ class MainActivity : ComponentActivity() {
                         var predictiveDirection by remember { mutableFloatStateOf(1f) }
                         var predictiveGeneration by remember { mutableIntStateOf(0) }
                         var suppressNextTransition by remember { mutableStateOf<Route?>(null) }
-                        val predictiveEnabled = nav.current !is Route.Play &&
+                        val predictiveEnabled = !isTv &&
+                            nav.current !is Route.Play &&
                             nav.backTarget != null
                         var exitArmedAt by remember { mutableLongStateOf(0L) }
                         PredictiveBackHandler(enabled = predictiveEnabled) { progressFlow ->
@@ -517,12 +526,15 @@ class MainActivity : ComponentActivity() {
                                     // vertical nav rail. The player is exempt: it
                                     // owns the full frame in every orientation.
                                     .then(
-                                        if (window.isLandscape && !nav.hasOverlay &&
-                                            nav.current !is Route.Play
-                                        ) {
-                                            Modifier.padding(start = window.navRailWidth + 12.dp)
-                                        } else {
-                                            Modifier
+                                        when {
+                                            isTv && !nav.hasOverlay &&
+                                                nav.current !is Route.Play ->
+                                                Modifier.padding(start = TvRailWidth)
+                                            !isTv && window.isLandscape &&
+                                                !nav.hasOverlay &&
+                                                nav.current !is Route.Play ->
+                                                Modifier.padding(start = window.navRailWidth + 12.dp)
+                                            else -> Modifier
                                         }
                                     )
                                     .graphicsLayer {
@@ -555,7 +567,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     .then(
-                                        if (navAutoHide) Modifier.nestedScroll(navFold)
+                                        if (navAutoHide && !isTv) Modifier.nestedScroll(navFold)
                                         else Modifier
                                     )
                                     .clipToBounds()
@@ -580,6 +592,10 @@ class MainActivity : ComponentActivity() {
                                 transitionSpec = {
                                     if (suppressNextTransition == targetState) {
                                         EnterTransition.None togetherWith ExitTransition.None
+                                    } else if (isTv) {
+                                        // TV skips the sliding page travel so heavy
+                                        // pages are not drawn twice while moving.
+                                        fadeIn(tween(150)) togetherWith fadeOut(tween(120))
                                     } else if (initialState.isTabRoot && targetState.isTabRoot) {
                                         Motion.tabEnter(navDirection >= 0) togetherWith Motion.tabExit()
                                     } else {
@@ -601,8 +617,23 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            if (!nav.hasOverlay ||
-                                predictiveRoute?.isTabRoot == true
+                            if (isTv && !nav.hasOverlay && nav.current !is Route.Play) {
+                                TvNavigationRail(
+                                    active = nav.tab,
+                                    homeLabel = s.navHome,
+                                    searchLabel = s.navSearch,
+                                    libraryLabel = s.navLibrary,
+                                    sourcesLabel = s.extra2.navExtensions,
+                                    settingsLabel = s.navSettings,
+                                    onSelect = { nav.selectTab(it) },
+                                    modifier = Modifier
+                                        .zIndex(3f)
+                                        .align(Alignment.CenterStart)
+                                )
+                            }
+
+                            if (!isTv && (!nav.hasOverlay ||
+                                predictiveRoute?.isTabRoot == true)
                             ) {
                                 BitGlassNavigationBar(
                                     backdrop = appBackdrop,
@@ -895,6 +926,7 @@ private fun PlayerWindowHost(content: @Composable () -> Unit) {
  */
 @Composable
 private fun SupportPromptHost(nav: AppNavigator) {
+    if (LocalIsTv.current) return
     val context = LocalContext.current
     var visible by remember { mutableStateOf(false) }
     val route = nav.current
