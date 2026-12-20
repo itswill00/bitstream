@@ -25,6 +25,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
@@ -118,6 +119,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.lagradost.cloudstream3.CommonActivity
@@ -835,30 +837,50 @@ private fun RouteDestination(
                 onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
             )
 
-            is Route.Play -> PlayerScreen(
-                title = route.title,
-                url = route.url,
-                referer = route.referer,
-                headers = route.headers,
-                subtitles = route.subtitles,
-                key = route.key,
-                posterUrl = route.posterUrl,
-                apiName = route.apiName,
-                source = route.source,
-                type = route.type,
-                resolveData = route.resolveData,
-                detailUrl = route.detailUrl,
-                episodes = route.episodes,
-                episodeIndex = route.episodeIndex,
-                season = route.season,
-                episode = route.episode,
-                year = route.year,
-                malId = route.malId,
-                isNsfw = route.isNsfw,
-                inPip = inPip,
-                onBack = { nav.back() }
-            )
+            is Route.Play -> PlayerWindowHost {
+                PlayerScreen(
+                    title = route.title,
+                    url = route.url,
+                    referer = route.referer,
+                    headers = route.headers,
+                    subtitles = route.subtitles,
+                    key = route.key,
+                    posterUrl = route.posterUrl,
+                    apiName = route.apiName,
+                    source = route.source,
+                    type = route.type,
+                    resolveData = route.resolveData,
+                    detailUrl = route.detailUrl,
+                    episodes = route.episodes,
+                    episodeIndex = route.episodeIndex,
+                    season = route.season,
+                    episode = route.episode,
+                    year = route.year,
+                    malId = route.malId,
+                    isNsfw = route.isNsfw,
+                    inPip = inPip,
+                    onBack = { nav.back() }
+                )
             }
+            }
+        }
+    }
+}
+
+/**
+ * Gives the player window metrics of the actual player surface. MainActivity
+ * deliberately freezes the app window state while the player owns the screen to
+ * avoid flashing the landscape rail, so without this the player, its pickers and
+ * the telemetry overlay all laid out against the pre-rotation portrait size.
+ */
+@Composable
+private fun PlayerWindowHost(content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val width = maxWidth.value.roundToInt().coerceAtLeast(1)
+        val height = maxHeight.value.roundToInt().coerceAtLeast(1)
+        val playerWindow = remember(width, height) { BitWindow.from(width, height) }
+        CompositionLocalProvider(LocalBitWindow provides playerWindow) {
+            content()
         }
     }
 }
