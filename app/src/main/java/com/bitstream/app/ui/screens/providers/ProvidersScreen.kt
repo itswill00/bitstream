@@ -1271,7 +1271,12 @@ private fun InstalledRow(
         .padding(horizontal = 14.dp, vertical = 11.dp)
 
     if (selecting) {
-        Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Pressable(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { this.selected = selected }
+        ) {
             Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
                 SelectDot(selected)
                 Spacer(Modifier.width(12.dp))

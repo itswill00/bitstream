@@ -180,6 +180,16 @@ fun LibraryScreen(
         selecting = false
         selectedKeys = emptySet()
     }
+    // Keep the multi-select set limited to rows the user can still see, so a
+    // search filter cannot leave hidden entries counted or removed.
+    LaunchedEffect(visibleList, selecting) {
+        if (selecting && selectedKeys.isNotEmpty()) {
+            val visible = visibleList.map { it.key }.toSet()
+            if (!selectedKeys.all { it in visible }) {
+                selectedKeys = selectedKeys.intersect(visible)
+            }
+        }
+    }
     var downloadSpeeds by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     // Poll on every tab: the header count and the Downloads badge read this list,
     // and refreshing only on tab 2 left them stale while a download finished.
@@ -559,7 +569,7 @@ fun LibraryScreen(
     }
 
     if (confirmRemoveSelected) {
-        val chosen = listEntries.filter { it.key in selectedKeys }
+        val chosen = visibleList.filter { it.key in selectedKeys }
         ConfirmDialog(
             title = extra.removeSelected(chosen.size),
             message = extra.removeSelectedConfirm,
@@ -1046,7 +1056,15 @@ private fun ListCard(
     onLongPress: (() -> Unit)? = null
 ) {
     Box {
-        Pressable(onClick = onOpen, onLongClick = onLongPress) {
+        Pressable(
+            onClick = onOpen,
+            onLongClick = onLongPress,
+            modifier = if (selecting) {
+                Modifier.semantics { this.selected = selected }
+            } else {
+                Modifier
+            }
+        ) {
             RemotePosterCard(
                 title = entry.title,
                 subtitle = listOfNotNull(

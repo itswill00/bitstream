@@ -1021,14 +1021,26 @@ private fun GlassChip(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun EmptyFeed(hasSources: Boolean, onOpenSources: () -> Unit, onRetry: () -> Unit) {
     val s = LocalStrings.current
-    if (hasSources) {
-        // Sources exist but nothing loaded: a failed refresh, so offer a retry.
-        EmptyState(message = s.emptyHome, action = s.syncNow, onAction = onRetry)
-    } else {
-        EmptyState(
-            message = s.extra2.emptyNoSources,
-            action = s.navSources,
-            onAction = onOpenSources
-        )
+    // A LazyColumn keeps the empty state scrollable so pull-to-refresh receives
+    // nested scroll events instead of being stuck on a static Box.
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item {
+            if (hasSources) {
+                // Sources exist but nothing loaded: a failed refresh, so offer a retry.
+                EmptyState(
+                    message = s.emptyHome,
+                    action = s.retry,
+                    onAction = onRetry,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
+                )
+            } else {
+                EmptyState(
+                    message = s.extra2.emptyNoSources,
+                    action = s.navSources,
+                    onAction = onOpenSources,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
+                )
+            }
+        }
     }
 }
