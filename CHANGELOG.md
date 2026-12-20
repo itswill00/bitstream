@@ -3,6 +3,66 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.20-2055](https://github.com/itswill00/bitstream/releases/tag/v2026.12.20-2055)
+
+> **Release focus:** predictive back navigation, a richer Home hero, the
+> optional support prompt, a full audio picker fix and a broad audit pass across
+> playback, search, settings, networking and accessibility.
+>
+> **Full diff:** [v2026.12.19-1301...v2026.12.20-2055](https://github.com/itswill00/bitstream/compare/v2026.12.19-1301...v2026.12.20-2055)
+
+### Added
+
+- **Predictive back**: back gestures preview the destination page, follow the
+  swipe with rounded corners and shadow, and return through previously visited
+  tabs before Home.
+  Commits: [`4cf8840`](https://github.com/itswill00/bitstream/commit/4cf8840), [`533e23e`](https://github.com/itswill00/bitstream/commit/533e23e), [`c73af3f`](https://github.com/itswill00/bitstream/commit/c73af3f), [`415340e`](https://github.com/itswill00/bitstream/commit/415340e), [`426bb03`](https://github.com/itswill00/bitstream/commit/426bb03), [`4d101c4`](https://github.com/itswill00/bitstream/commit/4d101c4)
+- **Support prompt**: an optional, dismissible Saweria support dialog appears only
+  after a title has been used for a few days and after three real playback
+  sessions, with permanent opt-out and cooldown.
+  Commits: [`34b6ee1`](https://github.com/itswill00/bitstream/commit/34b6ee1), [`0fd1321`](https://github.com/itswill00/bitstream/commit/0fd1321), [`8907ee5`](https://github.com/itswill00/bitstream/commit/8907ee5), [`3d5f70b`](https://github.com/itswill00/bitstream/commit/3d5f70b)
+
+### Changed
+
+- **Home hero**: the 3D carousel has stronger depth, artwork parallax, a floating
+  foreground layer for the title and genre chips, and wider genre chip spacing.
+  Commits: [`70bb7dd`](https://github.com/itswill00/bitstream/commit/70bb7dd), [`0563d4a`](https://github.com/itswill00/bitstream/commit/0563d4a), [`7f08085`](https://github.com/itswill00/bitstream/commit/7f08085)
+- **Search and navigation**: search results stay alive across tab switches,
+  partial results are retried cleanly, filters update during loading, category
+  and genre retries keep loaded pages, and the nav bar resets correctly after
+  overlays.
+  Commits: [`0bdc23b`](https://github.com/itswill00/bitstream/commit/0bdc23b), [`6ecf3ba`](https://github.com/itswill00/bitstream/commit/6ecf3ba), [`f346645`](https://github.com/itswill00/bitstream/commit/f346645), [`85267d1`](https://github.com/itswill00/bitstream/commit/85267d1)
+- **Settings and onboarding**: SubDL, Trakt device sign-in, proxy validation,
+  backup file I/O, log refresh and onboarding provider installs now behave
+  correctly across cancellation, invalid input and step changes.
+  Commits: [`0f99ee4`](https://github.com/itswill00/bitstream/commit/0f99ee4), [`ecef37a`](https://github.com/itswill00/bitstream/commit/ecef37a), [`a8dcdb6`](https://github.com/itswill00/bitstream/commit/a8dcdb6), [`320abaf`](https://github.com/itswill00/bitstream/commit/320abaf), [`eda1153`](https://github.com/itswill00/bitstream/commit/eda1153), [`b8795ef`](https://github.com/itswill00/bitstream/commit/b8795ef)
+- **Accessibility and polish**: settings rows are proper switches, nav tabs and
+  chips expose selected state, notices are announced, text contrast and large
+  font handling improved, pages stay above the keyboard, and detail pages keep
+  their cached response while returning from playback.
+  Commits: [`025ab02`](https://github.com/itswill00/bitstream/commit/025ab02), [`f346645`](https://github.com/itswill00/bitstream/commit/f346645), [`9c2bf97`](https://github.com/itswill00/bitstream/commit/9c2bf97)
+
+### Fixed
+
+- **Audio picker**: every audio track is listed and selectable, including
+  duplicate labels and track IDs with numeric prefixes.
+  Commit: [`9c4a9f8`](https://github.com/itswill00/bitstream/commit/9c4a9f8)
+- **Playback**: pause works while buffering, player landscape layout uses the
+  real window metrics, skip stamps reload per episode and duration, subtitle
+  state resets correctly, gesture cancellation clears speed boost and previews,
+  remembered subtitles survive cache pruning and stale progress writes cannot
+  move playback backwards.
+  Commits: [`f36ace4`](https://github.com/itswill00/bitstream/commit/f36ace4), [`63350ad`](https://github.com/itswill00/bitstream/commit/63350ad), [`1f82c67`](https://github.com/itswill00/bitstream/commit/1f82c67), [`0b45729`](https://github.com/itswill00/bitstream/commit/0b45729), [`776d535`](https://github.com/itswill00/bitstream/commit/776d535), [`834d98b`](https://github.com/itswill00/bitstream/commit/834d98b)
+- **Engine and network**: provider searches time out instead of hanging, DoH and
+  proxy settings reach posters and downloads, TMDB and Trakt attribution is
+  safer, SubDL language codes match, audio processing is isolated per sink,
+  sync retries partial failures, corrupt saved JSON no longer wipes other
+  entries and probe/subtitle requests are bounded and cancellation-safe.
+  Commits: [`8014722`](https://github.com/itswill00/bitstream/commit/8014722), [`9e19290`](https://github.com/itswill00/bitstream/commit/9e19290), [`cd91dd6`](https://github.com/itswill00/bitstream/commit/cd91dd6), [`f326ace`](https://github.com/itswill00/bitstream/commit/f326ace), [`88d1ec0`](https://github.com/itswill00/bitstream/commit/88d1ec0), [`891cbf5`](https://github.com/itswill00/bitstream/commit/891cbf5), [`8d402ec`](https://github.com/itswill00/bitstream/commit/8d402ec), [`27e9264`](https://github.com/itswill00/bitstream/commit/27e9264)
+- **Build health**: cleared all Kotlin compiler warnings and kept both extras
+  string buckets below the dex register limit warning threshold.
+  Commits: [`39e83b1`](https://github.com/itswill00/bitstream/commit/39e83b1), [`7772efd`](https://github.com/itswill00/bitstream/commit/7772efd)
+
 ## [2026.12.19-1301](https://github.com/itswill00/bitstream/releases/tag/v2026.12.19-1301)
 
 > **Release focus:** faster adaptive search, a tighter detail hero, smoother
