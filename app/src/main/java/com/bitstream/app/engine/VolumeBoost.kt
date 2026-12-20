@@ -37,9 +37,6 @@ object VolumeBoost {
 
     @Volatile
     private var gainDbValue = 0f
-    private val processor = VolumeBoostProcessor()
-
-    val audioProcessor: AudioProcessor get() = processor
 
     fun setGainDb(db: Float) {
         gainDbValue = db.coerceIn(0f, MAX_DB)
@@ -58,6 +55,7 @@ internal class VolumeBoostProcessor : AudioProcessor {
     private var format = AudioFormat.NOT_SET
     private var encoding = C.ENCODING_INVALID
     private var channelCount = 2
+    private var reusableBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
     private var outputBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
     private var inputEnded = false
 
@@ -125,13 +123,14 @@ internal class VolumeBoostProcessor : AudioProcessor {
     }
 
     private fun replaceOutputBuffer(size: Int): ByteBuffer {
-        if (outputBuffer.capacity() < size) {
+        if (reusableBuffer.capacity() < size) {
             // Native order matters: the sink reads little-endian on Android, so a
             // big-endian buffer here produced garbled audio.
-            outputBuffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
+            reusableBuffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
         } else {
-            outputBuffer.clear()
+            reusableBuffer.clear()
         }
+        outputBuffer = reusableBuffer
         return outputBuffer
     }
 
@@ -173,7 +172,9 @@ class BoostRenderersFactory(
     ): AudioSink {
         return DefaultAudioSink.Builder(context)
             .setAudioProcessorChain(
-                DefaultAudioSink.DefaultAudioProcessorChain(VolumeBoost.audioProcessor)
+                // AudioProcessor keeps per-sink state, so each sink gets its own
+                // instance while the gain itself is still shared through VolumeBoost.
+                DefaultAudioSink.DefaultAudioProcessorChain(VolumeBoostProcessor())
             )
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
