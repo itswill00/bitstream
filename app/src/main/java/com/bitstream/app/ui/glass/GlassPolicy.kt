@@ -3,6 +3,7 @@ package com.bitstream.app.ui.glass
 import android.content.Context
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.engine.Performance
+import com.bitstream.app.ui.tv.TvMode
 
 /**
  * Decides whether the expensive liquid-glass effects (backdrop blur, lens
@@ -16,6 +17,7 @@ object GlassPolicy {
 
     /** Whether backdrop glass may be drawn at all. */
     fun effectsEnabled(ctx: Context): Boolean {
+        if (TvMode.isTv(ctx)) return false
         if (!isRenderEffectSupported()) return false
         return when (InterfacePrefs.effectsMode(ctx)) {
             1 -> true

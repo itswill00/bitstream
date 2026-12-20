@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.bitstream.app.ui.tv.LocalIsTv
 
 /**
  * The app's single dark scheme, with **every** Material 3 role pinned.
@@ -62,7 +63,7 @@ private val BitDarkColors = darkColorScheme(
 fun BitstreamTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = BitDarkColors,
-        typography = BitTypography,
+        typography = if (LocalIsTv.current) TvTypography else BitTypography,
         shapes = BitShapes,
         content = content
     )
