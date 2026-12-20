@@ -1230,13 +1230,22 @@ fun LiveDetailScreen(
     // row is hidden for the first episode, where it would just repeat the first.
     episodeAction?.let { episode ->
         val isWatched = episodeProgressByData[episode.data]?.isFinished == true
-        val upToKeys = remember(episode, episodes, watchKeyValue) {
+        val upToEpisodes = remember(episode, episodes) {
             val idx = episodes.indexOfFirst { it === episode || it.data == episode.data }
-            val upTo = if (idx >= 0) episodes.take(idx + 1) else listOf(episode)
-            upTo.mapNotNull { ep ->
+            if (idx >= 0) episodes.take(idx + 1) else listOf(episode)
+        }
+        val upToKeys = remember(upToEpisodes, watchKeyValue) {
+            upToEpisodes.mapNotNull { ep ->
                 ep.data.takeIf { it.isNotBlank() }
                     ?.let { EpisodeProgressStore.key(watchKeyValue, it) }
             }
+        }
+        // Marking the saved episode watched or unwatched must also clear the
+        // series Continue watching entry, or Home and the main button keep
+        // offering the old stream.
+        fun clearSavedWatchIf(matches: (WatchEntry) -> Boolean) {
+            val saved = WatchStore.get(context, watchKeyValue) ?: return
+            if (matches(saved)) WatchStore.remove(context, watchKeyValue)
         }
         MediaActionSheet(
             title = episode.name?.takeIf { it.isNotBlank() }
@@ -1260,6 +1269,9 @@ fun LiveDetailScreen(
                             EpisodeProgressStore.markWatched(context, key)
                             NoticeBus.show(s.extra.markedWatched)
                         }
+                        clearSavedWatchIf {
+                            it.matchesEpisode(episode.data, episode.season, episode.episode)
+                        }
                     }
                 )
                 if (upToKeys.size > 1) {
@@ -1277,6 +1289,11 @@ fun LiveDetailScreen(
                             } else {
                                 EpisodeProgressStore.markWatchedRange(context, upToKeys)
                                 NoticeBus.show(s.extra.markedWatched)
+                            }
+                            clearSavedWatchIf { saved ->
+                                upToEpisodes.any { ep ->
+                                    saved.matchesEpisode(ep.data, ep.season, ep.episode)
+                                }
                             }
                         }
                     )
