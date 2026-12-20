@@ -41,6 +41,10 @@ object EpisodeProgressStore {
     fun key(seriesKey: String, data: String?): String =
         seriesKey + FIELD + data.orEmpty()
 
+    /** Progress for one episode of a series, or null when it has none. */
+    fun get(ctx: Context, seriesKey: String, data: String?): EpisodeProgress? =
+        forSeries(ctx, seriesKey)[data.orEmpty()]
+
     /** Progress for every stored episode of one series, keyed by its resolve data. */
     fun forSeries(ctx: Context, seriesKey: String): Map<String, EpisodeProgress> {
         val prefix = seriesKey + FIELD

@@ -185,7 +185,9 @@ import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.InterfacePrefs
+import com.bitstream.app.data.ResumePolicy
 import com.bitstream.app.data.WatchStore
+import com.bitstream.app.data.matchesEpisode
 import com.bitstream.app.data.decodeEpisodes
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.AudioPrefs
@@ -1350,6 +1352,71 @@ fun PlayerScreen(
         }
     }
 
+    fun currentWatchEntry(positionMs: Long, durationMs: Long) = WatchEntry(
+        key = watchKeyValue,
+        // Keep the series/movie title (stable), not the episode name.
+        title = title,
+        url = variant.url,
+        referer = variant.referer,
+        headers = variant.headers,
+        posterUrl = posterUrl,
+        apiName = apiName,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        updatedAt = System.currentTimeMillis(),
+        source = variant.source,
+        type = variant.type,
+        subtitles = effectiveSubtitles,
+        resolveData = currentData,
+        detailUrl = detailUrl,
+        episodes = episodes,
+        episodeIndex = episodeIdx,
+        // Read the position here instead of closing over the values captured at
+        // the first composition: this runs from long-lived effects, and the
+        // season/episode change when the player auto-advances.
+        season = episodeList.getOrNull(episodeIdx)?.season
+            ?: season?.takeIf { episodeIdx == initialEpisodeIndex },
+        episode = episodeList.getOrNull(episodeIdx)?.episode
+            ?: episode?.takeIf { episodeIdx == initialEpisodeIndex },
+        year = year,
+        malId = malId,
+        isNsfw = isNsfw
+    )
+
+    fun persistProgress() {
+        val d = exo.duration
+        val p = exo.currentPosition
+        if (d > 0 && p > 0) {
+            val entry = currentWatchEntry(p, d)
+            val episodeKey = EpisodeProgressStore.key(watchKeyValue, currentData)
+            // Both stores rewrite a JSON blob in SharedPreferences. Doing that on the
+            // main thread every few seconds was a visible periodic hitch, so the write
+            // is handed to the IO dispatcher; the snapshot is taken here, on the main
+            // thread, while the player values are still consistent.
+            progressScope.launch {
+                WatchStore.save(context, entry)
+                EpisodeProgressStore.save(context, episodeKey, p, d, entry.updatedAt)
+            }
+        }
+    }
+
+    /** Final write when the player closes; the scope is about to be cancelled. */
+    fun persistProgressNow() {
+        val d = exo.duration
+        val p = exo.currentPosition
+        if (d > 0 && p > 0) {
+            val entry = currentWatchEntry(p, d)
+            WatchStore.save(context, entry)
+            EpisodeProgressStore.save(
+                context,
+                EpisodeProgressStore.key(watchKeyValue, currentData),
+                p,
+                d,
+                entry.updatedAt
+            )
+        }
+    }
+
     fun switchVariant(link: ExtractorLink) {
         playbackError = null
         buffering = true
@@ -1473,6 +1540,18 @@ fun PlayerScreen(
                 Toast.makeText(context, s.noPlayableLink, Toast.LENGTH_SHORT).show()
                 return@launch
             }
+            // Save the outgoing episode before episodeIdx/currentData change so
+            // the ticker cannot lose the last few seconds of progress.
+            persistProgress()
+            val savedPosition = if (SettingsPrefs.resume(context)) {
+                ResumePolicy.positionMs(
+                    watchEntry = null,
+                    matchesWatchEntry = false,
+                    episodeProgress = EpisodeProgressStore.get(context, watchKeyValue, next.data)
+                )
+            } else {
+                null
+            }
             episodeIdx = index
             playingTitle = next.title
             currentData = next.data
@@ -1487,7 +1566,7 @@ fun PlayerScreen(
             syncCues = emptyList()
             failedUrls = emptySet()
             appliedDefaultQuality = false
-            pendingSeekMs = 0L
+            pendingSeekMs = savedPosition ?: 0L
             maxHeight = 0
             sourceLinks = emptyList()
             sourcesLoading = false
@@ -1632,71 +1711,6 @@ fun PlayerScreen(
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
-    fun currentWatchEntry(positionMs: Long, durationMs: Long) = WatchEntry(
-        key = watchKeyValue,
-        // Keep the series/movie title (stable), not the episode name.
-        title = title,
-        url = variant.url,
-        referer = variant.referer,
-        headers = variant.headers,
-        posterUrl = posterUrl,
-        apiName = apiName,
-        positionMs = positionMs,
-        durationMs = durationMs,
-        updatedAt = System.currentTimeMillis(),
-        source = variant.source,
-        type = variant.type,
-        subtitles = effectiveSubtitles,
-        resolveData = currentData,
-        detailUrl = detailUrl,
-        episodes = episodes,
-        episodeIndex = episodeIdx,
-        // Read the position here instead of closing over the values captured at
-        // the first composition: this runs from long-lived effects, and the
-        // season/episode change when the player auto-advances.
-        season = episodeList.getOrNull(episodeIdx)?.season
-            ?: season?.takeIf { episodeIdx == initialEpisodeIndex },
-        episode = episodeList.getOrNull(episodeIdx)?.episode
-            ?: episode?.takeIf { episodeIdx == initialEpisodeIndex },
-        year = year,
-        malId = malId,
-        isNsfw = isNsfw
-    )
-
-    fun persistProgress() {
-        val d = exo.duration
-        val p = exo.currentPosition
-        if (d > 0 && p > 0) {
-            val entry = currentWatchEntry(p, d)
-            val episodeKey = EpisodeProgressStore.key(watchKeyValue, currentData)
-            // Both stores rewrite a JSON blob in SharedPreferences. Doing that on the
-            // main thread every few seconds was a visible periodic hitch, so the write
-            // is handed to the IO dispatcher; the snapshot is taken here, on the main
-            // thread, while the player values are still consistent.
-            progressScope.launch {
-                WatchStore.save(context, entry)
-                EpisodeProgressStore.save(context, episodeKey, p, d, entry.updatedAt)
-            }
-        }
-    }
-
-    /** Final write when the player closes; the scope is about to be cancelled. */
-    fun persistProgressNow() {
-        val d = exo.duration
-        val p = exo.currentPosition
-        if (d > 0 && p > 0) {
-            val entry = currentWatchEntry(p, d)
-            WatchStore.save(context, entry)
-            EpisodeProgressStore.save(
-                context,
-                EpisodeProgressStore.key(watchKeyValue, currentData),
-                p,
-                d,
-                entry.updatedAt
-            )
-        }
-    }
-
     // Ease the player volume down before the sleep timer pauses, then restore it
     // while paused so the next manual resume is not silent.
     fun pauseWithFade() {
@@ -1799,17 +1813,25 @@ fun PlayerScreen(
             if (pending > 0) exo.seekTo(pending)
         } else if (SettingsPrefs.resume(context)) {
             val saved = WatchStore.get(context, watchKeyValue)
-            // Only restore when the saved entry is for the same episode, otherwise
-            // picking another episode would jump to the previous one's position.
-            val sameEpisode = saved != null && if (saved.episode != null || currentSubEpisode != null) {
-                saved.season == currentSubSeason && saved.episode == currentSubEpisode
-            } else {
-                saved.episodeIndex == episodeIdx
-            }
-            if (saved != null && sameEpisode && !saved.isFinished && saved.positionMs > WatchEntry.RESUME_AUTO_MS) {
-                exo.seekTo(saved.positionMs)
+            // Only use the series entry when it belongs to this episode; otherwise
+            // fall back to the per-episode progress so an older part-watched
+            // episode picked from the detail page still resumes.
+            val sameEpisode = saved != null && (
+                saved.matchesEpisode(currentData, currentSubSeason, currentSubEpisode) ||
+                    (saved.resolveData.isNullOrBlank() &&
+                        saved.season == null && saved.episode == null &&
+                        currentSubSeason == null && currentSubEpisode == null &&
+                        saved.episodeIndex == episodeIdx)
+                )
+            val savedPosition = ResumePolicy.positionMs(
+                watchEntry = saved,
+                matchesWatchEntry = sameEpisode,
+                episodeProgress = EpisodeProgressStore.get(context, watchKeyValue, currentData)
+            )
+            if (savedPosition != null) {
+                exo.seekTo(savedPosition)
                 // Offer a "start over" only when the jump is meaningful.
-                if (saved.positionMs > 30_000) resumeCardPosition = saved.positionMs
+                if (savedPosition > 30_000) resumeCardPosition = savedPosition
             }
         }
     }
