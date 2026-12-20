@@ -84,6 +84,21 @@ data class WatchEntry(
     )
 }
 
+/**
+ * Whether this saved entry belongs to the given episode. Resolve data is the
+ * stable identity; season/episode is only used for older entries that predate
+ * it, so two dubs with the same numbering are never confused.
+ */
+fun WatchEntry.matchesEpisode(data: String?, season: Int?, episode: Int?): Boolean {
+    if (!resolveData.isNullOrBlank()) {
+        return !data.isNullOrBlank() && resolveData == data
+    }
+    if (this.season != null && this.episode != null && season != null && episode != null) {
+        return this.season == season && this.episode == episode
+    }
+    return false
+}
+
 /** Local "continue watching" store, backed by SharedPreferences (JSON). */
 object WatchStore {
     private const val PREFS = "bitstream_watch"

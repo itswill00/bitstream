@@ -75,6 +75,7 @@ import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
+import com.bitstream.app.data.matchesEpisode
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.data.encodeEpisodes
@@ -269,15 +270,6 @@ fun LiveDetailScreen(
         ?.episodes
         ?.filterValues { it.isNotEmpty() }
         .orEmpty()
-    var selectedDub by remember(response.url) { mutableStateOf<DubStatus?>(null) }
-    val activeDub = selectedDub
-        ?: animeTracks.keys.firstOrNull { it == DubStatus.Subbed }
-        ?: animeTracks.keys.firstOrNull()
-    val episodes: List<Episode> = when (response) {
-        is TvSeriesLoadResponse -> response.episodes
-        is AnimeLoadResponse -> activeDub?.let { animeTracks[it] }.orEmpty()
-        else -> emptyList()
-    }
     val movieData = (response as? MovieLoadResponse)?.dataUrl
 
     // Global "continue watching": the detail page is history-aware, so a title
@@ -292,12 +284,24 @@ fun LiveDetailScreen(
         EpisodeProgressStore.forSeries(context, watchKeyValue)
     }
     val resumeEntry = savedWatch?.takeIf { it.positionMs >= WatchEntry.RESUME_VISIBLE_MS && !it.isFinished }
+    // Open the anime track that owns the saved episode, so a Dubbed resume does
+    // not open on Subbed and highlight the same episode number there.
+    val resumeTrack = resumeEntry?.let { entry ->
+        animeTracks.entries.firstOrNull { (_, list) ->
+            list.any { ep -> entry.matchesEpisode(ep.data, ep.season, ep.episode) }
+        }?.key
+    }
+    var selectedDub by remember(response.url) { mutableStateOf(resumeTrack) }
+    val activeDub = selectedDub
+        ?: animeTracks.keys.firstOrNull { it == DubStatus.Subbed }
+        ?: animeTracks.keys.firstOrNull()
+    val episodes: List<Episode> = when (response) {
+        is TvSeriesLoadResponse -> response.episodes
+        is AnimeLoadResponse -> activeDub?.let { animeTracks[it] }.orEmpty()
+        else -> emptyList()
+    }
     val resumeEpisode = resumeEntry?.let { entry ->
-        if (episodes.isEmpty()) null
-        else episodes.getOrNull(entry.episodeIndex)
-            ?: episodes.firstOrNull { e ->
-                entry.episode != null && e.season == entry.season && e.episode == entry.episode
-            }
+        episodes.firstOrNull { ep -> entry.matchesEpisode(ep.data, ep.season, ep.episode) }
     }
     // Enrich with TMDB (stills, cast, synopsis, genres, related titles) when the
     // provider omits them, like CloudStream does with its bundled meta provider.
@@ -786,8 +790,8 @@ fun LiveDetailScreen(
                     if (resumeEntry != null) {
                         Spacer(Modifier.height(10.dp))
                         val remainingMin = ((resumeEntry.remainingMs + 59_999L) / 60_000L).toInt()
-                        val resumeSeason = resumeEpisode?.season
-                        val resumeNumber = resumeEpisode?.episode
+                        val resumeSeason = resumeEpisode?.season ?: resumeEntry.season
+                        val resumeNumber = resumeEpisode?.episode ?: resumeEntry.episode
                         val hint = if (resumeSeason != null && resumeNumber != null) {
                             "${s.extra.episodeLabel(resumeSeason, resumeNumber)} · " +
                                 s.resumeLeft(remainingMin)
@@ -1032,7 +1036,7 @@ fun LiveDetailScreen(
                         // reuse its last stream instead of asking for a source
                         // again. Other episodes still resolve normally.
                         if (entry != null &&
-                            (episode.data == resumeEpisode?.data || episode.data == entry.resolveData)
+                            entry.matchesEpisode(episode.data, episode.season, episode.episode)
                         ) {
                             onPlay(entry.toPlayRequest())
                         } else {
