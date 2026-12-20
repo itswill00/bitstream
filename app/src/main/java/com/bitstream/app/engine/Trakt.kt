@@ -288,14 +288,7 @@ object Trakt {
         progress: Float
     ): Boolean {
         val token = validToken(ctx) ?: return false
-        val payload = JSONObject()
-        if (isTv && season != null && episode != null) {
-            payload.put("show", JSONObject().put("ids", JSONObject().put("tmdb", tmdbId)))
-            payload.put("episode", JSONObject().put("season", season).put("number", episode))
-        } else {
-            payload.put("movie", JSONObject().put("ids", JSONObject().put("tmdb", tmdbId)))
-        }
-        payload.put("progress", progress.coerceIn(0f, 100f).toDouble())
+        val payload = scrobblePayload(tmdbId, isTv, season, episode, progress) ?: return false
 
         val res = runCatching {
             call("POST", "$API_HOST/scrobble/${action.path}", token, payload.toString())
@@ -303,5 +296,28 @@ object Trakt {
         val ok = res.code in 200..299
         if (!ok) AppLog.d(TAG, "scrobble ${action.path} tmdb=$tmdbId HTTP ${res.code}")
         return ok
+    }
+
+    /**
+     * Trakt payload for one playback update. A series without season/episode
+     * identity is not sent as a movie, which would corrupt the user's history.
+     */
+    internal fun scrobblePayload(
+        tmdbId: Int,
+        isTv: Boolean,
+        season: Int?,
+        episode: Int?,
+        progress: Float
+    ): JSONObject? {
+        val payload = JSONObject()
+        if (isTv) {
+            if (season == null || episode == null) return null
+            payload.put("show", JSONObject().put("ids", JSONObject().put("tmdb", tmdbId)))
+            payload.put("episode", JSONObject().put("season", season).put("number", episode))
+        } else {
+            payload.put("movie", JSONObject().put("ids", JSONObject().put("tmdb", tmdbId)))
+        }
+        payload.put("progress", progress.coerceIn(0f, 100f).toDouble())
+        return payload
     }
 }

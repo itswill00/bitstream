@@ -78,7 +78,12 @@ object SubtitleLanguages {
 
     /** SubDL query code: upper-case ISO 639-1, with its documented exceptions. */
     fun subdlCode(code: String?): String? {
-        val normalized = normalize(code) ?: return null
+        // Check exceptions before normalize() drops the region part of a tag
+        // such as "en-de", otherwise they can never match.
+        val raw = code?.trim()?.lowercase()?.replace('_', '-') ?: return null
+        if (raw.isBlank()) return null
+        subdlExceptions[raw]?.let { return it }
+        val normalized = normalize(raw) ?: return null
         subdlExceptions[normalized]?.let { return it }
         return normalized.substringBefore('-').uppercase()
     }
