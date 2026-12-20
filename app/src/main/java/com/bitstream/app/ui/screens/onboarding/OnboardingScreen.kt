@@ -96,6 +96,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.plugins.PluginManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -130,6 +131,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
     var catalogLoading by remember { mutableStateOf(true) }
     var catalogReload by remember { mutableIntStateOf(0) }
+    // Installs keep running if the user moves between wizard steps, and only one
+    // provider can be installed at a time so state cannot be overwritten.
+    val installScope = rememberCoroutineScope()
+    var installingProvider by remember { mutableStateOf<String?>(null) }
+    var installRevision by remember { mutableIntStateOf(0) }
     LaunchedEffect(catalogReload) {
         catalogLoading = true
         catalog = runCatching { loadProviderCatalog(context) }.getOrDefault(emptyList())
@@ -213,7 +219,12 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                     STEP_SOURCES -> SourcesStep(
                         loading = catalogLoading,
                         providers = catalog,
-                        onRetry = { catalogReload++ }
+                        onRetry = { catalogReload++ },
+                        installScope = installScope,
+                        installing = installingProvider,
+                        onInstalling = { installingProvider = it },
+                        installRevision = installRevision,
+                        onInstalled = { installRevision++ }
                     )
                     else -> LookStep()
                 }
@@ -368,15 +379,18 @@ private fun LanguageStep() {
 private fun SourcesStep(
     loading: Boolean,
     providers: List<AvailableProvider>,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    installScope: CoroutineScope,
+    installing: String?,
+    onInstalling: (String?) -> Unit,
+    installRevision: Int,
+    onInstalled: () -> Unit
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
     val compact = window.isCompactLandscape
-    val scope = rememberCoroutineScope()
 
-    var installing by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     val providerVersion = ProviderPrefs.version
     val disabledSet = remember(providerVersion) { ProviderPrefs.disabled(context) }
@@ -398,8 +412,9 @@ private fun SourcesStep(
     fun enabledFor(provider: AvailableProvider): Boolean =
         apiNamesFor(provider).all { it !in disabledSet }
 
-    var installedPaths by remember(providers) {
-        mutableStateOf(providers.filter { it.installed }.map { pathOf(it) }.toSet())
+    val installedPaths = remember(providers, installRevision) {
+        providers.filter { it.installed || java.io.File(pathOf(it)).exists() }
+            .map { pathOf(it) }.toSet()
     }
 
     // The megarepo can bring hundreds of extensions, so a search field keeps the
@@ -537,13 +552,14 @@ private fun SourcesStep(
                             HomeFeedCache.clear(context)
                         },
                         onInstall = {
-                            installing = provider.internalName
-                            scope.launch {
+                            if (installing != null) return@ProviderSetupRow
+                            onInstalling(provider.internalName)
+                            installScope.launch {
                                 val ok = runCatching { installProvider(context, provider) }
                                     .getOrDefault(false)
-                                installing = null
+                                onInstalling(null)
                                 if (ok) {
-                                    installedPaths = installedPaths + pathOf(provider)
+                                    onInstalled()
                                     ProviderPrefs.bumpVersion()
                                     HomeFeedCache.clear(context)
                                 }
