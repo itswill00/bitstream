@@ -225,7 +225,7 @@ class MainActivity : ComponentActivity() {
             var onboarding by remember { mutableStateOf(!OnboardingPrefs.isDone(context)) }
             // Authoritative window from onConfigurationChanged; the resources
             // fallback only covers the first frame before onCreate seeds it.
-            val window = windowState.value ?: windowFromConfig(context.resources.configuration)
+            val window = windowState.value ?: windowFromConfig(configuration)
             val navCompact = window.isCompactLandscape
 
             CompositionLocalProvider(
@@ -420,7 +420,7 @@ class MainActivity : ComponentActivity() {
                                 ignoreRotationUntil = SystemClock.uptimeMillis() + 900L
                                 delay(900L)
                                 windowState.value = windowFromConfig(
-                                    lastConfig ?: context.resources.configuration
+                                    lastConfig ?: configuration
                                 )
                             }
                         }
