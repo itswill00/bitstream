@@ -46,7 +46,12 @@ object AudioPrefs {
         val raw = prefs(ctx).getString(KEY_STATES, null) ?: return emptyMap()
         return runCatching {
             val obj = JSONObject(raw)
-            obj.keys().asSequence().associateWith { obj.getJSONObject(it).toTitleState() }
+            buildMap {
+                for (key in obj.keys()) {
+                    val entry = obj.optJSONObject(key) ?: continue
+                    runCatching { entry.toTitleState() }.getOrNull()?.let { put(key, it) }
+                }
+            }
         }.getOrDefault(emptyMap())
     }
 

@@ -121,9 +121,11 @@ object EpisodeProgressStore {
         val raw = prefs(ctx).getString(KEY, null) ?: return emptyMap()
         return runCatching {
             val obj = JSONObject(raw)
-            obj.keys().asSequence().associateWith { k ->
-                val entry = obj.getJSONObject(k)
-                EpisodeProgress(entry.optLong("p"), entry.optLong("d"))
+            buildMap {
+                for (key in obj.keys()) {
+                    val entry = obj.optJSONObject(key) ?: continue
+                    put(key, EpisodeProgress(entry.optLong("p"), entry.optLong("d")))
+                }
             }
         }.getOrDefault(emptyMap())
     }
