@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import com.bitstream.app.ui.theme.LocalBitWindow
@@ -307,7 +308,11 @@ private fun OffsetField(
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
-    var text by remember(offsetMs) { mutableStateOf(offsetMs.toString()) }
+    var text by remember { mutableStateOf(offsetMs.toString()) }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(offsetMs) {
+        if (!focused) text = offsetMs.toString()
+    }
     Box(
         modifier = modifier
             .height(44.dp)
@@ -323,7 +328,9 @@ private fun OffsetField(
             value = text,
             onValueChange = { raw ->
                 text = raw.filter { it.isDigit() || it == '-' }.take(8)
-                text.toLongOrNull()?.let(onOffsetChange)
+                text.toLongOrNull()?.let { value ->
+                    onOffsetChange(value.coerceIn(-30_000L, 30_000L))
+                }
             },
             singleLine = true,
             textStyle = TextStyle(
@@ -332,7 +339,12 @@ private fun OffsetField(
                 textAlign = TextAlign.Center
             ),
             cursorBrush = SolidColor(BitCyan),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { state ->
+                    focused = state.isFocused
+                    if (!state.isFocused) text = offsetMs.toString()
+                }
         )
     }
 }
