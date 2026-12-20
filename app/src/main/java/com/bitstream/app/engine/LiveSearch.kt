@@ -15,9 +15,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class LiveResult(
     val name: String,
@@ -97,6 +100,7 @@ internal fun providerSearchCacheKey(
 ).joinToString("\u0000")
 
 private const val MAX_CONCURRENT_SEARCHES = 6
+private const val PROVIDER_SEARCH_TIMEOUT_MS = 20_000L
 private val searchGate = Semaphore(MAX_CONCURRENT_SEARCHES)
 
 private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult> {
@@ -113,12 +117,18 @@ private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult
         // Another provider search may have filled this entry while we waited.
         ProviderSearchCache.get(cacheKey)?.let { return@withPermit it }
         val results = try {
-            searchOne(api, query)
+            // A provider that hangs must not hold a permit or keep the whole
+            // search spinning forever. Timeout is not cached, so a retry works.
+            withTimeoutOrNull(PROVIDER_SEARCH_TIMEOUT_MS) { searchOne(api, query) }
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
         } catch (t: Throwable) {
             Engine.note("Search '${api.name}' error: ${t.message}")
             // Do not cache a failed request: the provider may recover on retry.
+            return@withPermit emptyList()
+        }
+        if (results == null) {
+            Engine.note("Search '${api.name}' timed out")
             return@withPermit emptyList()
         }
         val mapped = results.map { r ->
@@ -153,17 +163,18 @@ suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatcher
 fun searchLiveProgressive(query: String): Flow<List<LiveResult>> = channelFlow {
     val apis = ProviderPrefs.enabledApis()
     val merged = LinkedHashMap<String, LiveResult>()
-    val lock = Any()
+    val lock = Mutex()
     coroutineScope {
         apis.map { api ->
             launch(Dispatchers.IO) {
                 val results = searchProvider(api, query)
                 if (results.isEmpty()) return@launch
-                val snapshot = synchronized(lock) {
+                // Build and send under one lock so a slower provider cannot
+                // deliver an older snapshot after a newer one and erase rows.
+                lock.withLock {
                     results.forEach { merged.putIfAbsent(it.apiName + "|" + it.url, it) }
-                    merged.values.toList()
+                    send(merged.values.toList())
                 }
-                send(snapshot)
             }
         }.forEach { it.join() }
     }
@@ -172,7 +183,7 @@ fun searchLiveProgressive(query: String): Flow<List<LiveResult>> = channelFlow {
 suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(Dispatchers.IO) {
     val api = APIHolder.getApiFromNameNull(apiName) ?: return@withContext null
     if (!nsfwContentAllowed() && api.isNsfwProvider()) return@withContext null
-    val response = runCatching { api.load(url) }.getOrNull() ?: return@withContext null
+    val response = catchingCancellation { api.load(url) }.getOrNull() ?: return@withContext null
     if (!nsfwContentAllowed() && isNsfwType(response.type?.name)) return@withContext null
     response
 }
