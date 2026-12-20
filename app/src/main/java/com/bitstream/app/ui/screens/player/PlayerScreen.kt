@@ -2167,7 +2167,7 @@ fun PlayerScreen(
                     )
                 }
             }
-        ) { number -> s.extra2.audioNumber(number) }
+        ) { number -> s.extra3.audioNumber(number) }
     }
     val activeAudio = audioEntries.firstOrNull { it.selected }?.label
 
@@ -4921,12 +4921,12 @@ private fun SheetSection(title: String) {
 private fun friendlyPlaybackError(error: PlaybackException, s: BitStrings): String =
     when (error.errorCode) {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> s.extra2.errorNetwork
-        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> s.extra2.errorHttp
-        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> s.extra2.errorNotFound
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> s.extra3.errorNetwork
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> s.extra3.errorHttp
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> s.extra3.errorNotFound
         PlaybackException.ERROR_CODE_DECODING_FAILED,
-        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> s.extra2.errorDecode
-        else -> s.extra2.errorGeneric
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> s.extra3.errorDecode
+        else -> s.extra3.errorGeneric
     }
 
 @Composable
@@ -5518,7 +5518,7 @@ private fun PlayerProgressRow(
             style = MaterialTheme.typography.bodySmall
         )
         Text(
-            text = if (live) s.extra2.liveBadge else formatTime(duration),
+            text = if (live) s.extra3.liveBadge else formatTime(duration),
             color = if (live) BitCyan else CloudMuted,
             fontWeight = if (live) FontWeight.Bold else FontWeight.Normal,
             style = MaterialTheme.typography.bodySmall

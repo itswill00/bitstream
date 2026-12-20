@@ -37,7 +37,7 @@ fun liveResultActions(item: LiveResult): List<MediaAction> {
                     addedAt = System.currentTimeMillis()
                 )
             )
-            NoticeBus.show(if (nowSaved) s.extra2.addedToList else s.extra.removedFromList)
+            NoticeBus.show(if (nowSaved) s.extra3.addedToList else s.extra.removedFromList)
         },
         MediaAction(label = s.btnShare, icon = R.drawable.ic_share) {
             shareTitle(context, item.name, item.apiName, item.url, s.btnShare)

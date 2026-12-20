@@ -870,7 +870,7 @@ private fun BlankState(
 
             trending.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "trending-empty") {
                 EmptyState(
-                    message = s.extra2.emptyTrending,
+                    message = s.extra3.emptyTrending,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(emptyHeight)

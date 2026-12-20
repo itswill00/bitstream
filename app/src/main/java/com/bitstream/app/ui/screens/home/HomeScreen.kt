@@ -1035,7 +1035,7 @@ private fun EmptyFeed(hasSources: Boolean, onOpenSources: () -> Unit, onRetry: (
                 )
             } else {
                 EmptyState(
-                    message = s.extra2.emptyNoSources,
+                    message = s.extra3.emptyNoSources,
                     action = s.navSources,
                     onAction = onOpenSources,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)

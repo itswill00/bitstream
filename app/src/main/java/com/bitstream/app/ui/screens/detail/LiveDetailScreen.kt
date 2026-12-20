@@ -904,7 +904,7 @@ fun LiveDetailScreen(
                             ) {
                                 animeTracks.keys.forEach { dub ->
                                     SeasonChip(
-                                        label = if (dub == DubStatus.Dubbed) s.extra2.dubbed else s.extra2.subbed,
+                                        label = if (dub == DubStatus.Dubbed) s.extra3.dubbed else s.extra2.subbed,
                                         selected = dub == activeDub
                                     ) { selectedDub = dub }
                                 }

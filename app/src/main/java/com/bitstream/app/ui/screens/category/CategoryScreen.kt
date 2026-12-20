@@ -315,7 +315,7 @@ fun CategoryScreen(
                 } else if (!hasNext && items.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         EmptyState(
-                            message = s.extra2.emptyCategory,
+                            message = s.extra3.emptyCategory,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp)
                         )
                     }

@@ -212,7 +212,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         SegmentedCard(
             icon = R.drawable.ic_set_hourglass,
             title = s.extra2.autoSkipCountdownTitle,
-            desc = s.extra2.autoSkipCountdownDesc,
+            desc = s.extra3.autoSkipCountdownDesc,
             options = SettingsPrefs.AUTO_SKIP_OPTIONS_S,
             selected = autoSkipCountdown
         ) {

@@ -276,12 +276,8 @@ data class BitStringsExtra(
     val removeFromList: String = "Remove from list",
     val providersCount: (Int, Int) -> String = { total, enabled -> "$total providers · $enabled enabled" },
     val filterProviders: String = "Filter providers",
-    val availableEmpty: String = "No provider matched. Try another search.",
-    val noProvidersYet: String = "No providers yet. Open Available and install one.",
     val enableAll: String = "Enable all",
-    val disableAll: String = "Disable all",
     val osAccountSection: String = "Account",
-    val osGetApiKey: String = "Get an API key",
     val osSignedInAs: (String) -> String = { user -> "Signed in as $user" },
     val network: String = "Network",
     val networkDesc: String = "DNS and proxy for every request. Useful for bypassing ISP blocks.",
@@ -381,9 +377,7 @@ data class BitStringsExtra(
     val downloadsTitle: String = "Downloads",
     val downloadsEmpty: String = "No downloads yet. Use the download chip in the player.",
     val downloadsRemove: String = "Remove",
-    val downloadsProgress: (Int) -> String = { pct -> "$pct%" },
     val downloading: (Int) -> String = { pct -> "Downloading $pct%" },
-    val moreActions: String = "More",
     val pictureInPicture: String = "Picture in picture",
     val resumeFrom: (String) -> String = { time -> "Resumed from $time" },
     val startOver: String = "Start over",
@@ -675,26 +669,13 @@ data class BitStringsExtra2(
     val smSmoothnessSmoother: String = "Smoother",
     val smSmoothnessSmoothest: String = "Smoothest",
     val smSmoothnessApplyNote: String = "Applies the next time a video opens.",
-    val smBackendSection: String = "Engine backend",
-    val smBackendGpu: String = "GPU",
-    val smBackendCpu: String = "CPU",
-    val smBackendDesc: String =
-        "GPU runs the shaders and is the default. CPU estimates and warps in software, which helps a weak or hot GPU, but full-frame readback can cost smoothness at 1080p. Applies the next time a video opens.",
-    val smBackendCurrent: String = "Backend",
     val smStaysOnNote: String =
         "Interpolation stays on until you switch it off. It is skipped when the video already plays at the output rate, is HDR, or the GPU cannot run it.",
-    val emptyCategory: String = "No titles in this category yet.",
-    val addedToList: String = "Added to My list",
-    val emptyNoSources: String = "No sources enabled yet. Turn one on to get started.",
     val noFilterMatch: String = "No titles match these filters.",
-    val emptyTrending: String = "Nothing to show right now. Check your sources or try again.",
     val providerInstallFailed: String =
         "Could not install this source. Check your connection and try again.",
     val catalogFailed: String =
         "Could not load the extension list. Check your connection and try again.",
-    val loginMissing: String = "Enter your account details or API key first.",
-    val loginNetwork: String =
-        "Could not reach the provider. Check your connection and try again.",
     val updateAutoCheck: String = "Check for updates automatically",
     val updateAutoCheckDesc: String = "Looks for a newer build each time you open the app.",
     val notifEpisodeChannel: String = "New episodes",
@@ -702,28 +683,17 @@ data class BitStringsExtra2(
     val notifNewEpisode: (Int, Int) -> String = { sn, ep ->
         "New episode S${sn}E${ep} is available"
     },
-    val errorNetwork: String =
-        "Could not reach the server. Check your connection and try again.",
-    val errorHttp: String = "The server refused the stream. Try another source.",
-    val errorNotFound: String = "This stream is no longer available. Try another source.",
-    val errorDecode: String =
-        "This stream cannot be played on this device. Try another source.",
-    val errorGeneric: String =
-        "This stream could not be played. Try again, or pick another source.",
     val episodeTag: String = "Episode",
     val markAsWatched: String = "Mark as watched",
     val markAsUnwatched: String = "Mark as unwatched",
     val markWatchedUpTo: String = "Mark watched up to this episode",
     val removeWatchedUpTo: String = "Remove watched up to this episode",
     val subtitleNumber: (Int) -> String = { n -> "Subtitle $n" },
-    val audioNumber: (Int) -> String = { n -> "Audio $n" },
     val subtitleTrack: String = "Subtitle",
-    val liveBadge: String = "LIVE",
     val autoSkipTitle: String = "Auto-skip intros and credits",
     val autoSkipDesc: String =
         "Count down and skip on its own when community timestamps match. Off by default.",
     val autoSkipCountdownTitle: String = "Auto-skip countdown",
-    val autoSkipCountdownDesc: String = "How long the button waits before it skips.",
     val softwareDecodingTitle: String = "Prefer software decoding",
     val softwareDecodingDesc: String =
         "Use the device's software codecs first and fall back when one fails. Helps a stream whose hardware decoder is broken. Applies from the next play. Off by default.",
@@ -754,12 +724,12 @@ data class BitStringsExtra2(
     val noSynopsis: String = "No synopsis yet.",
     val nextEpisodeIn: (String) -> String = { wait -> "Next episode in $wait" },
     val subbed: String = "Subbed",
-    val dubbed: String = "Dubbed",
     val sortEpisodes: String = "Sort",
     val sortNumber: String = "Episode number",
     val sortNewest: String = "Newest first",
     val sortOldest: String = "Oldest first",
     val sortRating: String = "Highest rated"
+
 )
 
 /**
@@ -792,7 +762,33 @@ data class BitStringsExtra3(
     val genreMatchSearch: String = "Search all providers",
 
     val allProviders: String = "All providers",
-    val netProxyInvalid: String = "Enter a host and a port from 1 to 65535."
+    val netProxyInvalid: String = "Enter a host and a port from 1 to 65535.",
+    val smBackendCpu: String = "CPU",
+    val smBackendCurrent: String = "Backend",
+    val smBackendDesc: String =
+        "GPU runs the shaders and is the default. CPU estimates and warps in software, which helps a weak or hot GPU, but full-frame readback can cost smoothness at 1080p. Applies the next time a video opens.",
+    val smBackendGpu: String = "GPU",
+    val smBackendSection: String = "Engine backend",
+    val addedToList: String = "Added to My list",
+    val audioNumber: (Int) -> String = { n -> "Audio $n" },
+    val autoSkipCountdownDesc: String = "How long the button waits before it skips.",
+    val dubbed: String = "Dubbed",
+    val emptyCategory: String = "No titles in this category yet.",
+    val emptyNoSources: String = "No sources enabled yet. Turn one on to get started.",
+    val emptyTrending: String = "Nothing to show right now. Check your sources or try again.",
+    val errorDecode: String =
+        "This stream cannot be played on this device. Try another source.",
+    val errorGeneric: String =
+        "This stream could not be played. Try again, or pick another source.",
+    val errorHttp: String = "The server refused the stream. Try another source.",
+    val errorNetwork: String =
+        "Could not reach the server. Check your connection and try again.",
+    val errorNotFound: String = "This stream is no longer available. Try another source.",
+    val liveBadge: String = "LIVE",
+    val loginMissing: String = "Enter your account details or API key first.",
+    val loginNetwork: String =
+        "Could not reach the provider. Check your connection and try again.",
+
 )
 
 /**

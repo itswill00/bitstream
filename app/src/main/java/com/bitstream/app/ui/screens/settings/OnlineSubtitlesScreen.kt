@@ -414,8 +414,8 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
 
 /** Maps a provider error sentinel to localized text; server messages pass through. */
 private fun loginErrorText(s: BitStrings, raw: String?): String = when (raw) {
-    OpenSubtitles.ERR_MISSING_KEY, Subdl.ERR_MISSING_CREDENTIALS -> s.extra2.loginMissing
-    OpenSubtitles.ERR_NETWORK, Subdl.ERR_NETWORK -> s.extra2.loginNetwork
+    OpenSubtitles.ERR_MISSING_KEY, Subdl.ERR_MISSING_CREDENTIALS -> s.extra3.loginMissing
+    OpenSubtitles.ERR_NETWORK, Subdl.ERR_NETWORK -> s.extra3.loginNetwork
     null, "" -> s.osLoginFailed
     else -> raw
 }
