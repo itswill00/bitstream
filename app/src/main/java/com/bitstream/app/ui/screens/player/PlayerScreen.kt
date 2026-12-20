@@ -49,6 +49,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -103,10 +104,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -118,6 +122,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
@@ -251,6 +260,9 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.TvPlayerControls
+import com.bitstream.app.ui.tv.tvInitialFocus
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.USER_AGENT
@@ -603,6 +615,7 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
+    val isTv = LocalIsTv.current
     val playerWindow = LocalBitWindow.current
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
@@ -655,7 +668,7 @@ fun PlayerScreen(
     var showStatsOverlay by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
     // Smooth motion choices are hoisted so the player sheet, the engine and the
     // display mode lock all read the same values.
-    var smoothEnabled by remember { mutableStateOf(SettingsPrefs.smoothMotion(context)) }
+    var smoothEnabled by remember { mutableStateOf(!isTv && SettingsPrefs.smoothMotion(context)) }
     var smoothCap by remember { mutableIntStateOf(SettingsPrefs.smoothMotionMaxFps(context)) }
     // Highest mode at the current resolution. "Match screen" asks for the panel
     // rate, so the output does not beat against the panel.
@@ -947,6 +960,7 @@ fun PlayerScreen(
     // behind the user's back. The library still owns the clock and the shaders.
     val smoothMotion = remember(exo) {
         runCatching {
+            if (isTv) return@runCatching null
             if (!FrameInterpolationSupport.isSupported(context)) return@runCatching null
             val motion = MotionController(context, exo).apply {
                 enabled = smoothEnabled
@@ -1021,7 +1035,7 @@ fun PlayerScreen(
     ) { }
     LaunchedEffect(Unit) {
         // Ask for the playback-notification permission once, not on every open.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        if (!isTv && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED &&
             !SettingsPrefs.notifAsked(context)
@@ -1064,7 +1078,7 @@ fun PlayerScreen(
     var playbackError by remember { mutableStateOf<String?>(null) }
     // First-run gesture guide. Shown once per install, then never again.
     var showGestureHints by remember {
-        mutableStateOf(!SettingsPrefs.gestureHintsSeen(context))
+        mutableStateOf(!isTv && !SettingsPrefs.gestureHintsSeen(context))
     }
     LaunchedEffect(showGestureHints) {
         if (showGestureHints) {
@@ -1510,18 +1524,23 @@ fun PlayerScreen(
     fun playNextEpisode() = playEpisode(episodeIdx + 1)
 
     // Auto-rotate for playback. The default forces landscape, like CloudStream;
-    // the user can instead follow the device or lock to portrait.
+    // the user can instead follow the device or lock to portrait. TV is always
+    // landscape, so it never asks the window manager to rotate.
     DisposableEffect(activity) {
-        val previous = activity?.requestedOrientation
-        val target = when (prefs.orientationPref) {
-            0 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
-        activity?.requestedOrientation = target
-        onDispose {
-            activity?.requestedOrientation =
-                previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (isTv) {
+            onDispose { }
+        } else {
+            val previous = activity?.requestedOrientation
+            val target = when (prefs.orientationPref) {
+                0 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+            activity?.requestedOrientation = target
+            onDispose {
+                activity?.requestedOrientation =
+                    previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
         }
     }
 
@@ -1529,7 +1548,7 @@ fun PlayerScreen(
     // (the player already defaults to landscape) and restore the choice on close.
     DisposableEffect(sheets.showSyncSheet) {
         val act = activity
-        if (sheets.showSyncSheet && act != null) {
+        if (!isTv && sheets.showSyncSheet && act != null) {
             val previous = act.requestedOrientation
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             onDispose {
@@ -2489,6 +2508,8 @@ fun PlayerScreen(
     }
 
     // Back: close an open sheet first, then unlock, reveal the controls, leave.
+    // On TV Back hides the controls first and leaves on the next press, which is
+    // the standard remote back stack for a fullscreen player.
     PlayerBackHandler(enabled = !inPip) {
         when {
             anySheetOpen -> {
@@ -2509,14 +2530,17 @@ fun PlayerScreen(
                 resumeAfterSheetIfNeeded()
             }
             locked -> locked = false
+            isTv -> if (controlsVisible) controlsVisible = false else onBack()
             !controlsVisible -> bumpControls()
             else -> onBack()
         }
     }
 
-    // PiP must be available to the OS as well as switched on in the app.
+    // PiP must be available to the OS as well as switched on in the app. TV
+    // does not offer picture in picture, so skip the platform checks there.
     val pipPossible = remember(context) {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !isTv &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
             pipAllowedBySystem(context)
     }
@@ -2613,6 +2637,7 @@ fun PlayerScreen(
     // Keep the system's PiP parameters current, so while a video plays a swipe home
     // enters PiP automatically (Android 12+) instead of leaving the app.
     LaunchedEffect(isPlaying, buffering, videoSize, trackVideoSize, playbackError, anySheetOpen) {
+        if (isTv) return@LaunchedEffect
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
         runCatching {
@@ -2650,7 +2675,7 @@ fun PlayerScreen(
     // with nothing playing.
     DisposableEffect(Unit) {
         onDispose {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (!isTv && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 runCatching {
                     activity?.setPictureInPictureParams(pipParams(autoEnter = false))
                 }
@@ -2736,6 +2761,17 @@ fun PlayerScreen(
     }
     val sideEdgeGuardPx = remember(localDensity) { with(localDensity) { 16.dp.roundToPx() } }
     val bottomEdgeGuardPx = remember(localDensity) { with(localDensity) { 24.dp.roundToPx() } }
+
+    // TV remote focus lives in two places: the root player node while the
+    // controls are hidden, and the play/pause button while the overlay is up.
+    val tvRootFocus = remember { FocusRequester() }
+    val tvPlayFocus = remember { FocusRequester() }
+    LaunchedEffect(isTv, controlsVisible, anySheetOpen, playbackError) {
+        if (!isTv || anySheetOpen || playbackError != null) return@LaunchedEffect
+        withFrameNanos { }
+        val target = if (controlsVisible) tvPlayFocus else tvRootFocus
+        runCatching { target.requestFocus() }
+    }
 
     // The chrome is split into small local composables. Each becomes its own
     // method, which keeps PlayerScreen itself under ART's method-size and register
@@ -3265,23 +3301,25 @@ fun PlayerScreen(
     // Modifier.align crashed with a null receiver.
     @Composable
     fun BoxScope.PlayerChrome() {
-        GestureHudLayer(
-            speedBoost = { speedBoost },
-            brightness = { hudBrightness },
-            volume = { hudVolume },
-            zoom = { hudZoom }
-        )
+        if (!isTv) {
+            GestureHudLayer(
+                speedBoost = { speedBoost },
+                brightness = { hudBrightness },
+                volume = { hudVolume },
+                zoom = { hudZoom }
+            )
 
-        // Seek preview while dragging (its own scope, so it redraws per drag
-        // frame without recomposing the rest of the overlay).
-        SeekPreviewLayer(
-            previewMs = { seekPreviewMs },
-            player = exo,
-            url = variant.url,
-            headers = previewHeaders,
-            enabled = SettingsPrefs.previewSeekBar(context),
-            controlsVisible = controlsVisible
-        )
+            // Seek preview while dragging (its own scope, so it redraws per drag
+            // frame without recomposing the rest of the overlay).
+            SeekPreviewLayer(
+                previewMs = { seekPreviewMs },
+                player = exo,
+                url = variant.url,
+                headers = previewHeaders,
+                enabled = SettingsPrefs.previewSeekBar(context),
+                controlsVisible = controlsVisible
+            )
+        }
 
         // Seek feedback pill (±10s), centered just above the transport so it
         // shares the transient slot with the gesture HUD and the scrub preview.
@@ -3334,29 +3372,85 @@ fun PlayerScreen(
             // reachable while the chrome is hidden, the way CloudStream shows it.
             SkipOverlay()
 
-            PlayerLockHint()
+            if (!isTv) {
+                PlayerLockHint()
 
-            // Top bar + title + resolution.
-            PlayerTopBand()
+                // Top bar + title + resolution.
+                PlayerTopBand()
 
-            // Live telemetry while a video plays. It sits outside the controls, so
-            // it can be watched with the chrome hidden, and taps through to the
-            // full sheet.
-            if (showStatsOverlay && smoothMotion != null) {
-                TelemetryOverlay(
-                    smoothMotion = smoothMotion,
-                    screenHz = screenHz,
-                    onOpen = {
+                // Live telemetry while a video plays. It sits outside the controls, so
+                // it can be watched with the chrome hidden, and taps through to the
+                // full sheet.
+                if (showStatsOverlay && smoothMotion != null) {
+                    TelemetryOverlay(
+                        smoothMotion = smoothMotion,
+                        screenHz = screenHz,
+                        onOpen = {
+                            pauseForSheet()
+                            sheets.showSmoothSheet = true
+                        }
+                    )
+                }
+
+                PlayerTransport()
+
+                // Bottom bar: seek plus the action chips, all in one row.
+                PlayerBottomBand()
+            } else {
+                TvPlayerControls(
+                    visible = controlsVisible && !locked && !anySheetOpen,
+                    exo = exo,
+                    isPlaying = isPlaying,
+                    buffering = buffering,
+                    title = headerTitle,
+                    subtitle = headerSource,
+                    resolution = if (prefs.showPlayerResolution) resolutionLabel else null,
+                    hasSubtitles = activeSubtitle != null,
+                    hasAudio = audioEntries.size > 1,
+                    hasEpisodes = episodeList.isNotEmpty(),
+                    hasNextEpisode = hasNextEpisode,
+                    hasSources = apiName != null && !currentData.isNullOrBlank(),
+                    onPlayPause = {
+                        runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
+                        bumpControls()
+                    },
+                    onSeekBy = { delta ->
+                        seekBy(delta)
+                        controlsEpoch++
+                    },
+                    onSubtitles = {
                         pauseForSheet()
-                        sheets.showSmoothSheet = true
-                    }
+                        sheets.showSubtitleSheet = true
+                        bumpControls()
+                    },
+                    onAudio = {
+                        pauseForSheet()
+                        sheets.showAudioSheet = true
+                        bumpControls()
+                    },
+                    onEpisodes = {
+                        pauseForSheet()
+                        sheets.showEpisodeSheet = true
+                        bumpControls()
+                    },
+                    onNextEpisode = {
+                        playNextEpisode()
+                        bumpControls()
+                    },
+                    onSources = {
+                        pauseForSheet()
+                        loadSources(reload = false)
+                        sheets.showSourceSheet = true
+                        bumpControls()
+                    },
+                    onSettings = {
+                        pauseForSheet()
+                        sheets.showSettingsSheet = true
+                        bumpControls()
+                    },
+                    playRequester = tvPlayFocus
                 )
             }
-
-            PlayerTransport()
-
-            // Bottom bar: seek plus the action chips, all in one row.
-            PlayerBottomBand()
         }
 
         // The stream that actually failed is variant.url, not the route's original
@@ -3556,7 +3650,94 @@ fun PlayerScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(tvRootFocus)
+            .onPreviewKeyEvent { event ->
+                if (!isTv || anySheetOpen || playbackError != null) {
+                    return@onPreviewKeyEvent false
+                }
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val repeat = event.nativeKeyEvent.repeatCount
+                val step = when {
+                    repeat <= 1 -> 10_000L
+                    repeat <= 4 -> 20_000L
+                    repeat <= 8 -> 30_000L
+                    else -> 60_000L
+                }
+                fun togglePlay() {
+                    runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
+                }
+                when (event.key) {
+                    Key.MediaPlayPause -> {
+                        togglePlay()
+                        bumpControls()
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.MediaPlay -> {
+                        runCatching { exo.play() }
+                        bumpControls()
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.MediaPause -> {
+                        runCatching { exo.pause() }
+                        bumpControls()
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.MediaNext -> {
+                        if (hasNextEpisode) playNextEpisode()
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.MediaPrevious -> {
+                        if (episodeIdx > 0) playEpisode(episodeIdx - 1)
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.MediaFastForward -> {
+                        seekBy(step)
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.MediaRewind -> {
+                        seekBy(-step)
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.Menu -> {
+                        pauseForSheet()
+                        sheets.showSettingsSheet = true
+                        bumpControls()
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                if (controlsVisible) {
+                    // Restart the auto-hide timer while the user navigates the
+                    // controls, but let focus traversal handle the D-pad.
+                    controlsEpoch++
+                    return@onPreviewKeyEvent false
+                }
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                        togglePlay()
+                        bumpControls()
+                        true
+                    }
+                    Key.DirectionLeft -> {
+                        seekBy(-step)
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        seekBy(step)
+                        true
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> {
+                        bumpControls()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .focusable()
+    ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -3626,7 +3807,7 @@ fun PlayerScreen(
             )
         }
 
-        PlayerGestureLayer()
+        if (!isTv) PlayerGestureLayer()
 
         // Fallback spinner while the controls are hidden or locked (the button
         // itself is off screen then); with the controls up the buffering shows on
@@ -4940,6 +5121,8 @@ private fun PlayerError(
     onOpen: () -> Unit
 ) {
     val s = LocalStrings.current
+    val isTv = LocalIsTv.current
+    val retryFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -4967,7 +5150,11 @@ private fun PlayerError(
         )
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ErrorButton(s.retry) { onRetry() }
+            ErrorButton(
+                label = s.retry,
+                modifier = Modifier.tvInitialFocus(retryFocus, enabled = isTv),
+                onClick = { onRetry() }
+            )
             if (canNextSource) ErrorButton(s.tryAnotherSource) { onNextSource() }
         }
         Spacer(Modifier.height(10.dp))
@@ -4979,10 +5166,14 @@ private fun PlayerError(
 }
 
 @Composable
-private fun ErrorButton(label: String, onClick: () -> Unit) {
+private fun ErrorButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Pressable(
         onClick = onClick,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(Color(0x33FFFFFF))
     ) {

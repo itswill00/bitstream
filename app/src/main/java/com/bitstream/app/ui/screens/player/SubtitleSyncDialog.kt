@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,9 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.bitstream.app.ui.theme.LocalBitWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +61,9 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.TvFocusColor
+import com.bitstream.app.ui.tv.tvInitialFocus
 
 /**
  * CloudStream-style subtitle sync screen.
@@ -140,6 +146,7 @@ private fun CueList(
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
+    val isTv = LocalIsTv.current
     val listState = rememberLazyListState()
 
     // Re-centre on the active line only when the delay changes (or on open), like
@@ -169,9 +176,22 @@ private fun CueList(
                     val withinCue = cue.durationMs > 0 &&
                         effectivePosition >= cue.startMs &&
                         effectivePosition < cue.startMs + cue.durationMs
+                    var focused by remember { mutableStateOf(false) }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (isTv && focused) {
+                                    Modifier.border(
+                                        width = 3.dp,
+                                        color = TvFocusColor,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .onFocusChanged { focused = it.isFocused }
                             .clickable { onAlignCue(cue) }
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
@@ -216,6 +236,8 @@ private fun DelayPanel(
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
+    val isTv = LocalIsTv.current
+    val applyFocus = remember { FocusRequester() }
     val hint = when {
         offsetMs > 0 -> s.extra.subtitleDelayTooLate(offsetMs)
         offsetMs < 0 -> s.extra.subtitleDelayTooEarly(-offsetMs)
@@ -293,7 +315,13 @@ private fun DelayPanel(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                PrimaryButton(s.extra.applyBtn, Modifier.weight(1f), onClick = onApply)
+                PrimaryButton(
+                    s.extra.applyBtn,
+                    Modifier
+                        .weight(1f)
+                        .tvInitialFocus(applyFocus, enabled = isTv),
+                    onClick = onApply
+                )
                 GhostButton(s.reset, Modifier.weight(1f), onClick = onReset)
                 GhostButton(s.cancel, Modifier.weight(1f), onClick = onCancel)
             }
