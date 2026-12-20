@@ -688,9 +688,14 @@ fun PlayerScreen(
     var currentSubtitles by remember { mutableStateOf(subtitles) }
     val episodeList = remember { decodeEpisodes(episodes) }
     var episodeIdx by remember { mutableIntStateOf(episodeIndex.coerceAtLeast(0)) }
-    // Season/episode of the current stream, for accurate subtitle search.
-    val currentSubSeason = episodeList.getOrNull(episodeIdx)?.season ?: season
-    val currentSubEpisode = episodeList.getOrNull(episodeIdx)?.episode ?: episode
+    // Season/episode of the current stream, for accurate subtitle search. The
+    // route values describe the initial episode only, so do not reuse them
+    // after switching to an episode whose own metadata is missing.
+    val initialEpisodeIndex = episodeIndex.coerceAtLeast(0)
+    val currentSubSeason = episodeList.getOrNull(episodeIdx)?.season
+        ?: season?.takeIf { episodeIdx == initialEpisodeIndex }
+    val currentSubEpisode = episodeList.getOrNull(episodeIdx)?.episode
+        ?: episode?.takeIf { episodeIdx == initialEpisodeIndex }
     // Trakt scrobbling: one instance per session resolves the TMDB id once. The
     // season/episode are passed per call, so auto-next closes one scrobble and
     // opens the next without rebuilding the player.
@@ -1040,6 +1045,7 @@ fun PlayerScreen(
 
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
+    var playerDurationMs by remember { mutableLongStateOf(0L) }
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     // First-run gesture guide. Shown once per install, then never again.
@@ -1095,19 +1101,33 @@ fun PlayerScreen(
     // listener callback arrives. The download index is a disk database, so this
     // read must not run on the main thread while the player is opening.
     LaunchedEffect(variant.url) {
+        // Switching to another source must not inherit the previous URL's
+        // downloaded state when the new URL has no download row yet.
+        downloadState = Download.STATE_STOPPED
+        downloadPercent = 0
         val row = withContext(Dispatchers.IO) {
             OfflineStore.listDownloads(context)
                 .firstOrNull { it.url == OfflineStore.cacheKey(variant.url) }
         }
-        row?.let {
-            downloadState = it.state
-            downloadPercent = it.percent
+        if (row != null) {
+            downloadState = row.state
+            downloadPercent = row.percent
         }
     }
 
     // Load skip timestamps for the current title/episode: TheIntroDB by TMDB id,
     // plus AniSkip by MyAnimeList id for anime. Best effort.
-    LaunchedEffect(prefs.skipStampsEnabled, title, currentSubSeason, currentSubEpisode, malId) {
+    var skipStampsKey by remember { mutableStateOf("") }
+    LaunchedEffect(
+        prefs.skipStampsEnabled, title, currentSubSeason, currentSubEpisode, malId,
+        episodeIdx, currentData, playerDurationMs / 1_000L
+    ) {
+        val key = listOf(title, currentSubSeason, currentSubEpisode, malId, episodeIdx, currentData)
+            .joinToString("|")
+        if (skipStampsKey != key) {
+            skipStampsKey = key
+            skipStamps = emptyList()
+        }
         if (!prefs.skipStampsEnabled) {
             skipStamps = emptyList()
             return@LaunchedEffect
@@ -1121,7 +1141,7 @@ fun PlayerScreen(
             episode = currentSubEpisode,
             malId = malId,
             episodeNumber = currentSubEpisode,
-            durationMs = exo.duration.coerceAtLeast(0L)
+            durationMs = playerDurationMs
         )
     }
 
@@ -1287,7 +1307,7 @@ fun PlayerScreen(
                     exo.seekTo(target)
                     seekFlash = "+${secs}s"
                 }
-                else -> if (exo.isPlaying) exo.pause() else exo.play()
+                else -> if (exo.playWhenReady) exo.pause() else exo.play()
             }
         } else {
             lastTapMs.longValue = now
@@ -1602,8 +1622,10 @@ fun PlayerScreen(
         // Read the position here instead of closing over the values captured at
         // the first composition: this runs from long-lived effects, and the
         // season/episode change when the player auto-advances.
-        season = episodeList.getOrNull(episodeIdx)?.season ?: season,
-        episode = episodeList.getOrNull(episodeIdx)?.episode ?: episode,
+        season = episodeList.getOrNull(episodeIdx)?.season
+            ?: season?.takeIf { episodeIdx == initialEpisodeIndex },
+        episode = episodeList.getOrNull(episodeIdx)?.episode
+            ?: episode?.takeIf { episodeIdx == initialEpisodeIndex },
         year = year,
         malId = malId,
         isNsfw = isNsfw
@@ -1661,6 +1683,10 @@ fun PlayerScreen(
 
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 Engine.note(
                     "Player error: ${error.errorCodeName} ${error.message} @ ${variant.url}"
@@ -1676,6 +1702,7 @@ fun PlayerScreen(
 
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
+                playerDurationMs = exo.duration.coerceAtLeast(0L)
                 if (state == Player.STATE_ENDED) {
                     // Save the final position before auto-next changes currentData:
                     // the five-second ticker can be up to five seconds behind, and
@@ -1768,7 +1795,10 @@ fun PlayerScreen(
             val position = exo.currentPosition.coerceAtLeast(0L)
             playbackNotification.sync(playing, position)
             val duration = exo.duration
-            if (duration > 0) scrobbler.noteProgress(position * 100f / duration)
+            if (duration > 0) {
+                if (duration != playerDurationMs) playerDurationMs = duration
+                scrobbler.noteProgress(position * 100f / duration)
+            }
             delay(400)
         }
     }
@@ -2000,7 +2030,10 @@ fun PlayerScreen(
 
     fun importSubtitleLink(raw: String) {
         val link = raw.trim()
-        if (link.isBlank()) return
+        if (link.isBlank()) {
+            resumeAfterSheetIfNeeded()
+            return
+        }
         // Only an actual URL can be fetched later; anything else would become a
         // selected track that renders nothing, so reject it up front.
         val looksLikeUrl = link.startsWith("http://") || link.startsWith("https://") ||
@@ -2079,8 +2112,8 @@ fun PlayerScreen(
 
     // Side-loaded subtitles are drawn by us (see the overlay below), so the delay
     // can be applied live and the position is not tied to the video zoom mode.
-    val sideSubtitleActive =
-        !subtitlesOff && selectedSideSubtitleUrl != null && syncCues.isNotEmpty()
+    val hasSideSubtitle = !subtitlesOff && selectedSideSubtitleUrl != null
+    val sideSubtitleActive = hasSideSubtitle && syncCues.isNotEmpty()
     val overlayOffsetMs = if (sheets.showSyncSheet) syncEditMs else subOffset
 
     // Fast position ticker for the sync screen's cue highlight (only while it is
@@ -2432,9 +2465,12 @@ fun PlayerScreen(
 
     // When we draw a side-loaded track ourselves, hide media3's caption view so
     // the two renderers can't overlap.
-    LaunchedEffect(sideSubtitleActive, playerView) {
+    LaunchedEffect(hasSideSubtitle, playerView) {
+        // Hide media3's caption view as soon as a side-loaded track is chosen,
+        // not only after cue parsing, otherwise the file flashes in default
+        // styling at offset zero while the overlay loads.
         playerView?.subtitleView?.visibility =
-            if (sideSubtitleActive) View.INVISIBLE else View.VISIBLE
+            if (hasSideSubtitle) View.INVISIBLE else View.VISIBLE
     }
 
     // Back: close an open sheet first, then unlock, reveal the controls, leave.
@@ -2580,7 +2616,7 @@ fun PlayerScreen(
     // outlives the screen.
     DisposableEffect(exo, s) {
         PipActions.onPlayPause = {
-            runCatching { if (exo.isPlaying) exo.pause() else exo.play() }
+            runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
         }
         PipActions.onNext = { runCatching { playNextEpisode() } }
         onDispose { PipActions.clear() }
@@ -3195,7 +3231,7 @@ fun PlayerScreen(
                     stepMs = prefs.doubleTapMs.toLong()
                 ) { seekBy(it); controlsEpoch++ }
                 PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
-                    if (exo.isPlaying) exo.pause() else exo.play()
+                    if (exo.playWhenReady) exo.pause() else exo.play()
                     bumpControls()
                 }
                 SeekHoldButton(
@@ -3396,6 +3432,7 @@ fun PlayerScreen(
                         var volumeLevel = 0f
                         val slop = 26f
 
+                        try {
                         while (true) {
                             val event = withTimeoutOrNull(45L) { awaitPointerEvent() }
                             if (event == null) {
@@ -3476,12 +3513,9 @@ fun PlayerScreen(
                             if (!inSystemGestureEdge) change.consume()
                         }
 
-                        if (longPress) {
-                            stopSpeedBoost()
-                        } else if (mode == 1) {
+                        if (!longPress && mode == 1) {
                             seekPreviewMs?.let { exo.seekTo(it) }
-                            seekPreviewMs = null
-                        } else if (mode == 0 && !aborted && !pinching && !moved &&
+                        } else if (!longPress && mode == 0 && !aborted && !pinching && !moved &&
                             !inSystemGestureEdge
                         ) {
                             val held = System.currentTimeMillis() - startTime
@@ -3492,9 +3526,16 @@ fun PlayerScreen(
                         // Snap a near-fit pinch back to exactly fit, so it never
                         // stays slightly zoomed after the fingers lift.
                         if (pinching && videoZoom < 1.05f) videoZoom = 1f
-                        hudBrightness = -1f
-                        hudVolume = -1f
-                        hudZoom = -1f
+                        } finally {
+                            // A cancelled gesture (sheet lock, PiP, disposal) must
+                            // not leave 2x speed or a drag preview behind.
+                            stopSpeedBoost()
+                            if (pinching && videoZoom < 1.05f) videoZoom = 1f
+                            seekPreviewMs = null
+                            hudBrightness = -1f
+                            hudVolume = -1f
+                            hudZoom = -1f
+                        }
                     }
                 }
         )
@@ -5867,7 +5908,7 @@ private fun BoxScope.TelemetryOverlay(
             .align(Alignment.TopStart)
             .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
             .onSizeChanged { size = it }
-            .pointerInput(Unit) {
+            .pointerInput(screenWidth, screenHeight, size) {
                 detectDragGestures(
                     onDragEnd = {
                         with(density) {
