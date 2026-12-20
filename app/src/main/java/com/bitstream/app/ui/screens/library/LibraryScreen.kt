@@ -70,6 +70,7 @@ import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.OfflineStore
+import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.MediaActionSheet
@@ -139,11 +140,11 @@ fun LibraryScreen(
     var listSort by rememberSaveable { mutableIntStateOf(0) }
     // The saved title whose long-press action sheet is open.
     var actionEntry by remember { mutableStateOf<WatchlistEntry?>(null) }
-    // WatchStore keys by "provider|title", WatchlistEntry by the detail URL, so a
-    // direct key join never matched and "Last watched" was a no-op. Match on the
-    // title instead, the same way continue watching de-duplicates titles.
+    // WatchStore keys by "provider|title" while WatchlistEntry uses the detail
+    // URL, so join on the same derived key instead of only the title. Two
+    // providers can list the same title and must not share a timestamp.
     val watchUpdatedAt = remember(watchRevision, listRevision) {
-        WatchStore.all(context).associate { it.title.trim().lowercase() to it.updatedAt }
+        WatchStore.all(context).associate { watchKey(it.apiName, it.title) to it.updatedAt }
     }
     val visibleList = remember(listEntries, listQuery, listSort, watchUpdatedAt) {
         val q = foldForSearch(listQuery)
@@ -156,7 +157,9 @@ fun LibraryScreen(
         }
         when (listSort) {
             1 -> filtered.sortedBy { it.title.lowercase() }
-            2 -> filtered.sortedByDescending { watchUpdatedAt[it.title.trim().lowercase()] ?: 0L }
+            2 -> filtered.sortedByDescending {
+                watchUpdatedAt[watchKey(it.apiName, it.title)] ?: 0L
+            }
             else -> filtered
         }
     }
