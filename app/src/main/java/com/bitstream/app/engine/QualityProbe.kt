@@ -5,6 +5,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.Qualities
 import kotlinx.coroutines.withTimeoutOrNull
 
+private const val MANIFEST_MAX_BYTES = 512 * 1024
 private val DIMENSION_REGEX = Regex("""(2160|1440|1080|720|480|360|240)p""", RegexOption.IGNORE_CASE)
 private val HEIGHT_REGEX = Regex("""(\d{3,4})""")
 
@@ -69,7 +70,11 @@ suspend fun probeResolution(link: ExtractorLink): String? {
     if (!looksLikeManifest) return null
 
     val text = withTimeoutOrNull(6_000) {
-        runCatching { app.get(link.url, headers = link.getAllHeaders()).text }.getOrNull()
+        catchingCancellation {
+            val body = app.get(link.url, headers = link.getAllHeaders()).okhttpResponse.body
+                ?: return@catchingCancellation null
+            SubtitleFiles.readLimited(body, MANIFEST_MAX_BYTES)?.toString(Charsets.UTF_8)
+        }.getOrNull()
     } ?: return null
 
     return manifestResolution(text, link.isM3u8)

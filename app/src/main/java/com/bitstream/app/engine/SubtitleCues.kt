@@ -59,8 +59,8 @@ object SubtitleCues {
         headers: Map<String, String> = emptyMap()
     ): List<SubtitleCue> = withContext(Dispatchers.IO) {
         cache[url]?.let { return@withContext it }
-        val cues = runCatching {
-            val text = read(context, url, headers) ?: return@runCatching emptyList()
+        val cues = catchingCancellation {
+            val text = read(context, url, headers) ?: return@catchingCancellation emptyList()
             parse(text)
         }.getOrDefault(emptyList())
         if (cues.isNotEmpty()) {
@@ -72,13 +72,22 @@ object SubtitleCues {
 
     private suspend fun read(context: Context, url: String, headers: Map<String, String>): String? =
         catchingCancellation {
-            if (url.startsWith("content://")) {
-                context.contentResolver.openInputStream(Uri.parse(url))?.use {
-                    SubtitleFiles.readLimited(it)?.toString(Charsets.UTF_8)
+            when {
+                url.startsWith("content://") -> {
+                    context.contentResolver.openInputStream(Uri.parse(url))?.use {
+                        SubtitleFiles.readLimited(it)?.toString(Charsets.UTF_8)
+                    }
                 }
-            } else {
-                app.get(url, headers = headers).okhttpResponse.body?.let { body ->
-                    SubtitleFiles.readLimited(body)?.toString(Charsets.UTF_8)
+                url.startsWith("file://") -> {
+                    val path = Uri.parse(url).path ?: return@catchingCancellation null
+                    java.io.File(path).inputStream().use {
+                        SubtitleFiles.readLimited(it)?.toString(Charsets.UTF_8)
+                    }
+                }
+                else -> {
+                    app.get(url, headers = headers).okhttpResponse.body?.let { body ->
+                        SubtitleFiles.readLimited(body)?.toString(Charsets.UTF_8)
+                    }
                 }
             }
         }.getOrNull()

@@ -9,7 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** What a provider needs before it can be used, for the settings screen. */
@@ -89,9 +89,9 @@ object SubtitleSources {
         coroutineScope {
             enabled(context).map { source ->
                 async(Dispatchers.IO) {
-                    runCatching {
-                        withTimeout(20_000) { source.search(context, request) }
-                    }.getOrDefault(emptyList())
+                    withTimeoutOrNull(20_000) {
+                        catchingCancellation { source.search(context, request) }.getOrNull()
+                    }.orEmpty()
                 }
             }.awaitAll().flatten()
                 // Providers can return the same download handle twice; a duplicate
@@ -121,7 +121,7 @@ object SubtitleSources {
         // Try the few most downloaded, so one bad provider does not sink the pick.
         for (hit in candidates.take(3)) {
             val source = byId(hit.providerId) ?: continue
-            val file = runCatching { source.download(context, hit) }.getOrNull() ?: continue
+            val file = catchingCancellation { source.download(context, hit) }.getOrNull() ?: continue
             return@withContext file to hit
         }
         null

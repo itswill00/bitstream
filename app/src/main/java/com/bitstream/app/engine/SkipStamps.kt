@@ -49,7 +49,7 @@ object SkipStamps {
         val key = "tmdb=$introId&tv=$isTv&s=$season&e=$episode&mal=$aniMal&an=$aniEp&len=$lengthBucket"
         cache[key]?.let { return@withContext it }
 
-        val stamps = runCatching {
+        val stamps = catchingCancellation {
             buildList {
                 if (canIntro) addAll(theIntroDb(introId!!, isTv, season, episode))
                 if (canAni) addAll(aniSkip(aniMal!!, aniEp!!, durationMs))
@@ -82,7 +82,7 @@ object SkipStamps {
         } else {
             "tmdb_id=$tmdbId"
         }
-        return runCatching {
+        return catchingCancellation {
             val root = JSONObject(app.get("$HOST/v4/media?$query").text)
             fun read(key: String, kind: Kind): List<Stamp> {
                 val arr = root.optJSONArray(key) ?: return emptyList()
@@ -112,10 +112,10 @@ object SkipStamps {
         val length = if (durationMs > 0) "&episodeLength=${durationMs / 1000L}" else ""
         val url = "$ANI_HOST/v2/skip-times/$malId/$episode" +
             "?types[]=op&types[]=ed&types[]=recap&types[]=mixed-op&types[]=mixed-ed$length"
-        return runCatching {
+        return catchingCancellation {
             val root = JSONObject(app.get(url).text)
-            if (!root.optBoolean("found", false)) return@runCatching emptyList()
-            val results = root.optJSONArray("results") ?: return@runCatching emptyList()
+            if (!root.optBoolean("found", false)) return@catchingCancellation emptyList()
+            val results = root.optJSONArray("results") ?: return@catchingCancellation emptyList()
             (0 until results.length()).mapNotNull { i ->
                 val obj = results.optJSONObject(i) ?: return@mapNotNull null
                 val kind = when (obj.optString("skipType")) {

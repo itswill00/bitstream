@@ -32,26 +32,42 @@ object SourceProbe {
     private const val VIDEO_SAMPLE_BYTES = 96 * 1024
     private const val MANIFEST_MAX_BYTES = 512 * 1024
     private const val TIMEOUT_MS = 6_000L
+    private const val NEGATIVE_TTL_MS = 60_000L
     private const val MAX_CACHE = 200
 
-    private val cache = ConcurrentHashMap<String, SourceHealth>()
+    private data class Entry(val health: SourceHealth, val at: Long)
+
+    private val cache = ConcurrentHashMap<String, Entry>()
     private val gate = Semaphore(4)
 
-    fun cached(url: String): SourceHealth? = cache[url]
+    private fun lookup(url: String): SourceHealth? {
+        val entry = cache[url] ?: return null
+        if (!entry.health.playable &&
+            SystemClock.elapsedRealtime() - entry.at > NEGATIVE_TTL_MS
+        ) {
+            cache.remove(url, entry)
+            return null
+        }
+        return entry.health
+    }
+
+    fun cached(url: String): SourceHealth? = lookup(url)
 
     suspend fun probe(link: ExtractorLink): SourceHealth {
-        cache[link.url]?.let { return it }
+        lookup(link.url)?.let { return it }
         return gate.withPermit {
             // Another row may have filled it while we waited for a slot.
-            cache[link.url]?.let { return@withPermit it }
+            lookup(link.url)?.let { return@withPermit it }
             val health = withContext(Dispatchers.IO) {
-                runCatching { fetch(link) }.getOrElse { error ->
+                catchingCancellation { fetch(link) }.getOrElse { error ->
                     AppLog.w("SourceProbe", "probe failed: ${error.message}")
                     SourceHealth(playable = false, latencyMs = 0L, bytesPerSec = null)
                 }
             }
             if (cache.size >= MAX_CACHE && !cache.containsKey(link.url)) cache.clear()
-            cache[link.url] = health
+            // Failures are cached briefly so a transient error does not make the
+            // source look permanently dead while the user is still on the list.
+            cache[link.url] = Entry(health, SystemClock.elapsedRealtime())
             health
         }
     }
