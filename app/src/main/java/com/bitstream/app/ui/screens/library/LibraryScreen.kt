@@ -798,16 +798,17 @@ private fun RemoveButton(
     desc: String,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    Pressable(
+        onClick = onClick,
         modifier = modifier
             .size(38.dp)
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
             .semantics { contentDescription = desc }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
     ) {
-        Text(text = "✕", color = CloudMuted, style = MaterialTheme.typography.bodySmall)
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = "✕", color = CloudMuted, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
@@ -909,21 +910,22 @@ private fun DownloadRow(
 /** A small circular icon action, matched to [RemoveButton] in the same row. */
 @Composable
 private fun RowIconButton(@DrawableRes icon: Int, desc: String, onClick: () -> Unit) {
-    Box(
+    Pressable(
+        onClick = onClick,
         modifier = Modifier
             .size(38.dp)
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
             .semantics { contentDescription = desc }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = CloudMuted,
-            modifier = Modifier.size(16.dp)
-        )
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = CloudMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

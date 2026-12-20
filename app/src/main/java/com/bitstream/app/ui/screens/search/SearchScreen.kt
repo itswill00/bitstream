@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -106,6 +108,8 @@ import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.TvFocusColor
 import kotlinx.coroutines.delay
 
 /** Keeps the last search result set alive across detail pushes and tab switches. */
@@ -1041,11 +1045,22 @@ private fun SearchBar(
 ) {
     val s = LocalStrings.current
     val focusManager = LocalFocusManager.current
+    val isTv = LocalIsTv.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(50))
+            .onFocusChanged { focused = it.hasFocus }
+            .then(
+                if (isTv && focused) {
+                    Modifier.border(3.dp, TvFocusColor, shape)
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
             .background(InkSurfaceVariant)
             .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically

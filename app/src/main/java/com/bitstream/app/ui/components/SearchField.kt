@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,9 +16,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -30,6 +36,8 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.TvFocusColor
 
 /**
  * A compact glass search field: magnifier, hint, text and a clear button. Shared
@@ -43,10 +51,21 @@ fun GlassSearchField(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val isTv = LocalIsTv.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = SmoothCornerShape(18.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(SmoothCornerShape(18.dp))
+            .onFocusChanged { focused = it.hasFocus }
+            .then(
+                if (isTv && focused) {
+                    Modifier.border(3.dp, TvFocusColor, shape)
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
             .background(InkSurfaceVariant)
             .padding(start = 16.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically

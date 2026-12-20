@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,6 +58,9 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.tvFocusEffect
+import com.bitstream.app.ui.tv.tvInitialFocus
 
 /**
  * Lays settings blocks out in [columns] balanced columns, so a landscape page
@@ -119,7 +123,12 @@ fun SettingsMasonry(
 @Composable
 fun BackPill(label: String, onClick: () -> Unit) {
     val compact = LocalBitWindow.current.isCompactLandscape
-    Pressable(onClick = onClick) {
+    val isTv = LocalIsTv.current
+    val requester = remember { FocusRequester() }
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.tvInitialFocus(requester, enabled = isTv)
+    ) {
         Box(
             modifier = Modifier
                 .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
@@ -266,19 +275,47 @@ fun SettingsToggleRow(
     onChange: (Boolean) -> Unit
 ) {
     val haptics = rememberHaptics()
+    val isTv = LocalIsTv.current
+    val interaction = remember { MutableInteractionSource() }
+    val onToggle: (Boolean) -> Unit = {
+        haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+        onChange(it)
+    }
+    val base = Modifier
+        .fillMaxWidth()
+        .then(
+            if (isTv) {
+                Modifier.tvFocusEffect(
+                    interactionSource = interaction,
+                    shape = RoundedCornerShape(14.dp),
+                    enabled = enabled
+                )
+            } else {
+                Modifier
+            }
+        )
+    val toggleModifier = if (isTv) {
+        base.toggleable(
+            value = checked,
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = onToggle
+        )
+    } else {
+        base.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = onToggle
+        )
+    }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                onValueChange = {
-                    haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
-                    onChange(it)
-                }
-            )
-            .padding(horizontal = 14.dp, vertical = if (LocalBitWindow.current.isCompactLandscape) 9.dp else 12.dp),
+        modifier = toggleModifier.padding(
+            horizontal = 14.dp,
+            vertical = if (LocalBitWindow.current.isCompactLandscape) 9.dp else 12.dp
+        ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIcon(icon)
@@ -375,10 +412,22 @@ fun BitToggle(
     )
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
+    val isTv = LocalIsTv.current
 
     Box(
         modifier = modifier
             .size(width = 46.dp, height = 26.dp)
+            .then(
+                if (isTv && !visualOnly) {
+                    Modifier.tvFocusEffect(
+                        interactionSource = interaction,
+                        shape = RoundedCornerShape(50),
+                        enabled = enabled
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clip(RoundedCornerShape(50))
             .background(trackColor)
