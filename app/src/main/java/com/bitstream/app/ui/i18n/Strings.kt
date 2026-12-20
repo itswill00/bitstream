@@ -791,7 +791,8 @@ data class BitStringsExtra3(
     val genreMatchEmpty: String = "No enabled provider returned this title.",
     val genreMatchSearch: String = "Search all providers",
 
-    val allProviders: String = "All providers"
+    val allProviders: String = "All providers",
+    val netProxyInvalid: String = "Enter a host and a port from 1 to 65535."
 )
 
 /**

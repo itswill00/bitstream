@@ -74,7 +74,8 @@ private val EXTRA3_ID = BitStringsExtra3(
     genreMatchTitle = "Tersedia di provider",
     genreMatchEmpty = "Tidak ada provider aktif yang menemukan judul ini.",
     genreMatchSearch = "Cari di semua provider",
-    allProviders = "Semua provider"
+    allProviders = "Semua provider",
+    netProxyInvalid = "Isi host dan port dari 1 sampai 65535."
 )
 
 private val EXTRA3_ES = BitStringsExtra3(
@@ -96,7 +97,8 @@ private val EXTRA3_ES = BitStringsExtra3(
     genreMatchTitle = "En tus proveedores",
     genreMatchEmpty = "Ningún proveedor activo devolvió este título.",
     genreMatchSearch = "Buscar en todos los proveedores",
-    allProviders = "Todos los proveedores"
+    allProviders = "Todos los proveedores",
+    netProxyInvalid = "Introduce un host y un puerto entre 1 y 65535."
 )
 
 private val EXTRA3_PT = BitStringsExtra3(
@@ -118,7 +120,8 @@ private val EXTRA3_PT = BitStringsExtra3(
     genreMatchTitle = "Nos seus provedores",
     genreMatchEmpty = "Nenhum provedor ativo retornou este título.",
     genreMatchSearch = "Buscar em todos os provedores",
-    allProviders = "Todos os provedores"
+    allProviders = "Todos os provedores",
+    netProxyInvalid = "Informe um host e uma porta de 1 a 65535."
 )
 
 private val EXTRA3_FR = BitStringsExtra3(
@@ -140,7 +143,8 @@ private val EXTRA3_FR = BitStringsExtra3(
     genreMatchTitle = "Chez vos fournisseurs",
     genreMatchEmpty = "Aucun fournisseur actif n'a renvoyé ce titre.",
     genreMatchSearch = "Chercher chez tous les fournisseurs",
-    allProviders = "Tous les fournisseurs"
+    allProviders = "Tous les fournisseurs",
+    netProxyInvalid = "Indiquez un hôte et un port compris entre 1 et 65535."
 )
 
 private val EXTRA4_ID = BitStringsExtra4(

@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
@@ -42,11 +43,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
@@ -90,6 +96,20 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
     var proxyType by remember { mutableIntStateOf(NetworkPrefs.proxyType(context)) }
     var host by remember { mutableStateOf(NetworkPrefs.proxyHost(context)) }
     var port by remember { mutableStateOf(NetworkPrefs.proxyPort(context).toString()) }
+    val parsedPort = port.toIntOrNull()
+    val proxyValid = host.trim().isNotBlank() && parsedPort != null && parsedPort in 1..65535
+    fun saveProxyIfValid(h: String = host, p: String = port, t: Int = proxyType) {
+        val number = p.toIntOrNull() ?: return
+        if (h.trim().isBlank() || number !in 1..65535) return
+        NetworkPrefs.setProxy(context, t, h.trim(), number)
+    }
+    val latestProxy = rememberUpdatedState(Triple(host, port, proxyType))
+    LaunchedEffect(host, port) {
+        if (host.trim().isNotBlank() && parsedPort != null && parsedPort in 1..65535) {
+            delay(350)
+            saveProxyIfValid()
+        }
+    }
 
     // Live connection + traffic, refreshed while this page is open. The
     // counters are per-UID, so they measure this app only.
@@ -131,9 +151,16 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
     var diagnosing by remember { mutableStateOf(false) }
 
     // Rebuild the shared clients when leaving, so host/port edits do not fire a
-    // rebuild per keystroke.
+    // rebuild per keystroke. Persist the latest valid draft at the same time.
     DisposableEffect(Unit) {
-        onDispose { Network.apply(context) }
+        onDispose {
+            val (h, p, t) = latestProxy.value
+            val number = p.toIntOrNull()
+            if (h.trim().isNotBlank() && number != null && number in 1..65535) {
+                NetworkPrefs.setProxy(context, t, h.trim(), number)
+            }
+            Network.apply(context)
+        }
     }
 
     Column(
@@ -258,6 +285,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                 onCheckedChange = {
                     proxyEnabled = it
                     NetworkPrefs.setProxyEnabled(context, it)
+                    saveProxyIfValid()
                     Network.apply(context)
                 }
             )
@@ -268,24 +296,28 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TypeChip(s.extra.proxyTypeHttp, proxyType == NetworkPrefs.PROXY_HTTP, Modifier.weight(1f)) {
                     proxyType = NetworkPrefs.PROXY_HTTP
-                    NetworkPrefs.setProxy(context, proxyType, host, port.toIntOrNull() ?: 8080)
+                    saveProxyIfValid(t = proxyType)
                     Network.apply(context)
                 }
                 TypeChip(s.extra.proxyTypeSocks, proxyType == NetworkPrefs.PROXY_SOCKS, Modifier.weight(1f)) {
                     proxyType = NetworkPrefs.PROXY_SOCKS
-                    NetworkPrefs.setProxy(context, proxyType, host, port.toIntOrNull() ?: 8080)
+                    saveProxyIfValid(t = proxyType)
                     Network.apply(context)
                 }
             }
             Spacer(Modifier.height(10.dp))
-            LabeledField(s.extra.proxyHost, host, "127.0.0.1") {
-                host = it
-                NetworkPrefs.setProxy(context, proxyType, it, port.toIntOrNull() ?: 8080)
-            }
+            LabeledField(s.extra.proxyHost, host, "127.0.0.1") { host = it }
             Spacer(Modifier.height(10.dp))
             LabeledField(s.extra.proxyPort, port, "8080", numeric = true) {
                 port = it.filter { c -> c.isDigit() }.take(5)
-                NetworkPrefs.setProxy(context, proxyType, host, port.toIntOrNull() ?: 8080)
+            }
+            if (!proxyValid) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = s.extra3.netProxyInvalid,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
 
@@ -295,7 +327,13 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .semantics { this.selected = selected }
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -323,7 +361,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun TypeChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = modifier) {
+    Pressable(onClick = onClick, modifier = modifier.semantics { this.selected = selected }) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -349,6 +387,7 @@ private fun LabeledField(
     numeric: Boolean = false,
     onValueChange: (String) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = CloudMuted)
         Spacer(Modifier.height(6.dp))
@@ -369,12 +408,15 @@ private fun LabeledField(
                     keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Uri,
                     imeAction = ImeAction.Done
                 ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 textStyle = TextStyle(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize
                 ),
                 cursorBrush = SolidColor(BitCyan),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = label }
             )
         }
     }
