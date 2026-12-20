@@ -6,6 +6,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
@@ -14,6 +15,7 @@ import com.bitstream.app.engine.EpisodeCheckScheduler
 import com.bitstream.app.engine.Network
 import com.bitstream.app.security.TamperGuard
 import com.lagradost.cloudstream3.CloudStreamApp
+import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.LoadResponse
 import okio.Path.Companion.toPath
 
@@ -30,6 +32,11 @@ class BitstreamApp : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
+            .components {
+                // Posters must follow the user's DoH/proxy settings too, so read
+                // the shared client lazily instead of Coil's default client.
+                add(OkHttpNetworkFetcherFactory(callFactory = { app.baseClient }))
+            }
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.20)

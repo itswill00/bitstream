@@ -3,6 +3,7 @@ package com.bitstream.app.engine
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MimeTypes
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -120,7 +121,12 @@ object OfflineStore {
                 appContext,
                 database(appContext),
                 cache(appContext),
-                cacheDataSourceFactory(appContext),
+                // Rebuild the factory for each download so a DNS/proxy change
+                // made after the manager was created still takes effect.
+                object : DataSource.Factory {
+                    override fun createDataSource(): DataSource =
+                        cacheDataSourceFactory(appContext).createDataSource()
+                },
                 Executors.newSingleThreadExecutor()
             )
             managerInstance = instance
