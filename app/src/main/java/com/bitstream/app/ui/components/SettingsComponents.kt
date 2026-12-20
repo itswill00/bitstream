@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -262,9 +265,19 @@ fun SettingsToggleRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit
 ) {
+    val haptics = rememberHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = {
+                    haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                    onChange(it)
+                }
+            )
             .padding(horizontal = 14.dp, vertical = if (LocalBitWindow.current.isCompactLandscape) 9.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -287,7 +300,12 @@ fun SettingsToggleRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        BitToggle(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        BitToggle(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            visualOnly = true
+        )
     }
 }
 
@@ -336,7 +354,9 @@ fun BitToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    visualOnly: Boolean = false,
+    contentDescription: String? = null
 ) {
     val knobOffset by animateDpAsState(
         targetValue = if (checked) 20.dp else 0.dp,
@@ -367,14 +387,28 @@ fun BitToggle(
                 color = if (checked) Color.Transparent else InkOutline,
                 shape = RoundedCornerShape(50)
             )
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                interactionSource = interaction,
-                indication = null,
-                onValueChange = {
-                    haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
-                    onCheckedChange(it)
+            .then(
+                if (visualOnly) {
+                    Modifier
+                } else {
+                    Modifier.toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        interactionSource = interaction,
+                        indication = null,
+                        onValueChange = {
+                            haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                            onCheckedChange(it)
+                        }
+                    )
+                }
+            )
+            .then(
+                if (contentDescription != null && !visualOnly) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
                 }
             )
             .padding(horizontal = 3.dp),

@@ -160,7 +160,8 @@ private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () ->
                 onCheckedChange = {
                     enabled = it
                     SubtitleProviderPrefs.setEnabled(context, provider.id, it)
-                }
+                },
+                contentDescription = provider.name
             )
         }
 

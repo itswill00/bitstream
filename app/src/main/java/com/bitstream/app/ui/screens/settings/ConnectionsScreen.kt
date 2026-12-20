@@ -236,7 +236,8 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                         onCheckedChange = {
                             scrobble = it
                             TraktPrefs.setScrobbleEnabled(context, it)
-                        }
+                        },
+                        contentDescription = s.extra2.traktScrobble
                     )
                 }
             }

@@ -56,6 +56,10 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -515,10 +519,16 @@ private fun GlassNavItem(
         label = "glassNavScale"
     )
 
-    Pressable(onClick = {
-        haptics.play(Haptic.Select)
-        onClick()
-    }) {
+    Pressable(
+        onClick = {
+            haptics.play(Haptic.Select)
+            onClick()
+        },
+        modifier = Modifier.semantics {
+            this.selected = selected
+            role = Role.Tab
+        }
+    ) {
         if (vertical) {
             // Rail item: icon over a persistent label in a fixed-width row.
             // Every item has the same box, so selecting a tab only moves the
@@ -544,7 +554,8 @@ private fun GlassNavItem(
             ) {
                 Icon(
                     painter = painterResource(icon),
-                    contentDescription = label,
+                    // The label below is visible in the rail, so avoid reading it twice.
+                    contentDescription = null,
                     tint = color,
                     modifier = Modifier.size(if (compact) 20.dp else 22.dp)
                 )
@@ -582,7 +593,8 @@ private fun GlassNavItem(
         ) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = label,
+                // When selected, the visible label already names the tab.
+                contentDescription = if (selected) null else label,
                 tint = color,
                 modifier = Modifier.size(if (compact) 20.dp else 22.dp)
             )

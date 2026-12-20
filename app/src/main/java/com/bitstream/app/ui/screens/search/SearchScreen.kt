@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -969,7 +970,10 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
         animationSpec = tween(Motion.Standard),
         label = "filterChipFg"
     )
-    Pressable(onClick = onClick) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected }
+    ) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))

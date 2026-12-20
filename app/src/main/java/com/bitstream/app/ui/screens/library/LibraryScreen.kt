@@ -774,7 +774,10 @@ private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
         animationSpec = tween(Motion.Standard),
         label = "sortFg"
     )
-    Pressable(onClick = onClick) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected }
+    ) {
         Text(
             text = label,
             color = fg,

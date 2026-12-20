@@ -27,4 +27,4 @@ val InkOutline = Color(0xFF2A2E3A)
 /** Text */
 val CloudWhite = Color(0xFFE6E9F0)
 val CloudMuted = Color(0xFF9AA0AE)
-val CloudFaint = Color(0xFF5F6675)
+val CloudFaint = Color(0xFF80889A)

@@ -287,7 +287,8 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                     NetworkPrefs.setProxyEnabled(context, it)
                     saveProxyIfValid()
                     Network.apply(context)
-                }
+                },
+                contentDescription = s.extra.proxy
             )
         }
 
