@@ -111,6 +111,8 @@ import kotlinx.coroutines.delay
 private object SearchMemory {
     var liveQuery: String = ""
     var live: List<LiveResult> = emptyList()
+    /** True only after every provider finished for [liveQuery]. */
+    var completed: Boolean = false
     var selectedApi: String? = null
     var selectedType: String? = null
     var providerVersion: Int = -1
@@ -132,7 +134,8 @@ fun SearchScreen(
     val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
     var query by rememberSaveable { mutableStateOf(RecentSearches.lastQuery) }
     val memoryFresh = remember {
-        SearchMemory.liveQuery == query &&
+        SearchMemory.completed &&
+            SearchMemory.liveQuery == query &&
             SearchMemory.providerVersion == providerVersion &&
             SearchMemory.nsfwAllowed == nsfwAllowed
     }
@@ -315,6 +318,8 @@ fun SearchScreen(
             searchActive = true
             live = emptyList()
             SearchMemory.liveQuery = trimmed
+            SearchMemory.live = emptyList()
+            SearchMemory.completed = false
             if (!immediate) delay(350)
             var lastUiAt = 0L
             var pending: List<LiveResult>? = null
@@ -337,6 +342,7 @@ fun SearchScreen(
             pending?.let { applyPartial(it) }
             loading = false
             searchActive = false
+            SearchMemory.completed = true
             if (live.isNotEmpty()) {
                 // Debounced search runs while the user is still typing. Wait a
                 // moment before recording the query, otherwise every prefix that
@@ -349,6 +355,7 @@ fun SearchScreen(
             live = emptyList()
             SearchMemory.live = emptyList()
             SearchMemory.liveQuery = ""
+            SearchMemory.completed = false
             loading = false
             searchActive = false
         }
@@ -407,11 +414,7 @@ fun SearchScreen(
                         onSearch = {
                             focusManager.clearFocus()
                             val trimmed = query.trim()
-                            if (trimmed.isNotEmpty() &&
-                                (loading || trimmed != SearchMemory.liveQuery.trim())
-                            ) {
-                                searchEpoch++
-                            }
+                            if (trimmed.isNotEmpty()) searchEpoch++
                         }
                     )
                 }
@@ -464,11 +467,7 @@ fun SearchScreen(
                         onSearch = {
                             focusManager.clearFocus()
                             val trimmed = query.trim()
-                            if (trimmed.isNotEmpty() &&
-                                (loading || trimmed != SearchMemory.liveQuery.trim())
-                            ) {
-                                searchEpoch++
-                            }
+                            if (trimmed.isNotEmpty()) searchEpoch++
                         }
                     )
                 }
@@ -618,8 +617,25 @@ fun SearchScreen(
                     }
                     Spacer(Modifier.height(if (window.isCompactLandscape) 8.dp else 12.dp))
                     if (typed.isEmpty()) {
-                        // Results exist, the filters just exclude all of them.
-                        EmptyState(s.extra2.noFilterMatch)
+                        if (searchActive) {
+                            // Filters can be stale while providers are still arriving;
+                            // do not claim they exclude everything until the search ends.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(120.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = BitCyan,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        } else {
+                            // Results exist, the filters just exclude all of them.
+                            EmptyState(s.extra2.noFilterMatch)
+                        }
                     } else {
                         ResultGrid(
                             typed,
@@ -1024,10 +1040,10 @@ private fun SearchBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
             .background(InkSurfaceVariant)
-            .padding(start = 16.dp, end = 8.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SearchGlyph(size = 20.dp, color = CloudMuted)
