@@ -6,6 +6,7 @@ import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.metaproviders.TmdbProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -101,13 +102,17 @@ object TmdbMeta {
             emptyMap()
         }
 
-        Enrichment(
+        val enrichment = Enrichment(
             stills = stills,
             actors = details?.cast.orEmpty(),
             overview = details?.overview,
             genres = details?.genres.orEmpty(),
             suggestions = details?.suggestions.orEmpty()
-        ).also { cache.boundedPut(cacheKey, it) }
+        )
+        // A failed details request is transient; caching an empty result would
+        // hide the cast, synopsis and genres for the rest of the session.
+        if (details != null) cache.boundedPut(cacheKey, enrichment)
+        enrichment
     }
 
     /** IMDb id for a title, resolved through TMDB (used for exact subtitle search). */
@@ -129,7 +134,8 @@ object TmdbMeta {
                 ).text
                 JSONObject(body).optString("imdb_id").takeIf { it.isNotBlank() }
             }.getOrNull()
-            imdbCache.boundedPut(cacheKey, imdb ?: "")
+            // Only cache a real id; a transient failure must be retryable.
+            if (imdb != null) imdbCache.boundedPut(cacheKey, imdb)
             imdb
         }
 
@@ -160,34 +166,7 @@ object TmdbMeta {
             )
         ).text
         val results = JSONObject(json).optJSONArray("results") ?: return null
-
-        var best: Pair<Int, Boolean>? = null
-        var bestScore = Int.MIN_VALUE
-        for (i in 0 until results.length()) {
-            val obj = results.optJSONObject(i) ?: continue
-            val mediaType = obj.optString("media_type")
-            if (mediaType != "movie" && mediaType != "tv") continue
-            val id = obj.optInt("id")
-            if (id <= 0) continue
-            val tv = mediaType == "tv"
-            val date = obj.optString("release_date").ifBlank { obj.optString("first_air_date") }
-            val resultYear = date.take(4).toIntOrNull()
-
-            var score = if (tv == isTv) 4 else 0
-            if (year != null && resultYear != null) {
-                score += when (abs(resultYear - year)) {
-                    0 -> 4
-                    1 -> 3
-                    2 -> 1
-                    else -> 0
-                }
-            }
-            if (score > bestScore) {
-                bestScore = score
-                best = id to tv
-            }
-        }
-        return best
+        return pickBestTmdbMatch(results, isTv, year)
     }
 
     private suspend fun fetchDetails(id: Int, tv: Boolean): Details {
@@ -244,6 +223,42 @@ object TmdbMeta {
 
         val overview = root.optString("overview").takeIf { it.isNotBlank() }
         return Details(actors, overview, genres, suggestions)
+    }
+
+    /** Picks the best result of the requested media type, never the opposite one. */
+    internal fun pickBestTmdbMatch(
+        results: JSONArray,
+        isTv: Boolean,
+        year: Int?
+    ): Pair<Int, Boolean>? {
+        var best: Pair<Int, Boolean>? = null
+        var bestScore = Int.MIN_VALUE
+        for (i in 0 until results.length()) {
+            val obj = results.optJSONObject(i) ?: continue
+            val mediaType = obj.optString("media_type")
+            if (mediaType != "movie" && mediaType != "tv") continue
+            val tv = mediaType == "tv"
+            if (tv != isTv) continue
+            val id = obj.optInt("id")
+            if (id <= 0) continue
+            val date = obj.optString("release_date").ifBlank { obj.optString("first_air_date") }
+            val resultYear = date.take(4).toIntOrNull()
+
+            var score = 4
+            if (year != null && resultYear != null) {
+                score += when (abs(resultYear - year)) {
+                    0 -> 4
+                    1 -> 3
+                    2 -> 1
+                    else -> 0
+                }
+            }
+            if (score > bestScore) {
+                bestScore = score
+                best = id to tv
+            }
+        }
+        return best
     }
 
     private suspend fun fetchStills(id: Int, seasons: List<Int>): Map<Pair<Int, Int>, String> {
