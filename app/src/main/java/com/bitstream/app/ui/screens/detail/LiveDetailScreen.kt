@@ -1026,7 +1026,19 @@ fun LiveDetailScreen(
                     watched = watched,
                     compact = twoPane || window.isCompactLandscape,
                     modifier = Modifier.padding(horizontal = hPad),
-                    onClick = { resolve(episode.data, response.name) },
+                    onClick = {
+                        val entry = resumeEntry
+                        // The episode with saved playback is Continue watching:
+                        // reuse its last stream instead of asking for a source
+                        // again. Other episodes still resolve normally.
+                        if (entry != null &&
+                            (episode.data == resumeEpisode?.data || episode.data == entry.resolveData)
+                        ) {
+                            onPlay(entry.toPlayRequest())
+                        } else {
+                            resolve(episode.data, response.name)
+                        }
+                    },
                     onLongClick = {
                         // CloudStream exposes watched options on long-press; the
                         // sheet offers this episode or everything up to it.
