@@ -8,9 +8,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -41,6 +45,8 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.TvFocusColor
 
 /** Wraps content with a subtle press-scale micro-interaction. */
 @Composable
@@ -53,8 +59,14 @@ fun Pressable(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val isTv = LocalIsTv.current
+    val focused by interaction.collectIsFocusedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
+        targetValue = when {
+            pressed -> pressedScale
+            isTv && focused -> 1.035f
+            else -> 1f
+        },
         animationSpec = Motion.press(),
         label = "pressScale"
     )
@@ -72,6 +84,20 @@ fun Pressable(
                 scaleY = scale
                 alpha = pressAlpha
             }
+            // Existing screens become usable with a remote before they get a
+            // dedicated TV layout: focus gets a ring and a small lift, while the
+            // clickable node inside keeps handling D-pad center and Enter.
+            .then(
+                if (isTv) {
+                    Modifier.border(
+                        width = if (focused) 3.dp else 0.dp,
+                        color = if (focused) TvFocusColor else Color.Transparent,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(

@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +63,8 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
+import com.bitstream.app.ui.tv.tvInitialFocus
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -212,10 +215,14 @@ fun PickerOverlayLazy(
 @Composable
 fun PickerHeader(title: String, subtitle: String?, onClose: () -> Unit) {
     val s = LocalStrings.current
+    val isTv = LocalIsTv.current
+    val requester = remember { FocusRequester() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Pressable(
             onClick = onClose,
-            modifier = Modifier.semantics { contentDescription = s.back }
+            modifier = Modifier
+                .semantics { contentDescription = s.back }
+                .tvInitialFocus(requester, enabled = isTv)
         ) {
             Box(
                 modifier = Modifier
@@ -336,10 +343,14 @@ fun PickerRow(
         label = "optionFg"
     )
     val haptics = rememberHaptics()
+    val isTv = LocalIsTv.current
+    val requester = remember { FocusRequester() }
     Pressable(onClick = {
         haptics.play(Haptic.Tap)
         onClick()
-    }, modifier = Modifier.fillMaxWidth()) {
+    }, modifier = Modifier
+        .fillMaxWidth()
+        .tvInitialFocus(requester, enabled = isTv && selected)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
