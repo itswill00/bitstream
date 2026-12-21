@@ -886,6 +886,16 @@ data class BitStringsExtra4(
     val stremioInvalidManifest: String = "That URL did not return a valid Stremio manifest.",
     val stremioAdded: String = "Addon installed",
     val stremioRemoved: String = "Addon removed",
+    val sourceUnknownLanguage: String = "Unknown language",
+    val sourceFilterLanguage: String = "Language / country",
+    val sourceFilterType: String = "Content type",
+    val sourceTypeCartoons: String = "Cartoons",
+    val sourceTypeAsianDrama: String = "Asian drama",
+    val sourceTypeLive: String = "Live",
+    val sourceTypeDocumentaries: String = "Documentaries",
+    val sourceTypeTorrent: String = "Torrent",
+    val sourceTypeAudio: String = "Audio",
+    val sourceTypeOthers: String = "Other",
 )
 
 val EnglishStrings = BitStrings(

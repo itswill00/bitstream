@@ -200,6 +200,16 @@ private val EXTRA4_ID = BitStringsExtra4(
     stremioInvalidManifest = "URL itu tidak mengembalikan manifest Stremio yang valid.",
     stremioAdded = "Addon dipasang",
     stremioRemoved = "Addon dihapus",
+    sourceUnknownLanguage = "Bahasa tidak diketahui",
+    sourceFilterLanguage = "Bahasa / negara",
+    sourceFilterType = "Jenis konten",
+    sourceTypeCartoons = "Kartun",
+    sourceTypeAsianDrama = "Drama Asia",
+    sourceTypeLive = "Live",
+    sourceTypeDocumentaries = "Dokumenter",
+    sourceTypeTorrent = "Torrent",
+    sourceTypeAudio = "Audio",
+    sourceTypeOthers = "Lainnya",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(

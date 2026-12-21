@@ -70,6 +70,7 @@ import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.isNsfwTypeList
 import com.bitstream.app.engine.loadProviderCatalog
+import com.bitstream.app.engine.sourceLanguageLabel
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.EmptyState
@@ -683,7 +684,10 @@ private fun ProviderSetupRow(
                 provider.language?.takeIf { it.isNotBlank() && it != "en" }?.let { lang ->
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = lang.uppercase(),
+                        text = sourceLanguageLabel(
+                            lang,
+                            unknown = s.extra4.sourceUnknownLanguage
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = CloudFaint
                     )

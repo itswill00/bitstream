@@ -64,6 +64,8 @@ import com.bitstream.app.engine.isNsfwProvider
 import com.bitstream.app.engine.isNsfwTypeList
 import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
+import com.bitstream.app.engine.sourceLanguageKey
+import com.bitstream.app.engine.sourceLanguageLabel
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.ConfirmDialog
@@ -147,6 +149,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val context = LocalContext.current
     val window = LocalBitWindow.current
     val scope = rememberCoroutineScope()
+    val localizedTo = com.bitstream.app.data.AppLanguage.current(context)
     val providerVersion = ProviderPrefs.version
     val interfaceRevision = InterfacePrefs.revision
     val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
@@ -554,11 +557,16 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                     it.startsWith("http://") || it.startsWith("https://")
                                 }
                                 ?: s.extra.providerNoSite
-                            val subtitle = if (api.isNsfwProvider()) {
-                                "$baseSubtitle · ${s.extra4.nsfwLabel}"
-                            } else {
-                                baseSubtitle
-                            }
+                            val language = sourceLanguageLabel(
+                                api.lang,
+                                localizedTo,
+                                s.extra4.sourceUnknownLanguage
+                            )
+                            val subtitle = listOfNotNull(
+                                language.takeIf { it.isNotBlank() },
+                                baseSubtitle,
+                                s.extra4.nsfwLabel.takeIf { api.isNsfwProvider() }
+                            ).joinToString(" · ")
                             ProviderRow(
                                 name = api.name,
                                 subtitle = subtitle,
@@ -783,7 +791,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             name = provider.name,
                             subtitle = listOfNotNull(
                                 isNsfwTypeList(provider.tvTypes).takeIf { it }?.let { s.extra4.nsfwLabel },
-                                provider.language?.uppercase(),
+                                sourceLanguageLabel(
+                                    provider.language,
+                                    localizedTo,
+                                    s.extra4.sourceUnknownLanguage
+                                ),
                                 ProviderCategories.describe(provider.tvTypes)
                                     .map { s.extra.setupContentName(it) }
                                     .takeIf { it.isNotEmpty() }
