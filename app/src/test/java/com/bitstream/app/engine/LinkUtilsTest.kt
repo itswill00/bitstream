@@ -34,6 +34,22 @@ class LinkUtilsTest {
     }
 
     @Test
+    fun redactsUrlSecretsBeforeLogging() {
+        assertEquals(
+            "https://cdn.example/live/master.m3u8",
+            redactUrlForLog("https://cdn.example/live/master.m3u8?token=secret#frag")
+        )
+        assertEquals(
+            "https://cdn.example/movie.mp4",
+            redactUrlForLog("https://user:pass@cdn.example/movie.mp4?key=abc")
+        )
+        assertEquals(
+            "failed https://cdn.example/x.m3u8",
+            redactUrlsInText("failed https://cdn.example/x.m3u8?token=abc")
+        )
+    }
+
+    @Test
     fun normalizesOldSavedTypes() {
         assertEquals(
             "M3U8",

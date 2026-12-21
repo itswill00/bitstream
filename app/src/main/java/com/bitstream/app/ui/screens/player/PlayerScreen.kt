@@ -212,6 +212,8 @@ import com.bitstream.app.engine.OpenSubtitlesSource
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.normalizePlaybackType
+import com.bitstream.app.engine.redactUrlForLog
+import com.bitstream.app.engine.catchingCancellation
 import com.bitstream.app.engine.playbackTypeFor
 import com.bitstream.app.engine.SkipStamps
 import com.bitstream.app.engine.SubtitleCue
@@ -1701,7 +1703,8 @@ fun PlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 Engine.note(
-                    "Player error: ${error.errorCodeName} ${error.message} @ ${variant.url}"
+                    "Player error: ${error.errorCodeName} ${error.message.orEmpty()} @ " +
+                        redactUrlForLog(variant.url)
                 )
                 val next = if (prefs.autoNextSource) nextUntriedSource() else null
                 if (next != null) {
@@ -2296,7 +2299,7 @@ fun PlayerScreen(
         // trip, so it only happens when a provider is configured and enabled.
         if (SubtitleSources.enabled(context).isEmpty()) return@LaunchedEffect
         val isTv = episodeList.isNotEmpty()
-        val imdb = runCatching { TmdbMeta.imdbId(title, year, isTv) }.getOrNull()
+        val imdb = catchingCancellation { TmdbMeta.imdbId(title, year, isTv) }.getOrNull()
         val picked = SubtitleSources.autoDownload(
             context,
             SubtitleRequest(
@@ -5966,7 +5969,7 @@ private fun SubtitleDownloadSheet(
         busy = true
         error = null
         scope.launch {
-            val imdb = runCatching {
+            val imdb = catchingCancellation {
                 TmdbMeta.imdbId(query.trim(), year, isTv)
             }.getOrNull()
             val imdbId = imdb?.removePrefix("tt")?.toIntOrNull()

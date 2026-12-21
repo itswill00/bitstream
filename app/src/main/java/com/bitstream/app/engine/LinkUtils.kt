@@ -78,6 +78,36 @@ fun subtitleDisplayLabel(track: SubtitleTrack, index: Int): String {
     return "Subtitle ${index + 1}"
 }
 
+private val URL_IN_TEXT = Regex("""https?://[^\s"'<>]+""")
+
+/**
+ * Removes credentials, query tokens and fragments from a URL before it reaches
+ * the in-app log or a shared bug report. The error overlay still shows and
+ * copies the real stream URL when the user explicitly asks for it.
+ */
+fun redactUrlForLog(raw: String): String {
+    val trimmed = raw.trim()
+    val schemeEnd = trimmed.indexOf("://")
+    if (schemeEnd <= 0) return trimmed.substringBefore('?').substringBefore('#')
+    val afterScheme = trimmed.substring(schemeEnd + 3)
+    var authorityEnd = afterScheme.length
+    for (i in afterScheme.indices) {
+        val c = afterScheme[i]
+        if (c == '/' || c == '?' || c == '#') {
+            authorityEnd = i
+            break
+        }
+    }
+    // Drop "user:password@" before the host.
+    val authority = afterScheme.substring(0, authorityEnd).substringAfterLast('@')
+    val path = afterScheme.substring(authorityEnd).substringBefore('?').substringBefore('#')
+    return trimmed.substring(0, schemeEnd + 3) + authority + path
+}
+
+/** Redacts every http(s) URL embedded in a free-form log or error message. */
+fun redactUrlsInText(text: String): String =
+    URL_IN_TEXT.replace(text) { redactUrlForLog(it.value) }
+
 /** Key used to persist watch progress for a title. */
 fun watchKey(apiName: String?, title: String): String = "${apiName ?: "?"}|$title"
 

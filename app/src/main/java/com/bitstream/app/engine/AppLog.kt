@@ -36,8 +36,11 @@ object AppLog {
     val revision: Int get() = revisionState.intValue
 
     fun add(level: Level, tag: String, message: String) {
+        // Stream URLs and addon/repository URLs can carry tokens in their query;
+        // logs are copyable and included in bug reports, so never store them raw.
+        val safeMessage = redactUrlsInText(message)
         synchronized(lock) {
-            entries.addLast(Line(System.currentTimeMillis(), level, tag, message))
+            entries.addLast(Line(System.currentTimeMillis(), level, tag, safeMessage))
             while (entries.size > MAX) entries.removeFirst()
         }
         revisionState.intValue++
@@ -83,7 +86,7 @@ object CrashLog {
                     append("\n\n--- app log ---\n")
                     append(AppLog.text(400))
                 }
-                File(app.filesDir, FILE).writeText(report)
+                File(app.filesDir, FILE).writeText(redactUrlsInText(report))
             }
             previous?.uncaughtException(thread, throwable)
         }

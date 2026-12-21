@@ -50,7 +50,7 @@ object Network {
             insecureApp.baseClient = baseInsecure.newBuilder().configured()
             AppLog.i(
                 "Network",
-                "Applied dns=$doh proxy=${proxyConfig?.let { "${it.host}:${it.port}" } ?: "off"}"
+                "Applied dns=$doh proxy=${if (proxyConfig != null) "on" else "off"}"
             )
         }.onFailure {
             AppLog.w("Network", "Could not apply network settings: ${it.message}")
