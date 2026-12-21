@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -66,7 +67,6 @@ import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
-import com.bitstream.app.ui.theme.LocalBitWindow
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -486,6 +486,8 @@ internal fun PlayerLayoutEditorOverlay(
     specs: List<PlayerControlSpec>,
     placements: Map<String, PlayerControlPlacement>,
     showProgress: Boolean,
+    baseline: Map<String, PlayerControlPlacement> = emptyMap(),
+    availableActions: Set<PlayerControlAction>? = null,
     onPlacementChange: (PlayerControlSlot, PlayerControlPlacement) -> Unit,
     onActionChange: (PlayerControlSlot, PlayerControlAction) -> Unit,
     onVisibilityToggle: (PlayerControlSlot) -> Unit,
@@ -494,7 +496,6 @@ internal fun PlayerLayoutEditorOverlay(
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
-    val window = LocalBitWindow.current
     val density = LocalDensity.current
     val actionOptions = playerActionOptions()
     var selectedId by remember { mutableStateOf<PlayerControlSlot?>(null) }
@@ -505,9 +506,12 @@ internal fun PlayerLayoutEditorOverlay(
     val draft = remember(placements) {
         mutableStateMapOf<String, PlayerControlPlacement>().apply { putAll(placements) }
     }
+    val effectivePlacements = buildMap {
+        putAll(baseline)
+        putAll(draft)
+    }
     val resolvedHolder = remember { ResolvedPlacements() }
     val currentOnPlacementChange by rememberUpdatedState(onPlacementChange)
-    val toolbarMaxWidth = (window.width - 216.dp).coerceIn(136.dp, 240.dp)
 
     Box(
         modifier = modifier
@@ -532,7 +536,7 @@ internal fun PlayerLayoutEditorOverlay(
         Layout(
             content = {
                 specs.forEach { spec ->
-                    val scale = draft[spec.slot.key]?.scale ?: 1f
+                    val scale = effectivePlacements[spec.slot.key]?.scale ?: 1f
                     Box(
                         modifier = Modifier
                             .graphicsLayer {
@@ -649,7 +653,7 @@ internal fun PlayerLayoutEditorOverlay(
                 heights = IntArray(placeables.size) { placeables[it].height },
                 canvasWidth = width,
                 canvasHeight = height,
-                overrides = draft,
+                overrides = effectivePlacements,
                 showProgress = showProgress,
                 density = this
             )
@@ -706,55 +710,35 @@ internal fun PlayerLayoutEditorOverlay(
             }
         }
 
-        Column(
+        Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 8.dp)
-                .widthIn(max = toolbarMaxWidth)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(50))
                 .background(Color(0xCC12151C))
-                .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(20.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50))
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = s.extra4.playerLayoutTitle,
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.size(2.dp))
-            Text(
-                text = s.extra4.playerLayoutHint,
-                color = CloudMuted,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.size(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                EditorPill(s.extra4.playerLayoutReset, primary = false) {
-                    draft.clear()
-                    onReset()
-                }
-                EditorPill(s.extra4.playerLayoutDone, primary = true, onClick = onDone)
+            EditorPill(s.extra4.playerLayoutReset, primary = false) {
+                draft.clear()
+                onReset()
             }
+            EditorPill(s.extra4.playerLayoutDone, primary = true, onClick = onDone)
         }
 
         val activeSelected = selectedId
         val selectedSpec = specs.firstOrNull { it.slot == activeSelected }
         if (activeSelected != null && selectedSpec != null) {
-            val selectedScale = draft[activeSelected.key]?.scale ?: 1f
+            val selectedScale = effectivePlacements[activeSelected.key]?.scale ?: 1f
             val selectedTitle = selectedSpec.title.ifBlank {
                 selectedSpec.label ?: selectedSpec.contentDescription.orEmpty()
             }
             Row(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp)
+                    .align(Alignment.TopCenter)
+                    .padding(top = 58.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color(0xCC12151C))
                     .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50))
@@ -794,7 +778,7 @@ internal fun PlayerLayoutEditorOverlay(
                     selected = abs(selectedScale - 0.8f) < 0.02f
                 ) {
                     val base = resolvedHolder.values[activeSelected]
-                        ?: draft[activeSelected.key]
+                        ?: effectivePlacements[activeSelected.key]
                         ?: PlayerControlPlacement(0.5f, 0.5f, 1f)
                     val next = base.copy(scale = 0.8f)
                     draft[activeSelected.key] = next
@@ -806,7 +790,7 @@ internal fun PlayerLayoutEditorOverlay(
                     selected = abs(selectedScale - 1f) < 0.02f
                 ) {
                     val base = resolvedHolder.values[activeSelected]
-                        ?: draft[activeSelected.key]
+                        ?: effectivePlacements[activeSelected.key]
                         ?: PlayerControlPlacement(0.5f, 0.5f, 1f)
                     val next = base.copy(scale = 1f)
                     draft[activeSelected.key] = next
@@ -818,7 +802,7 @@ internal fun PlayerLayoutEditorOverlay(
                     selected = abs(selectedScale - 1.25f) < 0.02f
                 ) {
                     val base = resolvedHolder.values[activeSelected]
-                        ?: draft[activeSelected.key]
+                        ?: effectivePlacements[activeSelected.key]
                         ?: PlayerControlPlacement(0.5f, 0.5f, 1f)
                     val next = base.copy(scale = 1.25f)
                     draft[activeSelected.key] = next
@@ -857,6 +841,25 @@ internal fun PlayerLayoutEditorOverlay(
                     }
                 }
             }
+        } else {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 58.dp, start = 16.dp, end = 16.dp)
+                    .widthIn(max = 330.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x9912151C))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = s.extra4.playerLayoutHint,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         if (showActionPicker && activeSelected != null) {
@@ -871,13 +874,17 @@ internal fun PlayerLayoutEditorOverlay(
                     actionOptions.chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { option ->
+                                val enabled = availableActions?.contains(option.id) ?: true
                                 ActionPickerCell(
                                     option = option,
                                     selected = option.id == selectedSpec?.action,
+                                    enabled = enabled,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    showActionPicker = false
-                                    onActionChange(activeSelected, option.id)
+                                    if (enabled) {
+                                        showActionPicker = false
+                                        onActionChange(activeSelected, option.id)
+                                    }
                                 }
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -893,11 +900,12 @@ internal fun PlayerLayoutEditorOverlay(
 private fun ActionPickerCell(
     option: PlayerActionOption,
     selected: Boolean,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
-    Pressable(onClick = onClick, modifier = modifier) {
+    Pressable(onClick = onClick, modifier = modifier.alpha(if (enabled) 1f else 0.38f)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

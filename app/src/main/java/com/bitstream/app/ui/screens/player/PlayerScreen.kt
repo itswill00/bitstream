@@ -110,6 +110,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -1157,6 +1158,8 @@ fun PlayerScreen(
         mutableStateMapOf<PlayerControlSlot, PlayerControlPlacement>()
     }
     var safeBounds by remember { mutableStateOf(ComposeRect(0f, 0f, 0f, 0f)) }
+    var defaultChipRowHeightPx by remember(playerWindow.isLandscape) { mutableIntStateOf(0) }
+    var editorBaseline by remember { mutableStateOf<Map<String, PlayerControlPlacement>>(emptyMap()) }
     val defaultAssignments = remember { PlayerLayoutPrefs.defaultAssignments() }
     var controlAssignments by remember { mutableStateOf(PlayerLayoutPrefs.loadAssignments(context)) }
     var hiddenSlots by remember { mutableStateOf(PlayerLayoutPrefs.loadHidden(context)) }
@@ -1299,20 +1302,28 @@ fun PlayerScreen(
         resumeAfterSheet = false
     }
 
-    fun closeLayoutEditor() {
+    fun persistLayoutEditor() {
+        val willUseCustomLayout = layoutOverrides.isNotEmpty() ||
+            controlAssignments != defaultAssignments ||
+            hiddenSlots.isNotEmpty()
+        if (willUseCustomLayout && layoutOverrides.isEmpty() && measuredControls.isNotEmpty()) {
+            measuredControls.forEach { (slot, placement) ->
+                layoutOverrides[slot.key] = placement
+            }
+        }
         PlayerLayoutPrefs.save(context, playerWindow.isLandscape, layoutOverrides.toMap())
         PlayerLayoutPrefs.saveAssignments(context, controlAssignments)
         PlayerLayoutPrefs.saveHidden(context, hiddenSlots)
+    }
+
+    fun closeLayoutEditor() {
+        persistLayoutEditor()
         sheets.showLayoutEditor = false
         resumeAfterSheetIfNeeded()
     }
 
     fun openLayoutEditor() {
-        if (layoutOverrides.isEmpty() && measuredControls.isNotEmpty()) {
-            measuredControls.forEach { (slot, placement) ->
-                layoutOverrides[slot.key] = placement
-            }
-        }
+        editorBaseline = measuredControls.entries.associate { it.key.key to it.value }
         controlsVisible = true
         controlsEpoch++
         sheets.showLayoutEditor = true
@@ -1334,6 +1345,11 @@ fun PlayerScreen(
         }
 
     fun setLayoutControl(id: PlayerControlSlot, placement: PlayerControlPlacement) {
+        if (layoutOverrides.isEmpty() && measuredControls.isNotEmpty()) {
+            measuredControls.forEach { (slot, measured) ->
+                layoutOverrides[slot.key] = measured
+            }
+        }
         layoutOverrides[id.key] = PlayerLayoutPrefs.sanitize(placement)
     }
 
@@ -2638,9 +2654,7 @@ fun PlayerScreen(
         when {
             anySheetOpen -> {
                 if (sheets.showLayoutEditor) {
-                    PlayerLayoutPrefs.save(context, playerWindow.isLandscape, layoutOverrides.toMap())
-                    PlayerLayoutPrefs.saveAssignments(context, controlAssignments)
-                    PlayerLayoutPrefs.saveHidden(context, hiddenSlots)
+                    persistLayoutEditor()
                 }
                 sheets.showSubtitleSheet = false
                 sheets.showSourceSheet = false
@@ -2909,7 +2923,7 @@ fun PlayerScreen(
     // limits: as one giant composable it failed verification on some devices
     // (VerifyError on PlayerScreen) even though the dex was valid.
     @Composable
-    fun BoxScope.PlayerTopBand(freeform: Boolean = false) {
+    fun BoxScope.PlayerTopBand(freeform: Boolean = false, ghost: Boolean = false) {
         AnimatedVisibility(
             visible = controlsVisible && !locked,
             enter = fadeIn(Motion.fade(Motion.Standard)),
@@ -2925,8 +2939,12 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!freeform) {
-                    Box(Modifier.controlMeasureModifier(PlayerControlSlot.BACK)) {
-                        CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
+                    if (ghost) {
+                        Spacer(Modifier.size(42.dp))
+                    } else {
+                        Box(Modifier.controlMeasureModifier(PlayerControlSlot.BACK)) {
+                            CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
+                        }
                     }
                     Spacer(Modifier.width(12.dp))
                 } else if (prefs.showPlayerTitle) {
@@ -2975,25 +2993,33 @@ fun PlayerScreen(
                 }
                 if (!freeform) {
                     if (prefs.showPlayerLock) {
-                        Box(Modifier.controlMeasureModifier(PlayerControlSlot.LOCK)) {
-                            CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
-                                locked = true
-                                controlsVisible = false
-                                lockHintEpoch++
+                        if (ghost) {
+                            Spacer(Modifier.size(40.dp))
+                        } else {
+                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.LOCK)) {
+                                CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
+                                    locked = true
+                                    controlsVisible = false
+                                    lockHintEpoch++
+                                }
                             }
                         }
                     }
                     if (prefs.showPlayerSettings) {
                         Spacer(Modifier.width(10.dp))
-                        Box(Modifier.controlMeasureModifier(PlayerControlSlot.SETTINGS)) {
-                            CircleButton(
-                                R.drawable.ic_player_settings,
-                                size = 40,
-                                contentDescription = s.extra2.playbackSettings
-                            ) {
-                                pauseForSheet()
-                                sheets.showSettingsSheet = true
-                                bumpControls()
+                        if (ghost) {
+                            Spacer(Modifier.size(40.dp))
+                        } else {
+                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.SETTINGS)) {
+                                CircleButton(
+                                    R.drawable.ic_player_settings,
+                                    size = 40,
+                                    contentDescription = s.extra2.playbackSettings
+                                ) {
+                                    pauseForSheet()
+                                    sheets.showSettingsSheet = true
+                                    bumpControls()
+                                }
                             }
                         }
                     }
@@ -3008,7 +3034,7 @@ fun PlayerScreen(
     }
 
     @Composable
-    fun BoxScope.PlayerBottomBand(freeform: Boolean = false) {
+    fun BoxScope.PlayerBottomBand(freeform: Boolean = false, ghost: Boolean = false) {
         AnimatedVisibility(
             visible = controlsVisible && !locked && (!freeform || prefs.showPlayerProgress),
             enter = fadeIn(Motion.fade(Motion.Standard)),
@@ -3034,16 +3060,21 @@ fun PlayerScreen(
                 }
                 if (freeform && prefs.showPlayerChips) {
                     // The default band puts the action chips below the seek bar.
-                    // Reserve the same strip in freeform mode so the seek bar does
-                    // not drop onto the measured or saved controls.
-                    val chipHeight = if (prefs.playerIconsOnly ||
+                    // Reserve the exact measured strip in freeform mode so the seek
+                    // bar stays at the same height as the default HUD.
+                    val fallback = if (prefs.playerIconsOnly ||
                         (smoothMotion != null && prefs.showSmoothChip)
                     ) {
                         44.dp
                     } else {
                         40.dp
                     }
-                    Spacer(Modifier.height(chipHeight + 10.dp))
+                    val measured = if (defaultChipRowHeightPx > 0) {
+                        with(localDensity) { defaultChipRowHeightPx.toDp() }
+                    } else {
+                        fallback
+                    }
+                    Spacer(Modifier.height(measured + 10.dp))
                 }
                 if (prefs.showPlayerChips && !freeform) {
                     Spacer(Modifier.height(10.dp))
@@ -3057,7 +3088,9 @@ fun PlayerScreen(
                     ) {
                         Row(
                             modifier = Modifier
-                                .horizontalScroll(rememberScrollState()),
+                                .horizontalScroll(rememberScrollState())
+                                .onSizeChanged { defaultChipRowHeightPx = it.height }
+                                .alpha(if (ghost) 0f else 1f),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -3380,7 +3413,11 @@ fun PlayerScreen(
         return PlayerControlSlot.values().mapNotNull { slot ->
             val action = controlAssignments[slot] ?: defaultAssignments.getValue(slot)
             val hidden = slot in hiddenSlots
-            if (!forEditor && (hidden || !actionAvailable(action))) return@mapNotNull null
+            if (forEditor) {
+                if (!actionAvailable(action) && !hidden) return@mapNotNull null
+            } else if (hidden || !actionAvailable(action)) {
+                return@mapNotNull null
+            }
             playerControlSpec(
                 slot = slot,
                 action = action,
@@ -3849,18 +3886,32 @@ fun PlayerScreen(
 
             if (!isTv) {
                 if (sheets.showLayoutEditor) {
-                    // Keep the anchored player chrome visible behind the editor so
-                    // title, resolution and the seek bar stay in place as reference.
-                    if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
-                        PlayerTopBand(freeform = true)
+                    // Keep the real anchored player chrome visible behind the editor
+                    // so title, resolution and the seek bar stay exactly in place.
+                    if (!customLayout) {
+                        if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
+                            PlayerTopBand(ghost = true)
+                        }
+                        if (prefs.showPlayerProgress || prefs.showPlayerChips) {
+                            PlayerBottomBand(ghost = true)
+                        }
+                    } else {
+                        if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
+                            PlayerTopBand(freeform = true)
+                        }
+                        if (prefs.showPlayerProgress) {
+                            PlayerBottomBand(freeform = true)
+                        }
                     }
-                    if (prefs.showPlayerProgress) {
-                        PlayerBottomBand(freeform = true)
-                    }
+                    val availableActions = PlayerControlAction.values()
+                        .filter { actionAvailable(it) }
+                        .toSet()
                     PlayerLayoutEditorOverlay(
                         specs = playerControlSpecs(forEditor = true),
                         placements = layoutOverrides,
                         showProgress = prefs.showPlayerProgress,
+                        baseline = editorBaseline,
+                        availableActions = availableActions,
                         onPlacementChange = { id, placement -> setLayoutControl(id, placement) },
                         onActionChange = { slot, action -> assignControlAction(slot, action) },
                         onVisibilityToggle = { slot -> toggleControlVisibility(slot) },
