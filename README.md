@@ -76,8 +76,12 @@ when Android asks.
   rest stay available in the catalog.
 - Existing **CloudStream `.cs3` extensions** keep working through a vendored
   extension API and a host-compatibility layer.
-- Provider search, filters, installed/not-installed tabs, update checks and
-  bulk enable/disable live in **Sources**.
+- **Stremio addons** can be installed by manifest URL in Settings; catalog,
+  meta and direct HTTP/HLS/DASH stream addons are combined into one Stremio
+  source. Torrent-only streams are skipped for now.
+- Provider search, filters (including language/country and content type),
+  installed/not-installed tabs, update checks and bulk enable/disable live in
+  **Sources**.
 
 ### Interface
 
