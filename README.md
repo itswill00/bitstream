@@ -114,8 +114,8 @@ when Android asks.
   retry and storage usage in Library.
 - **Picture in picture** with play/pause and next-episode actions, auto-enter on
   Android 12+ and a source-rect transition.
-- **Smooth motion** (optional GPU frame interpolation) with 60/90/120 fps caps
-  and a tuning page.
+- **Smooth motion (experimental) - unstable**: optional GPU frame interpolation
+  with 60/90/120 fps caps and a tuning page. Off by default.
 - **Lock-screen and notification controls** through a media session, plus
   play-in-another-app hand-off.
 - Sleep timer, volume boost, software decoding preference, gesture hints and a

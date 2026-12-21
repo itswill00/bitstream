@@ -233,6 +233,8 @@ fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
 
         item(span = { GridItemSpan(maxLineSpan) }, key = "sm-notes") {
             SettingsGroup(s.extra2.smNotesSection, R.drawable.ic_set_info) {
+                SectionText(s.extra4.smExperimentalNote)
+                RowDivider()
                 SectionText(s.extra2.smStaysOnNote)
                 RowDivider()
                 SectionText(s.extra2.smPixelHint)

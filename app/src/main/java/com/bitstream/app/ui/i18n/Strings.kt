@@ -576,8 +576,9 @@ data class BitStringsExtra2(
     val filterDisabled: String = "Disabled",
     val clearFilter: String = "Clear filter",
     val noInstalledExtensions: String = "No extensions installed yet.",
-    val smoothMotion: String = "Smooth motion",
-    val smoothMotionDesc: String = "Draw in-between frames on the GPU so 24/30 fps video plays at 60 fps. Uses more battery.",
+    val smoothMotion: String = "Smooth motion (experimental) - unstable",
+    val smoothMotionDesc: String =
+        "Experimental and unstable. Draws in-between frames on the GPU so 24/30 fps video plays at 60 fps. Uses more battery.",
     val smoothMotionUnsupported: String = "Not supported by this phone's graphics.",
     val smOff: String = "Off",
     val smNeedsRestart: String = "On after the player is rebuilt",
@@ -631,7 +632,7 @@ data class BitStringsExtra2(
     val smPanelMax: (String) -> String = { hz -> "Up to $hz Hz" },
     val smInterpolationSection: String = "Interpolation",
     val smToggleDesc: String =
-        "Draw extra frames between the real ones. The video keeps its timing, the motion looks smoother.",
+        "Experimental and unstable. Draw extra frames between the real ones. The video keeps its timing, the motion looks smoother.",
     val smToggleStatsDesc: String = "Show the live readout on top of the video while it plays.",
     val smCapOptionDesc: String =
         "Match screen uses the panel's own rate, which gives the most even pacing. A fixed cap is easier on the GPU.",
@@ -906,6 +907,8 @@ data class BitStringsExtra4(
     val stremioResourceMeta: String = "Meta",
     val stremioResourceStream: String = "Stream",
     val stremioResourceSubtitles: String = "Subtitles",
+    val smExperimentalNote: String =
+        "Experimental and unstable: frame interpolation can flicker, stutter, or corrupt the video. Keep it off unless you are testing it.",
 )
 
 val EnglishStrings = BitStrings(
