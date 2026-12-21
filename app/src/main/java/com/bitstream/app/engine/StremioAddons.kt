@@ -69,15 +69,11 @@ internal data class StremioCatalogEntry(
  * offers them, while streams are aggregated across every enabled stream addon,
  * matching how Stremio itself combines meta and stream addons.
  */
+private const val STREMIO_MAX_JSON_BYTES = 1024 * 1024
+private const val STREMIO_REQUEST_TIMEOUT_MS = 15_000L
+
 object StremioAddons {
     const val PROVIDER_NAME = "Stremio"
-    private const val MAX_JSON_BYTES = 1024 * 1024
-    private const val REQUEST_TIMEOUT_MS = 15_000L
-    private const val MAX_HOME_CATALOGS = 12
-    private const val MAX_SEARCH_CATALOGS = 8
-    private const val MAX_SEARCH_RESULTS = 80
-    private const val MAX_STREAM_ADDONS = 16
-    private const val MAX_CATALOG_SKIP = 10_000
 
     private val lock = Any()
     @Volatile private var loaded: List<StremioLoadedAddon> = emptyList()
@@ -175,10 +171,10 @@ object StremioAddons {
 }
 
 internal suspend fun fetchStremioJson(url: String): String? = withContext(Dispatchers.IO) {
-    withTimeoutOrNull(15_000L) {
+    withTimeoutOrNull(STREMIO_REQUEST_TIMEOUT_MS) {
         runCatching {
             val client = app.baseClient.newBuilder()
-                .callTimeout(15, TimeUnit.SECONDS)
+                .callTimeout(STREMIO_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .build()
             val request = Request.Builder()
                 .url(url)
@@ -187,7 +183,7 @@ internal suspend fun fetchStremioJson(url: String): String? = withContext(Dispat
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                SubtitleFiles.readLimited(response.body, 1024 * 1024)
+                SubtitleFiles.readLimited(response.body, STREMIO_MAX_JSON_BYTES)
                     ?.toString(Charsets.UTF_8)
             }
         }.getOrNull()
@@ -197,7 +193,9 @@ internal suspend fun fetchStremioJson(url: String): String? = withContext(Dispat
 private fun stremioAddonId(manifestUrl: String): String {
     val digest = MessageDigest.getInstance("SHA-256")
         .digest(manifestUrl.toByteArray(Charsets.UTF_8))
-    return digest.take(6).joinToString("") { "%02x".format(it) }
+    return digest.take(6).joinToString("") {
+        (it.toInt() and 0xFF).toString(16).padStart(2, '0')
+    }
 }
 
 private fun isSupportedStremioType(type: String): Boolean = when (type.lowercase(Locale.ROOT)) {
@@ -295,7 +293,7 @@ private class StremioApi : MainAPI() {
 
     override val mainPage: List<MainPageData>
         get() = StremioAddons.enabledCatalogs()
-            .take(12)
+            .take(9)
             .map { entry ->
                 MainPageData(
                     name = "${entry.loaded.manifest.name} · ${entry.catalog.name}",
