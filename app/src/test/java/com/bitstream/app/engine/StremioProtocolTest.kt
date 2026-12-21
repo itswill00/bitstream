@@ -91,6 +91,24 @@ class StremioProtocolTest {
     }
 
     @Test
+    fun catalogAndMetaUseFallbackTypeWhenAddonOmitsIt() {
+        val catalog = parseStremioCatalog(
+            """{"metas":[{"id":"tt555","name":"Series without type"}]}""",
+            fallbackType = "series"
+        )
+        assertEquals("series", catalog[0].type)
+
+        val meta = parseStremioMeta(
+            """{"meta":{"imdb_id":"tt555","name":"Series","videos":[]}}""",
+            fallbackType = "series"
+        )
+        assertNotNull(meta)
+        meta!!
+        assertEquals("tt555", meta.id)
+        assertEquals("series", meta.type)
+    }
+
+    @Test
     fun parsesStreamHeadersSubtitlesAndUnsupportedEntries() {
         val streams = parseStremioStreams(
             """

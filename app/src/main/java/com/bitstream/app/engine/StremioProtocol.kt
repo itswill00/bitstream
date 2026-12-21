@@ -294,9 +294,14 @@ fun parseStremioManifest(json: String): StremioManifest? {
     )
 }
 
-fun parseStremioCatalog(json: String): List<StremioMetaPreview> {
+fun parseStremioCatalog(
+    json: String,
+    fallbackType: String? = null
+): List<StremioMetaPreview> {
     val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
     val arr = root.optJSONArray("metas") ?: return emptyList()
+    val defaultType = fallbackType?.trim()?.lowercase(Locale.ROOT)
+        ?.takeIf { it.isNotBlank() } ?: "movie"
     val out = ArrayList<StremioMetaPreview>(arr.length())
     for (i in 0 until arr.length()) {
         val obj = arr.optJSONObject(i) ?: continue
@@ -307,7 +312,8 @@ fun parseStremioCatalog(json: String): List<StremioMetaPreview> {
         out.add(
             StremioMetaPreview(
                 id = id,
-                type = obj.optString("type").trim().lowercase(Locale.ROOT).ifBlank { "movie" },
+                type = obj.optString("type").trim().lowercase(Locale.ROOT)
+                    .ifBlank { defaultType },
                 name = name,
                 poster = obj.optString("poster").trim().takeIf { it.isNotBlank() },
                 background = obj.optString("background").trim().takeIf { it.isNotBlank() },
@@ -323,12 +329,18 @@ fun parseStremioCatalog(json: String): List<StremioMetaPreview> {
     return out
 }
 
-fun parseStremioMeta(json: String): StremioMeta? {
+fun parseStremioMeta(
+    json: String,
+    fallbackType: String? = null
+): StremioMeta? {
     val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
     val meta = root.optJSONObject("meta") ?: return null
     val id = meta.optString("id").trim()
+        .ifBlank { meta.optString("imdb_id").trim() }
     val name = meta.optString("name").trim().ifBlank { id }
     if (id.isBlank() || name.isBlank()) return null
+    val defaultType = fallbackType?.trim()?.lowercase(Locale.ROOT)
+        ?.takeIf { it.isNotBlank() } ?: "movie"
     val releaseInfo = meta.optString("releaseInfo").trim().takeIf { it.isNotBlank() }
     val cast = buildList {
         val arr = meta.optJSONArray("cast") ?: return@buildList
@@ -367,7 +379,8 @@ fun parseStremioMeta(json: String): StremioMeta? {
     }
     return StremioMeta(
         id = id,
-        type = meta.optString("type").trim().lowercase(Locale.ROOT).ifBlank { "movie" },
+        type = meta.optString("type").trim().lowercase(Locale.ROOT)
+            .ifBlank { defaultType },
         name = name,
         poster = meta.optString("poster").trim().takeIf { it.isNotBlank() },
         background = meta.optString("background").trim().takeIf { it.isNotBlank() },

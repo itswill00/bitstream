@@ -78,6 +78,14 @@ object StremioAddons {
     private val lock = Any()
     @Volatile private var loaded: List<StremioLoadedAddon> = emptyList()
     private var api: StremioApi? = null
+    private val previewCache = ConcurrentHashMap<String, StremioMetaPreview>()
+
+    internal fun rememberPreview(key: String, preview: StremioMetaPreview) {
+        if (previewCache.size >= 200 && !previewCache.containsKey(key)) previewCache.clear()
+        previewCache[key] = preview
+    }
+
+    internal fun cachedPreview(key: String): StremioMetaPreview? = previewCache[key]
 
     internal fun enabledAddons(): List<StremioLoadedAddon> =
         loaded.filter { it.addon.enabled }
@@ -163,6 +171,7 @@ object StremioAddons {
     }
 
     private fun invalidateCaches(context: Context) {
+        previewCache.clear()
         HomeFeedCache.clear(context)
         ProviderSearchCache.clear()
         PlaybackResolver.clear()
@@ -246,6 +255,7 @@ private fun StremioMetaPreview.toSearchResponse(
 ): SearchResponse? {
     val mediaType = mapStremioType(type, isSeries = type.equals("series", true) || type.equals("anime", true))
     val detailUrl = StremioRefs.detail(loaded.addon.id, type, id)
+    StremioAddons.rememberPreview(detailUrl, this)
     val image = resolveStremioUrl(loaded.baseUrl, poster)
     val rating = imdbRating?.let { Score.from10(it) }
     val title = name
@@ -335,7 +345,7 @@ private class StremioApi : MainAPI() {
                 skip = if (page > 1) skip else null
             )
         ) ?: return null
-        val metas = parseStremioCatalog(json)
+        val metas = parseStremioCatalog(json, catalog.type)
         val items = metas.mapNotNull { it.toSearchResponse(this, loaded) }
         if (metas.isNotEmpty()) {
             catalogOffsets[key] = skip + metas.size
@@ -374,7 +384,9 @@ private class StremioApi : MainAPI() {
         val out = ArrayList<SearchResponse>()
         batches.forEach { (target, json) ->
             if (out.size >= 80) return@forEach
-            val metas = json?.let { parseStremioCatalog(it) }.orEmpty()
+            val metas = json?.let {
+                parseStremioCatalog(it, target.catalog.type)
+            }.orEmpty()
             for (meta in metas) {
                 out += meta.toSearchResponse(this, target.loaded) ?: continue
                 if (out.size >= 80) break
@@ -407,18 +419,49 @@ private class StremioApi : MainAPI() {
                 }
                 .forEach { add(it) }
         }
-        if (metaAddons.isEmpty()) return null
         var resolved: Pair<StremioLoadedAddon, StremioMeta>? = null
         for (loaded in metaAddons) {
             val json = fetchStremioJson(
                 buildStremioMetaUrl(loaded.baseUrl, ref.type, ref.id)
             ) ?: continue
-            val meta = parseStremioMeta(json) ?: continue
+            val meta = runCatching { parseStremioMeta(json, ref.type) }.getOrNull()
+                ?: continue
             resolved = loaded to meta
             break
         }
-        val (loaded, meta) = resolved ?: return null
-        return buildStremioLoadResponse(loaded, meta, ref.type)
+        val fallbackHost = preferred ?: StremioAddons.enabledAddons().firstOrNull()
+        if (resolved != null) {
+            val built = runCatching {
+                resolved.second.let { meta ->
+                    buildStremioLoadResponse(resolved.first, meta, ref.type)
+                }
+            }.getOrNull()
+            if (built != null) return built
+        }
+        if (fallbackHost == null) return null
+        val fallbackMeta = runCatching { StremioTmdb.fetch(ref.type, ref.id) }.getOrNull()
+            ?: StremioAddons.cachedPreview(url)?.let { preview ->
+                StremioMeta(
+                    id = ref.id,
+                    type = preview.type.ifBlank { ref.type },
+                    name = preview.name,
+                    poster = preview.poster,
+                    background = preview.background,
+                    logo = preview.logo,
+                    description = preview.description,
+                    releaseInfo = preview.releaseInfo,
+                    year = preview.year,
+                    imdbRating = preview.imdbRating,
+                    genres = preview.genres,
+                    runtimeMinutes = null,
+                    cast = emptyList(),
+                    videos = emptyList()
+                )
+            }
+            ?: return null
+        return runCatching {
+            buildStremioLoadResponse(fallbackHost, fallbackMeta, ref.type)
+        }.getOrNull()
     }
 
     override suspend fun loadLinks(
