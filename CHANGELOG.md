@@ -3,6 +3,77 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.21-1645](https://github.com/itswill00/bitstream/releases/tag/v2026.12.21-1645)
+
+> **Release focus:** Android TV support, Stremio addons, the full button layout
+> editor, TMDB actor photos, a compact player settings pass and a broad release
+> audit across security, networking, backups and localization.
+>
+> **Full diff:** [v2026.12.20-2055...v2026.12.21-1645](https://github.com/itswill00/bitstream/compare/v2026.12.20-2055...v2026.12.21-1645)
+
+### Added
+
+- **Android TV**: TV mode detection, a focusable navigation rail and home layout,
+  a remote-first player overlay, focus rings on shared controls and TV entry
+  points across onboarding and pushed pages.
+  Commits: [`dc87024`](https://github.com/itswill00/bitstream/commit/dc87024), [`2a1dbd9`](https://github.com/itswill00/bitstream/commit/2a1dbd9), [`57bad7f`](https://github.com/itswill00/bitstream/commit/57bad7f), [`f45ccf6`](https://github.com/itswill00/bitstream/commit/f45ccf6), [`eab1778`](https://github.com/itswill00/bitstream/commit/eab1778), [`8dc1d38`](https://github.com/itswill00/bitstream/commit/8dc1d38), [`0109a45`](https://github.com/itswill00/bitstream/commit/0109a45)
+- **Stremio addons**: install addons by manifest URL, aggregate catalog, meta and
+  direct HTTP/HLS/DASH stream addons into one provider, fall back to TMDB meta
+  when needed, and manage addons from Settings.
+  Commits: [`65a1387`](https://github.com/itswill00/bitstream/commit/65a1387), [`fb321a5`](https://github.com/itswill00/bitstream/commit/fb321a5), [`39ec984`](https://github.com/itswill00/bitstream/commit/39ec984), [`a5269eb`](https://github.com/itswill00/bitstream/commit/a5269eb), [`71f1a45`](https://github.com/itswill00/bitstream/commit/71f1a45), [`dcf11a1`](https://github.com/itswill00/bitstream/commit/dcf11a1)
+- **Button layout editor**: move, resize, snap, remap and show/hide every player
+  control, including the resolution badge, from the player or Settings. The
+  Settings editor opens in landscape and mirrors the real HUD.
+  Commits: [`44135a0`](https://github.com/itswill00/bitstream/commit/44135a0), [`08ebd1a`](https://github.com/itswill00/bitstream/commit/08ebd1a), [`75d6816`](https://github.com/itswill00/bitstream/commit/75d6816), [`eb8dcc7`](https://github.com/itswill00/bitstream/commit/eb8dcc7), [`a0e785d`](https://github.com/itswill00/bitstream/commit/a0e785d), [`1be99ad`](https://github.com/itswill00/bitstream/commit/1be99ad), [`2e2f1e1`](https://github.com/itswill00/bitstream/commit/2e2f1e1), [`10d0b3f`](https://github.com/itswill00/bitstream/commit/10d0b3f), [`bdc4c3a`](https://github.com/itswill00/bitstream/commit/bdc4c3a)
+- **TMDB metadata**: fill missing actor photos from TMDB, merge provider and
+  TMDB cast, and add a Settings page for a custom v3 API key or v4 read token.
+  Commits: [`2253a98`](https://github.com/itswill00/bitstream/commit/2253a98)
+- **Compact player dialogs**: ExoPlayer-style settings submenus, compact speed,
+  quality and sleep pickers, and a redesigned smooth motion sheet.
+  Commits: [`53f6068`](https://github.com/itswill00/bitstream/commit/53f6068), [`b1b73ee`](https://github.com/itswill00/bitstream/commit/b1b73ee), [`607ede7`](https://github.com/itswill00/bitstream/commit/607ede7), [`ae3fb7e`](https://github.com/itswill00/bitstream/commit/ae3fb7e), [`9e28a9f`](https://github.com/itswill00/bitstream/commit/9e28a9f)
+- **Indonesian translations**: completed all remaining strings across every
+  bucket, including network diagnostics, Stremio, smooth motion and player layout.
+
+### Changed
+
+- **Player top band**: the title and source are centred on the full band width
+  and only slide aside when a long title would touch the side controls. Aspect
+  and zoom now cycle directly without a dialog.
+  Commits: [`ee60888`](https://github.com/itswill00/bitstream/commit/ee60888), [`bdc4c3a`](https://github.com/itswill00/bitstream/commit/bdc4c3a)
+- **Smooth motion**: clearly marked as experimental and unstable, with updated
+  presets, comparison tools and picture tuning controls.
+  Commits: [`e8b6121`](https://github.com/itswill00/bitstream/commit/e8b6121), [`607ede7`](https://github.com/itswill00/bitstream/commit/607ede7)
+- **Sources**: language and content-type filters, readable language names,
+  stable installed rows during updates, and fresh installed flags in the catalog
+  cache.
+  Commits: [`f4263d9`](https://github.com/itswill00/bitstream/commit/f4263d9), [`a7daa08`](https://github.com/itswill00/bitstream/commit/a7daa08), [`b7c8fb9`](https://github.com/itswill00/bitstream/commit/b7c8fb9), [`f5d9a7a`](https://github.com/itswill00/bitstream/commit/f5d9a7a)
+- **Adaptive settings**: network, Stremio and playback settings use balanced
+  columns on wide windows and compact landscape layouts.
+
+### Fixed
+
+- **Player**: resume saved episode progress before switching, avoid duplicate
+  foreground notification updates, infer HLS/DASH from `.m3u` and `.mpd` URLs,
+  and split the oversized `PlayerScreen` method below ART's compiler limit.
+  Commits: [`4f23f55`](https://github.com/itswill00/bitstream/commit/4f23f55), [`6a217db`](https://github.com/itswill00/bitstream/commit/6a217db), [`b4470b0`](https://github.com/itswill00/bitstream/commit/b4470b0), [`9f1e717`](https://github.com/itswill00/bitstream/commit/9f1e717)
+- **Detail and Library**: resume the saved episode directly, clear Continue
+  watching when marking episodes watched, and match last-watched entries by
+  provider and title.
+  Commits: [`a6569ed`](https://github.com/itswill00/bitstream/commit/a6569ed), [`a34b34a`](https://github.com/itswill00/bitstream/commit/a34b34a), [`efbe539`](https://github.com/itswill00/bitstream/commit/efbe539), [`91c218d`](https://github.com/itswill00/bitstream/commit/91c218d)
+- **Engine and network**: stop retrying the full default sync when only one
+  provider is missing, propagate coroutine cancellation through repository,
+  plugin, subtitle, TMDB and notification requests, and refresh provider lists
+  after extension changes.
+  Commits: [`47d8d6e`](https://github.com/itswill00/bitstream/commit/47d8d6e), [`14c6d32`](https://github.com/itswill00/bitstream/commit/14c6d32)
+- **Security and backups**: redact stream URLs and proxy details from logs and
+  crash reports, exclude TMDB and Stremio secrets from device backups, and
+  include player layout and search filters in manual backups.
+  Commits: [`7ac5fe3`](https://github.com/itswill00/bitstream/commit/7ac5fe3), [`11b8e0a`](https://github.com/itswill00/bitstream/commit/11b8e0a)
+- **Settings and Home**: clear provider caches from the data tool, reset the
+  OpenSubtitles key field on sign out, refresh restored interface state, and
+  remove a duplicate Home pull-to-refresh trigger.
+  Commits: [`c70fce7`](https://github.com/itswill00/bitstream/commit/c70fce7), [`d4aebbb`](https://github.com/itswill00/bitstream/commit/d4aebbb)
+
 ## [2026.12.20-2055](https://github.com/itswill00/bitstream/releases/tag/v2026.12.20-2055)
 
 > **Release focus:** predictive back navigation, a richer Home hero, the
