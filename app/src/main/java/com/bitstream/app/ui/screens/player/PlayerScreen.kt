@@ -48,6 +48,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -70,6 +71,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -237,6 +239,7 @@ import com.bitstream.app.engine.encodeSubtitles
 import com.bitstream.app.engine.subtitleDisplayLabel
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.FitTitle
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.PickerBadge
 import com.bitstream.app.ui.components.PickerChoiceChip
@@ -249,6 +252,7 @@ import com.bitstream.app.ui.components.SourceHealthBadge
 import com.bitstream.app.ui.components.PickerSplitOverlay
 import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.SubtitleStyleEditor
 import com.bitstream.app.ui.components.subtitleOffsetText
 import com.bitstream.app.ui.i18n.BitStrings
@@ -569,7 +573,6 @@ private data class PlayerScreenPrefs(
     val showSmoothChip: Boolean,
     val showPlayerTitle: Boolean,
     val showPlayerLock: Boolean,
-    val showPlayerSettings: Boolean,
     val orientationPref: Int,
     val autoSubtitle: Boolean,
     val pipEnabled: Boolean,
@@ -2731,25 +2734,25 @@ fun PlayerScreen(
                         if (prefs.showPlayerLock) {
                             CircleButton(
                                 R.drawable.ic_player_lock,
-                                size = 40,
+                                size = 42,
                                 contentDescription = s.extra.lock
                             ) {
                                 locked = true
                                 controlsVisible = false
                                 lockHintEpoch++
                             }
+                            Spacer(Modifier.width(8.dp))
                         }
-                        if (prefs.showPlayerSettings) {
-                            Spacer(Modifier.width(10.dp))
-                            CircleButton(
-                                R.drawable.ic_player_settings,
-                                size = 40,
-                                contentDescription = s.extra2.playbackSettings
-                            ) {
-                                pauseForSheet()
-                                sheets.showSettingsSheet = true
-                                bumpControls()
-                            }
+                        // The gear is the single hub for every playback option, so it
+                        // stays available regardless of the other Interface switches.
+                        CircleButton(
+                            R.drawable.ic_player_settings,
+                            size = 42,
+                            contentDescription = s.extra2.playbackSettings
+                        ) {
+                            pauseForSheet()
+                            sheets.showSettingsSheet = true
+                            bumpControls()
                         }
                     }
                 }
@@ -3365,6 +3368,7 @@ fun PlayerScreen(
                     runCatching {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("link", variant.url))
+                        Toast.makeText(context, s.extra2.copied, Toast.LENGTH_SHORT).show()
                     }
                 },
                 onOpen = {
@@ -4265,7 +4269,14 @@ fun PlayerScreen(
             PickerDialog(
                 windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra.sleepTimer,
-                subtitle = playingTitle,
+                subtitle = buildString {
+                    append(playingTitle)
+                    when {
+                        sleepEndOfEpisode -> append(" · ").append(s.extra.sleepTimerEnd)
+                        sleepRemainingMs > 0 ->
+                            append(" · ").append(sleepLabel(s.extra, sleepRemainingMs))
+                    }
+                },
                 maxWidth = 480.dp,
                 onClose = {
                     sheets.showSleepSheet = false
@@ -4496,7 +4507,8 @@ private fun sleepLabel(extra: BitStringsExtra, ms: Long): String {
 
 @Composable
 private fun GhostPill(label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+    val haptics = rememberHaptics()
+    Pressable(onClick = { haptics.play(Haptic.Tap); onClick() }) {
         Text(
             text = label,
             color = Color.White,
@@ -4581,11 +4593,13 @@ private fun SubtitleRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun CircleButton(icon: Int, size: Int = 42, contentDescription: String? = null, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
     Pressable(
-        onClick = onClick,
+        onClick = { haptics.play(Haptic.Tap); onClick() },
         modifier = Modifier
             .size(size.dp)
-            .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000))
+            .glassSurface(RoundedCornerShape(50), tint = Color(0x73000000))
+            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
@@ -4610,6 +4624,7 @@ private fun SeekHoldButton(
     stepMs: Long,
     onSeek: (Long) -> Unit
 ) {
+    val haptics = rememberHaptics()
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
@@ -4620,11 +4635,13 @@ private fun SeekHoldButton(
         modifier = Modifier
             .size(56.dp)
             .scale(scale)
-            .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000))
+            .glassSurface(RoundedCornerShape(50), tint = Color(0x73000000))
+            .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(50))
             .pointerInput(direction, stepMs) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
+                    haptics.play(Haptic.Tap)
                     pressed = true
                     onSeek(direction * stepMs)
                     val start = System.currentTimeMillis()
@@ -4664,11 +4681,13 @@ private fun SeekHoldButton(
 @Composable
 private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () -> Unit) {
     val s = LocalStrings.current
+    val haptics = rememberHaptics()
     Pressable(
-        onClick = onClick,
+        onClick = { haptics.play(Haptic.Tap); onClick() },
         modifier = Modifier
             .size(74.dp)
             .glassSurface(RoundedCornerShape(50), tint = GlassTint)
+            .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(50))
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // Buffering shows on the button itself (like CloudStream) so the
@@ -4740,6 +4759,7 @@ private fun OptionChip(
     onClick: () -> Unit
 ) {
     val iconOnly = label == null
+    val haptics = rememberHaptics()
     val bg by animateColorAsState(
         targetValue = when {
             active -> BitCyan.copy(alpha = if (iconOnly) 0.34f else 0.22f)
@@ -4755,15 +4775,17 @@ private fun OptionChip(
         label = "chipFg"
     )
     Pressable(
-        onClick = onClick,
+        onClick = { haptics.play(Haptic.Tap); onClick() },
         modifier = Modifier
             .glassSurface(RoundedCornerShape(50), tint = bg)
     ) {
         Row(
-            modifier = Modifier.padding(
-                horizontal = if (iconOnly) 13.dp else 15.dp,
-                vertical = if (iconOnly) 11.dp else 10.dp
-            ),
+            modifier = Modifier
+                .heightIn(min = 42.dp)
+                .padding(
+                    horizontal = if (iconOnly) 13.dp else 15.dp,
+                    vertical = if (iconOnly) 10.dp else 9.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -4818,17 +4840,26 @@ private fun PlayerSettingsSheet(
             maxWidth = 420.dp,
             onClose = actions.onClose
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val playbackSummary = if (hasQuality) {
+                "$speedValue · $aspectValue · $qualityValue"
+            } else {
+                "$speedValue · $aspectValue"
+            }
+            val tracksSummary = listOfNotNull(
+                activeSubtitle ?: s.subtitlesOff,
+                audioValue?.takeIf { hasAudio }
+            ).joinToString(" · ")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlayerSettingsRow(
                     R.drawable.ic_player_speed,
                     s.extra2.playbackSection,
-                    "$speedValue · $aspectValue",
+                    playbackSummary,
                     onClick = { section = PlayerSettingsSection.Playback }
                 )
                 PlayerSettingsRow(
                     R.drawable.ic_player_cc,
                     s.extra2.tracksSection,
-                    activeSubtitle ?: s.subtitlesOff,
+                    tracksSummary,
                     onClick = { section = PlayerSettingsSection.Tracks }
                 )
                 PlayerSettingsRow(
@@ -4909,7 +4940,7 @@ private fun PlayerSettingsPlayback(
     val s = LocalStrings.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         PlayerSettingsRow(
             R.drawable.ic_player_speed,
@@ -4959,7 +4990,7 @@ private fun PlayerSettingsTracks(
     val s = LocalStrings.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         PlayerSettingsRow(
             R.drawable.ic_player_cc,
@@ -5002,7 +5033,7 @@ private fun PlayerSettingsTools(
     val s = LocalStrings.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (hasEpisodes) {
             PlayerSettingsRow(
@@ -5045,26 +5076,36 @@ private fun PlayerSettingsRow(
     valueColor: Color = CloudMuted,
     onClick: () -> Unit
 ) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    val haptics = rememberHaptics()
+    Pressable(onClick = { haptics.play(Haptic.Tap); onClick() }, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .glassSurface(SmoothCornerShape(16.dp), tint = Color(0x14FFFFFF))
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = Color(0xFFD7DCE5),
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(9.dp))
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(BitCyan.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = BitCyan,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
                     color = Color.White,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -5078,12 +5119,14 @@ private fun PlayerSettingsRow(
                     )
                 }
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "›",
-                color = Color(0xFF7C879B),
+                color = Color(0xFF9AA5B8),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.clearAndSetSemantics { }
+                modifier = Modifier
+                    .clearAndSetSemantics { }
+                    .padding(end = 2.dp)
             )
         }
     }
@@ -5114,44 +5157,67 @@ private fun PlayerError(
     val s = LocalStrings.current
     val isTv = LocalIsTv.current
     val retryFocus = remember { FocusRequester() }
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xE6000000))
             .windowInsetsPadding(rememberSymmetricSafeDrawing())
-            .padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = s.playbackErrorTitle,
-            color = Color.White,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(text = message, color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = url,
-            color = CloudFaint,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ErrorButton(
-                label = s.retry,
-                modifier = Modifier.tvInitialFocus(retryFocus, enabled = isTv),
-                onClick = { onRetry() }
+        Column(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .glassSurface(SmoothCornerShape(24.dp), tint = Color(0xE612151C))
+                .padding(horizontal = 22.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = s.playbackErrorTitle,
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
             )
-            if (canNextSource) ErrorButton(s.tryAnotherSource) { onNextSource() }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ErrorButton(s.copyLink) { onCopy() }
-            ErrorButton(s.openInBrowser) { onOpen() }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = message,
+                color = CloudMuted,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(SmoothCornerShape(12.dp))
+                    .background(Color(0x66000000))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = url,
+                    color = CloudFaint,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ErrorButton(
+                    label = s.retry,
+                    modifier = Modifier.tvInitialFocus(retryFocus, enabled = isTv),
+                    onClick = { onRetry() }
+                )
+                if (canNextSource) ErrorButton(s.tryAnotherSource) { onNextSource() }
+                ErrorButton(s.copyLink) { onCopy() }
+                ErrorButton(s.openInBrowser) { onOpen() }
+            }
         }
     }
 }
@@ -6333,7 +6399,8 @@ private fun smoothStatusText(status: FrameInterpolationStatus?): String {
 
 @Composable
 private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+    val haptics = rememberHaptics()
+    Pressable(onClick = { haptics.play(if (selected) Haptic.Tap else Haptic.Select); onClick() }) {
         Text(
             text = label,
             color = if (selected) Ink else Color.White,
@@ -6725,7 +6792,6 @@ private fun loadPlayerScreenPrefs(context: Context): PlayerScreenPrefs = PlayerS
     showSmoothChip = InterfacePrefs.playerShowSmooth(context),
     showPlayerTitle = InterfacePrefs.playerShowTitle(context),
     showPlayerLock = InterfacePrefs.playerShowLock(context),
-    showPlayerSettings = InterfacePrefs.playerShowMore(context),
     orientationPref = SettingsPrefs.orientation(context),
     autoSubtitle = SettingsPrefs.autoSubtitle(context),
     pipEnabled = SettingsPrefs.pipEnabled(context),

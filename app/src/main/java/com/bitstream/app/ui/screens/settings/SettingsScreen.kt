@@ -225,7 +225,6 @@ fun SettingsScreen(
             s.extra.playerShowProgress, s.extra.playerShowProgressDesc,
             s.extra2.playerShowTitleLabel, s.extra2.playerShowTitleDesc,
             s.extra2.playerShowLockLabel, s.extra2.playerShowLockDesc,
-            s.extra2.playerShowGearLabel, s.extra2.playerShowGearDesc,
             s.extra2.playerActionBarLabel, s.extra2.playerActionBarDesc,
             s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc,
             s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc,

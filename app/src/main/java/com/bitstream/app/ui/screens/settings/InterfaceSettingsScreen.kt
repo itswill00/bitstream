@@ -75,7 +75,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
     var playerSmooth by remember { mutableStateOf(InterfacePrefs.playerShowSmooth(context)) }
     var playerTitle by remember { mutableStateOf(InterfacePrefs.playerShowTitle(context)) }
     var playerLock by remember { mutableStateOf(InterfacePrefs.playerShowLock(context)) }
-    var playerMore by remember { mutableStateOf(InterfacePrefs.playerShowMore(context)) }
     // Landscape splits the independent groups across two balanced columns;
     // portrait keeps the familiar single rail.
     val settingsColumns = if (window.isLandscape && window.width >= 720.dp) 2 else 1
@@ -245,11 +244,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             SettingsToggleRow(R.drawable.ic_set_lock, s.extra2.playerShowLockLabel, s.extra2.playerShowLockDesc, playerLock) {
                 playerLock = it
                 InterfacePrefs.setPlayerShowLock(context, it)
-            }
-            RowDivider()
-            SettingsToggleRow(R.drawable.ic_set_gear, s.extra2.playerShowGearLabel, s.extra2.playerShowGearDesc, playerMore) {
-                playerMore = it
-                InterfacePrefs.setPlayerShowMore(context, it)
             }
             RowDivider()
             SettingsToggleRow(R.drawable.ic_set_dots, s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc, playerIconsOnly) {
