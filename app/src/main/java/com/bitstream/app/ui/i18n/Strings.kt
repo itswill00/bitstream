@@ -913,6 +913,8 @@ data class BitStringsExtra4(
     val smStatsIdle: String = "Turn on Smooth motion to see live stats.",
     val smAdvancedStats: String = "Advanced stats",
     val smHideAdvancedStats: String = "Hide advanced stats",
+    val smTitleShort: String = "Smooth motion",
+    val smExperimentalTag: String = "(experimental) unstable",
 )
 
 val EnglishStrings = BitStrings(

@@ -590,6 +590,25 @@ private class PlayerSheetState {
     var showSmoothSheet by mutableStateOf(false)
 }
 
+private class PlayerSettingsActions(
+    val onClose: () -> Unit,
+    val onSpeed: () -> Unit,
+    val onAspect: () -> Unit,
+    val onQuality: () -> Unit,
+    val onSource: () -> Unit,
+    val onVolumeBoost: () -> Unit,
+    val onSubtitles: () -> Unit,
+    val onAudio: () -> Unit,
+    val onSubtitleStyle: () -> Unit,
+    val onSync: () -> Unit,
+    val onSmoothMotion: () -> Unit,
+    val onEpisodes: () -> Unit,
+    val onDownload: () -> Unit,
+    val onSleep: () -> Unit,
+    val onPip: () -> Unit,
+    val onExternal: () -> Unit
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -4423,124 +4442,57 @@ fun PlayerScreen(
             }
             // Opening a subsection keeps the pause; the sub-sheet resumes on close.
             val into: () -> Unit = { sheets.showSettingsSheet = false }
-            PickerOverlay(
-                windowInsets = rememberSymmetricSafeDrawing(),
-                title = s.extra2.playbackSettings,
-                subtitle = playingTitle,
-                onClose = closeAndResume
-            ) {
-                SheetSection(s.extra2.playbackSection)
-                MoreActionRow(
-                    R.drawable.ic_player_speed,
-                    s.speed,
-                    speedLabel(SPEEDS[speedIndex])
-                ) {
+            val settingsActions = PlayerSettingsActions(
+                onClose = closeAndResume,
+                onSpeed = {
                     into()
                     sheets.showSpeedSheet = true
-                }
-                Spacer(Modifier.height(8.dp))
-                MoreActionRow(
-                    R.drawable.ic_player_aspect,
-                    s.extra2.aspectLabel,
-                    ASPECT_LABELS[aspectIndex]
-                ) {
+                },
+                onAspect = {
                     aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
                     bumpControls()
-                }
-                if (videoHeights.size > 1) {
-                    Spacer(Modifier.height(8.dp))
-                    MoreActionRow(
-                        R.drawable.ic_player_quality,
-                        s.quality,
-                        if (maxHeight > 0) "${maxHeight}p" else s.auto
-                    ) {
-                        into()
-                        sheets.showQualitySheet = true
-                    }
-                }
-                if (apiName != null && !currentData.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    MoreActionRow(R.drawable.ic_player_sources, s.source) {
-                        into()
-                        loadSources(reload = false)
-                        sheets.showSourceSheet = true
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                MoreActionRow(
-                    R.drawable.ic_player_volume,
-                    s.extra.volumeBoost,
-                    s.extra.volumeBoostDb(volumeBoostDb)
-                ) {
+                },
+                onQuality = {
+                    into()
+                    sheets.showQualitySheet = true
+                },
+                onSource = {
+                    into()
+                    loadSources(reload = false)
+                    sheets.showSourceSheet = true
+                },
+                onVolumeBoost = {
                     into()
                     sheets.showBoostSheet = true
-                }
-
-                Spacer(Modifier.height(18.dp))
-                SheetSection(s.extra2.tracksSection)
-                MoreActionRow(R.drawable.ic_player_cc, s.subtitles, activeSubtitle) {
+                },
+                onSubtitles = {
                     into()
                     sheets.showSubtitleSheet = true
-                }
-                if (audioEntries.size > 1) {
-                    Spacer(Modifier.height(8.dp))
-                    MoreActionRow(R.drawable.ic_player_audio, s.audio, activeAudio) {
-                        into()
-                        sheets.showAudioSheet = true
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                MoreActionRow(R.drawable.ic_player_subtitle_style, s.subtitleStyle) {
+                },
+                onAudio = {
+                    into()
+                    sheets.showAudioSheet = true
+                },
+                onSubtitleStyle = {
                     into()
                     sheets.showSubtitleStyleSheet = true
-                }
-                if (selectedSideSubtitleUrl != null) {
-                    Spacer(Modifier.height(8.dp))
-                    MoreActionRow(
-                        R.drawable.ic_player_sync,
-                        s.subtitleSync,
-                        if (subOffset == 0L) null else subtitleOffsetText(subOffset)
-                    ) {
-                        into()
-                        syncEditMs = subOffset
-                        // Set before the sheet composes, like the left-rail button.
-                        syncPosition = exo.currentPosition.coerceAtLeast(0L)
-                        sheets.showSyncSheet = true
-                    }
-                }
-
-                if (smoothMotion != null) {
-                    Spacer(Modifier.height(18.dp))
-                    SheetSection(s.extra2.smoothMotion)
-                    MoreActionRow(
-                        R.drawable.ic_player_smooth,
-                        s.extra2.smoothMotion,
-                        null
-                    ) {
-                        into()
-                        sheets.showSmoothSheet = true
-                    }
-                }
-
-                Spacer(Modifier.height(18.dp))
-                SheetSection(s.extra2.toolsSection)
-                if (episodeList.isNotEmpty()) {
-                    MoreActionRow(R.drawable.ic_player_episodes, s.episodes) {
-                        into()
-                        sheets.showEpisodeSheet = true
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                MoreActionRow(
-                    R.drawable.ic_player_download,
-                    when {
-                        downloadState == Download.STATE_COMPLETED -> s.extra.downloaded
-                        downloadState == Download.STATE_QUEUED ||
-                            downloadState == Download.STATE_DOWNLOADING ->
-                            s.extra.downloading(downloadPercent)
-                        else -> s.extra.download
-                    }
-                ) {
+                },
+                onSync = {
+                    into()
+                    syncEditMs = subOffset
+                    // Set before the sheet composes, like the left-rail button.
+                    syncPosition = exo.currentPosition.coerceAtLeast(0L)
+                    sheets.showSyncSheet = true
+                },
+                onSmoothMotion = {
+                    into()
+                    sheets.showSmoothSheet = true
+                },
+                onEpisodes = {
+                    into()
+                    sheets.showEpisodeSheet = true
+                },
+                onDownload = {
                     when (downloadState) {
                         Download.STATE_COMPLETED,
                         Download.STATE_QUEUED,
@@ -4558,33 +4510,18 @@ fun PlayerScreen(
                             closeAndResume()
                         }
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                MoreActionRow(
-                    R.drawable.ic_player_sleep,
-                    s.extra.sleepTimer,
-                    when {
-                        sleepEndOfEpisode -> s.extra.sleepTimerEnd
-                        sleepRemainingMs > 0 -> sleepLabel(s.extra, sleepRemainingMs)
-                        else -> null
-                    }
-                ) {
+                },
+                onSleep = {
                     // The sleep sheet resumes playback on its own close.
                     sheets.showSettingsSheet = false
                     sheets.showSleepSheet = true
-                }
-                if (pipPossible && prefs.pipEnabled && playbackError == null &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ) {
-                    Spacer(Modifier.height(8.dp))
-                    MoreActionRow(R.drawable.ic_player_pip, s.extra.pictureInPicture) {
-                        sheets.showSettingsSheet = false
-                        resumeAfterSheetIfNeeded()
-                        enterPip()
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                MoreActionRow(R.drawable.ic_player_external, s.extra.externalPlayer) {
+                },
+                onPip = {
+                    sheets.showSettingsSheet = false
+                    resumeAfterSheetIfNeeded()
+                    enterPip()
+                },
+                onExternal = {
                     // Handing the stream to another app must silence the internal
                     // player; resuming it here left both playing at once.
                     sheets.showSettingsSheet = false
@@ -4593,7 +4530,38 @@ fun PlayerScreen(
                     runCatching { exo.pause() }
                     openInExternalPlayer()
                 }
-            }
+            )
+            PlayerSettingsSheet(
+                playingTitle = playingTitle,
+                speedValue = speedLabel(SPEEDS[speedIndex]),
+                aspectValue = ASPECT_LABELS[aspectIndex],
+                qualityValue = if (maxHeight > 0) "${maxHeight}p" else s.auto,
+                hasQuality = videoHeights.size > 1,
+                sourceAvailable = apiName != null && !currentData.isNullOrBlank(),
+                volumeBoostValue = s.extra.volumeBoostDb(volumeBoostDb),
+                activeSubtitle = activeSubtitle,
+                audioValue = activeAudio,
+                hasAudio = audioEntries.size > 1,
+                syncValue = if (subOffset == 0L) null else subtitleOffsetText(subOffset),
+                hasSync = selectedSideSubtitleUrl != null,
+                smoothMotionAvailable = smoothMotion != null,
+                hasEpisodes = episodeList.isNotEmpty(),
+                downloadLabel = when {
+                    downloadState == Download.STATE_COMPLETED -> s.extra.downloaded
+                    downloadState == Download.STATE_QUEUED ||
+                        downloadState == Download.STATE_DOWNLOADING ->
+                        s.extra.downloading(downloadPercent)
+                    else -> s.extra.download
+                },
+                sleepValue = when {
+                    sleepEndOfEpisode -> s.extra.sleepTimerEnd
+                    sleepRemainingMs > 0 -> sleepLabel(s.extra, sleepRemainingMs)
+                    else -> null
+                },
+                showPip = pipPossible && prefs.pipEnabled && playbackError == null &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
+                actions = settingsActions
+            )
         }
 
         if (confirmRemoveDownload) {
@@ -4927,30 +4895,6 @@ private fun OptionChip(
     }
 }
 
-/** One row inside the player's playback settings sheet: icon, label, value. */
-@Composable
-private fun MoreActionRow(
-    icon: Int,
-    title: String,
-    subtitle: String? = null,
-    onClick: () -> Unit
-) {
-    PickerRow(
-        title = title,
-        subtitle = subtitle,
-        showChevron = true,
-        leading = {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-        },
-        onClick = onClick
-    )
-}
-
 /** A small muted section heading inside the player settings sheet. */
 @Composable
 private fun SheetSection(title: String) {
@@ -4961,6 +4905,330 @@ private fun SheetSection(title: String) {
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(bottom = 10.dp)
     )
+}
+
+@Composable
+private fun PlayerSettingsSheet(
+    playingTitle: String,
+    speedValue: String,
+    aspectValue: String,
+    qualityValue: String,
+    hasQuality: Boolean,
+    sourceAvailable: Boolean,
+    volumeBoostValue: String,
+    activeSubtitle: String?,
+    audioValue: String?,
+    hasAudio: Boolean,
+    syncValue: String?,
+    hasSync: Boolean,
+    smoothMotionAvailable: Boolean,
+    hasEpisodes: Boolean,
+    downloadLabel: String,
+    sleepValue: String?,
+    showPip: Boolean,
+    actions: PlayerSettingsActions
+) {
+    val s = LocalStrings.current
+    val window = LocalBitWindow.current
+    val columns = when {
+        window.isLandscape && window.width >= 720.dp -> 3
+        window.width >= 560.dp -> 2
+        else -> 1
+    }
+    val playback: @Composable () -> Unit = {
+        PlayerSettingsPlayback(
+            speedValue = speedValue,
+            aspectValue = aspectValue,
+            qualityValue = qualityValue,
+            hasQuality = hasQuality,
+            sourceAvailable = sourceAvailable,
+            volumeBoostValue = volumeBoostValue,
+            actions = actions
+        )
+    }
+    val tracks: @Composable () -> Unit = {
+        PlayerSettingsTracks(
+            activeSubtitle = activeSubtitle,
+            audioValue = audioValue,
+            hasAudio = hasAudio,
+            syncValue = syncValue,
+            hasSync = hasSync,
+            actions = actions
+        )
+    }
+    val smooth: @Composable () -> Unit = {
+        PlayerSettingsSmooth(actions)
+    }
+    val tools: @Composable () -> Unit = {
+        PlayerSettingsTools(
+            hasEpisodes = hasEpisodes,
+            downloadLabel = downloadLabel,
+            sleepValue = sleepValue,
+            showPip = showPip,
+            actions = actions
+        )
+    }
+    PickerOverlay(
+        windowInsets = rememberSymmetricSafeDrawing(),
+        title = s.extra2.playbackSettings,
+        subtitle = playingTitle,
+        onClose = actions.onClose
+    ) {
+        when (columns) {
+            3 -> Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(Modifier.weight(1f)) { playback() }
+                Column(Modifier.weight(1f)) {
+                    tracks()
+                    if (smoothMotionAvailable) {
+                        Spacer(Modifier.height(14.dp))
+                        smooth()
+                    }
+                }
+                Column(Modifier.weight(1f)) { tools() }
+            }
+            2 -> Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(Modifier.weight(1f)) {
+                    playback()
+                    if (smoothMotionAvailable) {
+                        Spacer(Modifier.height(14.dp))
+                        smooth()
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    tracks()
+                    Spacer(Modifier.height(14.dp))
+                    tools()
+                }
+            }
+            else -> Column(Modifier.fillMaxWidth()) {
+                playback()
+                Spacer(Modifier.height(14.dp))
+                tracks()
+                if (smoothMotionAvailable) {
+                    Spacer(Modifier.height(14.dp))
+                    smooth()
+                }
+                Spacer(Modifier.height(14.dp))
+                tools()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerSettingsPlayback(
+    speedValue: String,
+    aspectValue: String,
+    qualityValue: String,
+    hasQuality: Boolean,
+    sourceAvailable: Boolean,
+    volumeBoostValue: String,
+    actions: PlayerSettingsActions
+) {
+    val s = LocalStrings.current
+    Column(Modifier.fillMaxWidth()) {
+        SheetSection(s.extra2.playbackSection)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlayerSettingsRow(
+                R.drawable.ic_player_speed,
+                s.speed,
+                speedValue,
+                onClick = actions.onSpeed
+            )
+            PlayerSettingsRow(
+                R.drawable.ic_player_aspect,
+                s.extra2.aspectLabel,
+                aspectValue,
+                onClick = actions.onAspect
+            )
+            if (hasQuality) {
+                PlayerSettingsRow(
+                    R.drawable.ic_player_quality,
+                    s.quality,
+                    qualityValue,
+                    onClick = actions.onQuality
+                )
+            }
+            if (sourceAvailable) {
+                PlayerSettingsRow(
+                    R.drawable.ic_player_sources,
+                    s.source,
+                    onClick = actions.onSource
+                )
+            }
+            PlayerSettingsRow(
+                R.drawable.ic_player_volume,
+                s.extra.volumeBoost,
+                volumeBoostValue,
+                onClick = actions.onVolumeBoost
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerSettingsTracks(
+    activeSubtitle: String?,
+    audioValue: String?,
+    hasAudio: Boolean,
+    syncValue: String?,
+    hasSync: Boolean,
+    actions: PlayerSettingsActions
+) {
+    val s = LocalStrings.current
+    Column(Modifier.fillMaxWidth()) {
+        SheetSection(s.extra2.tracksSection)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlayerSettingsRow(
+                R.drawable.ic_player_cc,
+                s.subtitles,
+                activeSubtitle,
+                onClick = actions.onSubtitles
+            )
+            if (hasAudio) {
+                PlayerSettingsRow(
+                    R.drawable.ic_player_audio,
+                    s.audio,
+                    audioValue,
+                    onClick = actions.onAudio
+                )
+            }
+            PlayerSettingsRow(
+                R.drawable.ic_player_subtitle_style,
+                s.subtitleStyle,
+                onClick = actions.onSubtitleStyle
+            )
+            if (hasSync) {
+                PlayerSettingsRow(
+                    R.drawable.ic_player_sync,
+                    s.subtitleSync,
+                    syncValue,
+                    onClick = actions.onSync
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerSettingsSmooth(actions: PlayerSettingsActions) {
+    val s = LocalStrings.current
+    Column(Modifier.fillMaxWidth()) {
+        SheetSection(s.extra2.smoothMotion)
+        PlayerSettingsRow(
+            R.drawable.ic_player_smooth,
+            s.extra4.smTitleShort,
+            s.extra4.smExperimentalTag,
+            valueColor = Color(0xFFFFB74D),
+            onClick = actions.onSmoothMotion
+        )
+    }
+}
+
+@Composable
+private fun PlayerSettingsTools(
+    hasEpisodes: Boolean,
+    downloadLabel: String,
+    sleepValue: String?,
+    showPip: Boolean,
+    actions: PlayerSettingsActions
+) {
+    val s = LocalStrings.current
+    Column(Modifier.fillMaxWidth()) {
+        SheetSection(s.extra2.toolsSection)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (hasEpisodes) {
+                PlayerSettingsRow(
+                    R.drawable.ic_player_episodes,
+                    s.episodes,
+                    onClick = actions.onEpisodes
+                )
+            }
+            PlayerSettingsRow(
+                R.drawable.ic_player_download,
+                downloadLabel,
+                onClick = actions.onDownload
+            )
+            PlayerSettingsRow(
+                R.drawable.ic_player_sleep,
+                s.extra.sleepTimer,
+                sleepValue,
+                onClick = actions.onSleep
+            )
+            if (showPip) {
+                PlayerSettingsRow(
+                    R.drawable.ic_player_pip,
+                    s.extra.pictureInPicture,
+                    onClick = actions.onPip
+                )
+            }
+            PlayerSettingsRow(
+                R.drawable.ic_player_external,
+                s.extra.externalPlayer,
+                onClick = actions.onExternal
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerSettingsRow(
+    icon: Int,
+    title: String,
+    value: String? = null,
+    valueColor: Color = CloudMuted,
+    onClick: () -> Unit
+) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(SmoothCornerShape(14.dp), tint = InkSurfaceVariant.copy(alpha = 0.45f))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!value.isNullOrBlank()) {
+                    Text(
+                        text = value,
+                        color = valueColor,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "›",
+                color = CloudMuted,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+    }
 }
 
 /** Turns an ExoPlayer error code into a message a person can act on. */
