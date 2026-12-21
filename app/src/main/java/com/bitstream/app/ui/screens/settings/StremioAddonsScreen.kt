@@ -82,6 +82,8 @@ fun StremioAddonsScreen(onBack: () -> Unit) {
                     error = when (result.error) {
                         StremioInstallError.InvalidUrl -> extra.stremioInvalidUrl
                         StremioInstallError.Network -> extra.stremioNetworkFailed
+                        StremioInstallError.NeedsConfiguration ->
+                            extra.stremioNeedsConfiguration
                         StremioInstallError.InvalidManifest -> extra.stremioInvalidManifest
                     }
                 }

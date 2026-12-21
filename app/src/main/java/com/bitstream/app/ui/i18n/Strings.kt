@@ -884,6 +884,8 @@ data class BitStringsExtra4(
     val stremioInvalidUrl: String = "Enter a valid http(s) manifest URL.",
     val stremioNetworkFailed: String = "Could not reach the addon manifest.",
     val stremioInvalidManifest: String = "That URL did not return a valid Stremio manifest.",
+    val stremioNeedsConfiguration: String =
+        "This addon needs configuration first. Open its configure page and paste the generated manifest URL.",
     val stremioAdded: String = "Addon installed",
     val stremioRemoved: String = "Addon removed",
     val sourceUnknownLanguage: String = "Unknown language",

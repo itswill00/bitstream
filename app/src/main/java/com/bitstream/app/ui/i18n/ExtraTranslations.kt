@@ -198,6 +198,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     stremioInvalidUrl = "Masukkan URL manifest http(s) yang valid.",
     stremioNetworkFailed = "Tidak bisa menghubungi manifest addon.",
     stremioInvalidManifest = "URL itu tidak mengembalikan manifest Stremio yang valid.",
+    stremioNeedsConfiguration = "Addon ini perlu dikonfigurasi dulu. Buka halaman konfigurasinya lalu tempel URL manifest yang sudah dibuat.",
     stremioAdded = "Addon dipasang",
     stremioRemoved = "Addon dihapus",
     sourceUnknownLanguage = "Bahasa tidak diketahui",

@@ -36,6 +36,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONObject
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Locale
@@ -45,7 +46,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Result of adding a Stremio addon by manifest URL. */
-enum class StremioInstallError { InvalidUrl, Network, InvalidManifest }
+enum class StremioInstallError {
+    InvalidUrl,
+    Network,
+    NeedsConfiguration,
+    InvalidManifest
+}
 
 sealed interface StremioInstallResult {
     data class Ok(val addon: StremioAddon) : StremioInstallResult
@@ -141,6 +147,17 @@ object StremioAddons {
                 )
             val json = fetchStremioJson(manifestUrl)
                 ?: return@withContext StremioInstallResult.Failure(StremioInstallError.Network)
+            val raw = runCatching { JSONObject(json) }.getOrNull()
+            val hints = raw?.optJSONObject("behaviorHints")
+            val needsConfiguration =
+                hints?.optBoolean("configurationRequired", false) == true ||
+                    (hints?.optBoolean("configurable", false) == true &&
+                        (raw?.optJSONArray("resources")?.length() ?: 0) == 0)
+            if (needsConfiguration) {
+                return@withContext StremioInstallResult.Failure(
+                    StremioInstallError.NeedsConfiguration
+                )
+            }
             val manifest = parseStremioManifest(json)
                 ?: return@withContext StremioInstallResult.Failure(
                     StremioInstallError.InvalidManifest
