@@ -27,6 +27,11 @@ object PluginManager {
     @Volatile
     var lastError: String? = null
 
+    /** Per-plugin failure reasons from the most recent [loadAllInstalled] pass. */
+    @Volatile
+    var lastErrors: Map<String, String> = emptyMap()
+        private set
+
     val plugins: MutableMap<String, BasePlugin> = LinkedHashMap()
 
     private val pluginData: MutableMap<String, PluginData> = LinkedHashMap()
@@ -307,8 +312,12 @@ object PluginManager {
 
     suspend fun loadAllInstalled(context: Context): List<String> {
         val root = File(context.filesDir, ONLINE_PLUGINS_FOLDER)
-        if (!root.exists()) return emptyList()
+        if (!root.exists()) {
+            lastErrors = emptyMap()
+            return emptyList()
+        }
         val failed = mutableListOf<String>()
+        val errors = mutableMapOf<String, String>()
         root.walkTopDown()
             .filter { it.isFile && it.extension.equals("cs3", ignoreCase = true) }
             .forEach { file ->
@@ -318,9 +327,13 @@ object PluginManager {
                     val name = meta?.optString("internalName")?.takeIf { it.isNotBlank() }
                         ?: internalNameOf(file)
                     val url = meta?.optString("url")?.takeIf { it.isNotBlank() }
-                    if (!loadPlugin(context, file, name, url)) failed.add(name)
+                    if (!loadPlugin(context, file, name, url)) {
+                        failed.add(name)
+                        lastError?.let { errors[name] = it }
+                    }
                 }
             }
+        lastErrors = errors.toMap()
         return failed
     }
 

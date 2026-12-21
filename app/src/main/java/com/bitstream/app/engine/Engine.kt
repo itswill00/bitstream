@@ -147,11 +147,19 @@ object Engine {
             installBundled(context)
             val failedExtensions = PluginManager.loadAllInstalled(context)
             if (failedExtensions.isNotEmpty()) {
-                // Surface the reason in the in-app log; otherwise a failed extension
-                // is only visible in logcat.
+                // Surface the reason for each failure in the in-app log; otherwise
+                // a failed extension is only visible in logcat and the last failure
+                // overwrites the reasons for the earlier ones.
                 log("Failed extensions: ${failedExtensions.joinToString()}")
-                PluginManager.lastError?.let { err ->
-                    log(err.lineSequence().take(5).joinToString("\n"))
+                val reasons = PluginManager.lastErrors
+                if (reasons.isNotEmpty()) {
+                    reasons.forEach { (name, err) ->
+                        log("$name: ${err.lineSequence().take(4).joinToString(" | ")}")
+                    }
+                } else {
+                    PluginManager.lastError?.let { err ->
+                        log(err.lineSequence().take(5).joinToString("\n"))
+                    }
                 }
             }
             // Extensions subscribe to this hook once their load() ran, but the
@@ -186,6 +194,9 @@ object Engine {
             val failedAfter = PluginManager.loadAllInstalled(context)
             if (failedAfter.isNotEmpty()) {
                 log("Failed after sync: ${failedAfter.joinToString()}")
+                PluginManager.lastErrors.forEach { (name, err) ->
+                    log("$name: ${err.lineSequence().take(4).joinToString(" | ")}")
+                }
             }
             if (fetched) {
                 prefs(context).edit()

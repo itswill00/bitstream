@@ -151,6 +151,9 @@ dependencies {
     implementation(libs.core.splashscreen)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
+    // CloudStream extensions commonly call PreferenceManager while loading
+    // their settings; the host must provide it or those plugins fail to load.
+    implementation(libs.preference.ktx)
 
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
