@@ -56,13 +56,14 @@ buttons use, so a concern has one implementation and two entry points.
 
 ## Custom button layout
 
-Player settings also offers **Button layout**. It opens an editor over the
-paused video with the movable buttons on a grid. Drag a button to move it and
-tap it to pick a size. Reset returns every button to the default grid, and Done
-or Back saves the layout. Positions are stored normalized to the safe drawing
-area, so they hold across screen sizes. Buttons that are unavailable for the
-current title, or turned off in Interface settings, stay hidden and their saved
-positions are kept for when they reappear.
+Player settings offers **Button layout** inside the player, and Settings >
+Interface > Player offers the same **Button layout** entry before a video is
+open. Both open the editor with the movable buttons on a grid. Drag a button to
+move it and tap it to pick a size. Reset returns every button to the default
+grid, and Done or Back saves the layout. Positions are stored normalized to the
+safe drawing area, so they hold across screen sizes. Buttons that are
+unavailable for the current title, or turned off in Interface settings, stay
+hidden and their saved positions are kept for when they reappear.
 
 ## Gestures
 
