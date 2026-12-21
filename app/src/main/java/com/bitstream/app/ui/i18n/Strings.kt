@@ -919,6 +919,16 @@ data class BitStringsExtra4(
     val aspectFit: String = "Fit",
     val aspectZoom: String = "Zoom",
     val aspectFill: String = "Fill",
+    val playerLayoutEditRow: String = "Button layout",
+    val playerLayoutEditDesc: String = "Move and resize player buttons.",
+    val playerLayoutTitle: String = "Edit layout",
+    val playerLayoutHint: String = "Drag buttons to move, tap one to resize.",
+    val playerLayoutReset: String = "Reset",
+    val playerLayoutDone: String = "Done",
+    val playerLayoutSize: String = "Size",
+    val playerLayoutSizeSmall: String = "Small",
+    val playerLayoutSizeNormal: String = "Normal",
+    val playerLayoutSizeLarge: String = "Large",
 )
 
 val EnglishStrings = BitStrings(

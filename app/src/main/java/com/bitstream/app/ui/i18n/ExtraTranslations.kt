@@ -228,6 +228,16 @@ private val EXTRA4_ID = BitStringsExtra4(
     aspectFit = "Pas",
     aspectZoom = "Zoom",
     aspectFill = "Penuh",
+    playerLayoutEditRow = "Tata letak tombol",
+    playerLayoutEditDesc = "Pindahkan dan ubah ukuran tombol pemutar.",
+    playerLayoutTitle = "Atur tata letak",
+    playerLayoutHint = "Geser tombol untuk memindahkan, ketuk untuk mengubah ukuran.",
+    playerLayoutReset = "Reset",
+    playerLayoutDone = "Selesai",
+    playerLayoutSize = "Ukuran",
+    playerLayoutSizeSmall = "Kecil",
+    playerLayoutSizeNormal = "Normal",
+    playerLayoutSizeLarge = "Besar",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(
