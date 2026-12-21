@@ -113,6 +113,7 @@ import com.bitstream.app.ui.screens.settings.SettingsScreen
 import com.bitstream.app.ui.screens.settings.SmoothMotionSettingsScreen
 import com.bitstream.app.ui.screens.settings.StremioAddonsScreen
 import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
+import com.bitstream.app.ui.screens.settings.TmdbSettingsScreen
 import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
 import com.bitstream.app.ui.theme.Ink
@@ -816,6 +817,7 @@ private fun RouteDestination(
                 onOpenSmoothMotion = { nav.push(Route.SmoothMotion) },
                 onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
                 onOpenOnlineSubtitles = { nav.push(Route.OnlineSubtitles) },
+                onOpenTmdbSettings = { nav.push(Route.Tmdb) },
                 onOpenLanguage = { nav.push(Route.Language) },
                 onOpenNetwork = { nav.push(Route.Network) },
                 onOpenConnections = { nav.push(Route.Connections) },
@@ -838,6 +840,7 @@ private fun RouteDestination(
             Route.Connections -> ConnectionsScreen(onBack = { nav.back() })
             Route.Language -> LanguageScreen(onBack = { nav.back() })
             Route.Network -> NetworkSettingsScreen(onBack = { nav.back() })
+            Route.Tmdb -> TmdbSettingsScreen(onBack = { nav.back() })
             Route.Interface -> InterfaceSettingsScreen(onBack = { nav.back() })
             Route.Backup -> BackupScreen(onBack = { nav.back() })
             Route.About -> AboutScreen(

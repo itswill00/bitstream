@@ -1,6 +1,5 @@
 package com.bitstream.app.engine
 
-import com.lagradost.cloudstream3.app
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -16,7 +15,6 @@ import org.json.JSONObject
  * episode list so those stream addons are still reachable.
  */
 internal object StremioTmdb {
-    private const val HOST = "https://api.themoviedb.org/3"
     private const val POSTER_BASE = "https://image.tmdb.org/t/p/w500"
     private const val BACKDROP_BASE = "https://image.tmdb.org/t/p/w780"
     private const val STILL_BASE = "https://image.tmdb.org/t/p/w300"
@@ -35,12 +33,7 @@ internal object StremioTmdb {
         path: String,
         params: Map<String, String> = emptyMap()
     ): JSONObject? = try {
-        JSONObject(
-            app.get(
-                "$HOST/$path",
-                params = params + ("api_key" to TmdbMeta.API_KEY) + ("language" to "en-US")
-            ).text
-        )
+        TmdbMeta.getJson(path, params + ("language" to "en-US"))
     } catch (c: CancellationException) {
         throw c
     } catch (_: Throwable) {

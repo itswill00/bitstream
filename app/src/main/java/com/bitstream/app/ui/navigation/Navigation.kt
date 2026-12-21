@@ -23,6 +23,7 @@ sealed interface Route {
     data object Language : Route
     data object Backup : Route
     data object Network : Route
+    data object Tmdb : Route
     data object Interface : Route
     data object OnlineSubtitles : Route
     data object Connections : Route
@@ -80,6 +81,7 @@ val Route.saveKey: String
         Route.Language -> "language"
         Route.Backup -> "backup"
         Route.Network -> "network"
+        Route.Tmdb -> "tmdb"
         Route.Interface -> "interface"
         Route.OnlineSubtitles -> "online-subtitles"
         Route.Connections -> "connections"

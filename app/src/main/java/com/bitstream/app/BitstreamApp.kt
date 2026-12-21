@@ -8,6 +8,7 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.TmdbPrefs
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.Engine
@@ -60,6 +61,7 @@ class BitstreamApp : Application(), SingletonImageLoader.Factory {
         CrashLog.install(this)
         AppLog.i("App", "Bitstream ${BuildConfig.VERSION_NAME} started")
         CloudStreamApp.init(this)
+        TmdbPrefs.initialize(this)
         // Extensions read enableAdult from the shared provider settings, so the
         // stored NSFW switch has to be applied before providers are queried.
         com.bitstream.app.data.InterfacePrefs.syncNsfw(this)

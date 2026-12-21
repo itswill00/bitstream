@@ -1,6 +1,5 @@
 package com.bitstream.app.engine
 
-import com.lagradost.cloudstream3.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -22,7 +21,6 @@ import java.util.concurrent.ConcurrentHashMap
  * TMDB fallback works.
  */
 object TmdbGenres {
-    private const val HOST = "https://api.themoviedb.org/3"
     private const val POSTER_BASE = "https://image.tmdb.org/t/p/w342"
     // TMDB refuses page 501 and up; stop asking before it errors.
     internal const val MAX_PAGE = 500
@@ -46,6 +44,12 @@ object TmdbGenres {
 
     private val genreCache = ConcurrentHashMap<String, List<Genre>>()
     private val pageCache = ConcurrentHashMap<String, Page>()
+
+    /** Drops cached TMDB pages after the user changes their API key. */
+    fun clearCache() {
+        genreCache.clear()
+        pageCache.clear()
+    }
 
     /** Maps the app's language code to the tag TMDB expects. */
     fun tmdbLanguage(appLang: String): String = when (appLang.lowercase()) {
@@ -119,18 +123,11 @@ object TmdbGenres {
 
     private suspend fun fetchGenres(isTv: Boolean, lang: String): List<Genre> {
         val kind = if (isTv) "tv" else "movie"
-        val response = app.get(
-            "$HOST/genre/$kind/list",
-            params = mapOf("api_key" to TmdbMeta.API_KEY, "language" to lang)
-        )
-        if (response.code !in 200..299) {
-            throw IllegalStateException("TMDB genres HTTP ${response.code}")
-        }
-        val body = response.text
-        if (!body.contains("\"genres\"")) {
+        val root = TmdbMeta.getJson("genre/$kind/list", mapOf("language" to lang))
+        if (!root.has("genres")) {
             throw IllegalStateException("TMDB genres response had no genre list")
         }
-        return parseGenres(body)
+        return parseGenres(root.toString())
     }
 
     /** One page of titles in [genreId], or every genre when it is null. */
@@ -148,7 +145,6 @@ object TmdbGenres {
         val kind = if (isTv) "tv" else "movie"
         val adultOnly = genreId == NSFW_GENRE_ID
         val params = buildMap {
-            put("api_key", TmdbMeta.API_KEY)
             put("language", lang)
             if (genreId != null && !adultOnly) put("with_genres", genreId.toString())
             put("include_adult", if (adultOnly) "true" else "false")
@@ -167,15 +163,11 @@ object TmdbGenres {
                 }
             }
         }
-        val response = app.get("$HOST/discover/$kind", params = params)
-        if (response.code !in 200..299) {
-            throw IllegalStateException("TMDB discover HTTP ${response.code}")
-        }
-        val body = response.text
-        if (!runCatching { org.json.JSONObject(body).has("results") }.getOrDefault(false)) {
+        val root = TmdbMeta.getJson("discover/$kind", params)
+        if (!root.has("results")) {
             throw IllegalStateException("TMDB discover response had no results")
         }
-        val result = parsePage(body, page, adultOnly = adultOnly)
+        val result = parsePage(root.toString(), page, adultOnly = adultOnly)
         if (pageCache.size >= MAX_CACHE) pageCache.clear()
         pageCache[cacheKey] = result
         result

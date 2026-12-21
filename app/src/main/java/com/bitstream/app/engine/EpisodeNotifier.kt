@@ -22,7 +22,6 @@ import com.bitstream.app.ui.i18n.stringsFor
 import com.lagradost.cloudstream3.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,7 +48,6 @@ object EpisodeNotifier {
     /** Stored "S{season}E{episode}" position. */
     private val POSITION = Regex("""S(\d+)E(\d+)""")
 
-    private const val TMDB_TV = "https://api.themoviedb.org/3/tv"
 
     /** At most this many alerts for one series in a single run. */
     private const val MAX_PER_RUN = 3
@@ -149,8 +147,6 @@ object EpisodeNotifier {
 
     private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-    private fun tmdbParams() = mapOf("api_key" to TmdbMeta.API_KEY, "language" to "en-US")
-
     /**
      * Episodes that aired on or before today and come after the last one the user
      * was told about. A missed week yields every episode since, so a two-week
@@ -160,7 +156,7 @@ object EpisodeNotifier {
     private suspend fun airedSince(context: Context, entry: WatchlistEntry): List<Aired> {
         val id = TmdbMeta.tmdbId(entry.title, entry.year, isTv = true) ?: return emptyList()
         val root = runCatching {
-            JSONObject(app.get("$TMDB_TV/$id", params = tmdbParams()).text)
+            TmdbMeta.getJson("tv/$id", mapOf("language" to "en-US"))
         }.getOrNull() ?: return emptyList()
         val last = root.optJSONObject("last_episode_to_air") ?: return emptyList()
         val season = last.optInt("season_number", 0)
@@ -180,8 +176,9 @@ object EpisodeNotifier {
             // newest. A season jump just reports the newest, which is what is known.
             if (season == from.season) {
                 val episodes = runCatching {
-                    JSONObject(
-                        app.get("$TMDB_TV/$id/season/$season", params = tmdbParams()).text
+                    TmdbMeta.getJson(
+                        "tv/$id/season/$season",
+                        mapOf("language" to "en-US")
                     ).optJSONArray("episodes")
                 }.getOrNull()
                 val out = mutableListOf<Aired>()

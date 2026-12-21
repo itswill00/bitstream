@@ -94,6 +94,7 @@ fun SettingsScreen(
     onOpenSmoothMotion: () -> Unit,
     onOpenSubtitleSettings: () -> Unit,
     onOpenOnlineSubtitles: () -> Unit,
+    onOpenTmdbSettings: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenNetwork: () -> Unit,
     onOpenConnections: () -> Unit,
@@ -197,7 +198,8 @@ fun SettingsScreen(
             s.extra2.smMatchScreen, s.extra2.smNotesSection,
             s.extra2.smStatusSection, s.extra2.smBatteryNote,
             s.osUsername, s.osPassword, s.osApiKey, s.osSignIn, s.osSignOut,
-            s.extra2.subtitleProvidersHint, s.extra2.signOutConfirm
+            s.extra2.subtitleProvidersHint, s.extra2.signOutConfirm,
+            s.extra4.tmdbTitle, s.extra4.tmdbDesc, s.extra4.tmdbApiKey
         )
         val providersVisible = hit(
             s.extra2.tabProviders, s.sourceProvider, s.sourceProviderDesc,
@@ -349,6 +351,11 @@ fun SettingsScreen(
                 SettingsRow(
                     R.drawable.ic_set_cloud_cc,
                     s.onlineSubtitles, s.onlineSubtitlesDesc, onOpenOnlineSubtitles
+                )
+                RowDivider()
+                SettingsRow(
+                    R.drawable.ic_set_film,
+                    s.extra4.tmdbTitle, s.extra4.tmdbDesc, onOpenTmdbSettings
                 )
             }
         }

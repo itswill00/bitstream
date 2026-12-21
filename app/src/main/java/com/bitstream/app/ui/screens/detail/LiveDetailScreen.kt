@@ -536,7 +536,9 @@ fun LiveDetailScreen(
     }
     val plotText = response.plot?.takeIf { it.isNotBlank() }
         ?: enrichment.overview?.takeIf { it.isNotBlank() }
-    val actors = response.actors?.takeIf { it.isNotEmpty() } ?: enrichment.actors
+    val actors = remember(response.actors, enrichment.actors) {
+        TmdbMeta.mergeCast(response.actors.orEmpty(), enrichment.actors)
+    }
     val trailerUrl = response.trailers.firstOrNull { it.extractorUrl.isNotBlank() }?.extractorUrl
     val nextAiringText = (response as? EpisodeResponse)?.nextAiring?.let { airing ->
         val waitMs = airing.unixTime * 1000L - System.currentTimeMillis()

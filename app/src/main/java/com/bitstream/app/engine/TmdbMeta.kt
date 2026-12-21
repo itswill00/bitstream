@@ -1,13 +1,17 @@
 package com.bitstream.app.engine
 
+import com.bitstream.app.data.TmdbPrefs
 import com.lagradost.cloudstream3.Actor
 import com.lagradost.cloudstream3.ActorData
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.metaproviders.TmdbProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.Normalizer
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
@@ -17,13 +21,13 @@ import kotlin.math.abs
  * its bundled TMDB meta provider, without pulling in the whole meta-provider
  * machinery.
  *
- * The API key is the public TMDB v3 key already shipped inside the vendored
- * `library` module (CloudStream, GPL-3.0).
+ * The default credential is the public TMDB v3 key already shipped inside the
+ * vendored `library` module (CloudStream, GPL-3.0). Users can override it with
+ * their own v3 API key or v4 Read Access Token in Settings > TMDB metadata.
  */
 object TmdbMeta {
     private const val HOST = "https://api.themoviedb.org/3"
-    // Single source of truth: the key already shipped in the vendored library.
-    const val API_KEY = TmdbProvider.API_KEY
+    private const val DEFAULT_API_KEY = TmdbProvider.API_KEY
     private const val STILL_BASE = "https://image.tmdb.org/t/p/w300"
     private const val PROFILE_BASE = "https://image.tmdb.org/t/p/w185"
     private const val POSTER_BASE = "https://image.tmdb.org/t/p/w342"
@@ -65,6 +69,93 @@ object TmdbMeta {
     private fun <K, V> ConcurrentHashMap<K, V>.boundedPut(key: K, value: V) {
         if (size >= MAX_CACHE && !containsKey(key)) clear()
         put(key, value)
+    }
+
+    private data class Auth(val apiKey: String?, val bearer: String?)
+
+    private fun authFor(key: String): Auth {
+        // v4 Read Access Tokens are long JWTs; v3 API keys are 32 hex characters.
+        val bearer = key.length > 60 && key.count { it == '.' } >= 2
+        return if (bearer) Auth(null, key) else Auth(key, null)
+    }
+
+    /**
+     * One TMDB GET path with the user's credential, falling back to the bundled
+     * key when a custom key is rejected. Non-2xx responses throw so callers do
+     * not cache an empty cast or empty genre list after an auth failure.
+     */
+    internal suspend fun getJson(
+        path: String,
+        params: Map<String, String> = emptyMap()
+    ): JSONObject {
+        val configured = TmdbPrefs.currentKey().trim()
+        val attempts = if (configured.isNotBlank() && configured != DEFAULT_API_KEY) {
+            listOf(configured, DEFAULT_API_KEY)
+        } else {
+            listOf(DEFAULT_API_KEY)
+        }
+        var lastError: Throwable? = null
+        for ((index, key) in attempts.withIndex()) {
+            val auth = authFor(key)
+            try {
+                val requestParams = if (auth.apiKey != null) {
+                    params + ("api_key" to auth.apiKey)
+                } else {
+                    params
+                }
+                val headers = auth.bearer?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+                val response = app.get("$HOST/$path", params = requestParams, headers = headers)
+                if (response.code in 200..299) {
+                    return JSONObject(response.text)
+                }
+                lastError = IllegalStateException("TMDB HTTP ${response.code}")
+                val authFailure = response.code == 401 || response.code == 403
+                if (!authFailure || index == attempts.lastIndex) break
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                lastError = t
+                if (index == attempts.lastIndex) break
+            }
+        }
+        throw lastError ?: IllegalStateException("TMDB request failed")
+    }
+
+    /** Drops cached lookups after the user changes or clears their TMDB key. */
+    fun clearCache() {
+        cache.clear()
+        imdbCache.clear()
+        idCache.clear()
+    }
+
+    /**
+     * Fills missing provider cast photos from TMDB, matching names loosely so
+     * punctuation and accents do not block a match. When the provider cast has no
+     * usable photos at all, TMDB's cast becomes the primary list.
+     */
+    internal fun mergeCast(provider: List<ActorData>, tmdb: List<ActorData>): List<ActorData> {
+        if (provider.isEmpty()) return tmdb
+        if (tmdb.isEmpty()) return provider
+        val byName = tmdb.groupBy { normalizeActorName(it.actor.name) }
+        val filled = provider.map { data ->
+            if (!data.actor.image.isNullOrBlank()) {
+                data
+            } else {
+                val match = byName[normalizeActorName(data.actor.name)]
+                    ?.firstOrNull { !it.actor.image.isNullOrBlank() }
+                if (match == null) data else data.copy(actor = data.actor.copy(image = match.actor.image))
+            }
+        }
+        val anyImage = filled.any { !it.actor.image.isNullOrBlank() }
+        val tmdbHasImage = tmdb.any { !it.actor.image.isNullOrBlank() }
+        return if (!anyImage && tmdbHasImage) tmdb else filled
+    }
+
+    private fun normalizeActorName(name: String): String {
+        val decomposed = Normalizer.normalize(name, Normalizer.Form.NFD)
+        return decomposed.replace("\\p{M}+".toRegex(), "")
+            .lowercase(Locale.ROOT)
+            .replace("[^a-z0-9]".toRegex(), "")
     }
 
     /**
@@ -128,11 +219,8 @@ object TmdbMeta {
             val (id, tv) = match
             val kind = if (tv) "tv" else "movie"
             val imdb = runCatching {
-                val body = app.get(
-                    "$HOST/$kind/$id/external_ids",
-                    params = mapOf("api_key" to API_KEY)
-                ).text
-                JSONObject(body).optString("imdb_id").takeIf { it.isNotBlank() }
+                val root = getJson("$kind/$id/external_ids")
+                root.optString("imdb_id").takeIf { it.isNotBlank() }
             }.getOrNull()
             // Only cache a real id; a transient failure must be retryable.
             if (imdb != null) imdbCache.boundedPut(cacheKey, imdb)
@@ -156,30 +244,27 @@ object TmdbMeta {
         isTv: Boolean,
         year: Int?
     ): Pair<Int, Boolean>? {
-        val json = app.get(
-            "$HOST/search/multi",
-            params = mapOf(
-                "api_key" to API_KEY,
+        val root = getJson(
+            "search/multi",
+            mapOf(
                 "query" to title,
                 "language" to "en-US",
                 "include_adult" to "false"
             )
-        ).text
-        val results = JSONObject(json).optJSONArray("results") ?: return null
+        )
+        val results = root.optJSONArray("results") ?: return null
         return pickBestTmdbMatch(results, isTv, year)
     }
 
     private suspend fun fetchDetails(id: Int, tv: Boolean): Details {
         val kind = if (tv) "tv" else "movie"
-        val json = app.get(
-            "$HOST/$kind/$id",
-            params = mapOf(
-                "api_key" to API_KEY,
+        val root = getJson(
+            "$kind/$id",
+            mapOf(
                 "language" to "en-US",
                 "append_to_response" to "credits,recommendations"
             )
-        ).text
-        val root = JSONObject(json)
+        )
 
         val cast = root.optJSONObject("credits")?.optJSONArray("cast")
         val actors = mutableListOf<ActorData>()
@@ -264,15 +349,11 @@ object TmdbMeta {
     private suspend fun fetchStills(id: Int, seasons: List<Int>): Map<Pair<Int, Int>, String> {
         val out = mutableMapOf<Pair<Int, Int>, String>()
         for (season in seasons) {
-            val json = runCatching {
-                app.get(
-                    "$HOST/tv/$id/season/$season",
-                    params = mapOf("api_key" to API_KEY, "language" to "en-US")
-                ).text
+            val root = runCatching {
+                getJson("tv/$id/season/$season", mapOf("language" to "en-US"))
             }.getOrNull() ?: continue
 
-            val episodes = runCatching { JSONObject(json).optJSONArray("episodes") }.getOrNull()
-                ?: continue
+            val episodes = root.optJSONArray("episodes") ?: continue
             for (i in 0 until episodes.length()) {
                 val episode = episodes.optJSONObject(i) ?: continue
                 val seasonNumber = episode.optInt("season_number", season)

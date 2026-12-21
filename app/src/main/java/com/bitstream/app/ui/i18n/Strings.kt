@@ -932,6 +932,17 @@ data class BitStringsExtra4(
     val playerLayoutSizeSmall: String = "Small",
     val playerLayoutSizeNormal: String = "Normal",
     val playerLayoutSizeLarge: String = "Large",
+    val tmdbTitle: String = "TMDB metadata",
+    val tmdbDesc: String =
+        "Cast photos, episode stills, genres and related titles come from TMDB.",
+    val tmdbApiKey: String = "TMDB API key",
+    val tmdbKeyHint: String =
+        "Paste a v3 API key or v4 Read Access Token. Leave blank to use the built-in key. " +
+            "Get one at themoviedb.org/settings/api.",
+    val tmdbUsingBuiltin: String = "Using the built-in key",
+    val tmdbUsingCustom: String = "Using your key",
+    val tmdbClear: String = "Clear key",
+    val tmdbGetKey: String = "Get a free API key",
 )
 
 val EnglishStrings = BitStrings(

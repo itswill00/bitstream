@@ -241,6 +241,14 @@ private val EXTRA4_ID = BitStringsExtra4(
     playerLayoutSizeSmall = "Kecil",
     playerLayoutSizeNormal = "Normal",
     playerLayoutSizeLarge = "Besar",
+    tmdbTitle = "Metadata TMDB",
+    tmdbDesc = "Foto cast, still episode, genre, dan judul terkait diambil dari TMDB.",
+    tmdbApiKey = "API key TMDB",
+    tmdbKeyHint = "Tempel API key v3 atau Read Access Token v4. Kosongkan buat pakai key bawaan. Ambil gratis di themoviedb.org/settings/api.",
+    tmdbUsingBuiltin = "Memakai key bawaan",
+    tmdbUsingCustom = "Memakai key lo",
+    tmdbClear = "Hapus key",
+    tmdbGetKey = "Ambil API key gratis",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(
