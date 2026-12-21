@@ -15,8 +15,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.bitstream.app.data.InterfacePrefs
-import com.bitstream.app.data.PlayerControlId
+import com.bitstream.app.data.PlayerControlAction
 import com.bitstream.app.data.PlayerControlPlacement
+import com.bitstream.app.data.PlayerControlSlot
 import com.bitstream.app.data.PlayerLayoutPrefs
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.screens.player.PlayerLayoutEditorOverlay
@@ -44,38 +45,39 @@ fun PlayerLayoutEditorScreen(onClose: () -> Unit) {
         }
     }
     val placements = if (window.isLandscape) landscapeLayout else portraitLayout
+    val defaults = remember { PlayerLayoutPrefs.defaultAssignments() }
     var assignments by remember { mutableStateOf(PlayerLayoutPrefs.loadAssignments(context)) }
+    var hiddenSlots by remember { mutableStateOf(PlayerLayoutPrefs.loadHidden(context)) }
     val iconsOnly = remember { InterfacePrefs.playerIconsOnly(context) }
     val showProgress = remember { InterfacePrefs.playerShowProgress(context) }
 
     fun close() {
         PlayerLayoutPrefs.save(context, window.isLandscape, placements.toMap())
         PlayerLayoutPrefs.saveAssignments(context, assignments)
+        PlayerLayoutPrefs.saveHidden(context, hiddenSlots)
         onClose()
     }
 
-    fun setPlacement(id: PlayerControlId, placement: PlayerControlPlacement) {
+    fun setPlacement(id: PlayerControlSlot, placement: PlayerControlPlacement) {
         placements[id.key] = PlayerLayoutPrefs.sanitize(placement)
     }
 
-    fun assignAction(slot: PlayerControlId, action: PlayerControlId) {
-        val current = assignments
-        val oldAction = current[slot] ?: slot
-        if (oldAction == action) return
-        val otherSlot = current.entries.firstOrNull { it.key != slot && it.value == action }?.key
-        val next = current.toMutableMap()
-        next[slot] = action
-        if (otherSlot != null) next[otherSlot] = oldAction
-        assignments = next
+    fun assignAction(slot: PlayerControlSlot, action: PlayerControlAction) {
+        assignments = PlayerLayoutPrefs.reassign(assignments, slot, action)
     }
 
-    val specs = PlayerControlId.values().map { slot ->
-        val action = assignments[slot] ?: slot
+    fun toggleVisibility(slot: PlayerControlSlot) {
+        hiddenSlots = PlayerLayoutPrefs.toggleHidden(hiddenSlots, slot)
+    }
+
+    val specs = PlayerControlSlot.values().map { slot ->
+        val action = assignments[slot] ?: defaults.getValue(slot)
         playerControlSpec(
             slot = slot,
             action = action,
             s = s,
-            iconsOnly = iconsOnly
+            iconsOnly = iconsOnly,
+            hidden = slot in hiddenSlots
         )
     }
 
@@ -96,9 +98,11 @@ fun PlayerLayoutEditorScreen(onClose: () -> Unit) {
             showProgress = showProgress,
             onPlacementChange = { id, placement -> setPlacement(id, placement) },
             onActionChange = { slot, action -> assignAction(slot, action) },
+            onVisibilityToggle = { slot -> toggleVisibility(slot) },
             onReset = {
                 placements.clear()
-                assignments = PlayerLayoutPrefs.identityAssignments()
+                assignments = defaults
+                hiddenSlots = emptySet()
             },
             onDone = { close() }
         )

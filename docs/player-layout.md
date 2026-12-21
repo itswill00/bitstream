@@ -65,18 +65,24 @@ the seek bar.
 
 Drag a button to move it. While dragging, it snaps to the screen centre, safe
 margins, other buttons' centres, and other buttons' edges, with cyan guide lines
-showing the match. Tap a button to open its size choices and its **Choose
-action** picker. Changing an action swaps it with the slot that already holds
-that action, so every action stays available once while the physical slots keep
-their positions. Reset returns positions, sizes and actions to the default
-layout. Done or Back saves the layout.
+showing the match. Tap a button to open its size choices, **Choose action**, and
+the eye toggle that hides or shows that slot.
+
+The action picker covers every player action: navigation and transport, all HUD
+chips, subtitle style and sync, volume boost, download, sleep timer,
+picture-in-picture, and external player. Choosing an action that already sits on
+another slot swaps the two; choosing an unused action frees the old one for
+later while the physical slot keeps its position. Hidden slots stay dimmed in
+the editor so they remain selectable and can be shown again. Reset returns
+positions, sizes, actions and visibility to the default layout. Done or Back
+saves the layout.
 
 Positions are stored normalized to the safe drawing area, with a separate layout
 for landscape and portrait, so rotating does not squeeze one orientation's
 positions into the other. Moving one button leaves the rest of the band intact.
 Actions that are unavailable for the current title, or turned off in Interface
-settings, stay hidden while their slot and saved positions are kept for when
-they reappear.
+settings, stay hidden while their slot, assignment and saved positions are kept
+for when they reappear.
 
 ## Gestures
 

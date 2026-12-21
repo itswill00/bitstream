@@ -189,8 +189,9 @@ import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.InterfacePrefs
-import com.bitstream.app.data.PlayerControlId
+import com.bitstream.app.data.PlayerControlAction
 import com.bitstream.app.data.PlayerControlPlacement
+import com.bitstream.app.data.PlayerControlSlot
 import com.bitstream.app.data.PlayerLayoutPrefs
 import com.bitstream.app.data.ResumePolicy
 import com.bitstream.app.data.WatchStore
@@ -1146,7 +1147,10 @@ fun PlayerScreen(
         }
     }
     val layoutOverrides = if (playerWindow.isLandscape) landscapeLayout else portraitLayout
+    val defaultAssignments = remember { PlayerLayoutPrefs.defaultAssignments() }
     var controlAssignments by remember { mutableStateOf(PlayerLayoutPrefs.loadAssignments(context)) }
+    var hiddenSlots by remember { mutableStateOf(PlayerLayoutPrefs.loadHidden(context)) }
+    var confirmRemoveDownload by remember { mutableStateOf(false) }
     // Any picker/sheet open. While one is open the player gestures are disabled
     // and Back closes the sheet instead of leaving the player.
     val anySheetOpen = sheets.showSubtitleSheet || sheets.showSourceSheet || sheets.showQualitySheet ||
@@ -1288,23 +1292,21 @@ fun PlayerScreen(
     fun closeLayoutEditor() {
         PlayerLayoutPrefs.save(context, playerWindow.isLandscape, layoutOverrides.toMap())
         PlayerLayoutPrefs.saveAssignments(context, controlAssignments)
+        PlayerLayoutPrefs.saveHidden(context, hiddenSlots)
         sheets.showLayoutEditor = false
         resumeAfterSheetIfNeeded()
     }
 
-    fun setLayoutControl(id: PlayerControlId, placement: PlayerControlPlacement) {
+    fun setLayoutControl(id: PlayerControlSlot, placement: PlayerControlPlacement) {
         layoutOverrides[id.key] = PlayerLayoutPrefs.sanitize(placement)
     }
 
-    fun assignControlAction(slot: PlayerControlId, action: PlayerControlId) {
-        val current = controlAssignments
-        val oldAction = current[slot] ?: slot
-        if (oldAction == action) return
-        val otherSlot = current.entries.firstOrNull { it.key != slot && it.value == action }?.key
-        val next = current.toMutableMap()
-        next[slot] = action
-        if (otherSlot != null) next[otherSlot] = oldAction
-        controlAssignments = next
+    fun assignControlAction(slot: PlayerControlSlot, action: PlayerControlAction) {
+        controlAssignments = PlayerLayoutPrefs.reassign(controlAssignments, slot, action)
+    }
+
+    fun toggleControlVisibility(slot: PlayerControlSlot) {
+        hiddenSlots = PlayerLayoutPrefs.toggleHidden(hiddenSlots, slot)
     }
 
     // ---- Gesture / HUD state ----
@@ -2602,6 +2604,7 @@ fun PlayerScreen(
                 if (sheets.showLayoutEditor) {
                     PlayerLayoutPrefs.save(context, playerWindow.isLandscape, layoutOverrides.toMap())
                     PlayerLayoutPrefs.saveAssignments(context, controlAssignments)
+                    PlayerLayoutPrefs.saveHidden(context, hiddenSlots)
                 }
                 sheets.showSubtitleSheet = false
                 sheets.showSourceSheet = false
@@ -3113,121 +3116,204 @@ fun PlayerScreen(
         }
     }
 
-    fun performControlAction(action: PlayerControlId) {
+    fun performControlAction(action: PlayerControlAction) {
         when (action) {
-            PlayerControlId.BACK -> onBack()
-            PlayerControlId.LOCK -> {
+            PlayerControlAction.BACK -> onBack()
+            PlayerControlAction.LOCK -> {
                 locked = true
                 controlsVisible = false
                 lockHintEpoch++
             }
-            PlayerControlId.SETTINGS -> {
+            PlayerControlAction.SETTINGS -> {
                 pauseForSheet()
                 sheets.showSettingsSheet = true
                 bumpControls()
             }
-            PlayerControlId.REWIND -> {
+            PlayerControlAction.REWIND -> {
                 seekBy(-prefs.doubleTapMs.toLong())
                 controlsEpoch++
             }
-            PlayerControlId.PLAY -> {
+            PlayerControlAction.PLAY -> {
                 if (exo.playWhenReady) exo.pause() else exo.play()
                 bumpControls()
             }
-            PlayerControlId.FORWARD -> {
+            PlayerControlAction.FORWARD -> {
                 seekBy(prefs.doubleTapMs.toLong())
                 controlsEpoch++
             }
-            PlayerControlId.SMOOTH -> {
+            PlayerControlAction.SMOOTH -> {
                 pauseForSheet()
                 sheets.showSmoothSheet = true
                 bumpControls()
             }
-            PlayerControlId.SUBTITLES -> {
+            PlayerControlAction.SUBTITLES -> {
                 pauseForSheet()
                 sheets.showSubtitleSheet = true
                 bumpControls()
             }
-            PlayerControlId.AUDIO -> {
+            PlayerControlAction.AUDIO -> {
                 pauseForSheet()
                 sheets.showAudioSheet = true
                 bumpControls()
             }
-            PlayerControlId.SPEED -> {
+            PlayerControlAction.SPEED -> {
                 pauseForSheet()
                 sheets.showSpeedSheet = true
                 bumpControls()
             }
-            PlayerControlId.ASPECT -> {
+            PlayerControlAction.ASPECT -> {
                 pauseForSheet()
                 sheets.showAspectSheet = true
                 bumpControls()
             }
-            PlayerControlId.QUALITY -> {
+            PlayerControlAction.QUALITY -> {
                 pauseForSheet()
                 sheets.showQualitySheet = true
                 bumpControls()
             }
-            PlayerControlId.SOURCE -> {
+            PlayerControlAction.SOURCE -> {
                 pauseForSheet()
                 loadSources(reload = false)
                 sheets.showSourceSheet = true
                 bumpControls()
             }
-            PlayerControlId.NEXT -> {
+            PlayerControlAction.NEXT -> {
                 playNextEpisode()
                 bumpControls()
             }
-            PlayerControlId.EPISODES -> {
+            PlayerControlAction.EPISODES -> {
                 pauseForSheet()
                 sheets.showEpisodeSheet = true
                 bumpControls()
             }
+            PlayerControlAction.SUBTITLE_STYLE -> {
+                pauseForSheet()
+                sheets.showSubtitleStyleSheet = true
+                bumpControls()
+            }
+            PlayerControlAction.SYNC -> {
+                if (selectedSideSubtitleUrl != null) {
+                    pauseForSheet()
+                    syncEditMs = subOffset
+                    syncPosition = exo.currentPosition.coerceAtLeast(0L)
+                    sheets.showSyncSheet = true
+                    bumpControls()
+                }
+            }
+            PlayerControlAction.VOLUME -> {
+                pauseForSheet()
+                sheets.showBoostSheet = true
+                bumpControls()
+            }
+            PlayerControlAction.DOWNLOAD -> {
+                when (downloadState) {
+                    Download.STATE_COMPLETED,
+                    Download.STATE_QUEUED,
+                    Download.STATE_DOWNLOADING -> confirmRemoveDownload = true
+                    else -> {
+                        OfflineStore.enqueue(
+                            context,
+                            variant.url,
+                            OfflineStore.mimeForType(variant.type),
+                            title
+                        )
+                        downloadState = Download.STATE_QUEUED
+                        bumpControls()
+                    }
+                }
+            }
+            PlayerControlAction.SLEEP -> {
+                pauseForSheet()
+                sheets.showSleepSheet = true
+                bumpControls()
+            }
+            PlayerControlAction.PIP -> enterPip()
+            PlayerControlAction.EXTERNAL -> {
+                runCatching { exo.pause() }
+                resumeAfterSheet = false
+                sheetPauseHeld = false
+                openInExternalPlayer()
+            }
         }
     }
 
-    fun actionAvailable(action: PlayerControlId): Boolean = when (action) {
-        PlayerControlId.BACK,
-        PlayerControlId.REWIND,
-        PlayerControlId.PLAY,
-        PlayerControlId.FORWARD -> true
-        PlayerControlId.LOCK -> prefs.showPlayerLock
-        PlayerControlId.SETTINGS -> prefs.showPlayerSettings
-        PlayerControlId.SMOOTH -> prefs.showPlayerChips && smoothMotion != null && prefs.showSmoothChip
-        PlayerControlId.SUBTITLES -> prefs.showPlayerChips
-        PlayerControlId.AUDIO -> prefs.showPlayerChips && audioEntries.size > 1
-        PlayerControlId.SPEED -> prefs.showPlayerChips
-        PlayerControlId.ASPECT -> prefs.showPlayerChips
-        PlayerControlId.QUALITY -> prefs.showPlayerChips && videoHeights.size > 1
-        PlayerControlId.SOURCE -> prefs.showPlayerChips && apiName != null && !currentData.isNullOrBlank()
-        PlayerControlId.NEXT -> prefs.showPlayerChips && hasNextEpisode
-        PlayerControlId.EPISODES -> prefs.showPlayerChips && episodeList.isNotEmpty()
+    fun actionAvailable(action: PlayerControlAction): Boolean = when (action) {
+        PlayerControlAction.BACK,
+        PlayerControlAction.REWIND,
+        PlayerControlAction.PLAY,
+        PlayerControlAction.FORWARD,
+        PlayerControlAction.SUBTITLE_STYLE,
+        PlayerControlAction.VOLUME,
+        PlayerControlAction.DOWNLOAD,
+        PlayerControlAction.SLEEP,
+        PlayerControlAction.EXTERNAL -> true
+        PlayerControlAction.LOCK -> prefs.showPlayerLock
+        PlayerControlAction.SETTINGS -> prefs.showPlayerSettings
+        PlayerControlAction.SMOOTH -> prefs.showPlayerChips && smoothMotion != null && prefs.showSmoothChip
+        PlayerControlAction.SUBTITLES -> prefs.showPlayerChips
+        PlayerControlAction.AUDIO -> prefs.showPlayerChips && audioEntries.size > 1
+        PlayerControlAction.SPEED -> prefs.showPlayerChips
+        PlayerControlAction.ASPECT -> prefs.showPlayerChips
+        PlayerControlAction.QUALITY -> prefs.showPlayerChips && videoHeights.size > 1
+        PlayerControlAction.SOURCE ->
+            prefs.showPlayerChips && apiName != null && !currentData.isNullOrBlank()
+        PlayerControlAction.NEXT -> prefs.showPlayerChips && hasNextEpisode
+        PlayerControlAction.EPISODES -> prefs.showPlayerChips && episodeList.isNotEmpty()
+        PlayerControlAction.SYNC -> selectedSideSubtitleUrl != null
+        PlayerControlAction.PIP -> pipPossible && prefs.pipEnabled && playbackError == null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
     }
 
     fun playerControlSpecs(forEditor: Boolean = false): List<PlayerControlSpec> {
-        val labelOverrides = buildMap {
-            put(PlayerControlId.SPEED, speedLabel(SPEEDS[speedIndex]))
-            put(PlayerControlId.ASPECT, aspectLabels[aspectIndex])
+        val labelOverrides = buildMap<PlayerControlAction, String> {
+            put(PlayerControlAction.SPEED, speedLabel(SPEEDS[speedIndex]))
+            put(PlayerControlAction.ASPECT, aspectLabels[aspectIndex])
             put(
-                PlayerControlId.QUALITY,
+                PlayerControlAction.QUALITY,
                 if (maxHeight > 0) "${maxHeight}p" else s.auto
             )
+            put(
+                PlayerControlAction.DOWNLOAD,
+                when (downloadState) {
+                    Download.STATE_COMPLETED -> s.extra.downloaded
+                    Download.STATE_QUEUED, Download.STATE_DOWNLOADING ->
+                        s.extra.downloading(downloadPercent)
+                    else -> s.extra.download
+                }
+            )
+            put(
+                PlayerControlAction.SLEEP,
+                when {
+                    sleepEndOfEpisode -> s.extra.sleepTimerEnd
+                    sleepRemainingMs > 0 -> sleepLabel(s.extra, sleepRemainingMs)
+                    else -> s.extra.sleepTimer
+                }
+            )
         }
-        val activeActions = buildSet {
-            if (activeSubtitle != null) add(PlayerControlId.SUBTITLES)
-            if (SPEEDS[speedIndex] != 1.0f) add(PlayerControlId.SPEED)
-            if (aspectIndex != 0) add(PlayerControlId.ASPECT)
-            if (maxHeight > 0) add(PlayerControlId.QUALITY)
-            if (sheets.showEpisodeSheet) add(PlayerControlId.EPISODES)
+        val activeActions = buildSet<PlayerControlAction> {
+            if (activeSubtitle != null) add(PlayerControlAction.SUBTITLES)
+            if (SPEEDS[speedIndex] != 1.0f) add(PlayerControlAction.SPEED)
+            if (aspectIndex != 0) add(PlayerControlAction.ASPECT)
+            if (maxHeight > 0) add(PlayerControlAction.QUALITY)
+            if (sheets.showEpisodeSheet) add(PlayerControlAction.EPISODES)
+            if (downloadState == Download.STATE_COMPLETED ||
+                downloadState == Download.STATE_QUEUED ||
+                downloadState == Download.STATE_DOWNLOADING
+            ) {
+                add(PlayerControlAction.DOWNLOAD)
+            }
+            if (sleepEndOfEpisode || sleepRemainingMs > 0) add(PlayerControlAction.SLEEP)
         }
-        return PlayerControlId.values().mapNotNull { slot ->
-            val action = controlAssignments[slot] ?: slot
-            if (!forEditor && !actionAvailable(action)) return@mapNotNull null
+        return PlayerControlSlot.values().mapNotNull { slot ->
+            val action = controlAssignments[slot] ?: defaultAssignments.getValue(slot)
+            val hidden = slot in hiddenSlots
+            if (!forEditor && (hidden || !actionAvailable(action))) return@mapNotNull null
             playerControlSpec(
                 slot = slot,
                 action = action,
                 s = s,
                 iconsOnly = prefs.playerIconsOnly,
+                hidden = hidden,
                 labelOverrides = labelOverrides,
                 activeActions = activeActions,
                 onClick = { clicked -> performControlAction(clicked) }
@@ -3252,13 +3338,13 @@ fun PlayerScreen(
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
             ) { spec ->
                 when (spec.action) {
-                    PlayerControlId.PLAY -> PlayPauseButton(
+                    PlayerControlAction.PLAY -> PlayPauseButton(
                         isPlaying = isPlaying,
                         buffering = buffering
                     ) {
-                        performControlAction(PlayerControlId.PLAY)
+                        performControlAction(PlayerControlAction.PLAY)
                     }
-                    PlayerControlId.REWIND -> SeekHoldButton(
+                    PlayerControlAction.REWIND -> SeekHoldButton(
                         icon = R.drawable.ic_player_replay,
                         contentDescription = s.extra.rewind,
                         direction = -1,
@@ -3267,7 +3353,7 @@ fun PlayerScreen(
                         seekBy(it)
                         controlsEpoch++
                     }
-                    PlayerControlId.FORWARD -> SeekHoldButton(
+                    PlayerControlAction.FORWARD -> SeekHoldButton(
                         icon = R.drawable.ic_player_forward,
                         contentDescription = s.extra.forward,
                         direction = 1,
@@ -3276,7 +3362,7 @@ fun PlayerScreen(
                         seekBy(it)
                         controlsEpoch++
                     }
-                    PlayerControlId.SMOOTH -> smoothMotion?.let { motion ->
+                    PlayerControlAction.SMOOTH -> smoothMotion?.let { motion ->
                         SmoothMotionChip(motion) { spec.onClick() }
                     }
                     else -> if (spec.circle) {
@@ -3594,7 +3680,9 @@ fun PlayerScreen(
     // Modifier.align crashed with a null receiver.
     @Composable
     fun BoxScope.PlayerChrome() {
-        val customLayout = layoutOverrides.isNotEmpty()
+        val customLayout = layoutOverrides.isNotEmpty() ||
+            controlAssignments != defaultAssignments ||
+            hiddenSlots.isNotEmpty()
         if (!isTv) {
             GestureHudLayer(
                 speedBoost = { speedBoost },
@@ -3676,9 +3764,11 @@ fun PlayerScreen(
                         showProgress = prefs.showPlayerProgress,
                         onPlacementChange = { id, placement -> setLayoutControl(id, placement) },
                         onActionChange = { slot, action -> assignControlAction(slot, action) },
+                        onVisibilityToggle = { slot -> toggleControlVisibility(slot) },
                         onReset = {
                             layoutOverrides.clear()
-                            controlAssignments = PlayerLayoutPrefs.identityAssignments()
+                            controlAssignments = defaultAssignments
+                            hiddenSlots = emptySet()
                         },
                         onDone = { closeLayoutEditor() }
                     )
@@ -4168,7 +4258,6 @@ fun PlayerScreen(
     @Composable
     fun PlayerSheets() {
         // Deleting a saved download removes the file, so it is confirmed.
-        var confirmRemoveDownload by remember { mutableStateOf(false) }
         if (sheets.showSyncSheet) {
             SubtitleSyncDialog(
                 cues = syncCues,

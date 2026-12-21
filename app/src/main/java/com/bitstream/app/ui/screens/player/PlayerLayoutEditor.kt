@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,10 +54,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
-import com.bitstream.app.data.PlayerControlId
+import com.bitstream.app.data.PlayerControlAction
 import com.bitstream.app.data.PlayerControlPlacement
+import com.bitstream.app.data.PlayerControlSlot
 import com.bitstream.app.ui.components.PickerDialog
-import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.glass.GlassTint
 import com.bitstream.app.ui.glass.glassSurface
@@ -71,8 +72,8 @@ import kotlin.math.roundToInt
 
 /** One physical slot rendered by the freeform player layout. */
 internal data class PlayerControlSpec(
-    val slot: PlayerControlId,
-    val action: PlayerControlId,
+    val slot: PlayerControlSlot,
+    val action: PlayerControlAction,
     val icon: Int,
     val label: String? = null,
     val title: String = "",
@@ -80,12 +81,13 @@ internal data class PlayerControlSpec(
     val circle: Boolean = false,
     val large: Boolean = false,
     val active: Boolean = false,
+    val hidden: Boolean = false,
     val sizeDp: Int = 42,
     val onClick: () -> Unit = {}
 )
 
 internal data class PlayerActionOption(
-    val id: PlayerControlId,
+    val id: PlayerControlAction,
     val icon: Int,
     val title: String
 )
@@ -95,138 +97,182 @@ internal fun playerActionOptions(): List<PlayerActionOption> {
     val s = LocalStrings.current
     return remember(s) {
         listOf(
-            PlayerActionOption(PlayerControlId.BACK, R.drawable.ic_player_back, s.back),
-            PlayerActionOption(PlayerControlId.LOCK, R.drawable.ic_player_lock, s.extra.lock),
-            PlayerActionOption(PlayerControlId.SETTINGS, R.drawable.ic_player_settings, s.extra4.playerSettings),
-            PlayerActionOption(PlayerControlId.REWIND, R.drawable.ic_player_replay, s.extra.rewind),
-            PlayerActionOption(PlayerControlId.PLAY, R.drawable.ic_player_play, s.extra.playerPlay),
-            PlayerActionOption(PlayerControlId.FORWARD, R.drawable.ic_player_forward, s.extra.forward),
-            PlayerActionOption(PlayerControlId.SMOOTH, R.drawable.ic_player_smooth, s.extra2.smoothMotion),
-            PlayerActionOption(PlayerControlId.SUBTITLES, R.drawable.ic_player_cc, s.subtitles),
-            PlayerActionOption(PlayerControlId.AUDIO, R.drawable.ic_player_audio, s.audio),
-            PlayerActionOption(PlayerControlId.SPEED, R.drawable.ic_player_speed, s.speed),
-            PlayerActionOption(PlayerControlId.ASPECT, R.drawable.ic_player_aspect, s.extra2.aspectLabel),
-            PlayerActionOption(PlayerControlId.QUALITY, R.drawable.ic_player_quality, s.quality),
-            PlayerActionOption(PlayerControlId.SOURCE, R.drawable.ic_player_sources, s.source),
-            PlayerActionOption(PlayerControlId.NEXT, R.drawable.ic_player_next, s.nextEpisode),
-            PlayerActionOption(PlayerControlId.EPISODES, R.drawable.ic_player_episodes, s.episodes)
+            PlayerActionOption(PlayerControlAction.BACK, R.drawable.ic_player_back, s.back),
+            PlayerActionOption(PlayerControlAction.LOCK, R.drawable.ic_player_lock, s.extra.lock),
+            PlayerActionOption(PlayerControlAction.SETTINGS, R.drawable.ic_player_settings, s.extra4.playerSettings),
+            PlayerActionOption(PlayerControlAction.REWIND, R.drawable.ic_player_replay, s.extra.rewind),
+            PlayerActionOption(PlayerControlAction.PLAY, R.drawable.ic_player_play, s.extra.playerPlay),
+            PlayerActionOption(PlayerControlAction.FORWARD, R.drawable.ic_player_forward, s.extra.forward),
+            PlayerActionOption(PlayerControlAction.SMOOTH, R.drawable.ic_player_smooth, s.extra2.smoothMotion),
+            PlayerActionOption(PlayerControlAction.SUBTITLES, R.drawable.ic_player_cc, s.subtitles),
+            PlayerActionOption(PlayerControlAction.AUDIO, R.drawable.ic_player_audio, s.audio),
+            PlayerActionOption(PlayerControlAction.SPEED, R.drawable.ic_player_speed, s.speed),
+            PlayerActionOption(PlayerControlAction.ASPECT, R.drawable.ic_player_aspect, s.extra2.aspectLabel),
+            PlayerActionOption(PlayerControlAction.QUALITY, R.drawable.ic_player_quality, s.quality),
+            PlayerActionOption(PlayerControlAction.SOURCE, R.drawable.ic_player_sources, s.source),
+            PlayerActionOption(PlayerControlAction.NEXT, R.drawable.ic_player_next, s.nextEpisode),
+            PlayerActionOption(PlayerControlAction.EPISODES, R.drawable.ic_player_episodes, s.episodes),
+            PlayerActionOption(PlayerControlAction.SUBTITLE_STYLE, R.drawable.ic_player_subtitle_style, s.subtitleStyle),
+            PlayerActionOption(PlayerControlAction.SYNC, R.drawable.ic_player_sync, s.subtitleSync),
+            PlayerActionOption(PlayerControlAction.VOLUME, R.drawable.ic_player_volume, s.extra.volumeBoost),
+            PlayerActionOption(PlayerControlAction.DOWNLOAD, R.drawable.ic_player_download, s.extra.download),
+            PlayerActionOption(PlayerControlAction.SLEEP, R.drawable.ic_player_sleep, s.extra.sleepTimer),
+            PlayerActionOption(PlayerControlAction.PIP, R.drawable.ic_player_pip, s.extra.pictureInPicture),
+            PlayerActionOption(PlayerControlAction.EXTERNAL, R.drawable.ic_player_external, s.extra.externalPlayer)
         )
     }
 }
 
 /** Builds the visual spec for a slot's currently assigned action. */
 internal fun playerControlSpec(
-    slot: PlayerControlId,
-    action: PlayerControlId,
+    slot: PlayerControlSlot,
+    action: PlayerControlAction,
     s: BitStrings,
     iconsOnly: Boolean = false,
-    labelOverrides: Map<PlayerControlId, String> = emptyMap(),
-    activeActions: Set<PlayerControlId> = emptySet(),
-    onClick: (PlayerControlId) -> Unit = {}
+    hidden: Boolean = false,
+    labelOverrides: Map<PlayerControlAction, String> = emptyMap(),
+    activeActions: Set<PlayerControlAction> = emptySet(),
+    onClick: (PlayerControlAction) -> Unit = {}
 ): PlayerControlSpec {
     val click = { onClick(action) }
     fun chipLabel(text: String): String? =
         if (iconsOnly) null else labelOverrides[action] ?: text
     val active = action in activeActions
-    return when (action) {
-        PlayerControlId.BACK -> PlayerControlSpec(
+    val spec = when (action) {
+        PlayerControlAction.BACK -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_back,
             title = s.back, contentDescription = s.back,
             circle = true, sizeDp = 42, onClick = click
         )
-        PlayerControlId.LOCK -> PlayerControlSpec(
+        PlayerControlAction.LOCK -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_lock,
             title = s.extra.lock, contentDescription = s.extra.lock,
             circle = true, sizeDp = 40, onClick = click
         )
-        PlayerControlId.SETTINGS -> PlayerControlSpec(
+        PlayerControlAction.SETTINGS -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_settings,
             title = s.extra4.playerSettings, contentDescription = s.extra4.playerSettings,
             circle = true, sizeDp = 40, onClick = click
         )
-        PlayerControlId.REWIND -> PlayerControlSpec(
+        PlayerControlAction.REWIND -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_replay,
             title = s.extra.rewind, contentDescription = s.extra.rewind,
             circle = true, sizeDp = 56, onClick = click
         )
-        PlayerControlId.PLAY -> PlayerControlSpec(
+        PlayerControlAction.PLAY -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_play,
             title = s.extra.playerPlay, contentDescription = s.extra.playerPlay,
             circle = true, large = true, sizeDp = 74, onClick = click
         )
-        PlayerControlId.FORWARD -> PlayerControlSpec(
+        PlayerControlAction.FORWARD -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_forward,
             title = s.extra.forward, contentDescription = s.extra.forward,
             circle = true, sizeDp = 56, onClick = click
         )
-        PlayerControlId.SMOOTH -> PlayerControlSpec(
+        PlayerControlAction.SMOOTH -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_smooth,
             title = s.extra2.smoothMotion, contentDescription = s.extra2.smoothMotion,
             active = active, onClick = click
         )
-        PlayerControlId.SUBTITLES -> PlayerControlSpec(
+        PlayerControlAction.SUBTITLES -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_cc,
             label = chipLabel("CC"), title = s.subtitles,
             contentDescription = s.subtitles, active = active, onClick = click
         )
-        PlayerControlId.AUDIO -> PlayerControlSpec(
+        PlayerControlAction.AUDIO -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_audio,
             label = chipLabel(s.audio), title = s.audio,
             contentDescription = s.audio, active = active, onClick = click
         )
-        PlayerControlId.SPEED -> PlayerControlSpec(
+        PlayerControlAction.SPEED -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_speed,
             label = chipLabel(labelOverrides[action] ?: s.speed), title = s.speed,
             contentDescription = s.speed, active = active, onClick = click
         )
-        PlayerControlId.ASPECT -> PlayerControlSpec(
+        PlayerControlAction.ASPECT -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_aspect,
             label = chipLabel(labelOverrides[action] ?: s.extra2.aspectLabel),
             title = s.extra2.aspectLabel, contentDescription = s.extra2.aspectLabel,
             active = active, onClick = click
         )
-        PlayerControlId.QUALITY -> PlayerControlSpec(
+        PlayerControlAction.QUALITY -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_quality,
             label = chipLabel(labelOverrides[action] ?: s.quality), title = s.quality,
             contentDescription = s.quality, active = active, onClick = click
         )
-        PlayerControlId.SOURCE -> PlayerControlSpec(
+        PlayerControlAction.SOURCE -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_sources,
             label = chipLabel(s.source), title = s.source,
             contentDescription = s.source, active = active, onClick = click
         )
-        PlayerControlId.NEXT -> PlayerControlSpec(
+        PlayerControlAction.NEXT -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_next,
             label = chipLabel(s.nextEpisode), title = s.nextEpisode,
             contentDescription = s.nextEpisode, active = active, onClick = click
         )
-        PlayerControlId.EPISODES -> PlayerControlSpec(
+        PlayerControlAction.EPISODES -> PlayerControlSpec(
             slot, action, R.drawable.ic_player_episodes,
             label = chipLabel(s.episodes), title = s.episodes,
             contentDescription = s.episodes, active = active, onClick = click
         )
+        PlayerControlAction.SUBTITLE_STYLE -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_subtitle_style,
+            label = chipLabel(s.subtitleStyle), title = s.subtitleStyle,
+            contentDescription = s.subtitleStyle, active = active, onClick = click
+        )
+        PlayerControlAction.SYNC -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_sync,
+            label = chipLabel(s.subtitleSync), title = s.subtitleSync,
+            contentDescription = s.subtitleSync, active = active, onClick = click
+        )
+        PlayerControlAction.VOLUME -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_volume,
+            label = chipLabel(s.extra.volumeBoost), title = s.extra.volumeBoost,
+            contentDescription = s.extra.volumeBoost, active = active, onClick = click
+        )
+        PlayerControlAction.DOWNLOAD -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_download,
+            label = chipLabel(s.extra.download), title = s.extra.download,
+            contentDescription = s.extra.download, active = active, onClick = click
+        )
+        PlayerControlAction.SLEEP -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_sleep,
+            label = chipLabel(s.extra.sleepTimer), title = s.extra.sleepTimer,
+            contentDescription = s.extra.sleepTimer, active = active, onClick = click
+        )
+        PlayerControlAction.PIP -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_pip,
+            label = chipLabel(s.extra.pictureInPicture), title = s.extra.pictureInPicture,
+            contentDescription = s.extra.pictureInPicture, active = active, onClick = click
+        )
+        PlayerControlAction.EXTERNAL -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_external,
+            label = chipLabel(s.extra.externalPlayer), title = s.extra.externalPlayer,
+            contentDescription = s.extra.externalPlayer, active = active, onClick = click
+        )
     }
+    return spec.copy(hidden = hidden)
 }
 
 private enum class ControlSlot { TopLeft, TopRight, Center, BottomChip }
 
-private fun slotFor(id: PlayerControlId): ControlSlot = when (id) {
-    PlayerControlId.BACK -> ControlSlot.TopLeft
-    PlayerControlId.LOCK, PlayerControlId.SETTINGS -> ControlSlot.TopRight
-    PlayerControlId.REWIND, PlayerControlId.PLAY, PlayerControlId.FORWARD -> ControlSlot.Center
+private fun slotFor(id: PlayerControlSlot): ControlSlot = when (id) {
+    PlayerControlSlot.BACK -> ControlSlot.TopLeft
+    PlayerControlSlot.LOCK, PlayerControlSlot.SETTINGS -> ControlSlot.TopRight
+    PlayerControlSlot.REWIND, PlayerControlSlot.PLAY, PlayerControlSlot.FORWARD -> ControlSlot.Center
     else -> ControlSlot.BottomChip
 }
 
 private val CHIP_ORDER = listOf(
-    PlayerControlId.SMOOTH,
-    PlayerControlId.SUBTITLES,
-    PlayerControlId.AUDIO,
-    PlayerControlId.SPEED,
-    PlayerControlId.ASPECT,
-    PlayerControlId.QUALITY,
-    PlayerControlId.SOURCE,
-    PlayerControlId.NEXT,
-    PlayerControlId.EPISODES
+    PlayerControlSlot.SMOOTH,
+    PlayerControlSlot.SUBTITLES,
+    PlayerControlSlot.AUDIO,
+    PlayerControlSlot.SPEED,
+    PlayerControlSlot.ASPECT,
+    PlayerControlSlot.QUALITY,
+    PlayerControlSlot.SOURCE,
+    PlayerControlSlot.NEXT,
+    PlayerControlSlot.EPISODES
 )
 
 /**
@@ -276,8 +322,8 @@ private fun computePlacements(
         }
     }
 
-    val settingsIndex = specs.indexOfFirst { it.slot == PlayerControlId.SETTINGS }
-    val lockIndex = specs.indexOfFirst { it.slot == PlayerControlId.LOCK }
+    val settingsIndex = specs.indexOfFirst { it.slot == PlayerControlSlot.SETTINGS }
+    val lockIndex = specs.indexOfFirst { it.slot == PlayerControlSlot.LOCK }
     var rightEdge = width - padH
     if (settingsIndex >= 0) {
         setCenter(settingsIndex, rightEdge - widths[settingsIndex] / 2f, padTop + heights[settingsIndex] / 2f)
@@ -287,7 +333,7 @@ private fun computePlacements(
         setCenter(lockIndex, rightEdge - widths[lockIndex] / 2f, padTop + heights[lockIndex] / 2f)
     }
 
-    val centerIds = listOf(PlayerControlId.REWIND, PlayerControlId.PLAY, PlayerControlId.FORWARD)
+    val centerIds = listOf(PlayerControlSlot.REWIND, PlayerControlSlot.PLAY, PlayerControlSlot.FORWARD)
     val centerIndices = centerIds.mapNotNull { id ->
         specs.indexOfFirst { it.slot == id }.takeIf { it >= 0 }
     }
@@ -377,8 +423,8 @@ private fun placementOffset(
 }
 
 private class ResolvedPlacements {
-    var values: Map<PlayerControlId, PlayerControlPlacement> = emptyMap()
-    var sizes: Map<PlayerControlId, Pair<Int, Int>> = emptyMap()
+    var values: Map<PlayerControlSlot, PlayerControlPlacement> = emptyMap()
+    var sizes: Map<PlayerControlSlot, Pair<Int, Int>> = emptyMap()
 }
 
 /** Draws player buttons at their saved positions and scale, using band defaults. */
@@ -441,8 +487,9 @@ internal fun PlayerLayoutEditorOverlay(
     specs: List<PlayerControlSpec>,
     placements: Map<String, PlayerControlPlacement>,
     showProgress: Boolean,
-    onPlacementChange: (PlayerControlId, PlayerControlPlacement) -> Unit,
-    onActionChange: (PlayerControlId, PlayerControlId) -> Unit,
+    onPlacementChange: (PlayerControlSlot, PlayerControlPlacement) -> Unit,
+    onActionChange: (PlayerControlSlot, PlayerControlAction) -> Unit,
+    onVisibilityToggle: (PlayerControlSlot) -> Unit,
     onReset: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
@@ -451,7 +498,7 @@ internal fun PlayerLayoutEditorOverlay(
     val window = LocalBitWindow.current
     val density = LocalDensity.current
     val actionOptions = playerActionOptions()
-    var selectedId by remember { mutableStateOf<PlayerControlId?>(null) }
+    var selectedId by remember { mutableStateOf<PlayerControlSlot?>(null) }
     var showActionPicker by remember { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var snapX by remember { mutableStateOf<Float?>(null) }
@@ -500,6 +547,7 @@ internal fun PlayerLayoutEditorOverlay(
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
+                                alpha = if (spec.hidden && selectedId != spec.slot) 0.35f else 1f
                             }
                             .pointerInput(spec.slot, canvasSize, density) {
                                 awaitEachGesture {
@@ -529,7 +577,7 @@ internal fun PlayerLayoutEditorOverlay(
                                             val ownH = (ownSize?.second ?: spec.sizeDp).toFloat()
                                             val halfW = ownW * start.scale / 2f
                                             val halfH = ownH * start.scale / 2f
-                                            val threshold = with(density) { 10.dp.toPx() }
+                                            val threshold = with(density) { 12.dp.toPx() }
                                             fun dpPx(value: Float): Float = with(density) { value.dp.toPx() }
 
                                             var bestX = rawCx
@@ -692,7 +740,7 @@ internal fun PlayerLayoutEditorOverlay(
                 color = CloudMuted,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.size(6.dp))
@@ -738,7 +786,7 @@ internal fun PlayerLayoutEditorOverlay(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 92.dp)
+                            modifier = Modifier.widthIn(max = 80.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
@@ -785,6 +833,38 @@ internal fun PlayerLayoutEditorOverlay(
                     draft[activeSelected.key] = next
                     currentOnPlacementChange(activeSelected, next)
                 }
+                Spacer(Modifier.width(6.dp))
+                Pressable(onClick = { onVisibilityToggle(activeSelected) }) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (selectedSpec.hidden) BitCyan.copy(alpha = 0.24f)
+                                else Color(0x33FFFFFF)
+                            )
+                            .border(
+                                1.dp,
+                                if (selectedSpec.hidden) BitCyan.copy(alpha = 0.55f)
+                                else Color(0x33FFFFFF),
+                                RoundedCornerShape(50)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (selectedSpec.hidden) R.drawable.ic_eye else R.drawable.ic_eye_off
+                            ),
+                            contentDescription = if (selectedSpec.hidden) {
+                                s.extra4.playerLayoutShow
+                            } else {
+                                s.extra4.playerLayoutHide
+                            },
+                            tint = if (selectedSpec.hidden) BitCyan else Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -793,29 +873,72 @@ internal fun PlayerLayoutEditorOverlay(
                 windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra4.playerLayoutPickAction,
                 subtitle = selectedSpec?.title,
-                maxWidth = 420.dp,
+                maxWidth = 480.dp,
                 onClose = { showActionPicker = false }
             ) {
-                actionOptions.forEach { option ->
-                    val selected = option.id == selectedSpec?.action
-                    PickerRow(
-                        title = option.title,
-                        selected = selected,
-                        leading = {
-                            Icon(
-                                painter = painterResource(option.icon),
-                                contentDescription = null,
-                                tint = if (selected) BitCyan else Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    actionOptions.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { option ->
+                                ActionPickerCell(
+                                    option = option,
+                                    selected = option.id == selectedSpec?.action,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    showActionPicker = false
+                                    onActionChange(activeSelected, option.id)
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
-                    ) {
-                        showActionPicker = false
-                        onActionChange(activeSelected, option.id)
                     }
-                    Spacer(Modifier.size(6.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ActionPickerCell(
+    option: PlayerActionOption,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Pressable(onClick = onClick, modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(
+                    if (selected) BitCyan.copy(alpha = 0.22f)
+                    else Color(0x1AFFFFFF)
+                )
+                .border(
+                    1.dp,
+                    if (selected) BitCyan.copy(alpha = 0.55f)
+                    else Color(0x14FFFFFF),
+                    shape
+                )
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(option.icon),
+                contentDescription = null,
+                tint = if (selected) BitCyan else Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = option.title,
+                color = if (selected) BitCyan else Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
