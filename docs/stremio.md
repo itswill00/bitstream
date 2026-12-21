@@ -27,7 +27,10 @@ detail pages.
   streams are skipped for now. They need a torrent/debrid resolver or an
   external-player hand-off and are intentionally outside this first pass.
 - Addon-specific configuration pages are not embedded. Paste the configured
-  manifest URL as provided by the addon.
+  manifest URL as provided by the addon. A base template manifest such as
+  `https://aiostreams.elfhosted.com/stremio/manifest.json` has no resources
+  until configured; use the generated install link from its configure page
+  instead.
 - Manifest URLs can contain tokens or debrid keys, so they are stored encrypted
   through `SecureSecrets` and excluded from backups.
 - Addon manifest, catalog and stream responses are capped at 1 MB with a 15

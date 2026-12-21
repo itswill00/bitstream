@@ -152,7 +152,7 @@ object StremioAddons {
             val needsConfiguration =
                 hints?.optBoolean("configurationRequired", false) == true ||
                     (hints?.optBoolean("configurable", false) == true &&
-                        (raw?.optJSONArray("resources")?.length() ?: 0) == 0)
+                        (raw.optJSONArray("resources")?.length() ?: 0) == 0)
             if (needsConfiguration) {
                 return@withContext StremioInstallResult.Failure(
                     StremioInstallError.NeedsConfiguration
