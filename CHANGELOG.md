@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.21-2206](https://github.com/itswill00/bitstream/releases/tag/v2026.12.21-2206)
+
+> **Release focus:** remove the movable button layout editor and restore the
+> default player HUD, including the top-right settings gear.
+>
+> **Full diff:** [v2026.12.21-1910...v2026.12.21-2206](https://github.com/itswill00/bitstream/compare/v2026.12.21-1910...v2026.12.21-2206)
+
+### Removed
+
+- **Player layout editor**: revert the movable button layout editor and its
+  Settings shortcut so the default player band is back, with the centered title
+  and direct aspect cycling kept. Existing custom layout preferences are ignored.
+  Commit: [`cd5617d`](https://github.com/itswill00/bitstream/commit/cd5617d)
+
 ## [2026.12.21-1910](https://github.com/itswill00/bitstream/releases/tag/v2026.12.21-1910)
 
 > **Release focus:** fix CloudStream extensions that depend on AndroidX
