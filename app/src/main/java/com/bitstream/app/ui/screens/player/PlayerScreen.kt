@@ -662,38 +662,7 @@ fun PlayerScreen(
     val watchKeyValue = key ?: watchKey(apiName, title)
 
     // Player preferences (read once; settings aren't reachable from the player).
-    val prefs = remember {
-        PlayerScreenPrefs(
-            doubleTapMs = SettingsPrefs.doubleTapSeekMs(context),
-            keepScreenOnPref = SettingsPrefs.keepScreenOn(context),
-            longPressEnabled = SettingsPrefs.longPressSpeed(context),
-            controlsTimeoutSec = SettingsPrefs.controlsTimeoutSec(context),
-            gestureSeekEnabled = SettingsPrefs.gestureSeek(context),
-            gestureBrightnessEnabled = SettingsPrefs.gestureBrightness(context),
-            gestureVolumeEnabled = SettingsPrefs.gestureVolume(context),
-            autoNextSource = SettingsPrefs.autoPlayNextSource(context),
-            autoNextEpisode = SettingsPrefs.autoNextEpisode(context),
-            skipIntroSeconds = SettingsPrefs.skipIntroSeconds(context),
-            skipStampsEnabled = SettingsPrefs.skipStamps(context),
-            autoSkipEnabled = SettingsPrefs.autoSkip(context),
-            autoSkipCountdownSec = SettingsPrefs.autoSkipCountdown(context),
-            defaultQuality = SettingsPrefs.defaultQualityHeight(context),
-            showPlayerSource = InterfacePrefs.playerShowSource(context),
-            showPlayerEpisode = InterfacePrefs.playerShowEpisode(context),
-            showPlayerResolution = InterfacePrefs.playerShowResolution(context),
-            showPlayerProgress = InterfacePrefs.playerShowProgress(context),
-            showPlayerChips = InterfacePrefs.playerShowChips(context),
-            playerIconsOnly = InterfacePrefs.playerIconsOnly(context),
-            showSmoothChip = InterfacePrefs.playerShowSmooth(context),
-            showPlayerTitle = InterfacePrefs.playerShowTitle(context),
-            showPlayerLock = InterfacePrefs.playerShowLock(context),
-            showPlayerSettings = InterfacePrefs.playerShowMore(context),
-            orientationPref = SettingsPrefs.orientation(context),
-            autoSubtitle = SettingsPrefs.autoSubtitle(context),
-            pipEnabled = SettingsPrefs.pipEnabled(context),
-            autoPip = SettingsPrefs.autoPip(context),
-        )
-    }
+    val prefs = remember { loadPlayerScreenPrefs(context) }
     // Outlives the composition, so the last progress write still lands when the
     // player is closed (a composition-scoped job would be cancelled mid-write).
     val progressScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
@@ -781,15 +750,7 @@ fun PlayerScreen(
         SubtitlePrefs.titleState(context, watchKeyValue)
     }
     var downloadedSubs by remember {
-        mutableStateOf(
-            savedSubtitleState?.takeIf { it.episode == currentData }
-                ?.files
-                // A file that is gone or not a subtitle would make media3 disable
-                // the track, so it is dropped instead of re-attached.
-                ?.filter { SubtitleFiles.isUsableRef(context, it.url) }
-                ?.map { subtitleFile(it.lang, it.url) }
-                ?: emptyList()
-        )
+        mutableStateOf(initialDownloadedSubs(context, savedSubtitleState, currentData))
     }
     // The user's subtitle choice, remembered so it survives source rebuilds.
     var selectedSubtitleKey by remember { mutableStateOf<String?>(null) }
@@ -861,44 +822,7 @@ fun PlayerScreen(
 
     // Mirror CloudStream: app OkHttp client (+provider interceptor), real UA.
     val dataSourceFactory = remember(variant) {
-        val link = runCatching {
-            @Suppress("DEPRECATION")
-            ExtractorLink(
-                source = variant.source ?: "Bitstream",
-                name = title,
-                url = variant.url,
-                referer = variant.referer ?: "",
-                quality = 0,
-                headers = decodeHeaders(variant.headers),
-                type = when (variant.type) {
-                    "M3U8" -> ExtractorLinkType.M3U8
-                    "DASH" -> ExtractorLinkType.DASH
-                    else -> ExtractorLinkType.VIDEO
-                }
-            )
-        }.getOrNull()
-
-        val interceptor = runCatching {
-            apiName?.let { APIHolder.getApiFromNameNull(it)?.getVideoInterceptor(link!!) }
-        }.getOrNull()
-
-        val client = if (interceptor != null) {
-            app.baseClient.newBuilder().addInterceptor(interceptor).build()
-        } else {
-            app.baseClient
-        }
-
-        val userAgent = decodeHeaders(variant.headers).entries
-            .firstOrNull { it.key.equals("User-Agent", true) }?.value ?: USER_AGENT
-
-        val props = decodeHeaders(variant.headers).toMutableMap()
-        variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
-            if (props.keys.none { it.equals("referer", true) }) props["referer"] = ref
-        }
-
-        OkHttpDataSource.Factory(client).setUserAgent(userAgent).apply {
-            if (props.isNotEmpty()) setDefaultRequestProperties(props)
-        }.let { DefaultDataSource.Factory(context, it) }
+        buildPlayerDataSourceFactory(context, variant, title, apiName)
     }
 
     // The player is created once and kept alive; each new source is applied as a
@@ -926,73 +850,22 @@ fun PlayerScreen(
     }
 
     val allSubtitleTracks = remember(effectiveTracks, downloadedSubs) {
-        // The provider list and the download list can both contain the same URL;
-        // one entry per URL is enough and keeps the picker free of exact copies.
-        (effectiveTracks + downloadedSubs.map { SubtitleTrack(it.url, it.lang, it.langTag) })
-            .distinctBy { it.url }
+        mergeSubtitleTracks(effectiveTracks, downloadedSubs)
     }
 
     val uppercaseSubtitles = subStyleState.value.uppercase
     val mediaItem = remember(variant, effectiveSubtitles, downloadedSubs, uppercaseSubtitles) {
-        val subs = allSubtitleTracks.mapIndexedNotNull { index, track ->
-            runCatching {
-                val fixed = fixedSubtitleUrl(track.url)
-                MediaItem.SubtitleConfiguration.Builder(Uri.parse(fixed))
-                    .setId(track.url)
-                    .setMimeType(mimeForSubtitle(fixed))
-                    .setLanguage(track.langTag ?: track.lang.takeIf { it.isNotBlank() })
-                    .setLabel(subtitleDisplayLabel(track, index))
-                    .build()
-            }.getOrNull()
-        }
-        MediaItem.Builder()
-            .setUri(variant.url)
-            .apply { mimeForType(variant.type)?.let { setMimeType(it) } }
-            // The media id only tracks things that change the source itself
-            // (stream, subtitle list, downloads). Timing/style changes are applied
-            // by re-parsing the text track, so they never reload the video.
-            .setMediaId(
-                "${variant.url}|${effectiveSubtitles.orEmpty().hashCode()}|" +
-                    "${downloadedSubs.hashCode()}|up=$uppercaseSubtitles"
-            )
-            .setSubtitleConfigurations(subs)
-            .build()
+        buildSubtitleMediaItem(
+            variant = variant,
+            subtitles = effectiveSubtitles,
+            downloaded = downloadedSubs,
+            uppercase = uppercaseSubtitles,
+            tracks = allSubtitleTracks
+        )
     }
 
     val exo = remember {
-        ExoPlayer.Builder(context)
-            .setRenderersFactory(
-                BoostRenderersFactory(context, SettingsPrefs.softwareDecoding(context))
-            )
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(liveDataSourceFactory)
-                    .setSubtitleParserFactory(subtitleParserFactory)
-            )
-            .setLoadControl(
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(
-                        bufferProfile[0],
-                        bufferProfile[1],
-                        bufferProfile[2],
-                        bufferProfile[3]
-                    )
-                    .build()
-            )
-            .setHandleAudioBecomingNoisy(true)
-            // Keep decoding with the screen off and hold audio focus like a media
-            // app, so playback continues instead of pausing when the display sleeps
-            // or another app briefly takes over the audio output.
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .build(),
-                true
-            )
-            .setSeekBackIncrementMs(10_000)
-            .setSeekForwardIncrementMs(10_000)
-            .build()
+        createPlayer(context, liveDataSourceFactory, subtitleParserFactory, bufferProfile)
     }
 
     // Optional GPU frame interpolation. Media3 decides on the first prepare whether
@@ -1001,36 +874,7 @@ fun PlayerScreen(
     // The engine and the decision to run it are the app's own: nothing pauses it
     // behind the user's back. The library still owns the clock and the shaders.
     val smoothMotion = remember(exo) {
-        runCatching {
-            if (isTv) return@runCatching null
-            if (!FrameInterpolationSupport.isSupported(context)) return@runCatching null
-            val motion = MotionController(context, exo).apply {
-                enabled = smoothEnabled
-                maxFps = initialTarget
-            }
-            try {
-                // Install the effect only when the feature is actually on. An
-                // installed effect routes every frame through Media3's GL
-                // pipeline even while switched off, which changes the picture
-                // path (and washes out HDR on some GPUs) for no benefit.
-                if (smoothEnabled) {
-                    // Use the library's tested compute engine unchanged. The
-                    // app-owned shader rewrites were the source of picture
-                    // corruption, so the pipeline and the engine stay upstream.
-                    val effects: List<Effect> = listOf(
-                        FrameInterpolationEffect(motion.control)
-                    )
-                    exo.setVideoEffects(effects)
-                    motion.effectInstalled = true
-                }
-                motion
-            } catch (t: Throwable) {
-                // MotionController registers a listener and a 500ms poll in init;
-                // release it if installing the Media3 effect throws.
-                motion.release()
-                throw t
-            }
-        }.getOrNull()
+        createSmoothMotion(context, exo, isTv, smoothEnabled, initialTarget)
     }
 
     // Ask the panel to run in a mode that matches the engine's output. Without
@@ -4252,195 +4096,200 @@ fun PlayerScreen(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .focusRequester(tvRootFocus)
-            .onPreviewKeyEvent { event ->
-                if (!isTv || anySheetOpen || playbackError != null) {
-                    return@onPreviewKeyEvent false
-                }
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val repeat = event.nativeKeyEvent.repeatCount
-                val step = when {
-                    repeat <= 1 -> 10_000L
-                    repeat <= 4 -> 20_000L
-                    repeat <= 8 -> 30_000L
-                    else -> 60_000L
-                }
-                fun togglePlay() {
-                    runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
-                }
-                when (event.key) {
-                    Key.MediaPlayPause -> {
-                        togglePlay()
-                        bumpControls()
-                        return@onPreviewKeyEvent true
-                    }
-                    Key.MediaPlay -> {
-                        runCatching { exo.play() }
-                        bumpControls()
-                        return@onPreviewKeyEvent true
-                    }
-                    Key.MediaPause -> {
-                        runCatching { exo.pause() }
-                        bumpControls()
-                        return@onPreviewKeyEvent true
-                    }
-                    Key.MediaNext -> {
-                        if (hasNextEpisode) playNextEpisode()
-                        return@onPreviewKeyEvent true
-                    }
-                    Key.MediaPrevious -> {
-                        if (episodeIdx > 0) playEpisode(episodeIdx - 1)
-                        return@onPreviewKeyEvent true
-                    }
-                    Key.MediaFastForward -> {
-                        seekBy(step)
-                        return@onPreviewKeyEvent true
-                    }
-                    Key.MediaRewind -> {
-                        seekBy(-step)
-                        return@onPreviewKeyEvent true
-                    }
-                    Key.Menu -> {
-                        pauseForSheet()
-                        sheets.showSettingsSheet = true
-                        bumpControls()
-                        return@onPreviewKeyEvent true
-                    }
-                }
-                if (controlsVisible) {
-                    // Restart the auto-hide timer while the user navigates the
-                    // controls, but let focus traversal handle the D-pad.
-                    controlsEpoch++
-                    return@onPreviewKeyEvent false
-                }
-                when (event.key) {
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
-                        togglePlay()
-                        bumpControls()
-                        true
-                    }
-                    Key.DirectionLeft -> {
-                        seekBy(-step)
-                        true
-                    }
-                    Key.DirectionRight -> {
-                        seekBy(step)
-                        true
-                    }
-                    Key.DirectionUp, Key.DirectionDown -> {
-                        bumpControls()
-                        true
-                    }
-                    else -> false
-                }
-            }
-            .focusable()
-    ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    keepScreenOn = prefs.keepScreenOnPref
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    // Keep the caption view out of the aspect-ratio frame. In Zoom
-                    // mode that frame grows past the screen, which pushed the
-                    // captions below the bottom edge. As a direct child it always
-                    // spans the screen instead.
-                    subtitleView?.let { captions ->
-                        (captions.parent as? ViewGroup)?.removeView(captions)
-                        addView(
-                            captions,
-                            FrameLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                        )
-                    }
-                    applySubtitleStyle(this, subStyle, inPip)
-                    // Keep the caption clear of the cutout and lift it when the
-                    // controls are up, driven by the View insets so it does not
-                    // recompose the screen while the system bars animate.
-                    ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
-                        applySubtitleLayout(v as PlayerView, subtitleLayout)
-                        insets
-                    }
-                    ViewCompat.requestApplyInsets(this)
-                    applySubtitleLayout(this, subtitleLayout)
-                    playerView = this
-                    player = exo
-                }
-            },
-            update = { view ->
-                // Only touch the view when a value actually changed: assigning the
-                // same resizeMode/keepScreenOn still triggers a requestLayout, and
-                // this block runs on every recompose (for example when the controls
-                // toggle), which showed up as a hitch on each tap.
-                if (view.player !== exo) {
-                    view.player = exo
-                }
-                if (view.keepScreenOn != prefs.keepScreenOnPref) view.keepScreenOn = prefs.keepScreenOnPref
-                if (view.resizeMode != ASPECT_MODES[aspectIndex]) {
-                    view.resizeMode = ASPECT_MODES[aspectIndex]
-                }
-            },
-            onRelease = { view -> view.releaseKnownAspectRatio() },
-            // Pinch to zoom scales the video surface; side-loaded captions are a
-            // separate Compose overlay, so they stay crisp and in place.
+    @Composable
+    fun PlayerStage() {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .scale(videoZoom)
-        )
-
-        // Side-loaded subtitles are drawn here so the delay applies live and the
-        // position is independent of the video's zoom mode.
-        if (sideSubtitleActive) {
-            PlayerSubtitleOverlay(
-                exo = exo,
-                cues = syncCues,
-                offsetMs = overlayOffsetMs,
-                style = subStyle,
-                controlsVisible = controlsVisible,
-                inPip = inPip,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-        }
-
-        if (!isTv) PlayerGestureLayer()
-
-        // Fallback spinner while the controls are hidden or locked (the button
-        // itself is off screen then); with the controls up the buffering shows on
-        // the play/pause button instead, so it never reads as a second element.
-        if (buffering && playbackError == null && (!controlsVisible || locked || inPip)) {
-            Box(
+                .background(Color.Black)
+                .focusRequester(tvRootFocus)
+                .onPreviewKeyEvent { event ->
+                    if (!isTv || anySheetOpen || playbackError != null) {
+                        return@onPreviewKeyEvent false
+                    }
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val repeat = event.nativeKeyEvent.repeatCount
+                    val step = when {
+                        repeat <= 1 -> 10_000L
+                        repeat <= 4 -> 20_000L
+                        repeat <= 8 -> 30_000L
+                        else -> 60_000L
+                    }
+                    fun togglePlay() {
+                        runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
+                    }
+                    when (event.key) {
+                        Key.MediaPlayPause -> {
+                            togglePlay()
+                            bumpControls()
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.MediaPlay -> {
+                            runCatching { exo.play() }
+                            bumpControls()
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.MediaPause -> {
+                            runCatching { exo.pause() }
+                            bumpControls()
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.MediaNext -> {
+                            if (hasNextEpisode) playNextEpisode()
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.MediaPrevious -> {
+                            if (episodeIdx > 0) playEpisode(episodeIdx - 1)
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.MediaFastForward -> {
+                            seekBy(step)
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.MediaRewind -> {
+                            seekBy(-step)
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.Menu -> {
+                            pauseForSheet()
+                            sheets.showSettingsSheet = true
+                            bumpControls()
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+                    if (controlsVisible) {
+                        // Restart the auto-hide timer while the user navigates the
+                        // controls, but let focus traversal handle the D-pad.
+                        controlsEpoch++
+                        return@onPreviewKeyEvent false
+                    }
+                    when (event.key) {
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                            togglePlay()
+                            bumpControls()
+                            true
+                        }
+                        Key.DirectionLeft -> {
+                            seekBy(-step)
+                            true
+                        }
+                        Key.DirectionRight -> {
+                            seekBy(step)
+                            true
+                        }
+                        Key.DirectionUp, Key.DirectionDown -> {
+                            bumpControls()
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                .focusable()
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        keepScreenOn = prefs.keepScreenOnPref
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        // Keep the caption view out of the aspect-ratio frame. In Zoom
+                        // mode that frame grows past the screen, which pushed the
+                        // captions below the bottom edge. As a direct child it always
+                        // spans the screen instead.
+                        subtitleView?.let { captions ->
+                            (captions.parent as? ViewGroup)?.removeView(captions)
+                            addView(
+                                captions,
+                                FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            )
+                        }
+                        applySubtitleStyle(this, subStyle, inPip)
+                        // Keep the caption clear of the cutout and lift it when the
+                        // controls are up, driven by the View insets so it does not
+                        // recompose the screen while the system bars animate.
+                        ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+                            applySubtitleLayout(v as PlayerView, subtitleLayout)
+                            insets
+                        }
+                        ViewCompat.requestApplyInsets(this)
+                        applySubtitleLayout(this, subtitleLayout)
+                        playerView = this
+                        player = exo
+                    }
+                },
+                update = { view ->
+                    // Only touch the view when a value actually changed: assigning the
+                    // same resizeMode/keepScreenOn still triggers a requestLayout, and
+                    // this block runs on every recompose (for example when the controls
+                    // toggle), which showed up as a hitch on each tap.
+                    if (view.player !== exo) {
+                        view.player = exo
+                    }
+                    if (view.keepScreenOn != prefs.keepScreenOnPref) view.keepScreenOn = prefs.keepScreenOnPref
+                    if (view.resizeMode != ASPECT_MODES[aspectIndex]) {
+                        view.resizeMode = ASPECT_MODES[aspectIndex]
+                    }
+                },
+                onRelease = { view -> view.releaseKnownAspectRatio() },
+                // Pinch to zoom scales the video surface; side-loaded captions are a
+                // separate Compose overlay, so they stay crisp and in place.
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0x66000000)),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    color = BitCyan,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(30.dp)
+                    .fillMaxSize()
+                    .scale(videoZoom)
+            )
+
+            // Side-loaded subtitles are drawn here so the delay applies live and the
+            // position is independent of the video's zoom mode.
+            if (sideSubtitleActive) {
+                PlayerSubtitleOverlay(
+                    exo = exo,
+                    cues = syncCues,
+                    offsetMs = overlayOffsetMs,
+                    style = subStyle,
+                    controlsVisible = controlsVisible,
+                    inPip = inPip,
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
+
+            if (!isTv) PlayerGestureLayer()
+
+            // Fallback spinner while the controls are hidden or locked (the button
+            // itself is off screen then); with the controls up the buffering shows on
+            // the play/pause button instead, so it never reads as a second element.
+            if (buffering && playbackError == null && (!controlsVisible || locked || inPip)) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x66000000)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
+
+            // Everything below is the player chrome. It is hidden while the activity is
+            // a PiP window, where only the video (and the buffering spinner) should show.
+            if (!inPip) {
+                PlayerChrome()
+            }
+
+            // Track and playback controls now live in the bottom action bar and the
+            // settings gear, so the two side rails are gone and the video stays clear.
+
         }
-
-        // Everything below is the player chrome. It is hidden while the activity is
-        // a PiP window, where only the video (and the buffering spinner) should show.
-        if (!inPip) {
-            PlayerChrome()
-        }
-
-        // Track and playback controls now live in the bottom action bar and the
-        // settings gear, so the two side rails are gone and the video stays clear.
-
     }
+
+    PlayerStage()
 
     // The sheet bodies live in their own composable. Inline, they pushed
     // PlayerScreen past ART's 16K instruction limit, which left the player
@@ -7409,4 +7258,190 @@ private fun TelemetryCell(label: String, value: String, modifier: Modifier = Mod
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+private fun loadPlayerScreenPrefs(context: Context): PlayerScreenPrefs = PlayerScreenPrefs(
+    doubleTapMs = SettingsPrefs.doubleTapSeekMs(context),
+    keepScreenOnPref = SettingsPrefs.keepScreenOn(context),
+    longPressEnabled = SettingsPrefs.longPressSpeed(context),
+    controlsTimeoutSec = SettingsPrefs.controlsTimeoutSec(context),
+    gestureSeekEnabled = SettingsPrefs.gestureSeek(context),
+    gestureBrightnessEnabled = SettingsPrefs.gestureBrightness(context),
+    gestureVolumeEnabled = SettingsPrefs.gestureVolume(context),
+    autoNextSource = SettingsPrefs.autoPlayNextSource(context),
+    autoNextEpisode = SettingsPrefs.autoNextEpisode(context),
+    skipIntroSeconds = SettingsPrefs.skipIntroSeconds(context),
+    skipStampsEnabled = SettingsPrefs.skipStamps(context),
+    autoSkipEnabled = SettingsPrefs.autoSkip(context),
+    autoSkipCountdownSec = SettingsPrefs.autoSkipCountdown(context),
+    defaultQuality = SettingsPrefs.defaultQualityHeight(context),
+    showPlayerSource = InterfacePrefs.playerShowSource(context),
+    showPlayerEpisode = InterfacePrefs.playerShowEpisode(context),
+    showPlayerResolution = InterfacePrefs.playerShowResolution(context),
+    showPlayerProgress = InterfacePrefs.playerShowProgress(context),
+    showPlayerChips = InterfacePrefs.playerShowChips(context),
+    playerIconsOnly = InterfacePrefs.playerIconsOnly(context),
+    showSmoothChip = InterfacePrefs.playerShowSmooth(context),
+    showPlayerTitle = InterfacePrefs.playerShowTitle(context),
+    showPlayerLock = InterfacePrefs.playerShowLock(context),
+    showPlayerSettings = InterfacePrefs.playerShowMore(context),
+    orientationPref = SettingsPrefs.orientation(context),
+    autoSubtitle = SettingsPrefs.autoSubtitle(context),
+    pipEnabled = SettingsPrefs.pipEnabled(context),
+    autoPip = SettingsPrefs.autoPip(context),
+)
+
+private fun buildPlayerDataSourceFactory(
+    context: Context,
+    variant: StreamVariant,
+    title: String,
+    apiName: String?
+): DataSource.Factory {
+    val link = runCatching {
+        @Suppress("DEPRECATION")
+        ExtractorLink(
+            source = variant.source ?: "Bitstream",
+            name = title,
+            url = variant.url,
+            referer = variant.referer ?: "",
+            quality = 0,
+            headers = decodeHeaders(variant.headers),
+            type = when (variant.type) {
+                "M3U8" -> ExtractorLinkType.M3U8
+                "DASH" -> ExtractorLinkType.DASH
+                else -> ExtractorLinkType.VIDEO
+            }
+        )
+    }.getOrNull()
+
+    val interceptor = runCatching {
+        apiName?.let { APIHolder.getApiFromNameNull(it)?.getVideoInterceptor(link!!) }
+    }.getOrNull()
+
+    val client = if (interceptor != null) {
+        app.baseClient.newBuilder().addInterceptor(interceptor).build()
+    } else {
+        app.baseClient
+    }
+
+    val userAgent = decodeHeaders(variant.headers).entries
+        .firstOrNull { it.key.equals("User-Agent", true) }?.value ?: USER_AGENT
+
+    val props = decodeHeaders(variant.headers).toMutableMap()
+    variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
+        if (props.keys.none { it.equals("referer", true) }) props["referer"] = ref
+    }
+
+    return OkHttpDataSource.Factory(client).setUserAgent(userAgent).apply {
+        if (props.isNotEmpty()) setDefaultRequestProperties(props)
+    }.let { DefaultDataSource.Factory(context, it) }
+}
+
+private fun createPlayer(
+    context: Context,
+    liveDataSourceFactory: MutableDataSourceFactory,
+    subtitleParserFactory: SubtitleParserFactoryImpl,
+    bufferProfile: List<Int>
+): ExoPlayer = ExoPlayer.Builder(context)
+    .setRenderersFactory(
+        BoostRenderersFactory(context, SettingsPrefs.softwareDecoding(context))
+    )
+    .setMediaSourceFactory(
+        DefaultMediaSourceFactory(liveDataSourceFactory)
+            .setSubtitleParserFactory(subtitleParserFactory)
+    )
+    .setLoadControl(
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                bufferProfile[0],
+                bufferProfile[1],
+                bufferProfile[2],
+                bufferProfile[3]
+            )
+            .build()
+    )
+    .setHandleAudioBecomingNoisy(true)
+    .setWakeMode(C.WAKE_MODE_NETWORK)
+    .setAudioAttributes(
+        AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build(),
+        true
+    )
+    .setSeekBackIncrementMs(10_000)
+    .setSeekForwardIncrementMs(10_000)
+    .build()
+
+private fun createSmoothMotion(
+    context: Context,
+    exo: ExoPlayer,
+    isTv: Boolean,
+    smoothEnabled: Boolean,
+    initialTarget: Int
+): MotionController? = runCatching {
+    if (isTv) return@runCatching null
+    if (!FrameInterpolationSupport.isSupported(context)) return@runCatching null
+    val motion = MotionController(context, exo).apply {
+        enabled = smoothEnabled
+        maxFps = initialTarget
+    }
+    try {
+        if (smoothEnabled) {
+            val effects: List<Effect> = listOf(FrameInterpolationEffect(motion.control))
+            exo.setVideoEffects(effects)
+            motion.effectInstalled = true
+        }
+        motion
+    } catch (t: Throwable) {
+        motion.release()
+        throw t
+    }
+}.getOrNull()
+
+private fun initialDownloadedSubs(
+    context: Context,
+    saved: SubtitleTitleState?,
+    currentData: String?
+): List<SubtitleFile> {
+    if (saved == null || saved.episode != currentData) return emptyList()
+    return saved.files
+        .filter { SubtitleFiles.isUsableRef(context, it.url) }
+        .map { subtitleFile(it.lang, it.url) }
+}
+
+private fun mergeSubtitleTracks(
+    providerTracks: List<SubtitleTrack>,
+    downloaded: List<SubtitleFile>
+): List<SubtitleTrack> {
+    return (providerTracks + downloaded.map { SubtitleTrack(it.url, it.lang, it.langTag) })
+        .distinctBy { it.url }
+}
+
+private fun buildSubtitleMediaItem(
+    variant: StreamVariant,
+    subtitles: String?,
+    downloaded: List<SubtitleFile>,
+    uppercase: Boolean,
+    tracks: List<SubtitleTrack>
+): MediaItem {
+    val subs = tracks.mapIndexedNotNull { index, track ->
+        runCatching {
+            val fixed = fixedSubtitleUrl(track.url)
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(fixed))
+                .setId(track.url)
+                .setMimeType(mimeForSubtitle(fixed))
+                .setLanguage(track.langTag ?: track.lang.takeIf { it.isNotBlank() })
+                .setLabel(subtitleDisplayLabel(track, index))
+                .build()
+        }.getOrNull()
+    }
+    return MediaItem.Builder()
+        .setUri(variant.url)
+        .apply { mimeForType(variant.type)?.let { setMimeType(it) } }
+        .setMediaId(
+            "${variant.url}|${subtitles.orEmpty().hashCode()}|" +
+                "${downloaded.hashCode()}|up=$uppercase"
+        )
+        .setSubtitleConfigurations(subs)
+        .build()
 }
