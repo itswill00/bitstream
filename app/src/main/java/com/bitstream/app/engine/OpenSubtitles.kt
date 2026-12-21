@@ -49,10 +49,10 @@ object OpenSubtitles {
         episode: Int? = null,
         type: String? = null
     ): List<Result> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (apiKey.isBlank()) return@runCatching emptyList()
+        catchingCancellation {
+            if (apiKey.isBlank()) return@catchingCancellation emptyList()
             val useImdb = (imdbId ?: 0) > 0
-            if (!useImdb && query.isBlank()) return@runCatching emptyList()
+            if (!useImdb && query.isBlank()) return@catchingCancellation emptyList()
 
             // Mirror CloudStream: search by imdb_id when we have it (exact), else by
             // text, and always narrow by language/year/season/episode.
@@ -69,7 +69,7 @@ object OpenSubtitles {
             }
 
             val text = app.get(url, headers = headers(apiKey)).text
-            val data = JSONObject(text).optJSONArray("data") ?: return@runCatching emptyList()
+            val data = JSONObject(text).optJSONArray("data") ?: return@catchingCancellation emptyList()
             val out = mutableListOf<Result>()
             for (i in 0 until data.length()) {
                 val attributes = data.optJSONObject(i)?.optJSONObject("attributes") ?: continue
@@ -158,7 +158,7 @@ object OpenSubtitles {
     suspend fun login(apiKey: String, username: String, password: String): LoginResult =
         withContext(Dispatchers.IO) {
             if (apiKey.isBlank()) return@withContext LoginResult(null, ERR_MISSING_KEY)
-            runCatching {
+            catchingCancellation {
                 val response = app.post(
                     url = "$HOST/login",
                     headers = headers(apiKey),
@@ -167,7 +167,7 @@ object OpenSubtitles {
                 val body = response.text
                 // Never log the body: a successful login response carries the bearer token.
                 AppLog.d("OpenSubtitles", "login HTTP ${response.code}")
-                val json = runCatching { JSONObject(body) }.getOrNull()
+                val json = catchingCancellation { JSONObject(body) }.getOrNull()
                 val token = json?.optString("token")?.takeIf { it.isNotBlank() }
                 if (token != null) {
                     LoginResult(token, null)
@@ -195,8 +195,8 @@ object OpenSubtitles {
         token: String,
         language: String
     ): File? = withContext(Dispatchers.IO) {
-        runCatching {
-            if (apiKey.isBlank()) return@runCatching null
+        catchingCancellation {
+            if (apiKey.isBlank()) return@catchingCancellation null
 
             suspend fun request(bearer: String) = app.post(
                 url = "$HOST/download",
@@ -223,23 +223,23 @@ object OpenSubtitles {
             val link = JSONObject(body).optString("link")
             if (link.isBlank()) {
                 AppLog.w("OpenSubtitles", "download refused: HTTP ${response.code}")
-                return@runCatching null
+                return@catchingCancellation null
             }
 
             val bytes = SubtitleFiles.readLimited(app.get(link).okhttpResponse.body)
-                ?: return@runCatching null
+                ?: return@catchingCancellation null
             val text = if (bytes.size > 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
                 unzipFirstSubtitle(bytes)
             } else {
                 bytes.toString(Charsets.UTF_8)
-            } ?: return@runCatching null
-            if (text.isBlank()) return@runCatching null
+            } ?: return@catchingCancellation null
+            if (text.isBlank()) return@catchingCancellation null
             val extension = SubtitleFiles.extensionFor(text)
             if (extension == null) {
                 // A 200 with an HTML error page used to be saved as .srt, and
                 // media3 then disabled the track on every playback.
                 AppLog.w("OpenSubtitles", "fileId=$fileId did not return a subtitle")
-                return@runCatching null
+                return@catchingCancellation null
             }
 
             val file = File(

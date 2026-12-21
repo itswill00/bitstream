@@ -32,8 +32,8 @@ object SubSource {
         episode: Int? = null,
         isTv: Boolean = false
     ): List<Result> = withContext(Dispatchers.IO) {
-        runCatching {
-            if ((imdbId ?: 0) <= 0) return@runCatching emptyList()
+        catchingCancellation {
+            if ((imdbId ?: 0) <= 0) return@catchingCancellation emptyList()
             val requested = SubtitleLanguages.englishName(language)
 
             val searchText = app.post(
@@ -46,14 +46,14 @@ object SubSource {
                 )
             ).text
             val results = JSONObject(searchText).optJSONArray("results")
-                ?: return@runCatching emptyList()
-            val first = results.optJSONObject(0) ?: return@runCatching emptyList()
+                ?: return@catchingCancellation emptyList()
+            val first = results.optJSONObject(0) ?: return@catchingCancellation emptyList()
             val link = first.optString("link").takeIf { it.isNotBlank() }
-                ?: return@runCatching emptyList()
+                ?: return@catchingCancellation emptyList()
 
             val listText = app.get(url = "$API${link.replace("series", "subtitles")}").text
             val subtitles = JSONObject(listText).optJSONArray("subtitles")
-                ?: return@runCatching emptyList()
+                ?: return@catchingCancellation emptyList()
 
             val out = mutableListOf<Result>()
             for (i in 0 until subtitles.length()) {
@@ -96,15 +96,15 @@ object SubSource {
     /** Resolves a result's download token and extracts the zip into the cache. */
     suspend fun download(context: Context, link: String, language: String): File? =
         withContext(Dispatchers.IO) {
-            runCatching {
-                if (link.isBlank()) return@runCatching null
+            catchingCancellation {
+                if (link.isBlank()) return@catchingCancellation null
                 val detail = JSONObject(app.get("$API/subtitle/$link").text)
                 val token = detail.optJSONObject("subtitle")?.optString("download_token")
                     ?.takeIf { it.isNotBlank() }
-                    ?: return@runCatching null
+                    ?: return@catchingCancellation null
                 val bytes = SubtitleFiles.readLimited(
                     app.get("$API/subtitle/download/$token").okhttpResponse.body
-                ) ?: return@runCatching null
+                ) ?: return@catchingCancellation null
                 val file = SubtitleFiles.savePayload(context, "subsrc", language, bytes)
                 if (file == null) AppLog.w("SubSource", "download did not return a subtitle")
                 file

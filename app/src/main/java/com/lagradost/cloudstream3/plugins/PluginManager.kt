@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.plugins
 
 import android.content.Context
 import android.util.Log
+import com.bitstream.app.engine.catchingCancellation
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.plugins.RepositoryManager.ONLINE_PLUGINS_FOLDER
 import com.lagradost.cloudstream3.plugins.RepositoryManager.sanitize
@@ -171,7 +172,7 @@ object PluginManager {
     private suspend fun download(url: String, target: File): Boolean =
         withContext(Dispatchers.IO) {
             val tmp = File(target.parentFile, target.name + ".tmp")
-            runCatching {
+            catchingCancellation {
                 target.parentFile?.mkdirs()
                 runCatching { tmp.delete() }
                 val bytes = fetchBytes(url)
@@ -201,14 +202,14 @@ object PluginManager {
         } else {
             url
         }
-        suspend fun fetch(target: String): ByteArray? = runCatching {
+        suspend fun fetch(target: String): ByteArray? = catchingCancellation {
             val response = app.get(target)
-            if (response.code !in 200..299) return@runCatching null
+            if (response.code !in 200..299) return@catchingCancellation null
             val bytes = response.okhttpResponse.body.bytes()
-            if (bytes.isEmpty()) return@runCatching null
+            if (bytes.isEmpty()) return@catchingCancellation null
             // A .cs3 is a zip archive. A 200 HTML error page must never be saved as
             // a plugin file, or it can never be loaded again.
-            if (bytes[0] == '<'.code.toByte()) return@runCatching null
+            if (bytes[0] == '<'.code.toByte()) return@catchingCancellation null
             bytes
         }.getOrNull()
         return fetch(primary) ?: if (primary != url) fetch(url) else null

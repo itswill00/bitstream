@@ -263,22 +263,28 @@ object Engine {
         }
     }
 
-    /** Fetches every configured repo once, then installs the default provider set. */
+    /**
+     * Fetches every configured repo once, then installs the default provider set.
+     * Returns false only when no repository could be read or none returned any
+     * plugins, so a single permanently-missing/uninstalled default provider does
+     * not force a full network resync on every app launch.
+     */
     private suspend fun installDefaults(context: Context): Boolean {
         val repos = RepositoryManager.getRepositories().toList().distinctBy { it.url }
 
-        var failed = false
+        var repoReadOk = false
         val allPlugins = repos.flatMap { repo ->
             val result = catchingCancellation { RepositoryManager.getRepoPlugins(repo) }
-            if (result.isFailure) {
-                failed = true
-                log("Repository ${repo.name}: ${result.exceptionOrNull()?.message}")
+            if (result.isSuccess) repoReadOk = true
+            result.onFailure { error ->
+                log("Repository ${repo.name}: ${error.message}")
             }
             result.getOrDefault(emptyList())
         }.distinctBy { it.second.internalName.lowercase() }
-        if (allPlugins.isEmpty()) return false
+        if (!repoReadOk || allPlugins.isEmpty()) return false
 
         val byName = allPlugins.groupBy { it.second.internalName.lowercase() }
+        var installFailed = false
 
         DEFAULT_PROVIDERS.forEach { name ->
             if (PluginRemovalPrefs.isRemoved(context, name)) {
@@ -288,6 +294,7 @@ object Engine {
             val entry = byName[name.lowercase()]?.firstOrNull { it.second.url.isNotBlank() }
             if (entry == null) {
                 log("Install $name: not found")
+                installFailed = true
                 return@forEach
             }
             val installed = PluginManager.installedVersion(
@@ -301,9 +308,12 @@ object Engine {
             val force = installed != null && entry.second.version > installed
             val ok = PluginManager.install(context, entry.second, entry.first, force = force)
             log("Install $name: ${if (ok) "ok" else "failed"}")
-            if (!ok) failed = true
+            if (!ok) installFailed = true
             delay(250)
         }
-        return !failed
+        if (installFailed) {
+            log("Some default providers failed; keeping the current set")
+        }
+        return true
     }
 }

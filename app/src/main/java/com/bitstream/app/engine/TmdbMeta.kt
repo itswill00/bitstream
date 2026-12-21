@@ -182,13 +182,15 @@ object TmdbMeta {
         val cacheKey = "$clean|$year|$isTv|$includeStills|$seasonKey"
         cache[cacheKey]?.let { return@withContext it }
 
-        val match = runCatching { findBestMatch(clean, isTv, year) }.getOrNull()
+        val match = catchingCancellation { findBestMatch(clean, isTv, year) }.getOrNull()
             ?: return@withContext Enrichment()
         val (id, tv) = match
 
-        val details = runCatching { fetchDetails(id, tv) }.getOrNull()
+        val details = catchingCancellation { fetchDetails(id, tv) }.getOrNull()
         val stills = if (tv && includeStills) {
-            runCatching { fetchStills(id, seasons.ifEmpty { listOf(1) }) }.getOrDefault(emptyMap())
+            catchingCancellation {
+                fetchStills(id, seasons.ifEmpty { listOf(1) })
+            }.getOrDefault(emptyMap())
         } else {
             emptyMap()
         }
@@ -214,11 +216,11 @@ object TmdbMeta {
             val cacheKey = "$clean|$year|$isTv"
             imdbCache[cacheKey]?.let { return@withContext it.ifBlank { null } }
 
-            val match = runCatching { findBestMatch(clean, isTv, year) }.getOrNull()
+            val match = catchingCancellation { findBestMatch(clean, isTv, year) }.getOrNull()
                 ?: return@withContext null
             val (id, tv) = match
             val kind = if (tv) "tv" else "movie"
-            val imdb = runCatching {
+            val imdb = catchingCancellation {
                 val root = getJson("$kind/$id/external_ids")
                 root.optString("imdb_id").takeIf { it.isNotBlank() }
             }.getOrNull()
@@ -234,7 +236,7 @@ object TmdbMeta {
             if (clean.isBlank()) return@withContext null
             val cacheKey = "$clean|$year|$isTv"
             idCache[cacheKey]?.takeIf { it > 0 }?.let { return@withContext it }
-            val id = runCatching { findBestMatch(clean, isTv, year)?.first }.getOrNull()
+            val id = catchingCancellation { findBestMatch(clean, isTv, year)?.first }.getOrNull()
             if (id != null && id > 0) idCache.boundedPut(cacheKey, id)
             id
         }
@@ -349,7 +351,7 @@ object TmdbMeta {
     private suspend fun fetchStills(id: Int, seasons: List<Int>): Map<Pair<Int, Int>, String> {
         val out = mutableMapOf<Pair<Int, Int>, String>()
         for (season in seasons) {
-            val root = runCatching {
+            val root = catchingCancellation {
                 getJson("tv/$id/season/$season", mapOf("language" to "en-US"))
             }.getOrNull() ?: continue
 

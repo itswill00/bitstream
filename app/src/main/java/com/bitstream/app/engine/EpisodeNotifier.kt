@@ -155,7 +155,7 @@ object EpisodeNotifier {
      */
     private suspend fun airedSince(context: Context, entry: WatchlistEntry): List<Aired> {
         val id = TmdbMeta.tmdbId(entry.title, entry.year, isTv = true) ?: return emptyList()
-        val root = runCatching {
+        val root = catchingCancellation {
             TmdbMeta.getJson("tv/$id", mapOf("language" to "en-US"))
         }.getOrNull() ?: return emptyList()
         val last = root.optJSONObject("last_episode_to_air") ?: return emptyList()
@@ -175,7 +175,7 @@ object EpisodeNotifier {
             // Same season: list every episode between the last notified one and the
             // newest. A season jump just reports the newest, which is what is known.
             if (season == from.season) {
-                val episodes = runCatching {
+                val episodes = catchingCancellation {
                     TmdbMeta.getJson(
                         "tv/$id/season/$season",
                         mapOf("language" to "en-US")
@@ -202,7 +202,7 @@ object EpisodeNotifier {
         context: Context,
         entry: WatchlistEntry,
         aired: Aired
-    ): Boolean = runCatching {
+    ): Boolean = catchingCancellation {
         val manager = NotificationManagerCompat.from(context)
         // A missing runtime permission (Android 13+) or a disabled channel would
         // silently drop the notification, yet the caller would still mark the
@@ -217,7 +217,7 @@ object EpisodeNotifier {
                     context,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED)
-        if (!allowed) return@runCatching false
+        if (!allowed) return@catchingCancellation false
         // Tapping the alert now opens the series itself instead of the bare app,
         // so the user lands on the episode list they just got told about.
         val deepLink = if (!entry.apiName.isNullOrBlank() && entry.url.isNotBlank()) {
@@ -266,13 +266,13 @@ object EpisodeNotifier {
     /** Downloads a small bitmap for the notification; null on any failure. */
     private suspend fun loadPoster(url: String?): Bitmap? {
         if (url.isNullOrBlank()) return null
-        return runCatching {
+        return catchingCancellation {
             // Use the shared client so DoH/proxy settings apply, and bound the
             // payload before decoding so a huge image cannot exhaust memory.
             val bytes = SubtitleFiles.readLimited(
                 app.get(url).okhttpResponse.body,
                 maxBytes = 2 * 1024 * 1024
-            ) ?: return@runCatching null
+            ) ?: return@catchingCancellation null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             val largest = maxOf(bounds.outWidth, bounds.outHeight)

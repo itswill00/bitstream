@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.plugins
 
 import android.content.Context
+import com.bitstream.app.engine.catchingCancellation
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
 import kotlinx.serialization.json.Json
@@ -121,9 +122,9 @@ object RepositoryManager {
      * HTML error page, so HTML is rejected as well. Returning null here is what
      * lets [getText] fall back to the raw URL when the mirror does not have the file.
      */
-    private suspend fun fetchText(url: String): String? = runCatching {
+    private suspend fun fetchText(url: String): String? = catchingCancellation {
         val response = app.get(url)
-        if (response.code !in 200..299) return@runCatching null
+        if (response.code !in 200..299) return@catchingCancellation null
         val body = response.text.trim().trimStart('\uFEFF')
         if (body.isEmpty() || body.startsWith("<")) null else body
     }.getOrNull()
@@ -182,7 +183,7 @@ object RepositoryManager {
         val url = normalizeRepoInput(input).substringBefore('#').substringBefore('?').trimEnd('/')
         Regex("^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+?)(?:\\.git)?$").find(url)?.let { m ->
             val (u, r) = m.destructured
-            val branch = runCatching {
+            val branch = catchingCancellation {
                 val body = app.get("https://api.github.com/repos/$u/$r").text
                 Regex("\"default_branch\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
             }.getOrNull()

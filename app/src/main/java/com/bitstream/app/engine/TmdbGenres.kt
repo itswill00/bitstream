@@ -101,14 +101,14 @@ object TmdbGenres {
         val cacheKey = "$isTv|$lang"
         genreCache[cacheKey]?.let { return@withContext it }
 
-        val localizedResult = runCatching { fetchGenres(isTv, lang) }
+        val localizedResult = catchingCancellation { fetchGenres(isTv, lang) }
         val localized = localizedResult.getOrNull().orEmpty()
         if (localized.isNotEmpty()) {
             if (genreCache.size >= MAX_CACHE) genreCache.clear()
             genreCache[cacheKey] = localized
             return@withContext localized
         }
-        val fallbackResult = runCatching { fetchGenres(isTv, "en-US") }
+        val fallbackResult = catchingCancellation { fetchGenres(isTv, "en-US") }
         val list = fallbackResult.getOrNull().orEmpty()
         if (list.isNotEmpty()) {
             if (genreCache.size >= MAX_CACHE) genreCache.clear()

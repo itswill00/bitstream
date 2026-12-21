@@ -45,8 +45,8 @@ object WebSubtitles {
         episode: Int? = null,
         type: String? = null
     ): List<Result> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (query.isBlank() && (imdbId ?: 0) <= 0) return@runCatching emptyList()
+        catchingCancellation {
+            if (query.isBlank() && (imdbId ?: 0) <= 0) return@catchingCancellation emptyList()
             val params = buildList {
                 if (imdbId != null && imdbId > 0) {
                     add("imdb" to String.format(Locale.US, "tt%07d", imdbId))
@@ -59,7 +59,7 @@ object WebSubtitles {
                 "${it.first}=${URLEncoder.encode(it.second, "UTF-8")}"
             }
             val text = app.get(url, headers = mapOf("User-Agent" to "Bitstream v1.0")).text
-            val data = JSONObject(text).optJSONArray("data") ?: return@runCatching emptyList()
+            val data = JSONObject(text).optJSONArray("data") ?: return@catchingCancellation emptyList()
 
             val out = mutableListOf<Result>()
             for (i in 0 until data.length()) {
@@ -100,21 +100,21 @@ object WebSubtitles {
     /** Downloads and returns the subtitle file (best effort). */
     suspend fun download(context: Context, url: String, language: String): File? =
         withContext(Dispatchers.IO) {
-            runCatching {
-                if (url.isBlank()) return@runCatching null
+            catchingCancellation {
+                if (url.isBlank()) return@catchingCancellation null
                 val bytes = SubtitleFiles.readLimited(app.get(url).okhttpResponse.body)
-                    ?: return@runCatching null
+                    ?: return@catchingCancellation null
                 val text = if (bytes.size > 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
                     OpenSubtitles.unzipFirstSubtitle(bytes)
                 } else {
                     bytes.toString(Charsets.UTF_8)
-                } ?: return@runCatching null
-                if (text.isBlank()) return@runCatching null
+                } ?: return@catchingCancellation null
+                if (text.isBlank()) return@catchingCancellation null
 
                 val extension = SubtitleFiles.extensionFor(text)
                 if (extension == null) {
                     AppLog.w("WebSubtitles", "download did not return a subtitle")
-                    return@runCatching null
+                    return@catchingCancellation null
                 }
                 val file = File(
                     SubtitleFiles.dir(context),

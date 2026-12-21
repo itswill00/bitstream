@@ -47,16 +47,16 @@ object Subdl {
         if (email.isBlank() || password.isBlank()) {
             return@withContext LoginResult(null, ERR_MISSING_CREDENTIALS)
         }
-        runCatching {
+        catchingCancellation {
             val body = app.post(
                 url = "$API/login",
                 json = mapOf("email" to email.trim(), "password" to password)
             ).text
-            val token = runCatching { JSONObject(body).optString("token") }.getOrNull()
+            val token = catchingCancellation { JSONObject(body).optString("token") }.getOrNull()
                 ?.takeIf { it.isNotBlank() }
-                ?: return@runCatching LoginResult(
+                ?: return@catchingCancellation LoginResult(
                     null,
-                    runCatching { JSONObject(body).optString("message") }.getOrNull()
+                    catchingCancellation { JSONObject(body).optString("message") }.getOrNull()
                         ?.takeIf { it.isNotBlank() } ?: ERR_FAILED
                 )
 
@@ -64,7 +64,7 @@ object Subdl {
                 url = "$API/user/userApi",
                 headers = mapOf("Authorization" to "Bearer $token")
             ).text
-            val key = runCatching { JSONObject(keyBody).optString("api_key") }.getOrNull()
+            val key = catchingCancellation { JSONObject(keyBody).optString("api_key") }.getOrNull()
                 ?.takeIf { it.isNotBlank() }
             if (key == null) LoginResult(null, ERR_NO_KEY)
             else LoginResult(key, null)
@@ -83,9 +83,9 @@ object Subdl {
         season: Int? = null,
         episode: Int? = null
     ): List<Result> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (apiKey.isBlank()) return@runCatching emptyList()
-            if ((imdbId ?: 0) <= 0 && query.isBlank()) return@runCatching emptyList()
+        catchingCancellation {
+            if (apiKey.isBlank()) return@catchingCancellation emptyList()
+            if ((imdbId ?: 0) <= 0 && query.isBlank()) return@catchingCancellation emptyList()
 
             val params = buildList {
                 add("api_key" to apiKey)
@@ -107,7 +107,7 @@ object Subdl {
                 url = url,
                 headers = mapOf("Accept" to "application/json")
             ).text
-            val data = JSONObject(text).optJSONArray("subtitles") ?: return@runCatching emptyList()
+            val data = JSONObject(text).optJSONArray("subtitles") ?: return@catchingCancellation emptyList()
 
             val out = mutableListOf<Result>()
             for (i in 0 until data.length()) {
@@ -139,11 +139,11 @@ object Subdl {
     /** Downloads a result's zip and extracts the subtitle into the cache. */
     suspend fun download(context: Context, path: String, language: String): File? =
         withContext(Dispatchers.IO) {
-            runCatching {
-                if (path.isBlank()) return@runCatching null
+            catchingCancellation {
+                if (path.isBlank()) return@catchingCancellation null
                 val url = if (path.startsWith("http")) path else "$DOWNLOAD$path"
                 val bytes = SubtitleFiles.readLimited(app.get(url).okhttpResponse.body)
-                    ?: return@runCatching null
+                    ?: return@catchingCancellation null
                 val file = SubtitleFiles.savePayload(context, "subdl", language, bytes)
                 if (file == null) AppLog.w("SubDL", "download did not return a subtitle")
                 file
