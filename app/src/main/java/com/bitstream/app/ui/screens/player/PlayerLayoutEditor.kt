@@ -513,7 +513,7 @@ internal fun PlayerLayoutEditorOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0x99000000))
+            .background(Color(0x66000000))
             .windowInsetsPadding(rememberSymmetricSafeDrawing())
     ) {
         Canvas(
