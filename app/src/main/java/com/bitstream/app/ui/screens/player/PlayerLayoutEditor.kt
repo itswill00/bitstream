@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,11 +52,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.R
 import com.bitstream.app.data.PlayerControlId
 import com.bitstream.app.data.PlayerControlPlacement
+import com.bitstream.app.ui.components.PickerDialog
+import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.glass.GlassTint
 import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -64,9 +69,10 @@ import com.bitstream.app.ui.theme.LocalBitWindow
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** One button slot rendered by the freeform player layout. */
+/** One physical slot rendered by the freeform player layout. */
 internal data class PlayerControlSpec(
-    val id: PlayerControlId,
+    val slot: PlayerControlId,
+    val action: PlayerControlId,
     val icon: Int,
     val label: String? = null,
     val title: String = "",
@@ -77,6 +83,130 @@ internal data class PlayerControlSpec(
     val sizeDp: Int = 42,
     val onClick: () -> Unit = {}
 )
+
+internal data class PlayerActionOption(
+    val id: PlayerControlId,
+    val icon: Int,
+    val title: String
+)
+
+@Composable
+internal fun playerActionOptions(): List<PlayerActionOption> {
+    val s = LocalStrings.current
+    return remember(s) {
+        listOf(
+            PlayerActionOption(PlayerControlId.BACK, R.drawable.ic_player_back, s.back),
+            PlayerActionOption(PlayerControlId.LOCK, R.drawable.ic_player_lock, s.extra.lock),
+            PlayerActionOption(PlayerControlId.SETTINGS, R.drawable.ic_player_settings, s.extra4.playerSettings),
+            PlayerActionOption(PlayerControlId.REWIND, R.drawable.ic_player_replay, s.extra.rewind),
+            PlayerActionOption(PlayerControlId.PLAY, R.drawable.ic_player_play, s.extra.playerPlay),
+            PlayerActionOption(PlayerControlId.FORWARD, R.drawable.ic_player_forward, s.extra.forward),
+            PlayerActionOption(PlayerControlId.SMOOTH, R.drawable.ic_player_smooth, s.extra2.smoothMotion),
+            PlayerActionOption(PlayerControlId.SUBTITLES, R.drawable.ic_player_cc, s.subtitles),
+            PlayerActionOption(PlayerControlId.AUDIO, R.drawable.ic_player_audio, s.audio),
+            PlayerActionOption(PlayerControlId.SPEED, R.drawable.ic_player_speed, s.speed),
+            PlayerActionOption(PlayerControlId.ASPECT, R.drawable.ic_player_aspect, s.extra2.aspectLabel),
+            PlayerActionOption(PlayerControlId.QUALITY, R.drawable.ic_player_quality, s.quality),
+            PlayerActionOption(PlayerControlId.SOURCE, R.drawable.ic_player_sources, s.source),
+            PlayerActionOption(PlayerControlId.NEXT, R.drawable.ic_player_next, s.nextEpisode),
+            PlayerActionOption(PlayerControlId.EPISODES, R.drawable.ic_player_episodes, s.episodes)
+        )
+    }
+}
+
+/** Builds the visual spec for a slot's currently assigned action. */
+internal fun playerControlSpec(
+    slot: PlayerControlId,
+    action: PlayerControlId,
+    s: BitStrings,
+    iconsOnly: Boolean = false,
+    labelOverrides: Map<PlayerControlId, String> = emptyMap(),
+    activeActions: Set<PlayerControlId> = emptySet(),
+    onClick: (PlayerControlId) -> Unit = {}
+): PlayerControlSpec {
+    val click = { onClick(action) }
+    fun chipLabel(text: String): String? =
+        if (iconsOnly) null else labelOverrides[action] ?: text
+    val active = action in activeActions
+    return when (action) {
+        PlayerControlId.BACK -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_back,
+            title = s.back, contentDescription = s.back,
+            circle = true, sizeDp = 42, onClick = click
+        )
+        PlayerControlId.LOCK -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_lock,
+            title = s.extra.lock, contentDescription = s.extra.lock,
+            circle = true, sizeDp = 40, onClick = click
+        )
+        PlayerControlId.SETTINGS -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_settings,
+            title = s.extra4.playerSettings, contentDescription = s.extra4.playerSettings,
+            circle = true, sizeDp = 40, onClick = click
+        )
+        PlayerControlId.REWIND -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_replay,
+            title = s.extra.rewind, contentDescription = s.extra.rewind,
+            circle = true, sizeDp = 56, onClick = click
+        )
+        PlayerControlId.PLAY -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_play,
+            title = s.extra.playerPlay, contentDescription = s.extra.playerPlay,
+            circle = true, large = true, sizeDp = 74, onClick = click
+        )
+        PlayerControlId.FORWARD -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_forward,
+            title = s.extra.forward, contentDescription = s.extra.forward,
+            circle = true, sizeDp = 56, onClick = click
+        )
+        PlayerControlId.SMOOTH -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_smooth,
+            title = s.extra2.smoothMotion, contentDescription = s.extra2.smoothMotion,
+            active = active, onClick = click
+        )
+        PlayerControlId.SUBTITLES -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_cc,
+            label = chipLabel("CC"), title = s.subtitles,
+            contentDescription = s.subtitles, active = active, onClick = click
+        )
+        PlayerControlId.AUDIO -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_audio,
+            label = chipLabel(s.audio), title = s.audio,
+            contentDescription = s.audio, active = active, onClick = click
+        )
+        PlayerControlId.SPEED -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_speed,
+            label = chipLabel(labelOverrides[action] ?: s.speed), title = s.speed,
+            contentDescription = s.speed, active = active, onClick = click
+        )
+        PlayerControlId.ASPECT -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_aspect,
+            label = chipLabel(labelOverrides[action] ?: s.extra2.aspectLabel),
+            title = s.extra2.aspectLabel, contentDescription = s.extra2.aspectLabel,
+            active = active, onClick = click
+        )
+        PlayerControlId.QUALITY -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_quality,
+            label = chipLabel(labelOverrides[action] ?: s.quality), title = s.quality,
+            contentDescription = s.quality, active = active, onClick = click
+        )
+        PlayerControlId.SOURCE -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_sources,
+            label = chipLabel(s.source), title = s.source,
+            contentDescription = s.source, active = active, onClick = click
+        )
+        PlayerControlId.NEXT -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_next,
+            label = chipLabel(s.nextEpisode), title = s.nextEpisode,
+            contentDescription = s.nextEpisode, active = active, onClick = click
+        )
+        PlayerControlId.EPISODES -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_episodes,
+            label = chipLabel(s.episodes), title = s.episodes,
+            contentDescription = s.episodes, active = active, onClick = click
+        )
+    }
+}
 
 private enum class ControlSlot { TopLeft, TopRight, Center, BottomChip }
 
@@ -102,7 +232,7 @@ private val CHIP_ORDER = listOf(
 /**
  * Places controls that have no saved override using the same bands as the
  * default player: top corners, centre transport, and the action bar stack above
- * the seek bar. Overridden controls use their normalized saved position.
+ * the seek bar. Slots keep their band positions even when actions are swapped.
  */
 private fun computePlacements(
     specs: List<PlayerControlSpec>,
@@ -116,7 +246,7 @@ private fun computePlacements(
 ): Array<PlayerControlPlacement> {
     val result = arrayOfNulls<PlayerControlPlacement>(specs.size)
     specs.forEachIndexed { index, spec ->
-        overrides[spec.id.key]?.let { saved ->
+        overrides[spec.slot.key]?.let { saved ->
             result[index] = PlayerControlPlacement(
                 x = saved.x.coerceIn(0.02f, 0.98f),
                 y = saved.y.coerceIn(0.04f, 0.96f),
@@ -141,13 +271,13 @@ private fun computePlacements(
     val gap = with(density) { 10.dp.toPx() }
 
     specs.forEachIndexed { index, spec ->
-        if (slotFor(spec.id) == ControlSlot.TopLeft) {
+        if (slotFor(spec.slot) == ControlSlot.TopLeft) {
             setCenter(index, padH + widths[index] / 2f, padTop + heights[index] / 2f)
         }
     }
 
-    val settingsIndex = specs.indexOfFirst { it.id == PlayerControlId.SETTINGS }
-    val lockIndex = specs.indexOfFirst { it.id == PlayerControlId.LOCK }
+    val settingsIndex = specs.indexOfFirst { it.slot == PlayerControlId.SETTINGS }
+    val lockIndex = specs.indexOfFirst { it.slot == PlayerControlId.LOCK }
     var rightEdge = width - padH
     if (settingsIndex >= 0) {
         setCenter(settingsIndex, rightEdge - widths[settingsIndex] / 2f, padTop + heights[settingsIndex] / 2f)
@@ -159,7 +289,7 @@ private fun computePlacements(
 
     val centerIds = listOf(PlayerControlId.REWIND, PlayerControlId.PLAY, PlayerControlId.FORWARD)
     val centerIndices = centerIds.mapNotNull { id ->
-        specs.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+        specs.indexOfFirst { it.slot == id }.takeIf { it >= 0 }
     }
     if (centerIndices.isNotEmpty()) {
         val spacing = with(density) { 28.dp.toPx() }
@@ -173,7 +303,7 @@ private fun computePlacements(
     }
 
     val chipIndices = CHIP_ORDER.mapNotNull { id ->
-        specs.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+        specs.indexOfFirst { it.slot == id }.takeIf { it >= 0 }
     }
     if (chipIndices.isNotEmpty()) {
         val spacing = with(density) { 10.dp.toPx() }
@@ -248,6 +378,7 @@ private fun placementOffset(
 
 private class ResolvedPlacements {
     var values: Map<PlayerControlId, PlayerControlPlacement> = emptyMap()
+    var sizes: Map<PlayerControlId, Pair<Int, Int>> = emptyMap()
 }
 
 /** Draws player buttons at their saved positions and scale, using band defaults. */
@@ -262,7 +393,7 @@ internal fun PlayerControlCanvas(
     Layout(
         content = {
             items.forEach { spec ->
-                val scale = placements[spec.id.key]?.scale ?: 1f
+                val scale = placements[spec.slot.key]?.scale ?: 1f
                 Box(
                     modifier = Modifier.graphicsLayer {
                         scaleX = scale
@@ -300,10 +431,10 @@ internal fun PlayerControlCanvas(
 }
 
 /**
- * Fullscreen editor for the player's movable buttons. It sits above the paused
- * player, keeps the player's band geometry as the starting point, and lets each
- * button be dragged and resized. The parent owns the draft map so closing the
- * editor (Done or system Back) saves the same state.
+ * Fullscreen editor for the player's movable and remappable buttons. It sits
+ * above the paused player, keeps the player's band geometry as the starting
+ * point, snaps to other controls and guides while dragging, and lets each slot
+ * change its action.
  */
 @Composable
 internal fun PlayerLayoutEditorOverlay(
@@ -311,14 +442,20 @@ internal fun PlayerLayoutEditorOverlay(
     placements: Map<String, PlayerControlPlacement>,
     showProgress: Boolean,
     onPlacementChange: (PlayerControlId, PlayerControlPlacement) -> Unit,
+    onActionChange: (PlayerControlId, PlayerControlId) -> Unit,
     onReset: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
+    val density = LocalDensity.current
+    val actionOptions = playerActionOptions()
     var selectedId by remember { mutableStateOf<PlayerControlId?>(null) }
+    var showActionPicker by remember { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var snapX by remember { mutableStateOf<Float?>(null) }
+    var snapY by remember { mutableStateOf<Float?>(null) }
     val draft = remember(placements) {
         mutableStateMapOf<String, PlayerControlPlacement>().apply { putAll(placements) }
     }
@@ -344,7 +481,6 @@ internal fun PlayerLayoutEditorOverlay(
                 drawLine(color, Offset(stepX * i, 0f), Offset(stepX * i, size.height), 1f)
                 drawLine(color, Offset(0f, stepY * i), Offset(size.width, stepY * i), 1f)
             }
-            // Faint progress-bar guide so buttons are not dropped over the seek bar.
             val barPad = 18.dp.toPx()
             val barTop = size.height - 26.dp.toPx()
             drawRoundRect(
@@ -358,18 +494,18 @@ internal fun PlayerLayoutEditorOverlay(
         Layout(
             content = {
                 specs.forEach { spec ->
-                    val scale = draft[spec.id.key]?.scale ?: 1f
+                    val scale = draft[spec.slot.key]?.scale ?: 1f
                     Box(
                         modifier = Modifier
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .pointerInput(spec.id, canvasSize) {
+                            .pointerInput(spec.slot, canvasSize, density) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
-                                    selectedId = spec.id
-                                    val start = resolvedHolder.values[spec.id]
+                                    selectedId = spec.slot
+                                    val start = resolvedHolder.values[spec.slot]
                                         ?: PlayerControlPlacement(0.5f, 0.5f, 1f)
                                     var dragging = false
                                     var total = Offset.Zero
@@ -384,25 +520,80 @@ internal fun PlayerLayoutEditorOverlay(
                                         if (!dragging && total.getDistance() > slop) dragging = true
                                         if (dragging) {
                                             change.consume()
-                                            val width = canvasSize.width.coerceAtLeast(1)
-                                            val height = canvasSize.height.coerceAtLeast(1)
-                                            var nx = (start.x + total.x * start.scale / width)
-                                                .coerceIn(0.02f, 0.98f)
-                                            var ny = (start.y + total.y * start.scale / height)
-                                                .coerceIn(0.04f, 0.96f)
-                                            if (abs(nx - 0.5f) < 0.02f) nx = 0.5f
-                                            if (abs(ny - 0.5f) < 0.02f) ny = 0.5f
+                                            val widthPx = canvasSize.width.coerceAtLeast(1)
+                                            val heightPx = canvasSize.height.coerceAtLeast(1)
+                                            val rawCx = start.x * widthPx + total.x * start.scale
+                                            val rawCy = start.y * heightPx + total.y * start.scale
+                                            val ownSize = resolvedHolder.sizes[spec.slot]
+                                            val ownW = (ownSize?.first ?: spec.sizeDp).toFloat()
+                                            val ownH = (ownSize?.second ?: spec.sizeDp).toFloat()
+                                            val halfW = ownW * start.scale / 2f
+                                            val halfH = ownH * start.scale / 2f
+                                            val threshold = with(density) { 10.dp.toPx() }
+                                            fun dpPx(value: Float): Float = with(density) { value.dp.toPx() }
+
+                                            var bestX = rawCx
+                                            var guideX: Float? = null
+                                            var bestDistX = threshold
+                                            fun considerX(target: Float, guide: Float) {
+                                                val dist = abs(rawCx - target)
+                                                if (dist <= bestDistX) {
+                                                    bestDistX = dist
+                                                    bestX = target
+                                                    guideX = guide
+                                                }
+                                            }
+                                            var bestY = rawCy
+                                            var guideY: Float? = null
+                                            var bestDistY = threshold
+                                            fun considerY(target: Float, guide: Float) {
+                                                val dist = abs(rawCy - target)
+                                                if (dist <= bestDistY) {
+                                                    bestDistY = dist
+                                                    bestY = target
+                                                    guideY = guide
+                                                }
+                                            }
+
+                                            considerX(widthPx / 2f, widthPx / 2f)
+                                            considerX(dpPx(16f) + halfW, dpPx(16f))
+                                            considerX(widthPx - dpPx(16f) - halfW, widthPx - dpPx(16f))
+                                            considerY(heightPx / 2f, heightPx / 2f)
+                                            considerY(dpPx(10f) + halfH, dpPx(10f))
+                                            considerY(heightPx - dpPx(18f) - halfH, heightPx - dpPx(18f))
+
+                                            for ((otherSlot, otherPlacement) in resolvedHolder.values) {
+                                                if (otherSlot == spec.slot) continue
+                                                val otherSize = resolvedHolder.sizes[otherSlot] ?: continue
+                                                val otherHalfW = otherSize.first * otherPlacement.scale / 2f
+                                                val otherHalfH = otherSize.second * otherPlacement.scale / 2f
+                                                val ox = otherPlacement.x * widthPx
+                                                val oy = otherPlacement.y * heightPx
+                                                considerX(ox, ox)
+                                                considerX(ox - otherHalfW + halfW, ox - otherHalfW)
+                                                considerX(ox + otherHalfW - halfW, ox + otherHalfW)
+                                                considerY(oy, oy)
+                                                considerY(oy - otherHalfH + halfH, oy - otherHalfH)
+                                                considerY(oy + otherHalfH - halfH, oy + otherHalfH)
+                                            }
+
+                                            val nx = (bestX / widthPx).coerceIn(0.02f, 0.98f)
+                                            val ny = (bestY / heightPx).coerceIn(0.04f, 0.96f)
+                                            snapX = guideX?.div(widthPx)
+                                            snapY = guideY?.div(heightPx)
                                             latest = start.copy(x = nx, y = ny)
-                                            draft[spec.id.key] = latest
+                                            draft[spec.slot.key] = latest
                                         }
                                     }
+                                    snapX = null
+                                    snapY = null
                                     if (dragging) {
-                                        currentOnPlacementChange(spec.id, latest)
+                                        currentOnPlacementChange(spec.slot, latest)
                                     }
                                 }
                             }
                     ) {
-                        EditorControlVisual(spec, selected = selectedId == spec.id)
+                        EditorControlVisual(spec, selected = selectedId == spec.slot)
                     }
                 }
             },
@@ -424,7 +615,10 @@ internal fun PlayerLayoutEditorOverlay(
                 density = this
             )
             resolvedHolder.values = specs.indices.associate { index ->
-                specs[index].id to resolved[index]
+                specs[index].slot to resolved[index]
+            }
+            resolvedHolder.sizes = specs.indices.associate { index ->
+                specs[index].slot to (placeables[index].width to placeables[index].height)
             }
             layout(width, height) {
                 placeables.forEachIndexed { index, placeable ->
@@ -432,6 +626,43 @@ internal fun PlayerLayoutEditorOverlay(
                         resolved[index], width, height, placeable.width, placeable.height
                     )
                     placeable.place(offset.x, offset.y)
+                }
+            }
+        }
+
+        val guideX = snapX
+        val guideY = snapY
+        if (guideX != null || guideY != null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                if (guideX != null) {
+                    val x = size.width * guideX
+                    drawLine(
+                        color = BitCyan.copy(alpha = 0.22f),
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 4.dp.toPx()
+                    )
+                    drawLine(
+                        color = BitCyan.copy(alpha = 0.85f),
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 1.5f.dp.toPx()
+                    )
+                }
+                if (guideY != null) {
+                    val y = size.height * guideY
+                    drawLine(
+                        color = BitCyan.copy(alpha = 0.22f),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 4.dp.toPx()
+                    )
+                    drawLine(
+                        color = BitCyan.copy(alpha = 0.85f),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.5f.dp.toPx()
+                    )
                 }
             }
         }
@@ -475,7 +706,7 @@ internal fun PlayerLayoutEditorOverlay(
         }
 
         val activeSelected = selectedId
-        val selectedSpec = specs.firstOrNull { it.id == activeSelected }
+        val selectedSpec = specs.firstOrNull { it.slot == activeSelected }
         if (activeSelected != null && selectedSpec != null) {
             val selectedScale = draft[activeSelected.key]?.scale ?: 1f
             val selectedTitle = selectedSpec.title.ifBlank {
@@ -488,21 +719,37 @@ internal fun PlayerLayoutEditorOverlay(
                     .clip(RoundedCornerShape(50))
                     .background(Color(0xCC12151C))
                     .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (selectedTitle.isNotBlank()) {
-                    Text(
-                        text = selectedTitle,
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 100.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
+                Pressable(onClick = { showActionPicker = true }) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(BitCyan.copy(alpha = 0.18f))
+                            .border(1.dp, BitCyan.copy(alpha = 0.55f), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = selectedTitle,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 92.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "▾",
+                            color = BitCyan,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
+                Spacer(Modifier.width(8.dp))
                 EditorSizePill(
                     label = s.extra4.playerLayoutSizeSmall,
                     selected = abs(selectedScale - 0.8f) < 0.02f
@@ -514,7 +761,7 @@ internal fun PlayerLayoutEditorOverlay(
                     draft[activeSelected.key] = next
                     currentOnPlacementChange(activeSelected, next)
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 EditorSizePill(
                     label = s.extra4.playerLayoutSizeNormal,
                     selected = abs(selectedScale - 1f) < 0.02f
@@ -526,7 +773,7 @@ internal fun PlayerLayoutEditorOverlay(
                     draft[activeSelected.key] = next
                     currentOnPlacementChange(activeSelected, next)
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 EditorSizePill(
                     label = s.extra4.playerLayoutSizeLarge,
                     selected = abs(selectedScale - 1.25f) < 0.02f
@@ -537,6 +784,36 @@ internal fun PlayerLayoutEditorOverlay(
                     val next = base.copy(scale = 1.25f)
                     draft[activeSelected.key] = next
                     currentOnPlacementChange(activeSelected, next)
+                }
+            }
+        }
+
+        if (showActionPicker && activeSelected != null) {
+            PickerDialog(
+                windowInsets = rememberSymmetricSafeDrawing(),
+                title = s.extra4.playerLayoutPickAction,
+                subtitle = selectedSpec?.title,
+                maxWidth = 420.dp,
+                onClose = { showActionPicker = false }
+            ) {
+                actionOptions.forEach { option ->
+                    val selected = option.id == selectedSpec?.action
+                    PickerRow(
+                        title = option.title,
+                        selected = selected,
+                        leading = {
+                            Icon(
+                                painter = painterResource(option.icon),
+                                contentDescription = null,
+                                tint = if (selected) BitCyan else Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    ) {
+                        showActionPicker = false
+                        onActionChange(activeSelected, option.id)
+                    }
+                    Spacer(Modifier.size(6.dp))
                 }
             }
         }
@@ -640,7 +917,7 @@ private fun EditorSizePill(label: String, selected: Boolean, onClick: () -> Unit
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(if (selected) BitCyan else Color(0x33FFFFFF))
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
         )
     }
 }

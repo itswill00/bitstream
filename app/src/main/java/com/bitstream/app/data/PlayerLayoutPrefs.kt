@@ -43,8 +43,43 @@ object PlayerLayoutPrefs {
     private const val KEY_LANDSCAPE = "controls_landscape"
     private const val KEY_PORTRAIT = "controls_portrait"
     private const val KEY_OLD = "controls"
+    private const val KEY_ASSIGNMENTS = "assignments"
     private const val MIN_SCALE = 0.75f
     private const val MAX_SCALE = 1.35f
+
+    fun identityAssignments(): Map<PlayerControlId, PlayerControlId> =
+        PlayerControlId.values().associateWith { it }
+
+    /** Slot -> action mapping. A missing or invalid map falls back to identity. */
+    fun loadAssignments(ctx: Context): Map<PlayerControlId, PlayerControlId> {
+        val raw = prefs(ctx).getString(KEY_ASSIGNMENTS, null) ?: return identityAssignments()
+        return runCatching {
+            val root = JSONObject(raw)
+            val ids = PlayerControlId.values().toSet()
+            val parsed = buildMap {
+                root.keys().forEach { slotKey ->
+                    val slot = PlayerControlId.fromKey(slotKey) ?: return@forEach
+                    val action = PlayerControlId.fromKey(root.optString(slotKey)) ?: return@forEach
+                    put(slot, action)
+                }
+            }
+            if (parsed.keys == ids && parsed.values.toSet() == ids) parsed else identityAssignments()
+        }.getOrDefault(identityAssignments())
+    }
+
+    fun saveAssignments(ctx: Context, assignments: Map<PlayerControlId, PlayerControlId>) {
+        val identity = identityAssignments()
+        val clean = identity.keys.associateWith { slot ->
+            assignments[slot]?.takeIf { it in identity } ?: slot
+        }
+        if (clean == identity) {
+            prefs(ctx).edit().remove(KEY_ASSIGNMENTS).apply()
+            return
+        }
+        val root = JSONObject()
+        clean.forEach { (slot, action) -> root.put(slot.key, action.key) }
+        prefs(ctx).edit().putString(KEY_ASSIGNMENTS, root.toString()).apply()
+    }
 
     fun load(ctx: Context, landscape: Boolean): Map<String, PlayerControlPlacement> {
         val prefs = prefs(ctx)

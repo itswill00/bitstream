@@ -5,20 +5,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.PlayerControlId
 import com.bitstream.app.data.PlayerControlPlacement
 import com.bitstream.app.data.PlayerLayoutPrefs
 import com.bitstream.app.ui.i18n.LocalStrings
-import com.bitstream.app.ui.screens.player.PlayerControlSpec
 import com.bitstream.app.ui.screens.player.PlayerLayoutEditorOverlay
+import com.bitstream.app.ui.screens.player.playerControlSpec
 import com.bitstream.app.ui.theme.LocalBitWindow
 
 /**
@@ -42,11 +44,13 @@ fun PlayerLayoutEditorScreen(onClose: () -> Unit) {
         }
     }
     val placements = if (window.isLandscape) landscapeLayout else portraitLayout
+    var assignments by remember { mutableStateOf(PlayerLayoutPrefs.loadAssignments(context)) }
     val iconsOnly = remember { InterfacePrefs.playerIconsOnly(context) }
     val showProgress = remember { InterfacePrefs.playerShowProgress(context) }
 
     fun close() {
         PlayerLayoutPrefs.save(context, window.isLandscape, placements.toMap())
+        PlayerLayoutPrefs.saveAssignments(context, assignments)
         onClose()
     }
 
@@ -54,119 +58,26 @@ fun PlayerLayoutEditorScreen(onClose: () -> Unit) {
         placements[id.key] = PlayerLayoutPrefs.sanitize(placement)
     }
 
-    val specs = listOf(
-        PlayerControlSpec(
-            id = PlayerControlId.BACK,
-            icon = R.drawable.ic_player_back,
-            title = s.back,
-            contentDescription = s.back,
-            circle = true,
-            sizeDp = 42
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.LOCK,
-            icon = R.drawable.ic_player_lock,
-            title = s.extra.lock,
-            contentDescription = s.extra.lock,
-            circle = true,
-            sizeDp = 40
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.SETTINGS,
-            icon = R.drawable.ic_player_settings,
-            title = s.extra4.playerSettings,
-            contentDescription = s.extra4.playerSettings,
-            circle = true,
-            sizeDp = 40
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.REWIND,
-            icon = R.drawable.ic_player_replay,
-            title = s.extra.rewind,
-            contentDescription = s.extra.rewind,
-            circle = true,
-            sizeDp = 56
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.PLAY,
-            icon = R.drawable.ic_player_play,
-            title = s.extra.playerPlay,
-            contentDescription = s.extra.playerPlay,
-            circle = true,
-            large = true,
-            sizeDp = 74
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.FORWARD,
-            icon = R.drawable.ic_player_forward,
-            title = s.extra.forward,
-            contentDescription = s.extra.forward,
-            circle = true,
-            sizeDp = 56
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.SMOOTH,
-            icon = R.drawable.ic_player_smooth,
-            title = s.extra2.smoothMotion,
-            contentDescription = s.extra2.smoothMotion
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.SUBTITLES,
-            icon = R.drawable.ic_player_cc,
-            label = if (iconsOnly) null else "CC",
-            title = s.subtitles,
-            contentDescription = s.subtitles
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.AUDIO,
-            icon = R.drawable.ic_player_audio,
-            label = if (iconsOnly) null else s.audio,
-            title = s.audio,
-            contentDescription = s.audio
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.SPEED,
-            icon = R.drawable.ic_player_speed,
-            label = if (iconsOnly) null else s.speed,
-            title = s.speed,
-            contentDescription = s.speed
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.ASPECT,
-            icon = R.drawable.ic_player_aspect,
-            label = if (iconsOnly) null else s.extra2.aspectLabel,
-            title = s.extra2.aspectLabel,
-            contentDescription = s.extra2.aspectLabel
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.QUALITY,
-            icon = R.drawable.ic_player_quality,
-            label = if (iconsOnly) null else s.quality,
-            title = s.quality,
-            contentDescription = s.quality
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.SOURCE,
-            icon = R.drawable.ic_player_sources,
-            label = if (iconsOnly) null else s.source,
-            title = s.source,
-            contentDescription = s.source
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.NEXT,
-            icon = R.drawable.ic_player_next,
-            label = if (iconsOnly) null else s.nextEpisode,
-            title = s.nextEpisode,
-            contentDescription = s.nextEpisode
-        ),
-        PlayerControlSpec(
-            id = PlayerControlId.EPISODES,
-            icon = R.drawable.ic_player_episodes,
-            label = if (iconsOnly) null else s.episodes,
-            title = s.episodes,
-            contentDescription = s.episodes
+    fun assignAction(slot: PlayerControlId, action: PlayerControlId) {
+        val current = assignments
+        val oldAction = current[slot] ?: slot
+        if (oldAction == action) return
+        val otherSlot = current.entries.firstOrNull { it.key != slot && it.value == action }?.key
+        val next = current.toMutableMap()
+        next[slot] = action
+        if (otherSlot != null) next[otherSlot] = oldAction
+        assignments = next
+    }
+
+    val specs = PlayerControlId.values().map { slot ->
+        val action = assignments[slot] ?: slot
+        playerControlSpec(
+            slot = slot,
+            action = action,
+            s = s,
+            iconsOnly = iconsOnly
         )
-    )
+    }
 
     BackHandler { close() }
 
@@ -184,7 +95,11 @@ fun PlayerLayoutEditorScreen(onClose: () -> Unit) {
             placements = placements,
             showProgress = showProgress,
             onPlacementChange = { id, placement -> setPlacement(id, placement) },
-            onReset = { placements.clear() },
+            onActionChange = { slot, action -> assignAction(slot, action) },
+            onReset = {
+                placements.clear()
+                assignments = PlayerLayoutPrefs.identityAssignments()
+            },
             onDone = { close() }
         )
     }
