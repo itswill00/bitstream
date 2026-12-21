@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.providers
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -81,6 +82,7 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.ShimmerProviderRows
 import com.bitstream.app.ui.components.foldForSearch
 import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -143,6 +145,111 @@ private sealed interface ProviderItem {
 
 private enum class BulkTone { Primary, Secondary, Destructive }
 
+private data class SourceTypeGroup(
+    val id: String,
+    val label: String,
+    val types: Set<String>
+)
+
+private enum class SourceFilterDialog {
+    ProviderLanguages,
+    ProviderTypes,
+    ExtensionLanguages,
+    ExtensionTypes
+}
+
+private class SourceFilterState(context: Context) {
+    var providerLanguages by mutableStateOf(SourcesPrefs.providerLanguages(context))
+    var providerTypes by mutableStateOf(SourcesPrefs.providerTypes(context))
+    var extensionLanguages by mutableStateOf(SourcesPrefs.extensionLanguages(context))
+    var extensionTypes by mutableStateOf(SourcesPrefs.extensionTypes(context))
+    var dialog by mutableStateOf<SourceFilterDialog?>(null)
+
+    fun setProviderLanguages(ctx: Context, value: Set<String>) {
+        providerLanguages = value
+        SourcesPrefs.setProviderLanguages(ctx, value)
+    }
+
+    fun setProviderTypes(ctx: Context, value: Set<String>) {
+        providerTypes = value
+        SourcesPrefs.setProviderTypes(ctx, value)
+    }
+
+    fun clearProvider(ctx: Context) {
+        setProviderLanguages(ctx, emptySet())
+        setProviderTypes(ctx, emptySet())
+    }
+
+    fun setExtensionLanguages(ctx: Context, value: Set<String>) {
+        extensionLanguages = value
+        SourcesPrefs.setExtensionLanguages(ctx, value)
+    }
+
+    fun setExtensionTypes(ctx: Context, value: Set<String>) {
+        extensionTypes = value
+        SourcesPrefs.setExtensionTypes(ctx, value)
+    }
+
+    fun clearExtensions(ctx: Context) {
+        setExtensionLanguages(ctx, emptySet())
+        setExtensionTypes(ctx, emptySet())
+    }
+}
+
+private fun sourceTypeGroups(s: BitStrings): List<SourceTypeGroup> = listOf(
+    SourceTypeGroup("movies", s.extra.typeMovies, setOf("Movie")),
+    SourceTypeGroup("series", s.extra.typeSeries, setOf("TvSeries")),
+    SourceTypeGroup("anime", s.extra.typeAnime, setOf("Anime", "AnimeMovie", "OVA")),
+    SourceTypeGroup("cartoons", s.extra4.sourceTypeCartoons, setOf("Cartoon")),
+    SourceTypeGroup("asian", s.extra4.sourceTypeAsianDrama, setOf("AsianDrama")),
+    SourceTypeGroup("live", s.extra4.sourceTypeLive, setOf("Live")),
+    SourceTypeGroup("docs", s.extra4.sourceTypeDocumentaries, setOf("Documentary")),
+    SourceTypeGroup("torrent", s.extra4.sourceTypeTorrent, setOf("Torrent")),
+    SourceTypeGroup(
+        "audio",
+        s.extra4.sourceTypeAudio,
+        setOf("Audio", "AudioBook", "Podcast", "Music")
+    ),
+    SourceTypeGroup("nsfw", s.extra4.nsfwLabel, setOf("NSFW")),
+    SourceTypeGroup(
+        "others",
+        s.extra4.sourceTypeOthers,
+        setOf("CustomMedia", "Video", "Others")
+    )
+)
+
+private fun sourceTypeIdsFor(
+    tvTypes: List<String>,
+    groups: List<SourceTypeGroup>
+): Set<String> {
+    val normalized = tvTypes.map { it.trim() }.filter { it.isNotEmpty() }
+    if (normalized.isEmpty()) return setOf("others")
+    return groups
+        .filter { group -> normalized.any { it in group.types } }
+        .map { it.id }
+        .toSet()
+        .ifEmpty { setOf("others") }
+}
+
+private fun matchesSourceTypeFilter(
+    tvTypes: List<String>,
+    selected: Set<String>,
+    groups: List<SourceTypeGroup>
+): Boolean =
+    selected.isEmpty() || sourceTypeIdsFor(tvTypes, groups).any { it in selected }
+
+private fun languageFilterOptions(
+    keys: Set<String>,
+    localizedTo: String?,
+    unknownLabel: String
+): List<Pair<String, String>> = keys.map { key ->
+    key to if (key.isEmpty()) {
+        unknownLabel
+    } else {
+        sourceLanguageLabel(key, localizedTo, unknownLabel)
+    }
+}.sortedBy { (_, label) -> label.substringAfter('\u00a0').lowercase() }
+
 @Composable
 fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val s = LocalStrings.current
@@ -180,6 +287,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     var providerFilter by remember { mutableIntStateOf(SourcesPrefs.providerFilter(context)) }
     var extensionSort by remember { mutableIntStateOf(SourcesPrefs.extensionSort(context)) }
     var extensionFilter by remember { mutableIntStateOf(SourcesPrefs.extensionFilter(context)) }
+    val filters = remember { SourceFilterState(context) }
+    val typeGroups = remember(s) { sourceTypeGroups(s) }
 
     fun clearSelection() {
         selecting = false
@@ -212,7 +321,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         keptStates = emptyMap()
         listState.scrollToItem(0)
     }
-    LaunchedEffect(query, providerFilter, extensionFilter, providerSort, extensionSort) {
+    LaunchedEffect(
+        query, providerFilter, extensionFilter, providerSort, extensionSort,
+        filters.providerLanguages, filters.providerTypes,
+        filters.extensionLanguages, filters.extensionTypes
+    ) {
         keptStates = emptyMap()
         listState.scrollToItem(0)
     }
@@ -242,9 +355,29 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         apis.groupingBy { it.sourcePlugin.orEmpty() }.eachCount()
     }
     val builtInLabel = s.extra2.builtInProvider
+    val providerLanguageOptions = remember(
+        apis, localizedTo, s.extra4.sourceUnknownLanguage
+    ) {
+        languageFilterOptions(
+            apis.map { sourceLanguageKey(it.lang) }.toSet(),
+            localizedTo,
+            s.extra4.sourceUnknownLanguage
+        )
+    }
+    val providerTypeOptions = remember(apis, typeGroups) {
+        typeGroups.filter { group ->
+            apis.any { api ->
+                group.id in sourceTypeIdsFor(
+                    api.supportedTypes.map { it.name },
+                    typeGroups
+                )
+            }
+        }
+    }
 
     val providerItems = remember(
-        apis, enabledSet, pluginNames, providerSort, providerFilter, query, builtInLabel
+        apis, enabledSet, pluginNames, providerSort, providerFilter, query, builtInLabel,
+        filters.providerLanguages, filters.providerTypes, typeGroups
     ) {
         val q = foldForSearch(query)
         val filtered = apis.filter { api ->
@@ -253,11 +386,18 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 PROVIDER_FILTER_DISABLED -> api.name !in enabledSet
                 else -> true
             }
+            val matchesLanguage = filters.providerLanguages.isEmpty() ||
+                sourceLanguageKey(api.lang) in filters.providerLanguages
+            val matchesType = matchesSourceTypeFilter(
+                api.supportedTypes.map { it.name },
+                filters.providerTypes,
+                typeGroups
+            )
             val matchesQuery = q.isBlank() ||
                 foldForSearch(api.name).contains(q) ||
                 foldForSearch(api.mainUrl).contains(q) ||
                 foldForSearch(api.sourcePlugin?.let { pluginNames[it] }.orEmpty()).contains(q)
-            matchesFilter && matchesQuery
+            matchesFilter && matchesLanguage && matchesType && matchesQuery
         }
         val sorted = when (providerSort) {
             PROVIDER_SORT_NAME_DESC -> filtered.sortedByDescending { it.name.lowercase() }
@@ -303,17 +443,54 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         providerItems.filterIsInstance<ProviderItem.Row>().map { it.api.name }.toSet()
     }
 
-    val installedSorted = remember(installedPlugins, query, extensionSort) {
+    val catalogByInternal = remember(catalog) {
+        catalog.associateBy { it.internalName }
+    }
+    val extensionLanguageOptions = remember(
+        catalog, localizedTo, s.extra4.sourceUnknownLanguage
+    ) {
+        languageFilterOptions(
+            catalog.map { sourceLanguageKey(it.language) }.toSet(),
+            localizedTo,
+            s.extra4.sourceUnknownLanguage
+        )
+    }
+    val extensionTypeOptions = remember(catalog, typeGroups) {
+        typeGroups.filter { group ->
+            catalog.any { provider ->
+                group.id in sourceTypeIdsFor(provider.tvTypes, typeGroups)
+            }
+        }
+    }
+
+    val installedSorted = remember(
+        installedPlugins, catalogByInternal, query, extensionSort,
+        filters.extensionLanguages, filters.extensionTypes, typeGroups
+    ) {
         val q = foldForSearch(query)
-        val filtered = if (q.isBlank()) installedPlugins
-        else installedPlugins.filter { foldForSearch(it.internalName).contains(q) }
+        val filtered = installedPlugins.filter { plugin ->
+            val meta = catalogByInternal[plugin.internalName]
+            val matchesQuery = q.isBlank() ||
+                foldForSearch(plugin.internalName).contains(q)
+            val matchesLanguage = filters.extensionLanguages.isEmpty() ||
+                sourceLanguageKey(meta?.language) in filters.extensionLanguages
+            val matchesType = matchesSourceTypeFilter(
+                meta?.tvTypes.orEmpty(),
+                filters.extensionTypes,
+                typeGroups
+            )
+            matchesQuery && matchesLanguage && matchesType
+        }
         when (extensionSort) {
             EXTENSION_SORT_NAME_DESC -> filtered.sortedByDescending { it.internalName.lowercase() }
             else -> filtered.sortedBy { it.internalName.lowercase() }
         }
     }
 
-    val availableItems = remember(catalog, extensionFilter, query, extensionSort, keptStates) {
+    val availableItems = remember(
+        catalog, extensionFilter, query, extensionSort, keptStates,
+        filters.extensionLanguages, filters.extensionTypes, typeGroups
+    ) {
         val q = foldForSearch(query)
         fun wasInstalled(provider: AvailableProvider) =
             keptStates[provider.internalName]?.installed ?: provider.installed
@@ -325,12 +502,19 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 EXTENSION_FILTER_UPDATES -> wasUpdateAvailable(provider)
                 else -> true
             }
+            val matchesLanguage = filters.extensionLanguages.isEmpty() ||
+                sourceLanguageKey(provider.language) in filters.extensionLanguages
+            val matchesType = matchesSourceTypeFilter(
+                provider.tvTypes,
+                filters.extensionTypes,
+                typeGroups
+            )
             val matchesQuery = q.isBlank() ||
                 foldForSearch(provider.name).contains(q) ||
                 foldForSearch(provider.internalName).contains(q) ||
                 foldForSearch(provider.language.orEmpty()).contains(q) ||
                 foldForSearch(provider.repoName).contains(q)
-            matchesFilter && matchesQuery
+            matchesFilter && matchesLanguage && matchesType && matchesQuery
         }
         when (extensionSort) {
             EXTENSION_SORT_NAME_DESC -> filtered.sortedByDescending { it.name.lowercase() }
@@ -515,6 +699,26 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             SourcesPrefs.setProviderFilter(context, it)
                         }
                     )
+                    Spacer(Modifier.height(8.dp))
+                    SourceFilterBar(
+                        languageLabel = s.extra4.sourceFilterLanguage,
+                        languageCount = filters.providerLanguages.size,
+                        typeLabel = s.extra4.sourceFilterType,
+                        typeCount = filters.providerTypes.size,
+                        showLanguage = providerLanguageOptions.isNotEmpty(),
+                        showType = providerTypeOptions.isNotEmpty(),
+                        clearLabel = s.extra2.clearFilter.takeIf {
+                            filters.providerLanguages.isNotEmpty() ||
+                                filters.providerTypes.isNotEmpty()
+                        },
+                        onLanguage = {
+                            filters.dialog = SourceFilterDialog.ProviderLanguages
+                        },
+                        onType = {
+                            filters.dialog = SourceFilterDialog.ProviderTypes
+                        },
+                        onClear = { filters.clearProvider(context) }
+                    )
                     Spacer(Modifier.height(14.dp))
                 }
             }
@@ -537,6 +741,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         query = ""
                         providerFilter = PROVIDER_FILTER_ALL
                         SourcesPrefs.setProviderFilter(context, PROVIDER_FILTER_ALL)
+                        filters.clearProvider(context)
                     }
                 }
                 else -> itemsIndexed(
@@ -655,6 +860,26 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    SourceFilterBar(
+                        languageLabel = s.extra4.sourceFilterLanguage,
+                        languageCount = filters.extensionLanguages.size,
+                        typeLabel = s.extra4.sourceFilterType,
+                        typeCount = filters.extensionTypes.size,
+                        showLanguage = extensionLanguageOptions.isNotEmpty(),
+                        showType = extensionTypeOptions.isNotEmpty(),
+                        clearLabel = s.extra2.clearFilter.takeIf {
+                            filters.extensionLanguages.isNotEmpty() ||
+                                filters.extensionTypes.isNotEmpty()
+                        },
+                        onLanguage = {
+                            filters.dialog = SourceFilterDialog.ExtensionLanguages
+                        },
+                        onType = {
+                            filters.dialog = SourceFilterDialog.ExtensionTypes
+                        },
+                        onClear = { filters.clearExtensions(context) }
+                    )
                     Spacer(Modifier.height(16.dp))
                 }
             }
@@ -680,8 +905,18 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 } else {
                     items(installedSorted, key = { "i:${it.path}" }) { plugin ->
                         val count = providerCounts[plugin.path] ?: 0
+                        val meta = catalogByInternal[plugin.internalName]
                         val subtitle = buildList {
                             if (plugin.version > 0) add(s.extra2.extensionVersion(plugin.version))
+                            meta?.let {
+                                add(
+                                    sourceLanguageLabel(
+                                        it.language,
+                                        localizedTo,
+                                        s.extra4.sourceUnknownLanguage
+                                    )
+                                )
+                            }
                             add(
                                 if (count > 0) s.extra2.extensionProviderCount(count)
                                 else s.extra2.extensionNoProviders
@@ -718,8 +953,18 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 } else {
                     items(installedSorted, key = { "s:${it.path}" }) { plugin ->
                         val count = providerCounts[plugin.path] ?: 0
+                        val meta = catalogByInternal[plugin.internalName]
                         val subtitle = buildList {
                             if (plugin.version > 0) add(s.extra2.extensionVersion(plugin.version))
+                            meta?.let {
+                                add(
+                                    sourceLanguageLabel(
+                                        it.language,
+                                        localizedTo,
+                                        s.extra4.sourceUnknownLanguage
+                                    )
+                                )
+                            }
                             add(
                                 if (count > 0) s.extra2.extensionProviderCount(count)
                                 else s.extra2.extensionNoProviders
@@ -782,6 +1027,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                     query = ""
                                     extensionFilter = EXTENSION_FILTER_ALL
                                     SourcesPrefs.setExtensionFilter(context, EXTENSION_FILTER_ALL)
+                                    filters.clearExtensions(context)
                                 }
                             }
                         }
@@ -835,6 +1081,55 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 }
             }
         }
+    }
+
+    filters.dialog?.let { dialog ->
+        val title: String
+        val options: List<Pair<String, String>>
+        val selected: Set<String>
+        when (dialog) {
+            SourceFilterDialog.ProviderLanguages -> {
+                title = s.extra4.sourceFilterLanguage
+                options = providerLanguageOptions
+                selected = filters.providerLanguages
+            }
+            SourceFilterDialog.ProviderTypes -> {
+                title = s.extra4.sourceFilterType
+                options = providerTypeOptions.map { it.id to it.label }
+                selected = filters.providerTypes
+            }
+            SourceFilterDialog.ExtensionLanguages -> {
+                title = s.extra4.sourceFilterLanguage
+                options = extensionLanguageOptions
+                selected = filters.extensionLanguages
+            }
+            SourceFilterDialog.ExtensionTypes -> {
+                title = s.extra4.sourceFilterType
+                options = extensionTypeOptions.map { it.id to it.label }
+                selected = filters.extensionTypes
+            }
+        }
+        MultiSelectFilterDialog(
+            title = title,
+            options = options,
+            selected = selected,
+            clearLabel = s.extra2.clearFilter,
+            doneLabel = s.done,
+            onConfirm = { chosen ->
+                when (dialog) {
+                    SourceFilterDialog.ProviderLanguages ->
+                        filters.setProviderLanguages(context, chosen)
+                    SourceFilterDialog.ProviderTypes ->
+                        filters.setProviderTypes(context, chosen)
+                    SourceFilterDialog.ExtensionLanguages ->
+                        filters.setExtensionLanguages(context, chosen)
+                    SourceFilterDialog.ExtensionTypes ->
+                        filters.setExtensionTypes(context, chosen)
+                }
+                filters.dialog = null
+            },
+            onDismiss = { filters.dialog = null }
+        )
     }
 
     if (showAddRepo) {
@@ -1065,6 +1360,134 @@ private fun SourceToolbar(
                     maxLines = 1
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SourceFilterBar(
+    languageLabel: String,
+    languageCount: Int,
+    typeLabel: String,
+    typeCount: Int,
+    showLanguage: Boolean,
+    showType: Boolean,
+    clearLabel: String?,
+    onLanguage: () -> Unit,
+    onType: () -> Unit,
+    onClear: () -> Unit
+) {
+    if (!showLanguage && !showType && clearLabel == null) return
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showLanguage) {
+            SourceFilterPill(
+                label = if (languageCount > 0) "$languageLabel ($languageCount)" else languageLabel,
+                active = languageCount > 0,
+                onClick = onLanguage
+            )
+        }
+        if (showType) {
+            SourceFilterPill(
+                label = if (typeCount > 0) "$typeLabel ($typeCount)" else typeLabel,
+                active = typeCount > 0,
+                onClick = onType
+            )
+        }
+        if (clearLabel != null) {
+            TinyAction(clearLabel, onClear)
+        }
+    }
+}
+
+@Composable
+private fun SourceFilterPill(label: String, active: Boolean, onClick: () -> Unit) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.semantics { selected = active }
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (active) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant
+                )
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (active) BitCyan else CloudMuted,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun MultiSelectFilterDialog(
+    title: String,
+    options: List<Pair<String, String>>,
+    selected: Set<String>,
+    clearLabel: String,
+    doneLabel: String,
+    onConfirm: (Set<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var draft by remember(options, selected) { mutableStateOf(selected) }
+    GlassDialog(onDismiss = onDismiss, dismissOnOutsideClick = true) {
+        GlassDialogTitle(title)
+        Spacer(Modifier.height(14.dp))
+        Column(
+            modifier = Modifier
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            options.forEach { (key, label) ->
+                val checked = key in draft
+                Pressable(
+                    onClick = {
+                        draft = if (checked) draft - key else draft + key
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SelectDot(checked)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = label,
+                            color = if (checked) BitCyan
+                            else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        GlassDialogActions {
+            GlassDialogButton(
+                label = clearLabel,
+                onClick = { draft = emptySet() },
+                modifier = Modifier.weight(1f)
+            )
+            GlassDialogButton(
+                label = doneLabel,
+                onClick = { onConfirm(draft) },
+                modifier = Modifier.weight(1f),
+                primary = true
+            )
         }
     }
 }
