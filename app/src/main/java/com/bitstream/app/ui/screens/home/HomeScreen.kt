@@ -71,6 +71,7 @@ import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.Engine
+import com.bitstream.app.engine.catchingCancellation
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.HomeSection
 import com.bitstream.app.engine.ALL_PROVIDERS
@@ -222,7 +223,7 @@ fun HomeScreen(
             HomeFeedCache.get(context, key)?.first
         }.orEmpty()
         if (memory == null && cached.isNotEmpty()) value = FeedState.Ready(cached)
-        val sections = runCatching {
+        val sections = catchingCancellation {
             // Refresh when the cache is older than the TTL or the user asked to
             // reload. The featured carousel is shuffled on every entry regardless,
             // so Home still looks different each visit without hammering every
