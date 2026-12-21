@@ -283,6 +283,8 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
                 signedIn = false
                 username = ""
                 password = ""
+                apiKey = ""
+                error = null
                 onChange()
             },
             onCancel = { confirmSignOut = false }

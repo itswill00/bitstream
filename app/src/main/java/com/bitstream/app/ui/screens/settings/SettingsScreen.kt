@@ -525,6 +525,8 @@ fun SettingsScreen(
                     confirmAction = {
                         HomeFeedCache.clear(context)
                         PlaybackResolver.clear()
+                        com.bitstream.app.engine.ProviderCatalogCache.clear()
+                        com.bitstream.app.engine.ProviderSearchCache.clear()
                         // The size shown above covers the whole cache dir, so clear the
                         // image cache and side-loaded subtitles too or it barely drops.
                         // Clearing touches disk, so keep it off the main thread.
