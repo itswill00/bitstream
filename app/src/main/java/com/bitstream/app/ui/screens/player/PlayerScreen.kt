@@ -4196,186 +4196,33 @@ fun PlayerScreen(
         }
 
         if (sheets.showSmoothSheet && smoothMotion != null) {
-            val status by smoothMotion.status.collectAsState()
-            val history = rememberSmoothHistory(smoothMotion)
-            val stats = history.lastOrNull()
-            var showStats by remember { mutableStateOf(showStatsOverlay) }
-            val effectiveCap = when {
-                screenHz <= 0f -> if (smoothCap == 0) 120 else smoothCap
-                smoothCap == 0 -> screenHz.roundToInt()
-                else -> minOf(smoothCap, screenHz.roundToInt())
-            }
-            PickerOverlay(
-                windowInsets = rememberSymmetricSafeDrawing(),
-                title = s.extra2.smoothMotion,
-                subtitle = s.extra2.smoothMotionDesc,
+            val motion = smoothMotion
+            SmoothMotionSheet(
+                smoothMotion = motion,
+                smoothEnabled = smoothEnabled,
+                onEnabledChange = {
+                    smoothEnabled = it
+                    motion.enabled = it
+                    SettingsPrefs.setSmoothMotion(context, it)
+                },
+                smoothCap = smoothCap,
+                onCapChange = { cap ->
+                    smoothCap = cap
+                    motion.maxFps = if (cap == 0) matchTarget else cap
+                    SettingsPrefs.setSmoothMotionMaxFps(context, cap)
+                },
+                showStats = showStatsOverlay,
+                onShowStatsChange = {
+                    showStatsOverlay = it
+                    InterfacePrefs.setPlayerShowStats(context, it)
+                },
+                screenHz = screenHz,
+                matchTarget = matchTarget,
                 onClose = {
                     sheets.showSmoothSheet = false
                     resumeAfterSheetIfNeeded()
                 }
-            ) {
-                Text(
-                    text = smoothStatusText(status),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = if (status is FrameInterpolationStatus.Active) {
-                        BitCyan
-                    } else {
-                        Color.White
-                    },
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(16.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = s.extra2.smoothMotion,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        BitToggle(
-                            checked = smoothEnabled,
-                            onCheckedChange = {
-                                smoothEnabled = it
-                                smoothMotion.enabled = it
-                                SettingsPrefs.setSmoothMotion(context, it)
-                            }
-                        )
-                    }
-                    SmoothDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = s.extra2.smShowStats,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        BitToggle(
-                            checked = showStats,
-                            onCheckedChange = {
-                                showStats = it
-                                showStatsOverlay = it
-                                InterfacePrefs.setPlayerShowStats(context, it)
-                            }
-                        )
-                    }
-                    SmoothDivider()
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = s.extra2.smRateCap,
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = s.extra2.smCapEffective(effectiveCap),
-                                color = CloudMuted,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ChoicePill(label = s.extra2.smMatchScreen, selected = smoothCap == 0) {
-                                smoothCap = 0
-                                smoothMotion.maxFps = matchTarget
-                                SettingsPrefs.setSmoothMotionMaxFps(context, 0)
-                            }
-                            listOf(60, 90, 120).forEach { value ->
-                                ChoicePill(label = "$value", selected = smoothCap == value) {
-                                    smoothCap = value
-                                    smoothMotion.maxFps = value
-                                    SettingsPrefs.setSmoothMotionMaxFps(context, value)
-                                }
-                            }
-                        }
-                        val screenRounded = screenHz.roundToInt()
-                        if (smoothCap != 0 && screenRounded > smoothCap) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = s.extra2.smCapJudder(smoothCap, screenRounded),
-                                color = Color(0xFFFFB74D),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = s.extra2.smAutoNote,
-                            color = CloudMuted,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                MotionFpsChart(
-                    history = history,
-                    targetFps = if (smoothCap == 0) matchTarget else smoothCap
-                )
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    text = s.extra2.smStats,
-                    color = CloudMuted,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(10.dp))
-                StatGrid(
-                    listOf(
-                        s.extra2.smSource to (
-                            stats?.let { s.extra2.smFpsText(fmtFps(it.sourceFps)) } ?: "-"
-                            ),
-                        s.extra2.smOutput to (
-                            stats?.let { s.extra2.smFpsText(it.outputFps.toString()) } ?: "-"
-                            ),
-                        s.extra2.smTarget to (
-                            stats?.let { s.extra2.smFpsText(it.targetFps.toString()) } ?: "-"
-                            ),
-                        s.extra2.smScreen to s.extra2.smHzText(screenHz.roundToInt().toString()),
-                        s.extra2.smSynthesized to (stats?.synthesized?.toString() ?: "-"),
-                        s.extra2.smEmitted to (stats?.emitted?.toString() ?: "-"),
-                        s.extra2.smPairs to (stats?.pairs?.toString() ?: "-"),
-                        s.extra2.smUnmatched to (
-                            stats?.unmatchedPercent?.takeIf { it >= 0 }?.let { "$it%" } ?: "-"
-                            )
-                    )
-                )
-                Spacer(Modifier.height(10.dp))
-                StatTile(
-                    label = s.extra2.smEngine,
-                    value = stats?.engine?.takeIf { it.isNotBlank() } ?: "-",
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val unmatched = stats?.unmatchedPercent ?: -1
-                if (unmatched >= 8) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = s.extra2.smHardMotion(unmatched),
-                        color = Color(0xFFFFB74D),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
+            )
         }
 
         if (sheets.showSourceSheet) {
@@ -5837,6 +5684,345 @@ private data class SmoothStats(
 )
 
 /** Collects a short history for the live rate graph; 4 Hz is enough to read. */
+@Composable
+private fun SmoothMotionSheet(
+    smoothMotion: MotionController,
+    smoothEnabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    smoothCap: Int,
+    onCapChange: (Int) -> Unit,
+    showStats: Boolean,
+    onShowStatsChange: (Boolean) -> Unit,
+    screenHz: Float,
+    matchTarget: Int,
+    onClose: () -> Unit
+) {
+    val s = LocalStrings.current
+    val window = LocalBitWindow.current
+    val status by smoothMotion.status.collectAsState()
+    val history = rememberSmoothHistory(smoothMotion)
+    val stats = history.lastOrNull()
+    val statusText = smoothStatusText(status)
+    val screenRounded = screenHz.roundToInt()
+    val effectiveCap = when {
+        screenHz <= 0f -> if (smoothCap == 0) 120 else smoothCap
+        smoothCap == 0 -> screenRounded
+        else -> minOf(smoothCap, screenRounded)
+    }
+    val targetFps = if (smoothCap == 0) matchTarget else smoothCap
+    val twoPane = window.isLandscape && window.width >= 640.dp
+    PickerOverlay(
+        windowInsets = rememberSymmetricSafeDrawing(),
+        title = s.extra2.smoothMotion,
+        subtitle = s.extra2.smoothMotionDesc,
+        onClose = onClose
+    ) {
+        if (twoPane) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(Modifier.weight(1.05f)) {
+                    SmoothMotionControls(
+                        smoothMotionLabel = s.extra2.smoothMotion,
+                        smoothEnabled = smoothEnabled,
+                        onEnabledChange = onEnabledChange,
+                        showStats = showStats,
+                        onShowStatsChange = onShowStatsChange,
+                        smoothCap = smoothCap,
+                        onCapChange = onCapChange,
+                        screenRounded = screenRounded,
+                        effectiveCap = effectiveCap,
+                        status = status,
+                        statusText = statusText
+                    )
+                }
+                Column(Modifier.weight(0.95f)) {
+                    SmoothMotionLivePanel(
+                        smoothEnabled = smoothEnabled,
+                        history = history,
+                        stats = stats,
+                        targetFps = targetFps,
+                        screenHz = screenHz
+                    )
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth()) {
+                SmoothMotionControls(
+                    smoothMotionLabel = s.extra2.smoothMotion,
+                    smoothEnabled = smoothEnabled,
+                    onEnabledChange = onEnabledChange,
+                    showStats = showStats,
+                    onShowStatsChange = onShowStatsChange,
+                    smoothCap = smoothCap,
+                    onCapChange = onCapChange,
+                    screenRounded = screenRounded,
+                    effectiveCap = effectiveCap,
+                    status = status,
+                    statusText = statusText
+                )
+                Spacer(Modifier.height(16.dp))
+                SmoothMotionLivePanel(
+                    smoothEnabled = smoothEnabled,
+                    history = history,
+                    stats = stats,
+                    targetFps = targetFps,
+                    screenHz = screenHz
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmoothMotionControls(
+    smoothMotionLabel: String,
+    smoothEnabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    showStats: Boolean,
+    onShowStatsChange: (Boolean) -> Unit,
+    smoothCap: Int,
+    onCapChange: (Int) -> Unit,
+    screenRounded: Int,
+    effectiveCap: Int,
+    status: FrameInterpolationStatus?,
+    statusText: String
+) {
+    val s = LocalStrings.current
+    val statusColor = when (status) {
+        is FrameInterpolationStatus.Active -> BitCyan
+        FrameInterpolationStatus.NeedsRestart -> Color(0xFFFFB74D)
+        else -> Color.White
+    }
+    val caps = remember(smoothCap, screenRounded) {
+        val supported = listOf(60, 90, 120).filter {
+            screenRounded <= 0 || it <= maxOf(60, screenRounded)
+        }
+        if (smoothCap != 0 && smoothCap !in supported) {
+            (supported + smoothCap).sorted()
+        } else {
+            supported
+        }
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.titleMedium,
+                color = statusColor,
+                fontWeight = FontWeight.Bold
+            )
+            if (status == FrameInterpolationStatus.NeedsRestart) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = s.extra4.smRestartHint,
+                    color = Color(0xFFFFB74D),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = s.extra4.smExperimentalNote,
+                color = Color(0xFFFFB74D),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = smoothMotionLabel,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(10.dp))
+                BitToggle(checked = smoothEnabled, onCheckedChange = onEnabledChange)
+            }
+            SmoothDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = s.extra2.smShowStats,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(10.dp))
+                BitToggle(checked = showStats, onCheckedChange = onShowStatsChange)
+            }
+            SmoothDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = s.extra2.smRateCap,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = s.extra2.smCapEffective(effectiveCap),
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChoicePill(label = s.extra2.smMatchScreen, selected = smoothCap == 0) {
+                        onCapChange(0)
+                    }
+                    caps.forEach { value ->
+                        ChoicePill(label = "$value", selected = smoothCap == value) {
+                            onCapChange(value)
+                        }
+                    }
+                }
+                if (smoothCap != 0 && screenRounded > smoothCap) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = s.extra2.smCapJudder(smoothCap, screenRounded),
+                        color = Color(0xFFFFB74D),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = s.extra2.smAutoNote,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmoothMotionLivePanel(
+    smoothEnabled: Boolean,
+    history: List<SmoothStats>,
+    stats: SmoothStats?,
+    targetFps: Int,
+    screenHz: Float
+) {
+    val s = LocalStrings.current
+    var advanced by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+            .padding(14.dp)
+    ) {
+        Text(
+            text = s.extra2.smStats,
+            color = CloudMuted,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(10.dp))
+        if (!smoothEnabled) {
+            Text(
+                text = s.extra4.smStatsIdle,
+                color = CloudMuted,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            return@Column
+        }
+        MotionFpsChart(
+            history = history,
+            targetFps = targetFps,
+            chartHeight = 72.dp
+        )
+        Spacer(Modifier.height(12.dp))
+        StatGrid(
+            listOf(
+                s.extra2.smSource to (
+                    stats?.let { s.extra2.smFpsText(fmtFps(it.sourceFps)) } ?: "-"
+                    ),
+                s.extra2.smOutput to (
+                    stats?.let { s.extra2.smFpsText(it.outputFps.toString()) } ?: "-"
+                    ),
+                s.extra2.smTarget to (
+                    stats?.let { s.extra2.smFpsText(it.targetFps.toString()) } ?: "-"
+                    ),
+                s.extra2.smScreen to if (screenHz > 0f) {
+                    s.extra2.smHzText(screenHz.roundToInt().toString())
+                } else {
+                    "-"
+                }
+            )
+        )
+        val unmatched = stats?.unmatchedPercent ?: -1
+        if (unmatched >= 8) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = s.extra2.smHardMotion(unmatched),
+                color = Color(0xFFFFB74D),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Pressable(onClick = { advanced = !advanced }) {
+            Text(
+                text = if (advanced) {
+                    s.extra4.smHideAdvancedStats
+                } else {
+                    s.extra4.smAdvancedStats
+                },
+                color = BitCyan,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        if (advanced) {
+            Spacer(Modifier.height(10.dp))
+            StatGrid(
+                listOf(
+                    s.extra2.smSynthesized to (stats?.synthesized?.toString() ?: "-"),
+                    s.extra2.smEmitted to (stats?.emitted?.toString() ?: "-"),
+                    s.extra2.smPairs to (stats?.pairs?.toString() ?: "-"),
+                    s.extra2.smUnmatched to if (unmatched >= 0) "$unmatched%" else "-"
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "${s.extra2.smEngine} ${stats?.engine?.takeIf { it.isNotBlank() } ?: "-"}",
+                color = CloudMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 @Composable
 private fun rememberSmoothHistory(
     smoothMotion: MotionController,

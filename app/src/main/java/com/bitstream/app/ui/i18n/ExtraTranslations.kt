@@ -218,6 +218,10 @@ private val EXTRA4_ID = BitStringsExtra4(
     stremioResourceStream = "Stream",
     stremioResourceSubtitles = "Subtitle",
     smExperimentalNote = "Eksperimen dan tidak stabil: interpolasi frame bisa bikin gambar berkedip, patah-patah, atau rusak. Matikan kalau tidak sedang mencoba.",
+    smRestartHint = "Buka ulang video ini buat menerapkan perubahan.",
+    smStatsIdle = "Aktifkan Gerak halus buat lihat statistik langsung.",
+    smAdvancedStats = "Statistik lanjutan",
+    smHideAdvancedStats = "Sembunyikan statistik lanjutan",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(

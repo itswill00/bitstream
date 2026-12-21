@@ -909,6 +909,10 @@ data class BitStringsExtra4(
     val stremioResourceSubtitles: String = "Subtitles",
     val smExperimentalNote: String =
         "Experimental and unstable: frame interpolation can flicker, stutter, or corrupt the video. Keep it off unless you are testing it.",
+    val smRestartHint: String = "Reopen this video to apply the change.",
+    val smStatsIdle: String = "Turn on Smooth motion to see live stats.",
+    val smAdvancedStats: String = "Advanced stats",
+    val smHideAdvancedStats: String = "Hide advanced stats",
 )
 
 val EnglishStrings = BitStrings(
