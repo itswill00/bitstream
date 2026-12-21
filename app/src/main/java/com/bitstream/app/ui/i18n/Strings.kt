@@ -896,6 +896,14 @@ data class BitStringsExtra4(
     val sourceTypeTorrent: String = "Torrent",
     val sourceTypeAudio: String = "Audio",
     val sourceTypeOthers: String = "Other",
+    val stremioNeedStream: String =
+        "No stream addon is enabled yet. Add and enable a Stremio addon that provides streams to watch titles.",
+    val stremioNeedCatalog: String =
+        "No catalog or meta addon is enabled yet. Add one such as Cinemeta to browse titles and details.",
+    val stremioResourceCatalog: String = "Catalog",
+    val stremioResourceMeta: String = "Meta",
+    val stremioResourceStream: String = "Stream",
+    val stremioResourceSubtitles: String = "Subtitles",
 )
 
 val EnglishStrings = BitStrings(

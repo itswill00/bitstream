@@ -210,6 +210,12 @@ private val EXTRA4_ID = BitStringsExtra4(
     sourceTypeTorrent = "Torrent",
     sourceTypeAudio = "Audio",
     sourceTypeOthers = "Lainnya",
+    stremioNeedStream = "Belum ada addon stream yang aktif. Tambah dan aktifkan addon Stremio yang menyediakan stream supaya judul bisa ditonton.",
+    stremioNeedCatalog = "Belum ada addon katalog atau meta yang aktif. Tambah addon seperti Cinemeta untuk menjelajah judul dan detail.",
+    stremioResourceCatalog = "Katalog",
+    stremioResourceMeta = "Meta",
+    stremioResourceStream = "Stream",
+    stremioResourceSubtitles = "Subtitle",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(

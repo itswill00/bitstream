@@ -36,6 +36,7 @@ import com.bitstream.app.data.StremioStore
 import com.bitstream.app.engine.StremioAddons
 import com.bitstream.app.engine.StremioInstallError
 import com.bitstream.app.engine.StremioInstallResult
+import com.bitstream.app.engine.parseStremioManifest
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.EmptyState
@@ -46,6 +47,7 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
@@ -138,10 +140,42 @@ fun StremioAddonsScreen(onBack: () -> Unit) {
         if (addons.isEmpty()) {
             EmptyState(extra.stremioEmpty, icon = R.drawable.ic_set_link)
         } else {
+            val manifests = remember(addons) {
+                addons.associate { addon ->
+                    addon.id to runCatching {
+                        parseStremioManifest(addon.manifestJson)
+                    }.getOrNull()
+                }
+            }
+            val hasBrowse = addons.any { addon ->
+                addon.enabled && manifests[addon.id]?.let {
+                    it.hasResource("catalog") || it.hasResource("meta")
+                } == true
+            }
+            val hasStream = addons.any { addon ->
+                addon.enabled && manifests[addon.id]?.hasResource("stream") == true
+            }
+            if (!hasBrowse) {
+                Text(
+                    text = extra.stremioNeedCatalog,
+                    color = BitCyan,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            if (!hasStream) {
+                Text(
+                    text = extra.stremioNeedStream,
+                    color = BitCyan,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 addons.forEach { addon ->
                     StremioAddonRow(
                         addon = addon,
+                        manifest = manifests[addon.id],
                         removeLabel = s.libraryRemove,
                         onToggle = { enabled ->
                             StremioAddons.setAddonEnabled(context, addon.id, enabled)
@@ -161,11 +195,26 @@ fun StremioAddonsScreen(onBack: () -> Unit) {
 @Composable
 private fun StremioAddonRow(
     addon: StremioAddon,
+    manifest: com.bitstream.app.engine.StremioManifest?,
     removeLabel: String,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit
 ) {
     val s = LocalStrings.current
+    val extra = s.extra4
+    val resourceLabels = manifest?.resources?.mapNotNull { name ->
+        when (name) {
+            "catalog" -> extra.stremioResourceCatalog
+            "meta" -> extra.stremioResourceMeta
+            "stream" -> extra.stremioResourceStream
+            "subtitles" -> extra.stremioResourceSubtitles
+            else -> null
+        }
+    }.orEmpty()
+    val subtitle = listOfNotNull(
+        addon.version?.let { "v$it" },
+        resourceLabels.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    ).joinToString(" · ")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -179,14 +228,18 @@ private fun StremioAddonRow(
                 text = addon.name,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
-            addon.version?.let { version ->
+            if (subtitle.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v$version",
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = CloudMuted
+                    color = CloudMuted,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }
