@@ -166,15 +166,15 @@ private suspend fun fetchProviderCatalog(context: Context): CatalogFetch =
         )
     }
 
-suspend fun installProvider(context: Context, available: AvailableProvider): Boolean =
-    withContext(Dispatchers.IO) {
+suspend fun installProvider(context: Context, available: AvailableProvider): Boolean {
+    val ok = withContext(Dispatchers.IO) {
         val plugin = SitePlugin(
             url = available.pluginUrl,
             internalName = available.internalName,
             name = available.name,
             language = available.language
         )
-        val ok = PluginManager.install(
+        val installed = PluginManager.install(
             context,
             plugin,
             RepositoryData(name = available.repoName, url = available.repoUrl),
@@ -183,6 +183,10 @@ suspend fun installProvider(context: Context, available: AvailableProvider): Boo
         )
         // Installing from Available is an explicit choice, so stop treating the
         // plugin as removed and let the default set keep and update it again.
-        if (ok) PluginRemovalPrefs.setRemoved(context, available.internalName, false)
-        ok
+        if (installed) PluginRemovalPrefs.setRemoved(context, available.internalName, false)
+        installed
     }
+    // Home, Search and Sources cache their provider lists keyed on this revision.
+    if (ok) ProviderPrefs.bumpVersion()
+    return ok
+}

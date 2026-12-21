@@ -542,6 +542,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         keptStates = emptyMap()
         scope.launch {
             runCatching { Engine.resyncAndWait(context) }
+            ProviderPrefs.bumpVersion()
             version++
             reloading = false
             NoticeBus.show(s.extra.reloadDone)
@@ -564,6 +565,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             PluginManager.uninstallByPath(path)
         }
         HomeFeedCache.clear(context)
+        ProviderPrefs.bumpVersion()
         keptStates = emptyMap()
         version++
         clearSelection()
@@ -2149,7 +2151,7 @@ private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
                     busy = true
                     error = null
                     addJob = scope.launch {
-                        val resolved = runCatching {
+                        val resolved = com.bitstream.app.engine.catchingCancellation {
                             RepositoryManager.resolveRepository(url)
                         }.getOrNull()
                         busy = false
