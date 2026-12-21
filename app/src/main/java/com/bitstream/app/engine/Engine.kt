@@ -139,6 +139,10 @@ object Engine {
         syncMutex.withLock {
         _state.value = EngineState(syncing = true, message = "Loading plugins…")
         try {
+            // Register the virtual Stremio provider from the stored addons before
+            // counting providers, so it behaves like any other source.
+            runCatching { StremioAddons.sync(context) }
+                .onFailure { log("Stremio: ${it.message}") }
             // Fast, local path: bundled + installed plugins.
             installBundled(context)
             val failedExtensions = PluginManager.loadAllInstalled(context)
