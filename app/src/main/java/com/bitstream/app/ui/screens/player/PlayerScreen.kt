@@ -592,6 +592,8 @@ private class PlayerSheetState {
     var showSmoothSheet by mutableStateOf(false)
 }
 
+private enum class PlayerSettingsSection { Playback, Tracks, Tools }
+
 private class PlayerSettingsActions(
     val onClose: () -> Unit,
     val onSpeed: () -> Unit,
@@ -4917,18 +4919,6 @@ private fun OptionChip(
     }
 }
 
-/** A small muted section heading inside the player settings sheet. */
-@Composable
-private fun SheetSection(title: String) {
-    Text(
-        text = title,
-        color = Color(0xFF9AA3B2),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(bottom = 10.dp)
-    )
-}
-
 @Composable
 private fun PlayerSettingsSheet(
     playingTitle: String,
@@ -4951,98 +4941,89 @@ private fun PlayerSettingsSheet(
     actions: PlayerSettingsActions
 ) {
     val s = LocalStrings.current
-    val window = LocalBitWindow.current
-    val columns = when {
-        window.isLandscape && window.width >= 720.dp -> 3
-        window.width >= 560.dp -> 2
-        else -> 1
-    }
-    val playback: @Composable () -> Unit = {
-        PlayerSettingsPlayback(
-            speedValue = speedValue,
-            aspectValue = aspectValue,
-            qualityValue = qualityValue,
-            hasQuality = hasQuality,
-            sourceAvailable = sourceAvailable,
-            volumeBoostValue = volumeBoostValue,
-            actions = actions
-        )
-    }
-    val tracks: @Composable () -> Unit = {
-        PlayerSettingsTracks(
-            activeSubtitle = activeSubtitle,
-            audioValue = audioValue,
-            hasAudio = hasAudio,
-            syncValue = syncValue,
-            hasSync = hasSync,
-            actions = actions
-        )
-    }
-    val smooth: @Composable () -> Unit = {
-        PlayerSettingsSmooth(actions)
-    }
-    val tools: @Composable () -> Unit = {
-        PlayerSettingsTools(
-            hasEpisodes = hasEpisodes,
-            downloadLabel = downloadLabel,
-            sleepValue = sleepValue,
-            showPip = showPip,
-            actions = actions
-        )
-    }
-    PickerDialog(
-        windowInsets = rememberSymmetricSafeDrawing(),
-        title = s.extra2.playbackSettings,
-        subtitle = playingTitle,
-        maxWidth = 760.dp,
-        maxHeightFraction = 0.9f,
-        onClose = actions.onClose
-    ) {
-        when (columns) {
-            3 -> Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(Modifier.weight(1f)) { playback() }
-                Column(Modifier.weight(1f)) {
-                    tracks()
-                    if (smoothMotionAvailable) {
-                        Spacer(Modifier.height(14.dp))
-                        smooth()
-                    }
-                }
-                Column(Modifier.weight(1f)) { tools() }
-            }
-            2 -> Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(Modifier.weight(1f)) {
-                    playback()
-                    if (smoothMotionAvailable) {
-                        Spacer(Modifier.height(14.dp))
-                        smooth()
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    tracks()
-                    Spacer(Modifier.height(14.dp))
-                    tools()
-                }
-            }
-            else -> Column(Modifier.fillMaxWidth()) {
-                playback()
-                Spacer(Modifier.height(14.dp))
-                tracks()
+    var section by remember { mutableStateOf<PlayerSettingsSection?>(null) }
+    when (section) {
+        null -> PickerDialog(
+            windowInsets = rememberSymmetricSafeDrawing(),
+            title = s.extra2.playbackSettings,
+            subtitle = playingTitle,
+            maxWidth = 420.dp,
+            onClose = actions.onClose
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PlayerSettingsRow(
+                    R.drawable.ic_player_speed,
+                    s.extra2.playbackSection,
+                    "$speedValue · $aspectValue",
+                    onClick = { section = PlayerSettingsSection.Playback }
+                )
+                PlayerSettingsRow(
+                    R.drawable.ic_player_cc,
+                    s.extra2.tracksSection,
+                    activeSubtitle ?: s.subtitlesOff,
+                    onClick = { section = PlayerSettingsSection.Tracks }
+                )
+                PlayerSettingsRow(
+                    R.drawable.ic_player_settings,
+                    s.extra2.toolsSection,
+                    sleepValue,
+                    onClick = { section = PlayerSettingsSection.Tools }
+                )
                 if (smoothMotionAvailable) {
-                    Spacer(Modifier.height(14.dp))
-                    smooth()
+                    PlayerSettingsRow(
+                        R.drawable.ic_player_smooth,
+                        s.extra4.smTitleShort,
+                        s.extra4.smExperimentalTag,
+                        valueColor = Color(0xFFFFB74D),
+                        onClick = actions.onSmoothMotion
+                    )
                 }
-                Spacer(Modifier.height(14.dp))
-                tools()
             }
+        }
+        PlayerSettingsSection.Playback -> PickerDialog(
+            windowInsets = rememberSymmetricSafeDrawing(),
+            title = s.extra2.playbackSection,
+            maxWidth = 420.dp,
+            onClose = { section = null }
+        ) {
+            PlayerSettingsPlayback(
+                speedValue = speedValue,
+                aspectValue = aspectValue,
+                qualityValue = qualityValue,
+                hasQuality = hasQuality,
+                sourceAvailable = sourceAvailable,
+                volumeBoostValue = volumeBoostValue,
+                actions = actions
+            )
+        }
+        PlayerSettingsSection.Tracks -> PickerDialog(
+            windowInsets = rememberSymmetricSafeDrawing(),
+            title = s.extra2.tracksSection,
+            maxWidth = 420.dp,
+            onClose = { section = null }
+        ) {
+            PlayerSettingsTracks(
+                activeSubtitle = activeSubtitle,
+                audioValue = audioValue,
+                hasAudio = hasAudio,
+                syncValue = syncValue,
+                hasSync = hasSync,
+                actions = actions
+            )
+        }
+        PlayerSettingsSection.Tools -> PickerDialog(
+            windowInsets = rememberSymmetricSafeDrawing(),
+            title = s.extra2.toolsSection,
+            maxWidth = 420.dp,
+            onClose = { section = null }
+        ) {
+            PlayerSettingsTools(
+                hasEpisodes = hasEpisodes,
+                downloadLabel = downloadLabel,
+                sleepValue = sleepValue,
+                showPip = showPip,
+                actions = actions
+            )
         }
     }
 }
@@ -5059,8 +5040,7 @@ private fun PlayerSettingsPlayback(
 ) {
     val s = LocalStrings.current
     Column(Modifier.fillMaxWidth()) {
-        SheetSection(s.extra2.playbackSection)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             PlayerSettingsRow(
                 R.drawable.ic_player_speed,
                 s.speed,
@@ -5109,8 +5089,7 @@ private fun PlayerSettingsTracks(
 ) {
     val s = LocalStrings.current
     Column(Modifier.fillMaxWidth()) {
-        SheetSection(s.extra2.tracksSection)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             PlayerSettingsRow(
                 R.drawable.ic_player_cc,
                 s.subtitles,
@@ -5143,20 +5122,6 @@ private fun PlayerSettingsTracks(
 }
 
 @Composable
-private fun PlayerSettingsSmooth(actions: PlayerSettingsActions) {
-    val s = LocalStrings.current
-    Column(Modifier.fillMaxWidth()) {
-        PlayerSettingsRow(
-            R.drawable.ic_player_smooth,
-            s.extra4.smTitleShort,
-            s.extra4.smExperimentalTag,
-            valueColor = Color(0xFFFFB74D),
-            onClick = actions.onSmoothMotion
-        )
-    }
-}
-
-@Composable
 private fun PlayerSettingsTools(
     hasEpisodes: Boolean,
     downloadLabel: String,
@@ -5166,8 +5131,7 @@ private fun PlayerSettingsTools(
 ) {
     val s = LocalStrings.current
     Column(Modifier.fillMaxWidth()) {
-        SheetSection(s.extra2.toolsSection)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (hasEpisodes) {
                 PlayerSettingsRow(
                     R.drawable.ic_player_episodes,
@@ -5214,17 +5178,16 @@ private fun PlayerSettingsRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .glassSurface(SmoothCornerShape(14.dp), tint = InkSurfaceVariant.copy(alpha = 0.45f))
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = null,
-                tint = Color.White,
+                tint = Color(0xFFD7DCE5),
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -5244,10 +5207,10 @@ private fun PlayerSettingsRow(
                     )
                 }
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = "›",
-                color = CloudMuted,
+                color = Color(0xFF7C879B),
                 style = MaterialTheme.typography.titleMedium
             )
         }
