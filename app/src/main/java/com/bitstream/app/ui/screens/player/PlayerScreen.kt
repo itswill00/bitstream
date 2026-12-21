@@ -588,7 +588,6 @@ private class PlayerSheetState {
     var showSubtitleSheet by mutableStateOf(false)
     var showSourceSheet by mutableStateOf(false)
     var showQualitySheet by mutableStateOf(false)
-    var showAspectSheet by mutableStateOf(false)
     var showSpeedSheet by mutableStateOf(false)
     var showSyncSheet by mutableStateOf(false)
     var showAudioSheet by mutableStateOf(false)
@@ -1168,7 +1167,7 @@ fun PlayerScreen(
     // Any picker/sheet open. While one is open the player gestures are disabled
     // and Back closes the sheet instead of leaving the player.
     val anySheetOpen = sheets.showSubtitleSheet || sheets.showSourceSheet || sheets.showQualitySheet ||
-        sheets.showAspectSheet || sheets.showSpeedSheet || sheets.showSyncSheet || sheets.showAudioSheet ||
+        sheets.showSpeedSheet || sheets.showSyncSheet || sheets.showAudioSheet ||
         sheets.showSubtitleStyleSheet ||
         sheets.showDownloadSheet || sheets.showImportLinkSheet || sheets.showEpisodeSheet ||
         sheets.showBoostSheet || sheets.showSleepSheet || sheets.showSettingsSheet || sheets.showSmoothSheet ||
@@ -2663,7 +2662,6 @@ fun PlayerScreen(
                 sheets.showSubtitleSheet = false
                 sheets.showSourceSheet = false
                 sheets.showQualitySheet = false
-                sheets.showAspectSheet = false
                 sheets.showSpeedSheet = false
                 sheets.showSyncSheet = false
                 sheets.showAudioSheet = false
@@ -3188,8 +3186,7 @@ fun PlayerScreen(
                                     active = aspectIndex != 0,
                                     contentDescription = s.extra2.aspectLabel
                                 ) {
-                                    pauseForSheet()
-                                    sheets.showAspectSheet = true
+                                    aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
                                     bumpControls()
                                 }
                             }
@@ -3308,8 +3305,7 @@ fun PlayerScreen(
                 bumpControls()
             }
             PlayerControlAction.ASPECT -> {
-                pauseForSheet()
-                sheets.showAspectSheet = true
+                aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
                 bumpControls()
             }
             PlayerControlAction.QUALITY -> {
@@ -4934,32 +4930,6 @@ fun PlayerScreen(
             }
         }
 
-        if (sheets.showAspectSheet) {
-            PickerDialog(
-                windowInsets = rememberSymmetricSafeDrawing(),
-                title = s.extra2.aspectLabel,
-                maxWidth = 380.dp,
-                onClose = {
-                    sheets.showAspectSheet = false
-                    resumeAfterSheetIfNeeded()
-                }
-            ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    aspectLabels.forEachIndexed { index, label ->
-                        ChoicePill(label = label, selected = aspectIndex == index) {
-                            aspectIndex = index
-                            sheets.showAspectSheet = false
-                            resumeAfterSheetIfNeeded()
-                        }
-                    }
-                }
-            }
-        }
-
         if (sheets.showQualitySheet) {
             PickerDialog(
                 windowInsets = rememberSymmetricSafeDrawing(),
@@ -5063,8 +5033,8 @@ fun PlayerScreen(
                     sheets.showSpeedSheet = true
                 },
                 onAspect = {
-                    into()
-                    sheets.showAspectSheet = true
+                    aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
+                    bumpControls()
                 },
                 onQuality = {
                     into()
