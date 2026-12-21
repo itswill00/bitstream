@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pre-Android-12 backup rules: same exclusions as data_extraction_rules.xml,
      so older devices never upload the OpenSubtitles key/password/token, the other
-     subtitle providers' credentials, the Trakt tokens or the proxy address. -->
+     subtitle providers' credentials, the Trakt tokens, the TMDB key, Stremio
+     addon URLs (which may embed tokens) or the proxy address. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="bitstream_opensubtitles.xml" />
     <exclude domain="sharedpref" path="bitstream_subtitle_providers.xml" />
     <exclude domain="sharedpref" path="bitstream_trakt.xml" />
     <exclude domain="sharedpref" path="bitstream_network.xml" />
+    <exclude domain="sharedpref" path="bitstream_tmdb.xml" />
+    <exclude domain="sharedpref" path="bitstream_stremio.xml" />
 </full-backup-content>

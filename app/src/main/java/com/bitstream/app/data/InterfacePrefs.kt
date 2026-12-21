@@ -46,6 +46,11 @@ object InterfacePrefs {
     /** Read in Compose to react to an interface change. */
     val revision: Int get() = revisionState.intValue
 
+    /** Notify Compose readers after prefs were replaced wholesale (backup restore). */
+    fun bumpRevision() {
+        revisionState.intValue++
+    }
+
     fun posterSize(ctx: Context): Int = prefs(ctx).getInt(KEY_POSTER_SIZE, 1).coerceIn(0, 2)
 
     fun setPosterSize(ctx: Context, value: Int) {

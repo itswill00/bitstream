@@ -158,6 +158,7 @@ fun BackupScreen(onBack: () -> Unit) {
                         // Restoring writes SharedPreferences directly, so runtime copies of
                         // these settings must be refreshed before the activity is rebuilt.
                         InterfacePrefs.syncNsfw(context)
+                        InterfacePrefs.bumpRevision()
                         Network.apply(context)
                         HomeFeedCache.clear(context)
                         ProviderCatalogCache.clear()
