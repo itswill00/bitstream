@@ -112,10 +112,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -2790,14 +2792,38 @@ fun PlayerScreen(
                     // One centred, scrollable action bar, like ExoPlayer's bottom
                     // bar and MX Player's option row. The direct buttons are the
                     // frequent ones; everything else lives in the settings gear.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    val chipScroll = rememberScrollState()
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
-                                .horizontalScroll(rememberScrollState()),
+                                .align(Alignment.Center)
+                                .drawBehind {
+                                    // Soft edge fades hint that the bar scrolls when
+                                    // the chips do not fit in portrait or narrow windows.
+                                    val fade = 28.dp.toPx()
+                                    if (chipScroll.value > 0) {
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(Color(0xF2000000), Color.Transparent),
+                                                startX = 0f,
+                                                endX = fade
+                                            ),
+                                            size = Size(fade, size.height)
+                                        )
+                                    }
+                                    if (chipScroll.value < chipScroll.maxValue) {
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(Color.Transparent, Color(0xF2000000)),
+                                                startX = size.width - fade,
+                                                endX = size.width
+                                            ),
+                                            topLeft = Offset(size.width - fade, 0f),
+                                            size = Size(fade, size.height)
+                                        )
+                                    }
+                                }
+                                .horizontalScroll(chipScroll),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -4850,6 +4876,56 @@ private fun PlayerSettingsSheet(
                 audioValue?.takeIf { hasAudio }
             ).joinToString(" · ")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Frequent controls stay one tap away, above the grouped menus.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PlayerQuickChip(
+                        R.drawable.ic_player_speed,
+                        s.speed,
+                        speedValue,
+                        Modifier.weight(1f),
+                        actions.onSpeed
+                    )
+                    PlayerQuickChip(
+                        R.drawable.ic_player_aspect,
+                        s.extra2.aspectLabel,
+                        aspectValue,
+                        Modifier.weight(1f),
+                        actions.onAspect
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PlayerQuickChip(
+                        R.drawable.ic_player_cc,
+                        s.subtitles,
+                        activeSubtitle ?: s.subtitlesOff,
+                        Modifier.weight(1f),
+                        actions.onSubtitles
+                    )
+                    when {
+                        hasQuality -> PlayerQuickChip(
+                            R.drawable.ic_player_quality,
+                            s.quality,
+                            qualityValue,
+                            Modifier.weight(1f),
+                            actions.onQuality
+                        )
+                        hasAudio -> PlayerQuickChip(
+                            R.drawable.ic_player_audio,
+                            s.audio,
+                            audioValue.orEmpty(),
+                            Modifier.weight(1f),
+                            actions.onAudio
+                        )
+                        else -> Spacer(Modifier.weight(1f))
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
                 PlayerSettingsRow(
                     R.drawable.ic_player_speed,
                     s.extra2.playbackSection,
@@ -5065,6 +5141,59 @@ private fun PlayerSettingsTools(
             s.extra.externalPlayer,
             onClick = actions.onExternal
         )
+    }
+}
+
+@Composable
+private fun PlayerQuickChip(
+    icon: Int,
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val haptics = rememberHaptics()
+    Pressable(onClick = { haptics.play(Haptic.Tap); onClick() }, modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(SmoothCornerShape(14.dp), tint = Color(0x14FFFFFF))
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(BitCyan.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = BitCyan,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = CloudMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
