@@ -100,7 +100,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,13 +109,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -135,10 +132,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -194,10 +188,6 @@ import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.InterfacePrefs
-import com.bitstream.app.data.PlayerControlAction
-import com.bitstream.app.data.PlayerControlPlacement
-import com.bitstream.app.data.PlayerControlSlot
-import com.bitstream.app.data.PlayerLayoutPrefs
 import com.bitstream.app.data.ResumePolicy
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.matchesEpisode
@@ -602,7 +592,6 @@ private class PlayerSheetState {
     var showSleepSheet by mutableStateOf(false)
     var showSettingsSheet by mutableStateOf(false)
     var showSmoothSheet by mutableStateOf(false)
-    var showLayoutEditor by mutableStateOf(false)
 }
 
 private enum class PlayerSettingsSection { Playback, Tracks, Tools }
@@ -623,8 +612,7 @@ private class PlayerSettingsActions(
     val onDownload: () -> Unit,
     val onSleep: () -> Unit,
     val onPip: () -> Unit,
-    val onExternal: () -> Unit,
-    val onEditLayout: () -> Unit
+    val onExternal: () -> Unit
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -986,29 +974,6 @@ fun PlayerScreen(
     // Community intro/recap/credits timestamps (TheIntroDB) for the skip buttons.
     var skipStamps by remember { mutableStateOf<List<SkipStamps.Stamp>>(emptyList()) }
     val sheets = remember { PlayerSheetState() }
-    val landscapeLayout = remember {
-        mutableStateMapOf<String, PlayerControlPlacement>().apply {
-            putAll(PlayerLayoutPrefs.load(context, landscape = true))
-        }
-    }
-    val portraitLayout = remember {
-        mutableStateMapOf<String, PlayerControlPlacement>().apply {
-            putAll(PlayerLayoutPrefs.load(context, landscape = false))
-        }
-    }
-    val layoutOverrides = if (playerWindow.isLandscape) landscapeLayout else portraitLayout
-    // Real on-screen bounds of the default band controls, used to seed the editor
-    // so entering edit mode does not move or restyle anything.
-    val measuredControls = remember(playerWindow.isLandscape) {
-        mutableStateMapOf<PlayerControlSlot, PlayerControlPlacement>()
-    }
-    var safeBounds by remember { mutableStateOf(ComposeRect(0f, 0f, 0f, 0f)) }
-    var defaultChipRowHeightPx by remember(playerWindow.isLandscape) { mutableIntStateOf(0) }
-    var resolutionWidthPx by remember(playerWindow.isLandscape) { mutableIntStateOf(0) }
-    var editorBaseline by remember { mutableStateOf<Map<String, PlayerControlPlacement>>(emptyMap()) }
-    val defaultAssignments = remember { PlayerLayoutPrefs.defaultAssignments() }
-    var controlAssignments by remember { mutableStateOf(PlayerLayoutPrefs.loadAssignments(context)) }
-    var hiddenSlots by remember { mutableStateOf(PlayerLayoutPrefs.loadHidden(context)) }
     var confirmRemoveDownload by remember { mutableStateOf(false) }
     // Any picker/sheet open. While one is open the player gestures are disabled
     // and Back closes the sheet instead of leaving the player.
@@ -1016,8 +981,7 @@ fun PlayerScreen(
         sheets.showSpeedSheet || sheets.showSyncSheet || sheets.showAudioSheet ||
         sheets.showSubtitleStyleSheet ||
         sheets.showDownloadSheet || sheets.showImportLinkSheet || sheets.showEpisodeSheet ||
-        sheets.showBoostSheet || sheets.showSleepSheet || sheets.showSettingsSheet || sheets.showSmoothSheet ||
-        sheets.showLayoutEditor
+        sheets.showBoostSheet || sheets.showSleepSheet || sheets.showSettingsSheet || sheets.showSmoothSheet
     // Sleep timer: ms still left to play before pausing. 0 = off.
 
     var sleepRemainingMs by remember { mutableLongStateOf(0L) }
@@ -1146,68 +1110,6 @@ fun PlayerScreen(
         sheetPauseHeld = false
         if (resumeAfterSheet) runCatching { exo.play() }
         resumeAfterSheet = false
-    }
-
-    fun persistLayoutEditor() {
-        val willUseCustomLayout = layoutOverrides.isNotEmpty() ||
-            controlAssignments != defaultAssignments ||
-            hiddenSlots.isNotEmpty()
-        if (willUseCustomLayout && layoutOverrides.isEmpty() && measuredControls.isNotEmpty()) {
-            measuredControls.forEach { (slot, placement) ->
-                layoutOverrides[slot.key] = placement
-            }
-        }
-        PlayerLayoutPrefs.save(context, playerWindow.isLandscape, layoutOverrides.toMap())
-        PlayerLayoutPrefs.saveAssignments(context, controlAssignments)
-        PlayerLayoutPrefs.saveHidden(context, hiddenSlots)
-    }
-
-    fun closeLayoutEditor() {
-        persistLayoutEditor()
-        sheets.showLayoutEditor = false
-        resumeAfterSheetIfNeeded()
-    }
-
-    fun openLayoutEditor() {
-        editorBaseline = measuredControls.entries.associate { it.key.key to it.value }
-        controlsVisible = true
-        controlsEpoch++
-        sheets.showLayoutEditor = true
-    }
-
-    fun Modifier.controlMeasureModifier(slot: PlayerControlSlot): Modifier =
-        onGloballyPositioned { coordinates ->
-            val safe = safeBounds
-            if (safe.width > 0f && safe.height > 0f) {
-                val position = coordinates.positionInRoot()
-                val cx = position.x + coordinates.size.width / 2f
-                val cy = position.y + coordinates.size.height / 2f
-                val nx = (cx - safe.left) / safe.width
-                val ny = (cy - safe.top) / safe.height
-                if (nx in 0f..1f && ny in 0f..1f) {
-                    measuredControls[slot] = PlayerControlPlacement(nx, ny, 1f)
-                }
-                if (slot == PlayerControlSlot.RESOLUTION) {
-                    resolutionWidthPx = coordinates.size.width
-                }
-            }
-        }
-
-    fun setLayoutControl(id: PlayerControlSlot, placement: PlayerControlPlacement) {
-        if (layoutOverrides.isEmpty() && measuredControls.isNotEmpty()) {
-            measuredControls.forEach { (slot, measured) ->
-                layoutOverrides[slot.key] = measured
-            }
-        }
-        layoutOverrides[id.key] = PlayerLayoutPrefs.sanitize(placement)
-    }
-
-    fun assignControlAction(slot: PlayerControlSlot, action: PlayerControlAction) {
-        controlAssignments = PlayerLayoutPrefs.reassign(controlAssignments, slot, action)
-    }
-
-    fun toggleControlVisibility(slot: PlayerControlSlot) {
-        hiddenSlots = PlayerLayoutPrefs.toggleHidden(hiddenSlots, slot)
     }
 
     // ---- Gesture / HUD state ----
@@ -2374,12 +2276,12 @@ fun PlayerScreen(
     LaunchedEffect(
         controlsEpoch, isPlaying, playbackError, prefs.controlsTimeoutSec,
         sheets.showSyncSheet, sheets.showEpisodeSheet, sheets.showSettingsSheet, sheets.showSmoothSheet,
-        sheets.showLayoutEditor, seekPreviewMs
+        seekPreviewMs
     ) {
         if (controlsVisible && isPlaying && playbackError == null && prefs.controlsTimeoutSec > 0 &&
             seekPreviewMs == null &&
             !sheets.showSyncSheet && !sheets.showEpisodeSheet && !sheets.showSettingsSheet &&
-            !sheets.showSmoothSheet && !sheets.showLayoutEditor
+            !sheets.showSmoothSheet
         ) {
             delay(prefs.controlsTimeoutSec * 1000L)
             controlsVisible = false
@@ -2503,9 +2405,6 @@ fun PlayerScreen(
     PlayerBackHandler(enabled = !inPip) {
         when {
             anySheetOpen -> {
-                if (sheets.showLayoutEditor) {
-                    persistLayoutEditor()
-                }
                 sheets.showSubtitleSheet = false
                 sheets.showSourceSheet = false
                 sheets.showQualitySheet = false
@@ -2520,7 +2419,6 @@ fun PlayerScreen(
                 sheets.showSleepSheet = false
                 sheets.showSettingsSheet = false
                 sheets.showSmoothSheet = false
-                sheets.showLayoutEditor = false
                 resumeAfterSheetIfNeeded()
             }
             locked -> locked = false
@@ -2772,7 +2670,7 @@ fun PlayerScreen(
     // limits: as one giant composable it failed verification on some devices
     // (VerifyError on PlayerScreen) even though the dex was valid.
     @Composable
-    fun BoxScope.PlayerTopBand(freeform: Boolean = false, ghost: Boolean = false) {
+    fun BoxScope.PlayerTopBand() {
         AnimatedVisibility(
             visible = controlsVisible && !locked,
             enter = fadeIn(Motion.fade(Motion.Standard)),
@@ -2786,26 +2684,7 @@ fun PlayerScreen(
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 left = {
-                    if (!freeform) {
-                        if (ghost) {
-                            Spacer(Modifier.size(42.dp))
-                        } else {
-                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.BACK)) {
-                                CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
-                            }
-                        }
-                    } else {
-                        // Freeform buttons are drawn by the custom layer; reserve
-                        // the real back-button slot so the anchored title keeps the
-                        // default row height and centring. The layout gap adds the
-                        // 12 dp that used to sit beside the button.
-                        Spacer(
-                            Modifier.size(
-                                width = if (prefs.showPlayerTitle) 42.dp else 0.dp,
-                                height = 42.dp
-                            )
-                        )
-                    }
+                    CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
                 },
                 title = {
                     if (prefs.showPlayerTitle) {
@@ -2834,88 +2713,43 @@ fun PlayerScreen(
                 },
                 right = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!freeform && prefs.showPlayerResolution) {
+                        if (prefs.showPlayerResolution) {
                             val label = resolutionLabel
                             when {
                                 label != null -> {
-                                    Box(
-                                        Modifier
-                                            .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
-                                            .alpha(if (ghost) 0f else 1f)
-                                    ) {
-                                        InfoPill(label)
-                                    }
+                                    InfoPill(label)
                                     Spacer(Modifier.width(10.dp))
                                 }
                                 // Only genuinely unknown before the track list arrives;
                                 // after that a missing size must not spin forever.
                                 trackInfo == null && playbackError == null -> {
-                                    Box(
-                                        Modifier
-                                            .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
-                                            .alpha(if (ghost) 0f else 1f)
-                                    ) {
-                                        InfoPillLoading()
-                                    }
+                                    InfoPillLoading()
                                     Spacer(Modifier.width(10.dp))
                                 }
                             }
                         }
-                        if (!freeform) {
-                            if (prefs.showPlayerLock) {
-                                if (ghost) {
-                                    Spacer(Modifier.size(40.dp))
-                                } else {
-                                    Box(Modifier.controlMeasureModifier(PlayerControlSlot.LOCK)) {
-                                        CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
-                                            locked = true
-                                            controlsVisible = false
-                                            lockHintEpoch++
-                                        }
-                                    }
-                                }
+                        if (prefs.showPlayerLock) {
+                            CircleButton(
+                                R.drawable.ic_player_lock,
+                                size = 40,
+                                contentDescription = s.extra.lock
+                            ) {
+                                locked = true
+                                controlsVisible = false
+                                lockHintEpoch++
                             }
-                            if (prefs.showPlayerSettings) {
-                                Spacer(Modifier.width(10.dp))
-                                if (ghost) {
-                                    Spacer(Modifier.size(40.dp))
-                                } else {
-                                    Box(Modifier.controlMeasureModifier(PlayerControlSlot.SETTINGS)) {
-                                        CircleButton(
-                                            R.drawable.ic_player_settings,
-                                            size = 40,
-                                            contentDescription = s.extra2.playbackSettings
-                                        ) {
-                                            pauseForSheet()
-                                            sheets.showSettingsSheet = true
-                                            bumpControls()
-                                        }
-                                    }
-                                }
+                        }
+                        if (prefs.showPlayerSettings) {
+                            Spacer(Modifier.width(10.dp))
+                            CircleButton(
+                                R.drawable.ic_player_settings,
+                                size = 40,
+                                contentDescription = s.extra2.playbackSettings
+                            ) {
+                                pauseForSheet()
+                                sheets.showSettingsSheet = true
+                                bumpControls()
                             }
-                        } else {
-                            // The resolution badge is a movable freeform control now. Keep
-                            // its default slot reserved so the anchored title does not jump
-                            // under it until the user moves or hides it.
-                            val resolutionAction = controlAssignments[PlayerControlSlot.RESOLUTION]
-                                ?: PlayerControlAction.RESOLUTION
-                            val resolutionShown = prefs.showPlayerResolution &&
-                                resolutionAction == PlayerControlAction.RESOLUTION &&
-                                PlayerControlSlot.RESOLUTION !in hiddenSlots
-                            if (resolutionShown) {
-                                val measured = if (resolutionWidthPx > 0) {
-                                    with(localDensity) { resolutionWidthPx.toDp() }
-                                } else {
-                                    64.dp
-                                }
-                                val scale = layoutOverrides[PlayerControlSlot.RESOLUTION.key]?.scale ?: 1f
-                                Spacer(Modifier.size(width = measured * scale + 10.dp, height = 0.dp))
-                            }
-                            // Reserve the right slots used by the default lock and gear
-                            // buttons so the top row keeps the default title width and
-                            // vertical centring in freeform mode.
-                            if (prefs.showPlayerLock) Spacer(Modifier.size(width = 40.dp, height = 40.dp))
-                            if (prefs.showPlayerSettings) Spacer(Modifier.size(width = 50.dp, height = 40.dp))
                         }
                     }
                 }
@@ -2924,7 +2758,7 @@ fun PlayerScreen(
     }
 
     @Composable
-    fun BoxScope.PlayerBottomBand(freeform: Boolean = false, ghost: Boolean = false) {
+    fun BoxScope.PlayerBottomBand() {
         AnimatedVisibility(
             visible = controlsVisible && !locked,
             enter = fadeIn(Motion.fade(Motion.Standard)),
@@ -2948,25 +2782,7 @@ fun PlayerScreen(
                         }
                     )
                 }
-                if (freeform && prefs.showPlayerChips) {
-                    // The default band puts the action chips below the seek bar.
-                    // Reserve the exact measured strip in freeform mode so the seek
-                    // bar stays at the same height as the default HUD.
-                    val fallback = if (prefs.playerIconsOnly ||
-                        (smoothMotion != null && prefs.showSmoothChip)
-                    ) {
-                        44.dp
-                    } else {
-                        40.dp
-                    }
-                    val measured = if (defaultChipRowHeightPx > 0) {
-                        with(localDensity) { defaultChipRowHeightPx.toDp() }
-                    } else {
-                        fallback
-                    }
-                    Spacer(Modifier.height(measured + 10.dp))
-                }
-                if (prefs.showPlayerChips && !freeform) {
+                if (prefs.showPlayerChips) {
                     Spacer(Modifier.height(10.dp))
                     // One centred, scrollable action bar, like ExoPlayer's bottom
                     // bar and MX Player's option row. The direct buttons are the
@@ -2978,411 +2794,113 @@ fun PlayerScreen(
                     ) {
                         Row(
                             modifier = Modifier
-                                .horizontalScroll(rememberScrollState())
-                                .onSizeChanged { defaultChipRowHeightPx = it.height }
-                                .alpha(if (ghost) 0f else 1f),
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (smoothMotion != null && prefs.showSmoothChip) {
-                                Box(Modifier.controlMeasureModifier(PlayerControlSlot.SMOOTH)) {
-                                    SmoothMotionChip(smoothMotion) {
-                                        pauseForSheet()
-                                        sheets.showSmoothSheet = true
-                                        bumpControls()
-                                    }
-                                }
-                            }
-                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.SUBTITLES)) {
-                                OptionChip(
-                                    icon = R.drawable.ic_player_cc,
-                                    label = if (prefs.playerIconsOnly) null else "CC",
-                                    active = activeSubtitle != null,
-                                    contentDescription = s.subtitles
-                                ) {
+                                SmoothMotionChip(smoothMotion) {
                                     pauseForSheet()
-                                    sheets.showSubtitleSheet = true
+                                    sheets.showSmoothSheet = true
                                     bumpControls()
                                 }
+                            }
+                            OptionChip(
+                                icon = R.drawable.ic_player_cc,
+                                label = if (prefs.playerIconsOnly) null else "CC",
+                                active = activeSubtitle != null,
+                                contentDescription = s.subtitles
+                            ) {
+                                pauseForSheet()
+                                sheets.showSubtitleSheet = true
+                                bumpControls()
                             }
                             if (audioEntries.size > 1) {
-                                Box(Modifier.controlMeasureModifier(PlayerControlSlot.AUDIO)) {
-                                    OptionChip(
-                                        icon = R.drawable.ic_player_audio,
-                                        label = if (prefs.playerIconsOnly) null else s.audio,
-                                        active = false,
-                                        contentDescription = s.audio
-                                    ) {
-                                        pauseForSheet()
-                                        sheets.showAudioSheet = true
-                                        bumpControls()
-                                    }
-                                }
-                            }
-                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.SPEED)) {
                                 OptionChip(
-                                    icon = R.drawable.ic_player_speed,
-                                    label = if (prefs.playerIconsOnly) null else speedLabel(SPEEDS[speedIndex]),
-                                    active = SPEEDS[speedIndex] != 1.0f,
-                                    contentDescription = s.speed
+                                    icon = R.drawable.ic_player_audio,
+                                    label = if (prefs.playerIconsOnly) null else s.audio,
+                                    active = false,
+                                    contentDescription = s.audio
                                 ) {
                                     pauseForSheet()
-                                    sheets.showSpeedSheet = true
+                                    sheets.showAudioSheet = true
                                     bumpControls()
                                 }
                             }
-                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.ASPECT)) {
-                                OptionChip(
-                                    icon = R.drawable.ic_player_aspect,
-                                    label = if (prefs.playerIconsOnly) null else aspectLabels[aspectIndex],
-                                    active = aspectIndex != 0,
-                                    contentDescription = s.extra2.aspectLabel
-                                ) {
-                                    aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
-                                    bumpControls()
-                                }
+                            OptionChip(
+                                icon = R.drawable.ic_player_speed,
+                                label = if (prefs.playerIconsOnly) null else speedLabel(SPEEDS[speedIndex]),
+                                active = SPEEDS[speedIndex] != 1.0f,
+                                contentDescription = s.speed
+                            ) {
+                                pauseForSheet()
+                                sheets.showSpeedSheet = true
+                                bumpControls()
+                            }
+                            OptionChip(
+                                icon = R.drawable.ic_player_aspect,
+                                label = if (prefs.playerIconsOnly) null else aspectLabels[aspectIndex],
+                                active = aspectIndex != 0,
+                                contentDescription = s.extra2.aspectLabel
+                            ) {
+                                aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
+                                bumpControls()
                             }
                             if (videoHeights.size > 1) {
-                                Box(Modifier.controlMeasureModifier(PlayerControlSlot.QUALITY)) {
-                                    OptionChip(
-                                        icon = R.drawable.ic_player_quality,
-                                        label = if (prefs.playerIconsOnly) {
-                                            null
-                                        } else if (maxHeight > 0) {
-                                            "${maxHeight}p"
-                                        } else {
-                                            s.auto
-                                        },
-                                        active = maxHeight > 0,
-                                        contentDescription = s.quality
-                                    ) {
-                                        pauseForSheet()
-                                        sheets.showQualitySheet = true
-                                        bumpControls()
-                                    }
+                                OptionChip(
+                                    icon = R.drawable.ic_player_quality,
+                                    label = if (prefs.playerIconsOnly) {
+                                        null
+                                    } else if (maxHeight > 0) {
+                                        "${maxHeight}p"
+                                    } else {
+                                        s.auto
+                                    },
+                                    active = maxHeight > 0,
+                                    contentDescription = s.quality
+                                ) {
+                                    pauseForSheet()
+                                    sheets.showQualitySheet = true
+                                    bumpControls()
                                 }
                             }
                             if (apiName != null && !currentData.isNullOrBlank()) {
-                                Box(Modifier.controlMeasureModifier(PlayerControlSlot.SOURCE)) {
-                                    OptionChip(
-                                        icon = R.drawable.ic_player_sources,
-                                        label = if (prefs.playerIconsOnly) null else s.source,
-                                        active = false,
-                                        contentDescription = s.source
-                                    ) {
-                                        pauseForSheet()
-                                        loadSources(reload = false)
-                                        sheets.showSourceSheet = true
-                                        bumpControls()
-                                    }
+                                OptionChip(
+                                    icon = R.drawable.ic_player_sources,
+                                    label = if (prefs.playerIconsOnly) null else s.source,
+                                    active = false,
+                                    contentDescription = s.source
+                                ) {
+                                    pauseForSheet()
+                                    loadSources(reload = false)
+                                    sheets.showSourceSheet = true
+                                    bumpControls()
                                 }
                             }
                             if (hasNextEpisode) {
-                                Box(Modifier.controlMeasureModifier(PlayerControlSlot.NEXT)) {
-                                    OptionChip(
-                                        icon = R.drawable.ic_player_next,
-                                        label = if (prefs.playerIconsOnly) null else s.nextEpisode,
-                                        active = false,
-                                        contentDescription = s.nextEpisode
-                                    ) {
-                                        playNextEpisode()
-                                        bumpControls()
-                                    }
+                                OptionChip(
+                                    icon = R.drawable.ic_player_next,
+                                    label = if (prefs.playerIconsOnly) null else s.nextEpisode,
+                                    active = false,
+                                    contentDescription = s.nextEpisode
+                                ) {
+                                    playNextEpisode()
+                                    bumpControls()
                                 }
                             }
                             if (episodeList.isNotEmpty()) {
-                                Box(Modifier.controlMeasureModifier(PlayerControlSlot.EPISODES)) {
-                                    OptionChip(
-                                        icon = R.drawable.ic_player_episodes,
-                                        label = if (prefs.playerIconsOnly) null else s.episodes,
-                                        active = sheets.showEpisodeSheet,
-                                        contentDescription = s.episodes
-                                    ) {
-                                        pauseForSheet()
-                                        sheets.showEpisodeSheet = true
-                                        bumpControls()
-                                    }
+                                OptionChip(
+                                    icon = R.drawable.ic_player_episodes,
+                                    label = if (prefs.playerIconsOnly) null else s.episodes,
+                                    active = sheets.showEpisodeSheet,
+                                    contentDescription = s.episodes
+                                ) {
+                                    pauseForSheet()
+                                    sheets.showEpisodeSheet = true
+                                    bumpControls()
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-    }
-
-    fun performControlAction(action: PlayerControlAction) {
-        when (action) {
-            PlayerControlAction.BACK -> onBack()
-            PlayerControlAction.LOCK -> {
-                locked = true
-                controlsVisible = false
-                lockHintEpoch++
-            }
-            PlayerControlAction.SETTINGS -> {
-                pauseForSheet()
-                sheets.showSettingsSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.REWIND -> {
-                seekBy(-prefs.doubleTapMs.toLong())
-                controlsEpoch++
-            }
-            PlayerControlAction.PLAY -> {
-                if (exo.playWhenReady) exo.pause() else exo.play()
-                bumpControls()
-            }
-            PlayerControlAction.FORWARD -> {
-                seekBy(prefs.doubleTapMs.toLong())
-                controlsEpoch++
-            }
-            PlayerControlAction.SMOOTH -> {
-                pauseForSheet()
-                sheets.showSmoothSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.SUBTITLES -> {
-                pauseForSheet()
-                sheets.showSubtitleSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.AUDIO -> {
-                pauseForSheet()
-                sheets.showAudioSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.SPEED -> {
-                pauseForSheet()
-                sheets.showSpeedSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.ASPECT -> {
-                aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
-                bumpControls()
-            }
-            PlayerControlAction.QUALITY -> {
-                pauseForSheet()
-                sheets.showQualitySheet = true
-                bumpControls()
-            }
-            PlayerControlAction.SOURCE -> {
-                pauseForSheet()
-                loadSources(reload = false)
-                sheets.showSourceSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.NEXT -> {
-                playNextEpisode()
-                bumpControls()
-            }
-            PlayerControlAction.EPISODES -> {
-                pauseForSheet()
-                sheets.showEpisodeSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.SUBTITLE_STYLE -> {
-                pauseForSheet()
-                sheets.showSubtitleStyleSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.SYNC -> {
-                if (selectedSideSubtitleUrl != null) {
-                    pauseForSheet()
-                    syncEditMs = subOffset
-                    syncPosition = exo.currentPosition.coerceAtLeast(0L)
-                    sheets.showSyncSheet = true
-                    bumpControls()
-                }
-            }
-            PlayerControlAction.VOLUME -> {
-                pauseForSheet()
-                sheets.showBoostSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.DOWNLOAD -> {
-                when (downloadState) {
-                    Download.STATE_COMPLETED,
-                    Download.STATE_QUEUED,
-                    Download.STATE_DOWNLOADING -> confirmRemoveDownload = true
-                    else -> {
-                        OfflineStore.enqueue(
-                            context,
-                            variant.url,
-                            OfflineStore.mimeForType(variant.type),
-                            title
-                        )
-                        downloadState = Download.STATE_QUEUED
-                        bumpControls()
-                    }
-                }
-            }
-            PlayerControlAction.SLEEP -> {
-                pauseForSheet()
-                sheets.showSleepSheet = true
-                bumpControls()
-            }
-            PlayerControlAction.PIP -> enterPip()
-            PlayerControlAction.EXTERNAL -> {
-                runCatching { exo.pause() }
-                resumeAfterSheet = false
-                sheetPauseHeld = false
-                openInExternalPlayer()
-            }
-            PlayerControlAction.RESOLUTION -> Unit
-        }
-    }
-
-    fun actionAvailable(action: PlayerControlAction): Boolean = when (action) {
-        PlayerControlAction.BACK,
-        PlayerControlAction.REWIND,
-        PlayerControlAction.PLAY,
-        PlayerControlAction.FORWARD,
-        PlayerControlAction.SUBTITLE_STYLE,
-        PlayerControlAction.VOLUME,
-        PlayerControlAction.DOWNLOAD,
-        PlayerControlAction.SLEEP,
-        PlayerControlAction.EXTERNAL -> true
-        PlayerControlAction.LOCK -> prefs.showPlayerLock
-        PlayerControlAction.SETTINGS -> prefs.showPlayerSettings
-        PlayerControlAction.SMOOTH -> prefs.showPlayerChips && smoothMotion != null && prefs.showSmoothChip
-        PlayerControlAction.SUBTITLES -> prefs.showPlayerChips
-        PlayerControlAction.AUDIO -> prefs.showPlayerChips && audioEntries.size > 1
-        PlayerControlAction.SPEED -> prefs.showPlayerChips
-        PlayerControlAction.ASPECT -> prefs.showPlayerChips
-        PlayerControlAction.QUALITY -> prefs.showPlayerChips && videoHeights.size > 1
-        PlayerControlAction.SOURCE ->
-            prefs.showPlayerChips && apiName != null && !currentData.isNullOrBlank()
-        PlayerControlAction.NEXT -> prefs.showPlayerChips && hasNextEpisode
-        PlayerControlAction.EPISODES -> prefs.showPlayerChips && episodeList.isNotEmpty()
-        PlayerControlAction.SYNC -> selectedSideSubtitleUrl != null
-        PlayerControlAction.PIP -> pipPossible && prefs.pipEnabled && playbackError == null &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-        PlayerControlAction.RESOLUTION -> prefs.showPlayerResolution
-    }
-
-    fun playerControlSpecs(forEditor: Boolean = false): List<PlayerControlSpec> {
-        val labelOverrides = buildMap<PlayerControlAction, String> {
-            put(PlayerControlAction.SPEED, speedLabel(SPEEDS[speedIndex]))
-            put(PlayerControlAction.ASPECT, aspectLabels[aspectIndex])
-            put(
-                PlayerControlAction.QUALITY,
-                if (maxHeight > 0) "${maxHeight}p" else s.auto
-            )
-            put(
-                PlayerControlAction.DOWNLOAD,
-                when (downloadState) {
-                    Download.STATE_COMPLETED -> s.extra.downloaded
-                    Download.STATE_QUEUED, Download.STATE_DOWNLOADING ->
-                        s.extra.downloading(downloadPercent)
-                    else -> s.extra.download
-                }
-            )
-            put(
-                PlayerControlAction.SLEEP,
-                when {
-                    sleepEndOfEpisode -> s.extra.sleepTimerEnd
-                    sleepRemainingMs > 0 -> sleepLabel(s.extra, sleepRemainingMs)
-                    else -> s.extra.sleepTimer
-                }
-            )
-            put(PlayerControlAction.RESOLUTION, resolutionLabel ?: s.auto)
-        }
-        val activeActions = buildSet<PlayerControlAction> {
-            if (activeSubtitle != null) add(PlayerControlAction.SUBTITLES)
-            if (SPEEDS[speedIndex] != 1.0f) add(PlayerControlAction.SPEED)
-            if (aspectIndex != 0) add(PlayerControlAction.ASPECT)
-            if (maxHeight > 0) add(PlayerControlAction.QUALITY)
-            if (sheets.showEpisodeSheet) add(PlayerControlAction.EPISODES)
-            if (downloadState == Download.STATE_COMPLETED ||
-                downloadState == Download.STATE_QUEUED ||
-                downloadState == Download.STATE_DOWNLOADING
-            ) {
-                add(PlayerControlAction.DOWNLOAD)
-            }
-            if (sleepEndOfEpisode || sleepRemainingMs > 0) add(PlayerControlAction.SLEEP)
-        }
-        return PlayerControlSlot.values().mapNotNull { slot ->
-            val action = controlAssignments[slot] ?: defaultAssignments.getValue(slot)
-            val hidden = slot in hiddenSlots
-            if (forEditor) {
-                if (!actionAvailable(action) && !hidden) return@mapNotNull null
-            } else if (hidden || !actionAvailable(action)) {
-                return@mapNotNull null
-            }
-            playerControlSpec(
-                slot = slot,
-                action = action,
-                s = s,
-                iconsOnly = prefs.playerIconsOnly,
-                hidden = hidden,
-                labelOverrides = labelOverrides,
-                activeActions = activeActions,
-                onClick = { clicked -> performControlAction(clicked) }
-            )
-        }
-    }
-
-    @Composable
-    fun BoxScope.PlayerCustomControls(specs: List<PlayerControlSpec>) {
-        AnimatedVisibility(
-            visible = controlsVisible && !locked,
-            enter = fadeIn(Motion.fade(Motion.Standard)),
-            exit = fadeOut(Motion.fade(Motion.Exit)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            PlayerControlCanvas(
-                items = specs,
-                placements = layoutOverrides,
-                showProgress = prefs.showPlayerProgress,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(rememberSymmetricSafeDrawing())
-            ) { spec ->
-                if (spec.pillText != null) {
-                    InfoPill(spec.pillText)
-                } else when (spec.action) {
-                    PlayerControlAction.PLAY -> PlayPauseButton(
-                        isPlaying = isPlaying,
-                        buffering = buffering
-                    ) {
-                        performControlAction(PlayerControlAction.PLAY)
-                    }
-                    PlayerControlAction.REWIND -> SeekHoldButton(
-                        icon = R.drawable.ic_player_replay,
-                        contentDescription = s.extra.rewind,
-                        direction = -1,
-                        stepMs = prefs.doubleTapMs.toLong()
-                    ) {
-                        seekBy(it)
-                        controlsEpoch++
-                    }
-                    PlayerControlAction.FORWARD -> SeekHoldButton(
-                        icon = R.drawable.ic_player_forward,
-                        contentDescription = s.extra.forward,
-                        direction = 1,
-                        stepMs = prefs.doubleTapMs.toLong()
-                    ) {
-                        seekBy(it)
-                        controlsEpoch++
-                    }
-                    PlayerControlAction.SMOOTH -> smoothMotion?.let { motion ->
-                        SmoothMotionChip(motion) { spec.onClick() }
-                    }
-                    else -> if (spec.circle) {
-                        CircleButton(
-                            icon = spec.icon,
-                            size = spec.sizeDp,
-                            contentDescription = spec.contentDescription,
-                            onClick = spec.onClick
-                        )
-                    } else {
-                        OptionChip(
-                            icon = spec.icon,
-                            label = spec.label,
-                            active = spec.active,
-                            contentDescription = spec.contentDescription,
-                            onClick = spec.onClick
-                        )
                     }
                 }
             }
@@ -3657,28 +3175,22 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.spacedBy(28.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.controlMeasureModifier(PlayerControlSlot.REWIND)) {
-                    SeekHoldButton(
-                        icon = R.drawable.ic_player_replay,
-                        contentDescription = s.extra.rewind,
-                        direction = -1,
-                        stepMs = prefs.doubleTapMs.toLong()
-                    ) { seekBy(it); controlsEpoch++ }
+                SeekHoldButton(
+                    icon = R.drawable.ic_player_replay,
+                    contentDescription = s.extra.rewind,
+                    direction = -1,
+                    stepMs = prefs.doubleTapMs.toLong()
+                ) { seekBy(it); controlsEpoch++ }
+                PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
+                    if (exo.playWhenReady) exo.pause() else exo.play()
+                    bumpControls()
                 }
-                Box(Modifier.controlMeasureModifier(PlayerControlSlot.PLAY)) {
-                    PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
-                        if (exo.playWhenReady) exo.pause() else exo.play()
-                        bumpControls()
-                    }
-                }
-                Box(Modifier.controlMeasureModifier(PlayerControlSlot.FORWARD)) {
-                    SeekHoldButton(
-                        icon = R.drawable.ic_player_forward,
-                        contentDescription = s.extra.forward,
-                        direction = 1,
-                        stepMs = prefs.doubleTapMs.toLong()
-                    ) { seekBy(it); controlsEpoch++ }
-                }
+                SeekHoldButton(
+                    icon = R.drawable.ic_player_forward,
+                    contentDescription = s.extra.forward,
+                    direction = 1,
+                    stepMs = prefs.doubleTapMs.toLong()
+                ) { seekBy(it); controlsEpoch++ }
             }
         }
     }
@@ -3689,22 +3201,7 @@ fun PlayerScreen(
     // Modifier.align crashed with a null receiver.
     @Composable
     fun BoxScope.PlayerChrome() {
-        val customLayout = layoutOverrides.isNotEmpty() ||
-            controlAssignments != defaultAssignments ||
-            hiddenSlots.isNotEmpty()
         if (!isTv) {
-            // Invisible safe-area probe used to normalize measured default controls.
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .windowInsetsPadding(rememberSymmetricSafeDrawing())
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onGloballyPositioned { safeBounds = it.boundsInRoot() }
-                )
-            }
             GestureHudLayer(
                 speedBoost = { speedBoost },
                 brightness = { hudBrightness },
@@ -3773,83 +3270,30 @@ fun PlayerScreen(
         if (playbackError == null) {
             // The skip chip is its own layer, outside the controls, so it stays
             // reachable while the chrome is hidden, the way CloudStream shows it.
-            if (!sheets.showLayoutEditor) {
-                SkipOverlay()
-            }
+            SkipOverlay()
 
             if (!isTv) {
-                if (sheets.showLayoutEditor) {
-                    // Keep the real anchored player chrome visible behind the editor
-                    // so title, resolution and the seek bar stay exactly in place.
-                    if (!customLayout) {
-                        if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
-                            PlayerTopBand(ghost = true)
+                PlayerLockHint()
+                PlayerTopBand()
+
+                // Live telemetry while a video plays. It sits outside the controls, so
+                // it can be watched with the chrome hidden, and taps through to the
+                // full sheet.
+                if (showStatsOverlay && smoothMotion != null) {
+                    TelemetryOverlay(
+                        smoothMotion = smoothMotion,
+                        screenHz = screenHz,
+                        onOpen = {
+                            pauseForSheet()
+                            sheets.showSmoothSheet = true
                         }
-                        PlayerBottomBand(ghost = true)
-                    } else {
-                        if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
-                            PlayerTopBand(freeform = true)
-                        }
-                        PlayerBottomBand(freeform = true)
-                    }
-                    val availableActions = PlayerControlAction.values()
-                        .filter { actionAvailable(it) }
-                        .toSet()
-                    PlayerLayoutEditorOverlay(
-                        specs = playerControlSpecs(forEditor = true),
-                        placements = layoutOverrides,
-                        showProgress = prefs.showPlayerProgress,
-                        baseline = editorBaseline,
-                        availableActions = availableActions,
-                        onPlacementChange = { id, placement -> setLayoutControl(id, placement) },
-                        onActionChange = { slot, action -> assignControlAction(slot, action) },
-                        onVisibilityToggle = { slot -> toggleControlVisibility(slot) },
-                        onReset = {
-                            layoutOverrides.clear()
-                            controlAssignments = defaultAssignments
-                            hiddenSlots = emptySet()
-                        },
-                        onDone = { closeLayoutEditor() }
                     )
-                } else {
-                    val controlSpecs = playerControlSpecs()
-                    PlayerLockHint()
-
-                    // Top bar + title + resolution. In freeform mode only the title and
-                    // resolution stay anchored; the buttons are drawn by the custom layer.
-                    if (!customLayout) {
-                        PlayerTopBand()
-                    } else if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
-                        PlayerTopBand(freeform = true)
-                    }
-
-                    // Live telemetry while a video plays. It sits outside the controls, so
-                    // it can be watched with the chrome hidden, and taps through to the
-                    // full sheet.
-                    if (showStatsOverlay && smoothMotion != null) {
-                        TelemetryOverlay(
-                            smoothMotion = smoothMotion,
-                            screenHz = screenHz,
-                            onOpen = {
-                                pauseForSheet()
-                                sheets.showSmoothSheet = true
-                            }
-                        )
-                    }
-
-                    if (!customLayout) {
-                        PlayerTransport()
-                    }
-
-                    // Bottom bar: seek plus the action chips, all in one row. Freeform
-                    // mode keeps the progress bar anchored and moves the buttons. The
-                    // band is drawn before the custom buttons so its gradient stays
-                    // behind them instead of dimming the chips below the seek bar.
-                    PlayerBottomBand(freeform = customLayout)
-                    if (customLayout) {
-                        PlayerCustomControls(controlSpecs)
-                    }
                 }
+
+                PlayerTransport()
+
+                // Bottom bar: seek plus the action chips, all in one row.
+                PlayerBottomBand()
             } else {
                 TvPlayerControls(
                     visible = controlsVisible && !locked && !anySheetOpen,
@@ -4970,10 +4414,6 @@ fun PlayerScreen(
                     sheetPauseHeld = false
                     runCatching { exo.pause() }
                     openInExternalPlayer()
-                },
-                onEditLayout = {
-                    into()
-                    openLayoutEditor()
                 }
             )
             val activeDownload = when (downloadState) {
@@ -5396,12 +4836,6 @@ private fun PlayerSettingsSheet(
                     s.extra2.toolsSection,
                     toolsValue,
                     onClick = { section = PlayerSettingsSection.Tools }
-                )
-                PlayerSettingsRow(
-                    R.drawable.ic_set_layout,
-                    s.extra4.playerLayoutEditRow,
-                    s.extra4.playerLayoutEditDesc,
-                    onClick = actions.onEditLayout
                 )
                 if (smoothMotionAvailable) {
                     PlayerSettingsRow(

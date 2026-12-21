@@ -37,7 +37,6 @@ import com.bitstream.app.ui.components.SettingsGroup
 import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
-import com.bitstream.app.ui.components.SettingsRow
 import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.glass.glassSurface
@@ -77,15 +76,9 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
     var playerTitle by remember { mutableStateOf(InterfacePrefs.playerShowTitle(context)) }
     var playerLock by remember { mutableStateOf(InterfacePrefs.playerShowLock(context)) }
     var playerMore by remember { mutableStateOf(InterfacePrefs.playerShowMore(context)) }
-    var editingLayout by remember { mutableStateOf(false) }
     // Landscape splits the independent groups across two balanced columns;
     // portrait keeps the familiar single rail.
     val settingsColumns = if (window.isLandscape && window.width >= 720.dp) 2 else 1
-
-    if (editingLayout) {
-        PlayerLayoutEditorScreen(onClose = { editingLayout = false })
-        return
-    }
 
     Column(
         modifier = Modifier
@@ -209,12 +202,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
         }
 
         SettingsGroup(s.extra.sectionPlayer, R.drawable.ic_set_play_circle) {
-            SettingsRow(
-                R.drawable.ic_set_layout,
-                s.extra4.playerLayoutEditRow,
-                s.extra4.playerLayoutEditDesc
-            ) { editingLayout = true }
-            RowDivider()
             SettingsToggleRow(R.drawable.ic_set_film, s.extra.playerShowSource, s.extra.playerShowSourceDesc, playerSource) {
                 playerSource = it
                 InterfacePrefs.setPlayerShowSource(context, it)
