@@ -962,7 +962,7 @@ private fun ActionPickerCell(
 }
 
 @Composable
-private fun EditorControlVisual(spec: PlayerControlSpec, selected: Boolean) {
+internal fun EditorControlVisual(spec: PlayerControlSpec, selected: Boolean) {
     val shape = RoundedCornerShape(50)
     val ring = Modifier.drawBehind {
         if (selected) {

@@ -2776,142 +2776,147 @@ fun PlayerScreen(
             exit = fadeOut(Motion.fade(Motion.Exit)),
             modifier = Modifier.align(Alignment.TopStart)
         ) {
-            Row(
+            PlayerTopBandLayout(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(remember { Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)) })
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!freeform) {
-                    if (ghost) {
-                        Spacer(Modifier.size(42.dp))
+                left = {
+                    if (!freeform) {
+                        if (ghost) {
+                            Spacer(Modifier.size(42.dp))
+                        } else {
+                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.BACK)) {
+                                CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
+                            }
+                        }
                     } else {
-                        Box(Modifier.controlMeasureModifier(PlayerControlSlot.BACK)) {
-                            CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                } else {
-                    // Freeform buttons are drawn by the custom layer; reserve the
-                    // real back-button slot (width and height) so the anchored title
-                    // and resolution pill keep the default row height and centring.
-                    Spacer(
-                        Modifier.size(
-                            width = if (prefs.showPlayerTitle) 54.dp else 0.dp,
-                            height = 42.dp
-                        )
-                    )
-                }
-                if (prefs.showPlayerTitle) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        FitTitle(
-                            text = headerTitle,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            minFontSize = 12.sp
-                        )
-                        if (headerSource != null) {
-                            Text(
-                                text = headerSource,
-                                color = CloudMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        // Freeform buttons are drawn by the custom layer; reserve
+                        // the real back-button slot so the anchored title keeps the
+                        // default row height and centring. The layout gap adds the
+                        // 12 dp that used to sit beside the button.
+                        Spacer(
+                            Modifier.size(
+                                width = if (prefs.showPlayerTitle) 42.dp else 0.dp,
+                                height = 42.dp
                             )
+                        )
+                    }
+                },
+                title = {
+                    if (prefs.showPlayerTitle) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            FitTitle(
+                                text = headerTitle,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                minFontSize = 12.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            if (headerSource != null) {
+                                Text(
+                                    text = headerSource,
+                                    color = CloudMuted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                Spacer(Modifier.width(10.dp))
-                if (!freeform && prefs.showPlayerResolution) {
-                    val label = resolutionLabel
-                    when {
-                        label != null -> {
-                            Box(
-                                Modifier
-                                    .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
-                                    .alpha(if (ghost) 0f else 1f)
-                            ) {
-                                InfoPill(label)
-                            }
-                            Spacer(Modifier.width(10.dp))
-                        }
-                        // Only genuinely unknown before the track list arrives;
-                        // after that a missing size must not spin forever.
-                        trackInfo == null && playbackError == null -> {
-                            Box(
-                                Modifier
-                                    .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
-                                    .alpha(if (ghost) 0f else 1f)
-                            ) {
-                                InfoPillLoading()
-                            }
-                            Spacer(Modifier.width(10.dp))
-                        }
-                    }
-                }
-                if (!freeform) {
-                    if (prefs.showPlayerLock) {
-                        if (ghost) {
-                            Spacer(Modifier.size(40.dp))
-                        } else {
-                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.LOCK)) {
-                                CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
-                                    locked = true
-                                    controlsVisible = false
-                                    lockHintEpoch++
+                },
+                right = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!freeform && prefs.showPlayerResolution) {
+                            val label = resolutionLabel
+                            when {
+                                label != null -> {
+                                    Box(
+                                        Modifier
+                                            .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
+                                            .alpha(if (ghost) 0f else 1f)
+                                    ) {
+                                        InfoPill(label)
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                // Only genuinely unknown before the track list arrives;
+                                // after that a missing size must not spin forever.
+                                trackInfo == null && playbackError == null -> {
+                                    Box(
+                                        Modifier
+                                            .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
+                                            .alpha(if (ghost) 0f else 1f)
+                                    ) {
+                                        InfoPillLoading()
+                                    }
+                                    Spacer(Modifier.width(10.dp))
                                 }
                             }
                         }
-                    }
-                    if (prefs.showPlayerSettings) {
-                        Spacer(Modifier.width(10.dp))
-                        if (ghost) {
-                            Spacer(Modifier.size(40.dp))
-                        } else {
-                            Box(Modifier.controlMeasureModifier(PlayerControlSlot.SETTINGS)) {
-                                CircleButton(
-                                    R.drawable.ic_player_settings,
-                                    size = 40,
-                                    contentDescription = s.extra2.playbackSettings
-                                ) {
-                                    pauseForSheet()
-                                    sheets.showSettingsSheet = true
-                                    bumpControls()
+                        if (!freeform) {
+                            if (prefs.showPlayerLock) {
+                                if (ghost) {
+                                    Spacer(Modifier.size(40.dp))
+                                } else {
+                                    Box(Modifier.controlMeasureModifier(PlayerControlSlot.LOCK)) {
+                                        CircleButton(R.drawable.ic_player_lock, size = 40, contentDescription = s.extra.lock) {
+                                            locked = true
+                                            controlsVisible = false
+                                            lockHintEpoch++
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                } else {
-                    // The resolution badge is a movable freeform control now. Keep
-                    // its default slot reserved so the anchored title does not jump
-                    // under it until the user moves or hides it.
-                    val resolutionAction = controlAssignments[PlayerControlSlot.RESOLUTION]
-                        ?: PlayerControlAction.RESOLUTION
-                    val resolutionShown = prefs.showPlayerResolution &&
-                        resolutionAction == PlayerControlAction.RESOLUTION &&
-                        PlayerControlSlot.RESOLUTION !in hiddenSlots
-                    if (resolutionShown) {
-                        val measured = if (resolutionWidthPx > 0) {
-                            with(localDensity) { resolutionWidthPx.toDp() }
+                            if (prefs.showPlayerSettings) {
+                                Spacer(Modifier.width(10.dp))
+                                if (ghost) {
+                                    Spacer(Modifier.size(40.dp))
+                                } else {
+                                    Box(Modifier.controlMeasureModifier(PlayerControlSlot.SETTINGS)) {
+                                        CircleButton(
+                                            R.drawable.ic_player_settings,
+                                            size = 40,
+                                            contentDescription = s.extra2.playbackSettings
+                                        ) {
+                                            pauseForSheet()
+                                            sheets.showSettingsSheet = true
+                                            bumpControls()
+                                        }
+                                    }
+                                }
+                            }
                         } else {
-                            64.dp
+                            // The resolution badge is a movable freeform control now. Keep
+                            // its default slot reserved so the anchored title does not jump
+                            // under it until the user moves or hides it.
+                            val resolutionAction = controlAssignments[PlayerControlSlot.RESOLUTION]
+                                ?: PlayerControlAction.RESOLUTION
+                            val resolutionShown = prefs.showPlayerResolution &&
+                                resolutionAction == PlayerControlAction.RESOLUTION &&
+                                PlayerControlSlot.RESOLUTION !in hiddenSlots
+                            if (resolutionShown) {
+                                val measured = if (resolutionWidthPx > 0) {
+                                    with(localDensity) { resolutionWidthPx.toDp() }
+                                } else {
+                                    64.dp
+                                }
+                                val scale = layoutOverrides[PlayerControlSlot.RESOLUTION.key]?.scale ?: 1f
+                                Spacer(Modifier.size(width = measured * scale + 10.dp, height = 0.dp))
+                            }
+                            // Reserve the right slots used by the default lock and gear
+                            // buttons so the top row keeps the default title width and
+                            // vertical centring in freeform mode.
+                            if (prefs.showPlayerLock) Spacer(Modifier.size(width = 40.dp, height = 40.dp))
+                            if (prefs.showPlayerSettings) Spacer(Modifier.size(width = 50.dp, height = 40.dp))
                         }
-                        val scale = layoutOverrides[PlayerControlSlot.RESOLUTION.key]?.scale ?: 1f
-                        Spacer(Modifier.size(width = measured * scale + 10.dp, height = 0.dp))
                     }
-                    // Reserve the right slots used by the default lock and gear
-                    // buttons so the top row keeps the default title width and
-                    // vertical centring in freeform mode.
-                    if (prefs.showPlayerLock) Spacer(Modifier.size(width = 40.dp, height = 40.dp))
-                    if (prefs.showPlayerSettings) Spacer(Modifier.size(width = 50.dp, height = 40.dp))
                 }
-            }
+            )
         }
     }
 

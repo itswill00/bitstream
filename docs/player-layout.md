@@ -24,9 +24,11 @@ clear on both sides.
 
 ## The zones
 
-- **Top band** (`TopStart`, gradient): one row with back, title and source
-  (optional), the resolution pill, the lock and the settings gear (optional). It
-  only grows as tall as what it is set to show.
+- **Top band** (`TopStart`, gradient): one row with back, a centred title and
+  source (optional), the resolution pill, the lock and the settings gear
+  (optional). The title is centred on the full band width and only slides aside
+  when a long title would touch the side controls. It only grows as tall as what
+  it is set to show.
 - **Telemetry** (`TopStart`, draggable, optional): a two-line monospace readout of
   the interpolation stats. It is outside the controls, so it can be watched with
   the chrome hidden; tap it to expand into the full counters.
@@ -59,9 +61,11 @@ buttons use, so a concern has one implementation and two entry points.
 Player settings offers **Button layout** inside the player, and Settings >
 Interface > Player offers the same **Button layout** entry before a video is
 open. Both open the editor over a dimmed preview, using the real player control
-visuals and a grid. The starting positions follow the player bands: corner
-buttons at the top, transport in the centre, and the action chips stacked above
-the seek bar.
+visuals and a grid. The settings entry switches to landscape automatically and
+shows the same band preview (title, resolution, seek bar and action row) as the
+in-player editor. The starting positions follow the player bands: corner buttons
+at the top, transport in the centre, and the action chips stacked above the seek
+bar.
 
 Drag a button to move it. While dragging, it snaps to the screen centre, safe
 margins, other buttons' centres, and other buttons' edges, with cyan guide lines

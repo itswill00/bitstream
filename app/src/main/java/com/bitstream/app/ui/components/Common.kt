@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import java.util.Locale
@@ -231,6 +232,7 @@ fun FadingText(
     maxLines: Int = 1,
     minLines: Int = 1,
     fadeWidth: Dp = 22.dp,
+    textAlign: TextAlign? = null,
     autoSize: TextAutoSize? = null
 ) {
     var overflow by remember { mutableStateOf(false) }
@@ -273,6 +275,7 @@ fun FadingText(
         fontWeight = fontWeight,
         maxLines = maxLines,
         minLines = minLines,
+        textAlign = textAlign,
         overflow = TextOverflow.Clip,
         autoSize = autoSize,
         onTextLayout = { overflow = it.hasVisualOverflow }
@@ -437,7 +440,8 @@ fun FitTitle(
     fontWeight: FontWeight? = null,
     maxLines: Int = 2,
     maxFontSize: TextUnit = 15.sp,
-    minFontSize: TextUnit = 11.sp
+    minFontSize: TextUnit = 11.sp,
+    textAlign: TextAlign? = null
 ) {
     val maxSize = if (style.fontSize.isSpecified) style.fontSize else maxFontSize
     FadingText(
@@ -448,6 +452,7 @@ fun FitTitle(
         fontWeight = fontWeight,
         maxLines = maxLines,
         minLines = maxLines,
+        textAlign = textAlign,
         autoSize = TextAutoSize.StepBased(
             minFontSize = minFontSize,
             maxFontSize = maxSize,
