@@ -58,12 +58,18 @@ buttons use, so a concern has one implementation and two entry points.
 
 Player settings offers **Button layout** inside the player, and Settings >
 Interface > Player offers the same **Button layout** entry before a video is
-open. Both open the editor with the movable buttons on a grid. Drag a button to
-move it and tap it to pick a size. Reset returns every button to the default
-grid, and Done or Back saves the layout. Positions are stored normalized to the
-safe drawing area, so they hold across screen sizes. Buttons that are
-unavailable for the current title, or turned off in Interface settings, stay
-hidden and their saved positions are kept for when they reappear.
+open. Both open the editor over a dimmed preview, using the real player control
+visuals and a grid. The starting positions follow the player bands: corner
+buttons at the top, transport in the centre, and the action chips stacked above
+the seek bar. Drag a button to move it, tap it to show the size choices, and
+use Reset to return to the default layout. Done or Back saves the layout.
+
+Positions are stored normalized to the safe drawing area, with a separate layout
+for landscape and portrait, so rotating does not squeeze one orientation's
+positions into the other. Moving one button leaves the rest of the band intact.
+Buttons that are unavailable for the current title, or turned off in Interface
+settings, stay hidden and their saved positions are kept for when they
+reappear.
 
 ## Gestures
 

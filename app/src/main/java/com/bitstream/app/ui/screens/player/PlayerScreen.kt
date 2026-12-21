@@ -1135,11 +1135,17 @@ fun PlayerScreen(
     // Community intro/recap/credits timestamps (TheIntroDB) for the skip buttons.
     var skipStamps by remember { mutableStateOf<List<SkipStamps.Stamp>>(emptyList()) }
     val sheets = remember { PlayerSheetState() }
-    val layoutOverrides = remember {
+    val landscapeLayout = remember {
         mutableStateMapOf<String, PlayerControlPlacement>().apply {
-            putAll(PlayerLayoutPrefs.load(context))
+            putAll(PlayerLayoutPrefs.load(context, landscape = true))
         }
     }
+    val portraitLayout = remember {
+        mutableStateMapOf<String, PlayerControlPlacement>().apply {
+            putAll(PlayerLayoutPrefs.load(context, landscape = false))
+        }
+    }
+    val layoutOverrides = if (playerWindow.isLandscape) landscapeLayout else portraitLayout
     // Any picker/sheet open. While one is open the player gestures are disabled
     // and Back closes the sheet instead of leaving the player.
     val anySheetOpen = sheets.showSubtitleSheet || sheets.showSourceSheet || sheets.showQualitySheet ||
@@ -1279,32 +1285,13 @@ fun PlayerScreen(
     }
 
     fun closeLayoutEditor() {
-        PlayerLayoutPrefs.save(context, layoutOverrides.toMap())
+        PlayerLayoutPrefs.save(context, playerWindow.isLandscape, layoutOverrides.toMap())
         sheets.showLayoutEditor = false
         resumeAfterSheetIfNeeded()
     }
 
-    fun moveLayoutControl(id: PlayerControlId, dx: Float, dy: Float) {
-        val current = PlayerLayoutPrefs.resolve(layoutOverrides, id, playerWindow.isLandscape)
-        val next = current.copy(
-            x = (current.x + dx).coerceIn(0.02f, 0.98f),
-            y = (current.y + dy).coerceIn(0.04f, 0.96f)
-        )
-        if (PlayerLayoutPrefs.isDefault(id, next, playerWindow.isLandscape)) {
-            layoutOverrides.remove(id.key)
-        } else {
-            layoutOverrides[id.key] = next
-        }
-    }
-
-    fun resizeLayoutControl(id: PlayerControlId, scale: Float) {
-        val current = PlayerLayoutPrefs.resolve(layoutOverrides, id, playerWindow.isLandscape)
-        val next = current.copy(scale = scale)
-        if (PlayerLayoutPrefs.isDefault(id, next, playerWindow.isLandscape)) {
-            layoutOverrides.remove(id.key)
-        } else {
-            layoutOverrides[id.key] = next
-        }
+    fun setLayoutControl(id: PlayerControlId, placement: PlayerControlPlacement) {
+        layoutOverrides[id.key] = PlayerLayoutPrefs.sanitize(placement)
     }
 
     // ---- Gesture / HUD state ----
@@ -2600,7 +2587,7 @@ fun PlayerScreen(
         when {
             anySheetOpen -> {
                 if (sheets.showLayoutEditor) {
-                    PlayerLayoutPrefs.save(context, layoutOverrides.toMap())
+                    PlayerLayoutPrefs.save(context, playerWindow.isLandscape, layoutOverrides.toMap())
                 }
                 sheets.showSubtitleSheet = false
                 sheets.showSourceSheet = false
@@ -2887,6 +2874,10 @@ fun PlayerScreen(
                 if (!freeform) {
                     CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
                     Spacer(Modifier.width(12.dp))
+                } else if (prefs.showPlayerTitle) {
+                    // Freeform buttons are drawn by the custom layer; reserve the
+                    // left slot so the anchored title never sits under the back button.
+                    Spacer(Modifier.width(54.dp))
                 }
                 if (prefs.showPlayerTitle) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -2947,6 +2938,11 @@ fun PlayerScreen(
                             bumpControls()
                         }
                     }
+                } else {
+                    // Reserve the right slots used by the default lock and gear
+                    // buttons so the resolution pill stays clear in freeform mode.
+                    if (prefs.showPlayerLock) Spacer(Modifier.width(40.dp))
+                    if (prefs.showPlayerSettings) Spacer(Modifier.width(50.dp))
                 }
             }
         }
@@ -3108,8 +3104,10 @@ fun PlayerScreen(
             PlayerControlSpec(
                 id = PlayerControlId.BACK,
                 icon = R.drawable.ic_player_back,
+                title = s.back,
                 contentDescription = s.back,
                 circle = true,
+                sizeDp = 42,
                 onClick = { onBack() }
             )
         )
@@ -3118,8 +3116,10 @@ fun PlayerScreen(
                 PlayerControlSpec(
                     id = PlayerControlId.LOCK,
                     icon = R.drawable.ic_player_lock,
+                    title = s.extra.lock,
                     contentDescription = s.extra.lock,
                     circle = true,
+                    sizeDp = 40,
                     onClick = {
                         locked = true
                         controlsVisible = false
@@ -3133,8 +3133,10 @@ fun PlayerScreen(
                 PlayerControlSpec(
                     id = PlayerControlId.SETTINGS,
                     icon = R.drawable.ic_player_settings,
+                    title = s.extra2.playbackSettings,
                     contentDescription = s.extra2.playbackSettings,
                     circle = true,
+                    sizeDp = 40,
                     onClick = {
                         pauseForSheet()
                         sheets.showSettingsSheet = true
@@ -3147,8 +3149,10 @@ fun PlayerScreen(
             PlayerControlSpec(
                 id = PlayerControlId.REWIND,
                 icon = R.drawable.ic_player_replay,
+                title = s.extra.rewind,
                 contentDescription = s.extra.rewind,
                 circle = true,
+                sizeDp = 56,
                 onClick = {
                     seekBy(-prefs.doubleTapMs.toLong())
                     controlsEpoch++
@@ -3159,9 +3163,11 @@ fun PlayerScreen(
             PlayerControlSpec(
                 id = PlayerControlId.PLAY,
                 icon = R.drawable.ic_player_play,
+                title = s.extra.playerPlay,
                 contentDescription = s.extra.playerPlay,
                 circle = true,
                 large = true,
+                sizeDp = 74,
                 onClick = {
                     if (exo.playWhenReady) exo.pause() else exo.play()
                     bumpControls()
@@ -3172,8 +3178,10 @@ fun PlayerScreen(
             PlayerControlSpec(
                 id = PlayerControlId.FORWARD,
                 icon = R.drawable.ic_player_forward,
+                title = s.extra.forward,
                 contentDescription = s.extra.forward,
                 circle = true,
+                sizeDp = 56,
                 onClick = {
                     seekBy(prefs.doubleTapMs.toLong())
                     controlsEpoch++
@@ -3186,6 +3194,7 @@ fun PlayerScreen(
                     PlayerControlSpec(
                         id = PlayerControlId.SMOOTH,
                         icon = R.drawable.ic_player_smooth,
+                        title = s.extra2.smoothMotion,
                         contentDescription = s.extra2.smoothMotion,
                         onClick = {
                             pauseForSheet()
@@ -3200,6 +3209,7 @@ fun PlayerScreen(
                     id = PlayerControlId.SUBTITLES,
                     icon = R.drawable.ic_player_cc,
                     label = if (prefs.playerIconsOnly) null else "CC",
+                    title = s.subtitles,
                     contentDescription = s.subtitles,
                     active = activeSubtitle != null,
                     onClick = {
@@ -3215,6 +3225,7 @@ fun PlayerScreen(
                         id = PlayerControlId.AUDIO,
                         icon = R.drawable.ic_player_audio,
                         label = if (prefs.playerIconsOnly) null else s.audio,
+                        title = s.audio,
                         contentDescription = s.audio,
                         onClick = {
                             pauseForSheet()
@@ -3229,6 +3240,7 @@ fun PlayerScreen(
                     id = PlayerControlId.SPEED,
                     icon = R.drawable.ic_player_speed,
                     label = if (prefs.playerIconsOnly) null else speedLabel(SPEEDS[speedIndex]),
+                    title = s.speed,
                     contentDescription = s.speed,
                     active = SPEEDS[speedIndex] != 1.0f,
                     onClick = {
@@ -3243,6 +3255,7 @@ fun PlayerScreen(
                     id = PlayerControlId.ASPECT,
                     icon = R.drawable.ic_player_aspect,
                     label = if (prefs.playerIconsOnly) null else aspectLabels[aspectIndex],
+                    title = s.extra2.aspectLabel,
                     contentDescription = s.extra2.aspectLabel,
                     active = aspectIndex != 0,
                     onClick = {
@@ -3264,6 +3277,7 @@ fun PlayerScreen(
                         } else {
                             s.auto
                         },
+                        title = s.quality,
                         contentDescription = s.quality,
                         active = maxHeight > 0,
                         onClick = {
@@ -3280,6 +3294,7 @@ fun PlayerScreen(
                         id = PlayerControlId.SOURCE,
                         icon = R.drawable.ic_player_sources,
                         label = if (prefs.playerIconsOnly) null else s.source,
+                        title = s.source,
                         contentDescription = s.source,
                         onClick = {
                             pauseForSheet()
@@ -3296,6 +3311,7 @@ fun PlayerScreen(
                         id = PlayerControlId.NEXT,
                         icon = R.drawable.ic_player_next,
                         label = if (prefs.playerIconsOnly) null else s.nextEpisode,
+                        title = s.nextEpisode,
                         contentDescription = s.nextEpisode,
                         onClick = {
                             playNextEpisode()
@@ -3310,6 +3326,7 @@ fun PlayerScreen(
                         id = PlayerControlId.EPISODES,
                         icon = R.drawable.ic_player_episodes,
                         label = if (prefs.playerIconsOnly) null else s.episodes,
+                        title = s.episodes,
                         contentDescription = s.episodes,
                         active = sheets.showEpisodeSheet,
                         onClick = {
@@ -3334,7 +3351,7 @@ fun PlayerScreen(
             PlayerControlCanvas(
                 items = specs,
                 placements = layoutOverrides,
-                landscape = playerWindow.isLandscape,
+                showProgress = prefs.showPlayerProgress,
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
@@ -3371,6 +3388,7 @@ fun PlayerScreen(
                     else -> if (spec.circle) {
                         CircleButton(
                             icon = spec.icon,
+                            size = spec.sizeDp,
                             contentDescription = spec.contentDescription,
                             onClick = spec.onClick
                         )
@@ -3762,9 +3780,8 @@ fun PlayerScreen(
                     PlayerLayoutEditorOverlay(
                         specs = controlSpecs,
                         placements = layoutOverrides,
-                        landscape = playerWindow.isLandscape,
-                        onMove = { id, dx, dy -> moveLayoutControl(id, dx, dy) },
-                        onResize = { id, scale -> resizeLayoutControl(id, scale) },
+                        showProgress = prefs.showPlayerProgress,
+                        onPlacementChange = { id, placement -> setLayoutControl(id, placement) },
                         onReset = { layoutOverrides.clear() },
                         onDone = { closeLayoutEditor() }
                     )

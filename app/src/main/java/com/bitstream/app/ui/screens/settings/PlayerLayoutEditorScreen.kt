@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.bitstream.app.R
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.PlayerControlId
 import com.bitstream.app.data.PlayerControlPlacement
 import com.bitstream.app.data.PlayerLayoutPrefs
@@ -23,136 +24,146 @@ import com.bitstream.app.ui.theme.LocalBitWindow
 /**
  * Standalone entry point for the player button layout editor, reachable from
  * Interface settings before a video is open. It edits the same saved layout the
- * in-player editor uses.
+ * in-player editor uses, with separate layouts for landscape and portrait.
  */
 @Composable
 fun PlayerLayoutEditorScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     val s = LocalStrings.current
     val window = LocalBitWindow.current
-    val placements = remember {
+    val landscapeLayout = remember {
         mutableStateMapOf<String, PlayerControlPlacement>().apply {
-            putAll(PlayerLayoutPrefs.load(context))
+            putAll(PlayerLayoutPrefs.load(context, landscape = true))
         }
     }
+    val portraitLayout = remember {
+        mutableStateMapOf<String, PlayerControlPlacement>().apply {
+            putAll(PlayerLayoutPrefs.load(context, landscape = false))
+        }
+    }
+    val placements = if (window.isLandscape) landscapeLayout else portraitLayout
+    val iconsOnly = remember { InterfacePrefs.playerIconsOnly(context) }
+    val showProgress = remember { InterfacePrefs.playerShowProgress(context) }
 
     fun close() {
-        PlayerLayoutPrefs.save(context, placements.toMap())
+        PlayerLayoutPrefs.save(context, window.isLandscape, placements.toMap())
         onClose()
     }
 
-    fun move(id: PlayerControlId, dx: Float, dy: Float) {
-        val current = PlayerLayoutPrefs.resolve(placements, id, window.isLandscape)
-        val next = current.copy(
-            x = (current.x + dx).coerceIn(0.02f, 0.98f),
-            y = (current.y + dy).coerceIn(0.04f, 0.96f)
-        )
-        if (PlayerLayoutPrefs.isDefault(id, next, window.isLandscape)) {
-            placements.remove(id.key)
-        } else {
-            placements[id.key] = next
-        }
-    }
-
-    fun resize(id: PlayerControlId, scale: Float) {
-        val current = PlayerLayoutPrefs.resolve(placements, id, window.isLandscape)
-        val next = current.copy(scale = scale)
-        if (PlayerLayoutPrefs.isDefault(id, next, window.isLandscape)) {
-            placements.remove(id.key)
-        } else {
-            placements[id.key] = next
-        }
+    fun setPlacement(id: PlayerControlId, placement: PlayerControlPlacement) {
+        placements[id.key] = PlayerLayoutPrefs.sanitize(placement)
     }
 
     val specs = listOf(
         PlayerControlSpec(
             id = PlayerControlId.BACK,
             icon = R.drawable.ic_player_back,
+            title = s.back,
             contentDescription = s.back,
-            circle = true
+            circle = true,
+            sizeDp = 42
         ),
         PlayerControlSpec(
             id = PlayerControlId.LOCK,
             icon = R.drawable.ic_player_lock,
+            title = s.extra.lock,
             contentDescription = s.extra.lock,
-            circle = true
+            circle = true,
+            sizeDp = 40
         ),
         PlayerControlSpec(
             id = PlayerControlId.SETTINGS,
             icon = R.drawable.ic_player_settings,
+            title = s.extra4.playerSettings,
             contentDescription = s.extra4.playerSettings,
-            circle = true
+            circle = true,
+            sizeDp = 40
         ),
         PlayerControlSpec(
             id = PlayerControlId.REWIND,
             icon = R.drawable.ic_player_replay,
+            title = s.extra.rewind,
             contentDescription = s.extra.rewind,
-            circle = true
+            circle = true,
+            sizeDp = 56
         ),
         PlayerControlSpec(
             id = PlayerControlId.PLAY,
             icon = R.drawable.ic_player_play,
+            title = s.extra.playerPlay,
             contentDescription = s.extra.playerPlay,
             circle = true,
-            large = true
+            large = true,
+            sizeDp = 74
         ),
         PlayerControlSpec(
             id = PlayerControlId.FORWARD,
             icon = R.drawable.ic_player_forward,
+            title = s.extra.forward,
             contentDescription = s.extra.forward,
-            circle = true
+            circle = true,
+            sizeDp = 56
         ),
         PlayerControlSpec(
             id = PlayerControlId.SMOOTH,
             icon = R.drawable.ic_player_smooth,
+            title = s.extra2.smoothMotion,
             contentDescription = s.extra2.smoothMotion
         ),
         PlayerControlSpec(
             id = PlayerControlId.SUBTITLES,
             icon = R.drawable.ic_player_cc,
-            label = s.subtitles,
+            label = if (iconsOnly) null else "CC",
+            title = s.subtitles,
             contentDescription = s.subtitles
         ),
         PlayerControlSpec(
             id = PlayerControlId.AUDIO,
             icon = R.drawable.ic_player_audio,
-            label = s.audio,
+            label = if (iconsOnly) null else s.audio,
+            title = s.audio,
             contentDescription = s.audio
         ),
         PlayerControlSpec(
             id = PlayerControlId.SPEED,
             icon = R.drawable.ic_player_speed,
-            label = s.speed,
+            label = if (iconsOnly) null else s.speed,
+            title = s.speed,
             contentDescription = s.speed
         ),
         PlayerControlSpec(
             id = PlayerControlId.ASPECT,
             icon = R.drawable.ic_player_aspect,
-            label = s.extra2.aspectLabel,
+            label = if (iconsOnly) null else s.extra2.aspectLabel,
+            title = s.extra2.aspectLabel,
             contentDescription = s.extra2.aspectLabel
         ),
         PlayerControlSpec(
             id = PlayerControlId.QUALITY,
             icon = R.drawable.ic_player_quality,
-            label = s.quality,
+            label = if (iconsOnly) null else s.quality,
+            title = s.quality,
             contentDescription = s.quality
         ),
         PlayerControlSpec(
             id = PlayerControlId.SOURCE,
             icon = R.drawable.ic_player_sources,
-            label = s.source,
+            label = if (iconsOnly) null else s.source,
+            title = s.source,
             contentDescription = s.source
         ),
         PlayerControlSpec(
             id = PlayerControlId.NEXT,
             icon = R.drawable.ic_player_next,
-            label = s.nextEpisode,
+            label = if (iconsOnly) null else s.nextEpisode,
+            title = s.nextEpisode,
             contentDescription = s.nextEpisode
         ),
         PlayerControlSpec(
             id = PlayerControlId.EPISODES,
             icon = R.drawable.ic_player_episodes,
-            label = s.episodes,
+            label = if (iconsOnly) null else s.episodes,
+            title = s.episodes,
             contentDescription = s.episodes
         )
     )
@@ -162,14 +173,17 @@ fun PlayerLayoutEditorScreen(onClose: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF12151C), Color(0xFF05070B))))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF1C2A3A), Color(0xFF0B1018), Color(0xFF05070B))
+                )
+            )
     ) {
         PlayerLayoutEditorOverlay(
             specs = specs,
             placements = placements,
-            landscape = window.isLandscape,
-            onMove = { id, dx, dy -> move(id, dx, dy) },
-            onResize = { id, scale -> resize(id, scale) },
+            showProgress = showProgress,
+            onPlacementChange = { id, placement -> setPlacement(id, placement) },
             onReset = { placements.clear() },
             onDone = { close() }
         )
