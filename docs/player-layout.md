@@ -42,16 +42,17 @@ clear on both sides.
 
 ## The settings gear
 
-The gear in the top-right corner opens one sheet for everything the player can
-change, grouped as ExoPlayer and MX Player group their menus:
+The gear in the top-right corner opens a compact, content-sized dialog for
+everything the player can change, following ExoPlayer's menu flow:
 
 - **Playback**: speed, aspect, quality, source, volume boost.
 - **Tracks**: subtitles, audio, subtitle style, subtitle sync.
-- **Smooth motion**: the interpolation sheet.
 - **Tools**: episodes, download, sleep timer, picture-in-picture, external player.
+- **Smooth motion**: the interpolation dialog.
 
-Each row opens the same sheet the direct buttons use, so a concern has one
-implementation and two entry points.
+The main dialog lists those groups with their current values and opens each
+group as a short submenu. Each row opens the same compact picker the direct
+buttons use, so a concern has one implementation and two entry points.
 
 ## Gestures
 

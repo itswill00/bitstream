@@ -915,6 +915,10 @@ data class BitStringsExtra4(
     val smHideAdvancedStats: String = "Hide advanced stats",
     val smTitleShort: String = "Smooth motion",
     val smExperimentalTag: String = "(experimental) unstable",
+    val playerSettings: String = "Player settings",
+    val aspectFit: String = "Fit",
+    val aspectZoom: String = "Zoom",
+    val aspectFill: String = "Fill",
 )
 
 val EnglishStrings = BitStrings(

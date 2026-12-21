@@ -224,6 +224,10 @@ private val EXTRA4_ID = BitStringsExtra4(
     smHideAdvancedStats = "Sembunyikan statistik lanjutan",
     smTitleShort = "Gerak halus",
     smExperimentalTag = "(eksperimen) tidak stabil",
+    playerSettings = "Setelan pemutar",
+    aspectFit = "Pas",
+    aspectZoom = "Zoom",
+    aspectFill = "Penuh",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(
