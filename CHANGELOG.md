@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.21-1910](https://github.com/itswill00/bitstream/releases/tag/v2026.12.21-1910)
+
+> **Release focus:** fix CloudStream extensions that depend on AndroidX
+> `PreferenceManager` and make extension load failures easier to diagnose.
+>
+> **Full diff:** [v2026.12.21-1645...v2026.12.21-1910](https://github.com/itswill00/bitstream/compare/v2026.12.21-1645...v2026.12.21-1910)
+
+### Fixed
+
+- **Extensions**: bundle `androidx.preference` so extensions that call
+  `PreferenceManager` during load no longer fail with `NoClassDefFoundError`,
+  and record a separate failure reason for every extension in the engine log.
+  Commit: [`16472d6`](https://github.com/itswill00/bitstream/commit/16472d6)
+
 ## [2026.12.21-1645](https://github.com/itswill00/bitstream/releases/tag/v2026.12.21-1645)
 
 > **Release focus:** Android TV support, Stremio addons, the full button layout
