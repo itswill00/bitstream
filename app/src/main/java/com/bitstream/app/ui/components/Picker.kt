@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -40,9 +42,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -163,6 +167,93 @@ fun PickerOverlay(
                 ) {
                     content()
                     Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Centered, content-sized counterpart of [PickerOverlay] for settings and short
+ * pickers. ExoPlayer keeps its settings and track choices in a dialog over the
+ * video instead of taking over the whole screen; this keeps that context while
+ * still fitting tall content by scrolling inside a capped card.
+ */
+@Composable
+fun PickerDialog(
+    title: String,
+    subtitle: String? = null,
+    onClose: () -> Unit,
+    windowInsets: WindowInsets = WindowInsets.safeDrawing,
+    maxWidth: Dp = 560.dp,
+    maxHeightFraction: Float = 0.88f,
+    content: @Composable () -> Unit
+) {
+    val window = LocalBitWindow.current
+    val progress = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+
+    fun hide() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            progress.animateTo(0f, Motion.settle())
+            onClose()
+        }
+    }
+
+    LaunchedEffect(Unit) { progress.animateTo(1f, Motion.settle()) }
+    val maxHeight = (window.height * maxHeightFraction).coerceAtLeast(200.dp)
+    val compact = window.isCompactLandscape
+    val maxContentHeight = (maxHeight - if (compact) 56.dp else 72.dp)
+        .coerceAtLeast(80.dp)
+    Dialog(
+        onDismissRequest = { hide() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(Color.Black.copy(alpha = 0.58f * progress.value.coerceIn(0f, 1f)))
+                }
+                .windowInsetsPadding(windowInsets)
+                .pointerInput(Unit) { detectTapGestures { hide() } },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = if (compact) 12.dp else 16.dp)
+                    .widthIn(max = maxWidth)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight)
+                    .graphicsLayer {
+                        val p = progress.value.coerceIn(0f, 1f)
+                        alpha = p
+                        scaleX = 0.95f + 0.05f * p
+                        scaleY = 0.95f + 0.05f * p
+                    }
+                    .glassSurface(SmoothCornerShape(24.dp), tint = Ink)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(
+                        horizontal = if (compact) 16.dp else 20.dp,
+                        vertical = if (compact) 10.dp else 14.dp
+                    )
+            ) {
+                PickerHeader(title, subtitle, ::hide)
+                Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxContentHeight)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    content()
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }

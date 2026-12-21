@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,8 +43,8 @@ import com.bitstream.app.R
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.data.SettingsPrefs
-import com.bitstream.app.ui.components.PickerOverlay
-import com.bitstream.app.ui.components.PickerRow
+import com.bitstream.app.ui.components.PickerChoiceChip
+import com.bitstream.app.ui.components.PickerDialog
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SettingsIcon
@@ -58,6 +60,7 @@ import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SubtitleSettingsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
@@ -133,29 +136,37 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
     }
 
     if (showLangPicker) {
-        PickerOverlay(
+        PickerDialog(
             title = s.extra.preferredSubtitleLang,
+            maxWidth = 520.dp,
             onClose = { showLangPicker = false }
         ) {
-            PickerRow(title = s.extra.deviceLanguage, selected = preferredLang == null) {
-                preferredLang = null
-                SettingsPrefs.setPreferredSubtitleLang(context, null)
-                showLangPicker = false
-            }
-            Spacer(Modifier.height(8.dp))
-            SubtitleLanguageCodes.forEach { code ->
-                PickerRow(
-                    title = subtitleLanguageName(code),
-                    selected = preferredLang == code
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PickerChoiceChip(
+                    label = s.extra.deviceLanguage,
+                    selected = preferredLang == null
                 ) {
-                    preferredLang = code
-                    SettingsPrefs.setPreferredSubtitleLang(context, code)
-                    // Picking a language is a request to use it, so make sure the
-                    // auto-subtitle switch is on rather than silently doing nothing.
-                    SettingsPrefs.setAutoSubtitle(context, true)
+                    preferredLang = null
+                    SettingsPrefs.setPreferredSubtitleLang(context, null)
                     showLangPicker = false
                 }
-                Spacer(Modifier.height(8.dp))
+                SubtitleLanguageCodes.forEach { code ->
+                    PickerChoiceChip(
+                        label = subtitleLanguageName(code),
+                        selected = preferredLang == code
+                    ) {
+                        preferredLang = code
+                        SettingsPrefs.setPreferredSubtitleLang(context, code)
+                        // Picking a language is a request to use it, so make sure the
+                        // auto-subtitle switch is on rather than silently doing nothing.
+                        SettingsPrefs.setAutoSubtitle(context, true)
+                        showLangPicker = false
+                    }
+                }
             }
         }
     }

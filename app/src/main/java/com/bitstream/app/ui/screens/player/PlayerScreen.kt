@@ -238,7 +238,7 @@ import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.PickerBadge
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.BitToggle
-import com.bitstream.app.ui.components.PickerOverlay
+import com.bitstream.app.ui.components.PickerDialog
 import com.bitstream.app.ui.components.PickerOverlayLazy
 import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.PickerSectionLabel
@@ -4045,9 +4045,10 @@ fun PlayerScreen(
         }
 
         if (sheets.showImportLinkSheet) {
-            PickerOverlay(
+            PickerDialog(
                 title = s.extra.subtitleImportLink,
                 windowInsets = rememberSymmetricSafeDrawing(),
+                maxWidth = 460.dp,
                 onClose = {
                     sheets.showImportLinkSheet = false
                     resumeAfterSheetIfNeeded()
@@ -4063,9 +4064,10 @@ fun PlayerScreen(
         }
 
         if (sheets.showSubtitleStyleSheet) {
-            PickerOverlay(
-                    windowInsets = rememberSymmetricSafeDrawing(),
+            PickerDialog(
+                windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.subtitleStyle,
+                maxWidth = 640.dp,
                 onClose = {
                     sheets.showSubtitleStyleSheet = false
                     resumeAfterSheetIfNeeded()
@@ -4079,9 +4081,10 @@ fun PlayerScreen(
         }
 
         if (sheets.showSpeedSheet) {
-            PickerOverlay(
+            PickerDialog(
                 windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.speed,
+                maxWidth = 420.dp,
                 onClose = {
                     sheets.showSpeedSheet = false
                     resumeAfterSheetIfNeeded()
@@ -4109,10 +4112,11 @@ fun PlayerScreen(
         }
 
         if (sheets.showAudioSheet) {
-            PickerOverlay(
-                    windowInsets = rememberSymmetricSafeDrawing(),
+            PickerDialog(
+                windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.audio,
                 subtitle = activeAudio,
+                maxWidth = 460.dp,
                 onClose = {
                     sheets.showAudioSheet = false
                     resumeAfterSheetIfNeeded()
@@ -4172,10 +4176,11 @@ fun PlayerScreen(
         }
 
         if (sheets.showBoostSheet) {
-            PickerOverlay(
-                    windowInsets = rememberSymmetricSafeDrawing(),
+            PickerDialog(
+                windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra.volumeBoost,
                 subtitle = s.extra.volumeBoostDesc,
+                maxWidth = 460.dp,
                 onClose = {
                     sheets.showBoostSheet = false
                     resumeAfterSheetIfNeeded()
@@ -4364,9 +4369,10 @@ fun PlayerScreen(
         }
 
         if (sheets.showQualitySheet) {
-            PickerOverlay(
+            PickerDialog(
                 windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.quality,
+                maxWidth = 380.dp,
                 onClose = {
                     sheets.showQualitySheet = false
                     resumeAfterSheetIfNeeded()
@@ -4393,10 +4399,11 @@ fun PlayerScreen(
         }
 
         if (sheets.showSleepSheet) {
-            PickerOverlay(
+            PickerDialog(
                 windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra.sleepTimer,
                 subtitle = playingTitle,
+                maxWidth = 480.dp,
                 onClose = {
                     sheets.showSleepSheet = false
                     resumeAfterSheetIfNeeded()
@@ -4983,10 +4990,12 @@ private fun PlayerSettingsSheet(
             actions = actions
         )
     }
-    PickerOverlay(
+    PickerDialog(
         windowInsets = rememberSymmetricSafeDrawing(),
         title = s.extra2.playbackSettings,
         subtitle = playingTitle,
+        maxWidth = 760.dp,
+        maxHeightFraction = 0.9f,
         onClose = actions.onClose
     ) {
         when (columns) {
@@ -5993,10 +6002,12 @@ private fun SmoothMotionSheet(
     }
     val targetFps = if (smoothCap == 0) matchTarget else smoothCap
     val twoPane = window.isLandscape && window.width >= 640.dp
-    PickerOverlay(
+    PickerDialog(
         windowInsets = rememberSymmetricSafeDrawing(),
         title = s.extra2.smoothMotion,
         subtitle = s.extra2.smoothMotionDesc,
+        maxWidth = 760.dp,
+        maxHeightFraction = 0.9f,
         onClose = onClose
     ) {
         if (twoPane) {
