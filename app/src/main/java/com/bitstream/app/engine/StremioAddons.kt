@@ -221,7 +221,12 @@ private fun mapStremioType(type: String, isSeries: Boolean): TvType =
     }
 
 private fun encPath(value: String): String =
-    URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+    URLEncoder.encode(value, "UTF-8")
+        .replace("+", "%20")
+        // Colons are legal path characters and Stremio series ids use them
+        // (tt123:1:2). Leaving them literal keeps addons that parse the raw path
+        // working as well as frameworks that decode percent escapes.
+        .replace("%3A", ":")
 
 private fun buildStremioCatalogUrl(
     baseUrl: String,
@@ -478,7 +483,13 @@ private class StremioApi : MainAPI() {
                     it.manifest.supportsId(ref.id)
             }
             .take(16)
-        if (targets.isEmpty()) return false
+        if (targets.isEmpty()) {
+            AppLog.i(
+                "Stremio",
+                "No enabled addon provides stream for ${ref.type}/${ref.id}"
+            )
+            return false
+        }
         val found = AtomicBoolean(false)
         val skipped = AtomicInteger(0)
         coroutineScope {
@@ -488,8 +499,18 @@ private class StremioApi : MainAPI() {
                         fetchStremioJson(
                             buildStremioStreamUrl(loaded.baseUrl, ref.type, ref.id)
                         )
-                    }.getOrNull() ?: return@async
+                    }.getOrNull()
+                    if (json == null) {
+                        AppLog.w("Stremio", "Stream request failed for ${loaded.addon.name}")
+                        return@async
+                    }
                     val streams = parseStremioStreams(json)
+                    if (streams.isEmpty()) {
+                        AppLog.i(
+                            "Stremio",
+                            "No streams returned by ${loaded.addon.name} for ${ref.type}/${ref.id}"
+                        )
+                    }
                     for (stream in streams) {
                         val url = stream.url
                         if (url == null) {

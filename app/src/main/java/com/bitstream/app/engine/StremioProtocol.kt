@@ -334,7 +334,9 @@ fun parseStremioMeta(
     fallbackType: String? = null
 ): StremioMeta? {
     val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
-    val meta = root.optJSONObject("meta") ?: return null
+    val meta = root.optJSONObject("meta")
+        ?: root.takeIf { it.has("name") && (it.has("id") || it.has("imdb_id")) }
+        ?: return null
     val id = meta.optString("id").trim()
         .ifBlank { meta.optString("imdb_id").trim() }
     val name = meta.optString("name").trim().ifBlank { id }
