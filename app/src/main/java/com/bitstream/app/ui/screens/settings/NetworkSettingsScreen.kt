@@ -67,6 +67,7 @@ import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.SettingsIcon
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.NoticeBus
@@ -171,154 +172,180 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = window.contentPadding)
     ) {
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 4.dp else 12.dp))
         BackPill(label = "‹ ${s.back}", onClick = onBack)
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
+        Spacer(Modifier.height(if (window.isCompactLandscape) 12.dp else 20.dp))
         SettingsPageHeader(R.drawable.ic_set_wifi, s.extra.network, s.extra.networkDesc)
+        Spacer(Modifier.height(if (window.isCompactLandscape) 12.dp else 22.dp))
 
-        // ---- Live connection status ----
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
-        SectionLabel(s.extra4.netConnectionSection, R.drawable.ic_set_wifi)
-        ConnectionCard(
-            online = connInfo.online,
-            validated = connInfo.validated,
-            transportLabel = when (connInfo.transport) {
-                ConnectionTransport.WIFI -> s.extra4.netTransportWifi
-                ConnectionTransport.CELLULAR -> s.extra4.netTransportCellular
-                ConnectionTransport.ETHERNET -> s.extra4.netTransportEthernet
-                ConnectionTransport.VPN -> s.extra4.netTransportVpn
-                ConnectionTransport.OTHER -> s.extra4.netTransportOther
-                ConnectionTransport.NONE -> s.extra4.netOffline
-            },
-            meteredLabel = if (connInfo.metered) s.extra4.netMetered else s.extra4.netUnmetered,
-            validatedLabel = if (connInfo.validated) s.extra4.netValidated else s.extra4.netNotValidated,
-            localIp = connInfo.localIp.orEmpty().ifBlank { "-" },
-            dnsServers = connInfo.dnsServers.joinToString(", ").ifBlank { "-" },
-            linkDown = NetworkFormat.linkKbps(connInfo.linkDownKbps),
-            linkUp = NetworkFormat.linkKbps(connInfo.linkUpKbps),
-            liveDown = NetworkFormat.speed(liveDown),
-            liveUp = NetworkFormat.speed(liveUp),
-            sessionDown = NetworkFormat.traffic(sessionDown),
-            sessionUp = NetworkFormat.traffic(sessionUp),
-            trafficOk = trafficOk,
-            labels = Triple(s.extra4.netLocalIp, s.extra4.netDnsServers, s.extra4.netLinkSpeed),
-            liveLabels = Triple(s.extra4.netLiveDown, s.extra4.netLiveUp, s.extra4.netRefreshStatus),
-            sessionLabels = Pair(s.extra4.netSessionDown, s.extra4.netSessionUp),
-            unsupportedLabel = s.extra4.netTrafficUnsupported,
-            onRefresh = { connInfo = NetworkDiagnostics.connectionInfo(context) }
-        )
+        SettingsMasonry(
+            columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
+            gap = if (window.isCompactLandscape) 12.dp else 18.dp,
+            columnGap = 16.dp
+        ) {
+            // ---- Live connection status ----
+            Column(Modifier.fillMaxWidth()) {
+                SectionLabel(s.extra4.netConnectionSection, R.drawable.ic_set_wifi)
+                ConnectionCard(
+                    online = connInfo.online,
+                    validated = connInfo.validated,
+                    transportLabel = when (connInfo.transport) {
+                        ConnectionTransport.WIFI -> s.extra4.netTransportWifi
+                        ConnectionTransport.CELLULAR -> s.extra4.netTransportCellular
+                        ConnectionTransport.ETHERNET -> s.extra4.netTransportEthernet
+                        ConnectionTransport.VPN -> s.extra4.netTransportVpn
+                        ConnectionTransport.OTHER -> s.extra4.netTransportOther
+                        ConnectionTransport.NONE -> s.extra4.netOffline
+                    },
+                    meteredLabel = if (connInfo.metered) s.extra4.netMetered else s.extra4.netUnmetered,
+                    validatedLabel = if (connInfo.validated) s.extra4.netValidated else s.extra4.netNotValidated,
+                    localIp = connInfo.localIp.orEmpty().ifBlank { "-" },
+                    dnsServers = connInfo.dnsServers.joinToString(", ").ifBlank { "-" },
+                    linkDown = NetworkFormat.linkKbps(connInfo.linkDownKbps),
+                    linkUp = NetworkFormat.linkKbps(connInfo.linkUpKbps),
+                    liveDown = NetworkFormat.speed(liveDown),
+                    liveUp = NetworkFormat.speed(liveUp),
+                    sessionDown = NetworkFormat.traffic(sessionDown),
+                    sessionUp = NetworkFormat.traffic(sessionUp),
+                    trafficOk = trafficOk,
+                    labels = Triple(s.extra4.netLocalIp, s.extra4.netDnsServers, s.extra4.netLinkSpeed),
+                    liveLabels = Triple(s.extra4.netLiveDown, s.extra4.netLiveUp, s.extra4.netRefreshStatus),
+                    sessionLabels = Pair(s.extra4.netSessionDown, s.extra4.netSessionUp),
+                    unsupportedLabel = s.extra4.netTrafficUnsupported,
+                    onRefresh = { connInfo = NetworkDiagnostics.connectionInfo(context) }
+                )
+            }
 
-        // ---- Diagnosis ----
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
-        SectionLabel(s.extra4.netDiagnosticsSection, R.drawable.ic_set_stats)
-        DiagnosticsCard(
-            diagnosis = diagnosis,
-            running = diagnosing,
-            runLabel = s.extra4.netRunDiagnostics,
-            runningLabel = s.extra4.netRunningDiagnostics,
-            copyLabel = s.extra4.netCopyResults,
-            emptyHint = s.extra4.netNoDiagnosis,
-            healthyVerdict = s.extra4.netVerdictHealthy,
-            issuesVerdict = { count -> s.extra4.netVerdictIssues(count) },
-            checkLabels = DiagnosisLabels(
-                dns = s.extra4.netCheckDns,
-                doh = s.extra4.netCheckDoh,
-                https = s.extra4.netCheckHttps,
-                download = s.extra4.netCheckDownload,
-                proxy = s.extra4.netCheckProxy
-            ),
-            onRun = {
-                if (!diagnosing) {
-                    diagnosing = true
-                    scope.launch {
-                        val result = NetworkDiagnostics.diagnose(context)
-                        diagnosis = result
-                        connInfo = result.connection
-                        diagnosing = false
+            // ---- Diagnosis ----
+            Column(Modifier.fillMaxWidth()) {
+                SectionLabel(s.extra4.netDiagnosticsSection, R.drawable.ic_set_stats)
+                DiagnosticsCard(
+                    diagnosis = diagnosis,
+                    running = diagnosing,
+                    runLabel = s.extra4.netRunDiagnostics,
+                    runningLabel = s.extra4.netRunningDiagnostics,
+                    copyLabel = s.extra4.netCopyResults,
+                    emptyHint = s.extra4.netNoDiagnosis,
+                    healthyVerdict = s.extra4.netVerdictHealthy,
+                    issuesVerdict = { count -> s.extra4.netVerdictIssues(count) },
+                    checkLabels = DiagnosisLabels(
+                        dns = s.extra4.netCheckDns,
+                        doh = s.extra4.netCheckDoh,
+                        https = s.extra4.netCheckHttps,
+                        download = s.extra4.netCheckDownload,
+                        proxy = s.extra4.netCheckProxy
+                    ),
+                    onRun = {
+                        if (!diagnosing) {
+                            diagnosing = true
+                            scope.launch {
+                                val result = NetworkDiagnostics.diagnose(context)
+                                diagnosis = result
+                                connInfo = result.connection
+                                diagnosing = false
+                            }
+                        }
+                    },
+                    onCopy = {
+                        val result = diagnosis ?: return@DiagnosticsCard
+                        val text = buildDiagnosisText(result, s)
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("bitstream-diagnostics", text))
+                        NoticeBus.show(s.extra4.netCopied)
+                    }
+                )
+            }
+
+            Column(Modifier.fillMaxWidth()) {
+                SectionLabel(s.extra.dnsOverHttps, R.drawable.ic_set_shield)
+                DNS_LABELS.forEachIndexed { index, label ->
+                    ChoiceRow(
+                        label = if (index == 0) s.extra.dnsOff else label,
+                        selected = dns == index
+                    ) {
+                        dns = index
+                        NetworkPrefs.setDnsProvider(context, index)
+                        Network.apply(context)
                     }
                 }
-            },
-            onCopy = {
-                val result = diagnosis ?: return@DiagnosticsCard
-                val text = buildDiagnosisText(result, s)
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText("bitstream-diagnostics", text))
-                NoticeBus.show(s.extra4.netCopied)
             }
-        )
 
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
-        SectionLabel(s.extra.dnsOverHttps, R.drawable.ic_set_shield)
-        DNS_LABELS.forEachIndexed { index, label ->
-            ChoiceRow(
-                label = if (index == 0) s.extra.dnsOff else label,
-                selected = dns == index
-            ) {
-                dns = index
-                NetworkPrefs.setDnsProvider(context, index)
-                Network.apply(context)
-            }
-        }
-
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 22.dp))
-        SectionLabel(s.extra.proxy, R.drawable.ic_set_route)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SettingsIcon(R.drawable.ic_set_route)
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = s.extra.proxy,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(s.extra.proxyDesc, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
-            }
-            Spacer(Modifier.width(12.dp))
-            BitToggle(
-                checked = proxyEnabled,
-                onCheckedChange = {
-                    proxyEnabled = it
-                    NetworkPrefs.setProxyEnabled(context, it)
-                    saveProxyIfValid()
-                    Network.apply(context)
-                },
-                contentDescription = s.extra.proxy
-            )
-        }
-
-        if (proxyEnabled) {
-            Spacer(Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TypeChip(s.extra.proxyTypeHttp, proxyType == NetworkPrefs.PROXY_HTTP, Modifier.weight(1f)) {
-                    proxyType = NetworkPrefs.PROXY_HTTP
-                    saveProxyIfValid(t = proxyType)
-                    Network.apply(context)
+            Column(Modifier.fillMaxWidth()) {
+                SectionLabel(s.extra.proxy, R.drawable.ic_set_route)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsIcon(R.drawable.ic_set_route)
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = s.extra.proxy,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            s.extra.proxyDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CloudMuted
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    BitToggle(
+                        checked = proxyEnabled,
+                        onCheckedChange = {
+                            proxyEnabled = it
+                            NetworkPrefs.setProxyEnabled(context, it)
+                            saveProxyIfValid()
+                            Network.apply(context)
+                        },
+                        contentDescription = s.extra.proxy
+                    )
                 }
-                TypeChip(s.extra.proxyTypeSocks, proxyType == NetworkPrefs.PROXY_SOCKS, Modifier.weight(1f)) {
-                    proxyType = NetworkPrefs.PROXY_SOCKS
-                    saveProxyIfValid(t = proxyType)
-                    Network.apply(context)
+
+                if (proxyEnabled) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TypeChip(
+                            s.extra.proxyTypeHttp,
+                            proxyType == NetworkPrefs.PROXY_HTTP,
+                            Modifier.weight(1f)
+                        ) {
+                            proxyType = NetworkPrefs.PROXY_HTTP
+                            saveProxyIfValid(t = proxyType)
+                            Network.apply(context)
+                        }
+                        TypeChip(
+                            s.extra.proxyTypeSocks,
+                            proxyType == NetworkPrefs.PROXY_SOCKS,
+                            Modifier.weight(1f)
+                        ) {
+                            proxyType = NetworkPrefs.PROXY_SOCKS
+                            saveProxyIfValid(t = proxyType)
+                            Network.apply(context)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    LabeledField(s.extra.proxyHost, host, "127.0.0.1") { host = it }
+                    Spacer(Modifier.height(10.dp))
+                    LabeledField(s.extra.proxyPort, port, "8080", numeric = true) {
+                        port = it.filter { c -> c.isDigit() }.take(5)
+                    }
+                    if (!proxyValid) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = s.extra3.netProxyInvalid,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            LabeledField(s.extra.proxyHost, host, "127.0.0.1") { host = it }
-            Spacer(Modifier.height(10.dp))
-            LabeledField(s.extra.proxyPort, port, "8080", numeric = true) {
-                port = it.filter { c -> c.isDigit() }.take(5)
-            }
-            if (!proxyValid) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = s.extra3.netProxyInvalid,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
             }
         }
 

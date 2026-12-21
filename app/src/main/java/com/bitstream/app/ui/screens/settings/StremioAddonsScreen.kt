@@ -45,6 +45,7 @@ import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
+import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -173,7 +174,11 @@ fun StremioAddonsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsMasonry(
+                columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
+                gap = 10.dp,
+                columnGap = 12.dp
+            ) {
                 addons.forEach { addon ->
                     StremioAddonRow(
                         addon = addon,
