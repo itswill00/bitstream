@@ -91,6 +91,7 @@ import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
 import com.bitstream.app.engine.resolutionOptions
 import com.bitstream.app.engine.SourceProbe
+import com.bitstream.app.engine.StremioAddons
 import com.bitstream.app.engine.loadLive
 import com.bitstream.app.engine.playbackTypeFor
 import com.bitstream.app.engine.rating10
@@ -442,7 +443,17 @@ fun LiveDetailScreen(
                 }
             flowDone = true
             resolving = false
-            status = if (collected.isEmpty()) s.noPlayableLink else ""
+            status = if (collected.isEmpty()) {
+                if (apiName == StremioAddons.PROVIDER_NAME &&
+                    !StremioAddons.hasEnabledStreamAddon()
+                ) {
+                    s.extra4.stremioNeedStream
+                } else {
+                    s.noPlayableLink
+                }
+            } else {
+                ""
+            }
         }
     }
 

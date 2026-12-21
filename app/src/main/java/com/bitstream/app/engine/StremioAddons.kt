@@ -90,6 +90,10 @@ object StremioAddons {
     internal fun enabledAddons(): List<StremioLoadedAddon> =
         loaded.filter { it.addon.enabled }
 
+    /** True when at least one enabled addon advertises the stream resource. */
+    fun hasEnabledStreamAddon(): Boolean =
+        enabledAddons().any { it.manifest.hasResource("stream") }
+
     internal fun findEnabled(id: String): StremioLoadedAddon? =
         enabledAddons().firstOrNull { it.addon.id == id }
 
@@ -476,18 +480,30 @@ private class StremioApi : MainAPI() {
         callback: (com.lagradost.cloudstream3.utils.ExtractorLink) -> Unit
     ): Boolean {
         val ref = StremioRefs.parseStream(data) ?: return false
-        val targets = StremioAddons.enabledAddons()
+        val streamAddons = StremioAddons.enabledAddons()
+            .filter { it.manifest.hasResource("stream") }
+        val targets = streamAddons
             .filter {
-                it.manifest.hasResource("stream") &&
-                    it.manifest.supportsType(ref.type) &&
+                it.manifest.supportsType(ref.type) &&
                     it.manifest.supportsId(ref.id)
             }
             .take(16)
         if (targets.isEmpty()) {
-            AppLog.i(
-                "Stremio",
-                "No enabled addon provides stream for ${ref.type}/${ref.id}"
-            )
+            if (streamAddons.isEmpty()) {
+                AppLog.i(
+                    "Stremio",
+                    "No enabled addon provides stream for ${ref.type}/${ref.id}"
+                )
+            } else {
+                AppLog.w(
+                    "Stremio",
+                    "Stream addons skipped for ${ref.type}/${ref.id}: " +
+                        streamAddons.joinToString { loaded ->
+                            "${loaded.addon.name} types=${loaded.manifest.types} " +
+                                "prefixes=${loaded.manifest.idPrefixes}"
+                        }
+                )
+            }
             return false
         }
         val found = AtomicBoolean(false)
