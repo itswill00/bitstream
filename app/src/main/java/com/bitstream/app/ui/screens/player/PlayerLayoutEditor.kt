@@ -375,10 +375,9 @@ private fun computePlacements(
         val rowHeights = rows.map { r -> r.maxOf { heights[it] }.toFloat() }
         val rowGap = with(density) { 10.dp.toPx() }
         val totalHeight = rowHeights.sum() + rowGap * (rows.size - 1)
-        val bottomPadding = with(density) {
-            if (showProgress) (18f + 44f + 10f).dp.toPx() else 18.dp.toPx()
-        }
-        val bottomY = height - bottomPadding
+        // Action chips sit below the seek bar in the default band, so their
+        // default freeform row is anchored to the bottom padding too.
+        val bottomY = height - with(density) { 18.dp.toPx() }
         var y = bottomY - totalHeight
         rows.forEachIndexed { rowIndex, rowItems ->
             val rowHeight = rowHeights[rowIndex]
@@ -528,14 +527,6 @@ internal fun PlayerLayoutEditorOverlay(
                 drawLine(color, Offset(stepX * i, 0f), Offset(stepX * i, size.height), 1f)
                 drawLine(color, Offset(0f, stepY * i), Offset(size.width, stepY * i), 1f)
             }
-            val barPad = 18.dp.toPx()
-            val barTop = size.height - 26.dp.toPx()
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.14f),
-                topLeft = Offset(barPad, barTop),
-                size = Size((size.width - barPad * 2f).coerceAtLeast(1f), 3.dp.toPx()),
-                cornerRadius = CornerRadius(1.5f.dp.toPx())
-            )
         }
 
         Layout(

@@ -3032,6 +3032,19 @@ fun PlayerScreen(
                         }
                     )
                 }
+                if (freeform && prefs.showPlayerChips) {
+                    // The default band puts the action chips below the seek bar.
+                    // Reserve the same strip in freeform mode so the seek bar does
+                    // not drop onto the measured or saved controls.
+                    val chipHeight = if (prefs.playerIconsOnly ||
+                        (smoothMotion != null && prefs.showSmoothChip)
+                    ) {
+                        44.dp
+                    } else {
+                        40.dp
+                    }
+                    Spacer(Modifier.height(chipHeight + 10.dp))
+                }
                 if (prefs.showPlayerChips && !freeform) {
                     Spacer(Modifier.height(10.dp))
                     // One centred, scrollable action bar, like ExoPlayer's bottom
