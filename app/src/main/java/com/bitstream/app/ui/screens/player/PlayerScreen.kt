@@ -58,6 +58,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -609,7 +611,7 @@ private class PlayerSettingsActions(
     val onExternal: () -> Unit
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PlayerScreen(
     title: String,
@@ -4078,25 +4080,30 @@ fun PlayerScreen(
 
         if (sheets.showSpeedSheet) {
             PickerOverlay(
-                    windowInsets = rememberSymmetricSafeDrawing(),
+                windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.speed,
                 onClose = {
                     sheets.showSpeedSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
-                SPEEDS.forEach { speed ->
-                    PickerRow(
-                        title = speedLabel(speed),
-                        selected = SPEEDS[speedIndex] == speed
-                    ) {
-                        speedIndex = SPEEDS.indexOf(speed)
-                        exo.setPlaybackSpeed(speed)
-                        SettingsPrefs.setPlaybackSpeed(context, speed)
-                        sheets.showSpeedSheet = false
-                        resumeAfterSheetIfNeeded()
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SPEEDS.forEach { speed ->
+                        ChoicePill(
+                            label = speedLabel(speed),
+                            selected = SPEEDS[speedIndex] == speed
+                        ) {
+                            speedIndex = SPEEDS.indexOf(speed)
+                            exo.setPlaybackSpeed(speed)
+                            SettingsPrefs.setPlaybackSpeed(context, speed)
+                            sheets.showSpeedSheet = false
+                            resumeAfterSheetIfNeeded()
+                        }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -4358,30 +4365,36 @@ fun PlayerScreen(
 
         if (sheets.showQualitySheet) {
             PickerOverlay(
-                    windowInsets = rememberSymmetricSafeDrawing(),
+                windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.quality,
                 onClose = {
                     sheets.showQualitySheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
-                PickerRow(
-                    title = s.auto,
-                    selected = maxHeight == 0
-                ) { applyMaxHeight(0) }
-                videoHeights.forEach { height ->
-                    Spacer(Modifier.height(8.dp))
-                    PickerRow(
-                        title = if (height >= 2160) "4K" else "${height}p",
-                        selected = maxHeight == height
-                    ) { applyMaxHeight(height) }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChoicePill(label = s.auto, selected = maxHeight == 0) {
+                        applyMaxHeight(0)
+                    }
+                    videoHeights.forEach { height ->
+                        ChoicePill(
+                            label = if (height >= 2160) "4K" else "${height}p",
+                            selected = maxHeight == height
+                        ) {
+                            applyMaxHeight(height)
+                        }
+                    }
                 }
             }
         }
 
         if (sheets.showSleepSheet) {
             PickerOverlay(
-                    windowInsets = rememberSymmetricSafeDrawing(),
+                windowInsets = rememberSymmetricSafeDrawing(),
                 title = s.extra.sleepTimer,
                 subtitle = playingTitle,
                 onClose = {
@@ -4389,44 +4402,46 @@ fun PlayerScreen(
                     resumeAfterSheetIfNeeded()
                 }
             ) {
-                // 0 disables the timer; the list mirrors what a media app offers, with
-                // an "end of episode" that stops after the current title finishes.
-                PickerRow(
-                    title = s.extra.sleepTimerOff,
-                    selected = !sleepEndOfEpisode && sleepRemainingMs == 0L
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    sleepRemainingMs = 0L
-                    sleepEndOfEpisode = false
-                    sleepEpoch++
-                    sheets.showSleepSheet = false
-                    resumeAfterSheetIfNeeded()
-                }
-                listOf(15, 30, 45, 60).forEach { minutes ->
-                    Spacer(Modifier.height(8.dp))
-                    PickerRow(
-                        title = s.extra.sleepTimerMin(minutes),
-                        selected = !sleepEndOfEpisode &&
-                            sleepRemainingMs in minutes * 60_000L until (minutes + 1) * 60_000L
+                    ChoicePill(
+                        label = s.extra.sleepTimerOff,
+                        selected = !sleepEndOfEpisode && sleepRemainingMs == 0L
                     ) {
-                        sleepRemainingMs = minutes * 60_000L
+                        sleepRemainingMs = 0L
                         sleepEndOfEpisode = false
                         sleepEpoch++
                         sheets.showSleepSheet = false
                         resumeAfterSheetIfNeeded()
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                PickerRow(
-                    title = s.extra.sleepTimerEnd,
-                    selected = sleepEndOfEpisode
-                ) {
-                    // Stop when the current episode ends; the listener pauses on
-                    // STATE_ENDED instead of guessing a countdown from the duration.
-                    sleepRemainingMs = 0L
-                    sleepEndOfEpisode = true
-                    sleepEpoch++
-                    sheets.showSleepSheet = false
-                    resumeAfterSheetIfNeeded()
+                    listOf(15, 30, 45, 60).forEach { minutes ->
+                        ChoicePill(
+                            label = s.extra.sleepTimerMin(minutes),
+                            selected = !sleepEndOfEpisode &&
+                                sleepRemainingMs in minutes * 60_000L until (minutes + 1) * 60_000L
+                        ) {
+                            sleepRemainingMs = minutes * 60_000L
+                            sleepEndOfEpisode = false
+                            sleepEpoch++
+                            sheets.showSleepSheet = false
+                            resumeAfterSheetIfNeeded()
+                        }
+                    }
+                    ChoicePill(
+                        label = s.extra.sleepTimerEnd,
+                        selected = sleepEndOfEpisode
+                    ) {
+                        // Stop when the current episode ends; the listener pauses on
+                        // STATE_ENDED instead of guessing a countdown from the duration.
+                        sleepRemainingMs = 0L
+                        sleepEndOfEpisode = true
+                        sleepEpoch++
+                        sheets.showSleepSheet = false
+                        resumeAfterSheetIfNeeded()
+                    }
                 }
             }
         }

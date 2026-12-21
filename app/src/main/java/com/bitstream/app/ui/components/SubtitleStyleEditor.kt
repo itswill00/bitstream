@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,53 +46,84 @@ fun SubtitleStyleEditor(
 ) {
     val s = LocalStrings.current
 
-    SliderRow(
-        label = s.textSize,
-        valueLabel = "${style.fontSizeSp.toInt()} sp",
-        value = style.fontSizeSp,
-        range = 12f..34f,
-        steps = 21
-    ) { onStyleChange(style.copy(fontSizeSp = it)) }
+    val sliders: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SliderRow(
+                label = s.textSize,
+                valueLabel = "${style.fontSizeSp.toInt()} sp",
+                value = style.fontSizeSp,
+                range = 12f..34f,
+                steps = 21
+            ) { onStyleChange(style.copy(fontSizeSp = it)) }
 
-    SliderRow(
-        label = s.position,
-        valueLabel = "${style.elevationDp} dp",
-        value = style.elevationDp.toFloat(),
-        range = 0f..100f,
-        steps = 19
-    ) { onStyleChange(style.copy(elevationDp = it.toInt())) }
-
-    Spacer(Modifier.height(6.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = s.textColor,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyLarge
-        )
-        ResetPill(s.reset) { onStyleChange(SubtitleStyle()) }
+            SliderRow(
+                label = s.position,
+                valueLabel = "${style.elevationDp} dp",
+                value = style.elevationDp.toFloat(),
+                range = 0f..100f,
+                steps = 19
+            ) { onStyleChange(style.copy(elevationDp = it.toInt())) }
+        }
     }
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SUBTITLE_COLORS.forEach { color ->
-            ColorSwatch(color, selected = style.textColor == color) {
-                onStyleChange(style.copy(textColor = color))
+    val appearance: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = s.textColor,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                ResetPill(s.reset) { onStyleChange(SubtitleStyle()) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SUBTITLE_COLORS.forEach { color ->
+                    ColorSwatch(color, selected = style.textColor == color) {
+                        onStyleChange(style.copy(textColor = color))
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SubtitleToggle(s.bold, style.bold) { onStyleChange(style.copy(bold = it)) }
+                SubtitleToggle(s.uppercase, style.uppercase) {
+                    onStyleChange(style.copy(uppercase = it))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SubtitleToggle(s.outline, style.outline) {
+                    onStyleChange(style.copy(outline = it))
+                }
+                SubtitleToggle(s.background, style.background) {
+                    onStyleChange(style.copy(background = it))
+                }
             }
         }
     }
 
-    Spacer(Modifier.height(18.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SubtitleToggle(s.bold, style.bold) { onStyleChange(style.copy(bold = it)) }
-        SubtitleToggle(s.uppercase, style.uppercase) { onStyleChange(style.copy(uppercase = it)) }
-    }
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SubtitleToggle(s.outline, style.outline) { onStyleChange(style.copy(outline = it)) }
-        SubtitleToggle(s.background, style.background) { onStyleChange(style.copy(background = it)) }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (maxWidth >= 560.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(Modifier.weight(1f)) { sliders() }
+                Column(Modifier.weight(1f)) { appearance() }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth()) {
+                sliders()
+                Spacer(Modifier.height(6.dp))
+                appearance()
+            }
+        }
     }
 }
 
