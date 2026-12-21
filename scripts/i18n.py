@@ -8,6 +8,7 @@ hit the dex 255-argument limit:
   extra   BitStringsExtra    optional strings, all languages in ExtraTranslations.kt
   extra2  BitStringsExtra2   newest strings, currently only Indonesian
   extra3  BitStringsExtra3   genre browse strings
+  extra4  BitStringsExtra4   network, Stremio and player-layout strings
 
 Missing fields fall back to the English default, which is why the UI can show
 English in a translated language. This tool makes that visible and fixable:
@@ -44,7 +45,7 @@ I18N = ROOT / "app/src/main/java/com/bitstream/app/ui/i18n"
 STRINGS = I18N / "Strings.kt"
 EXTRA = I18N / "ExtraTranslations.kt"
 CACHE = ROOT / "build" / "i18n-cache.json"
-BUCKETS = ("base", "extra", "extra2", "extra3")
+BUCKETS = ("base", "extra", "extra2", "extra3", "extra4")
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,7 @@ NEUTRAL = {
     "extra": {"setupCategoryName", "setupContentName"},
     "extra2": set(),
     "extra3": set(),
+    "extra4": set(),
 }
 
 
@@ -181,6 +183,7 @@ def load_fields() -> dict[str, dict[str, Field]]:
     base.pop("extra", None)
     base.pop("extra2", None)
     base.pop("extra3", None)
+    base.pop("extra4", None)
     # BitStrings has required fields, so the English text lives in EnglishStrings.
     english = parse_assignments(text, "val EnglishStrings = BitStrings(")
     for name, field in list(base.items()):
@@ -188,8 +191,9 @@ def load_fields() -> dict[str, dict[str, Field]]:
             base[name] = Field(name, field.type, english[name])
     extra = parse_decls(class_body(text, "data class BitStringsExtra(", "data class BitStringsExtra2"))
     extra2 = parse_decls(class_body(text, "data class BitStringsExtra2(", "data class BitStringsExtra3"))
-    extra3 = parse_decls(class_body(text, "data class BitStringsExtra3(", "val EnglishStrings"))
-    return {"base": base, "extra": extra, "extra2": extra2, "extra3": extra3}
+    extra3 = parse_decls(class_body(text, "data class BitStringsExtra3(", "data class BitStringsExtra4("))
+    extra4 = parse_decls(class_body(text, "data class BitStringsExtra4(", "val EnglishStrings"))
+    return {"base": base, "extra": extra, "extra2": extra2, "extra3": extra3, "extra4": extra4}
 
 
 def block_for(lang: Lang, bucket: str) -> tuple[Path, str] | None:
@@ -209,6 +213,11 @@ def block_for(lang: Lang, bucket: str) -> tuple[Path, str] | None:
         if f"private val {marker} = BitStringsExtra3(" not in EXTRA.read_text():
             return None
         return EXTRA, f"private val {marker} = BitStringsExtra3("
+    if bucket == "extra4":
+        marker = f"EXTRA4_{lang.code.upper()}"
+        if f"private val {marker} = BitStringsExtra4(" not in EXTRA.read_text():
+            return None
+        return EXTRA, f"private val {marker} = BitStringsExtra4("
     raise ValueError(bucket)
 
 
@@ -258,7 +267,7 @@ def assigned_keys(path: Path, marker: str) -> set[str]:
     text = path.read_text()
     i = text.index(marker)
     j = text.index("\n)", i)
-    return set(re.findall(r'^\s{4}([A-Za-z0-9_]+)\s*=', text[i:j], re.M))
+    return set(re.findall(r'^\s+([A-Za-z0-9_]+)\s*=', text[i:j], re.M))
 
 
 def unescape(value: str) -> str:
@@ -372,12 +381,13 @@ def insert_assignments(path: Path, marker: str, lines: list[str]) -> None:
     split = prefix.split("\n")
     for index in range(len(split) - 1, -1, -1):
         if split[index].strip():
+            line = split[index].rstrip()
             if (
-                split[index].startswith("    ")
-                and "=" in split[index]
-                and not split[index].rstrip().endswith(",")
+                not line.endswith(",")
+                and not line.endswith("(")
+                and "=" in line
             ):
-                split[index] = split[index].rstrip() + ","
+                split[index] = line + ","
             break
     prefix = "\n".join(split)
     path.write_text(prefix + "\n" + "\n".join(lines) + text[j:])
@@ -389,7 +399,7 @@ def remove_assignment(path: Path, marker: str, name: str) -> bool:
     j = text.index("\n)", i)
     body = text[i:j]
     new_body, count = re.subn(
-        r'^\s{4}' + re.escape(name) + r'\s*=.*\n', "", body, count=1, flags=re.M
+        r'^\s+' + re.escape(name) + r'\s*=.*\n', "", body, count=1, flags=re.M
     )
     if not count:
         return False
@@ -438,6 +448,7 @@ def cmd_audit(args: argparse.Namespace) -> None:
             "extra": cov["extra"],
             "extra2": cov["extra2"],
             "extra3": cov["extra3"],
+            "extra4": cov["extra4"],
             "assigned": assigned,
             "total": total,
             "pct": round(100 * assigned / total, 1),
@@ -445,13 +456,17 @@ def cmd_audit(args: argparse.Namespace) -> None:
     if args.json:
         print(json.dumps(rows, indent=2, ensure_ascii=False))
         return
-    print(f"{'lang':12} {'base':>11} {'extra':>11} {'extra2':>11} {'extra3':>11} {'total':>13}")
+    print(
+        f"{'lang':12} {'base':>11} {'extra':>11} {'extra2':>11} "
+        f"{'extra3':>11} {'extra4':>11} {'total':>13}"
+    )
     for row in rows:
         def cell(pair):
             return f"{pair[0]}/{pair[1]}"
         print(
             f"{row['lang']:12} {cell(row['base']):>11} {cell(row['extra']):>11} "
             f"{cell(row['extra2']):>11} {cell(row['extra3']):>11} "
+            f"{cell(row['extra4']):>11} "
             f"{row['assigned']:>5}/{row['total']:<5} {row['pct']:>5}%"
         )
 
