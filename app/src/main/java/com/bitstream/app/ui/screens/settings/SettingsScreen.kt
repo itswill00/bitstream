@@ -89,6 +89,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     onOpenProviders: () -> Unit,
+    onOpenStremioAddons: () -> Unit,
     onOpenPlayerSettings: () -> Unit,
     onOpenSmoothMotion: () -> Unit,
     onOpenSubtitleSettings: () -> Unit,
@@ -199,7 +200,8 @@ fun SettingsScreen(
             s.extra2.subtitleProvidersHint, s.extra2.signOutConfirm
         )
         val providersVisible = hit(
-            s.extra2.tabProviders, s.sourceProvider, s.sourceProviderDesc
+            s.extra2.tabProviders, s.sourceProvider, s.sourceProviderDesc,
+            s.extra4.stremioTitle, s.extra4.stremioDesc
         )
         val appVisible = hit(
             s.sectionApp, s.extra.interfaceSettings, s.extra.interfaceDesc,
@@ -356,6 +358,11 @@ fun SettingsScreen(
                 SettingsRow(
                     R.drawable.ic_set_extensions,
                     s.sourceProvider, s.sourceProviderDesc, onOpenProviders
+                )
+                RowDivider()
+                SettingsRow(
+                    R.drawable.ic_set_link,
+                    s.extra4.stremioTitle, s.extra4.stremioDesc, onOpenStremioAddons
                 )
             }
         }

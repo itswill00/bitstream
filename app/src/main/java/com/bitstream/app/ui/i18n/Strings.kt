@@ -871,6 +871,21 @@ data class BitStringsExtra4(
     val homeSource: String = "Home source",
     val downloadsPauseAll: String = "Pause all",
     val downloadsResumeAll: String = "Resume all",
+    val stremioTitle: String = "Stremio addons",
+    val stremioDesc: String =
+        "Install addons by manifest URL. Catalog and meta addons bring titles, stream addons provide playable sources.",
+    val stremioHint: String =
+        "Direct HTTP, HLS and DASH streams work. Torrent-only streams are skipped for now.",
+    val stremioUrlHint: String = "https://addon.example/manifest.json",
+    val stremioAdd: String = "Add addon",
+    val stremioAdding: String = "Checking addon...",
+    val stremioInstalled: String = "Installed addons",
+    val stremioEmpty: String = "No Stremio addons installed yet.",
+    val stremioInvalidUrl: String = "Enter a valid http(s) manifest URL.",
+    val stremioNetworkFailed: String = "Could not reach the addon manifest.",
+    val stremioInvalidManifest: String = "That URL did not return a valid Stremio manifest.",
+    val stremioAdded: String = "Addon installed",
+    val stremioRemoved: String = "Addon removed",
 )
 
 val EnglishStrings = BitStrings(

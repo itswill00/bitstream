@@ -111,6 +111,7 @@ import com.bitstream.app.ui.screens.settings.OnlineSubtitlesScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
 import com.bitstream.app.ui.screens.settings.SmoothMotionSettingsScreen
+import com.bitstream.app.ui.screens.settings.StremioAddonsScreen
 import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
 import com.bitstream.app.ui.screens.update.UpdateHost
 import com.bitstream.app.ui.theme.BitstreamTheme
@@ -810,6 +811,7 @@ private fun RouteDestination(
 
             Route.Settings -> SettingsScreen(
                 onOpenProviders = { nav.push(Route.Providers) },
+                onOpenStremioAddons = { nav.push(Route.StremioAddons) },
                 onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
                 onOpenSmoothMotion = { nav.push(Route.SmoothMotion) },
                 onOpenSubtitleSettings = { nav.push(Route.SubtitleSettings) },
@@ -828,6 +830,7 @@ private fun RouteDestination(
                 onBack = { nav.back() },
                 showBack = nav.hasOverlay
             )
+            Route.StremioAddons -> StremioAddonsScreen(onBack = { nav.back() })
             Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
             Route.SmoothMotion -> SmoothMotionSettingsScreen(onBack = { nav.back() })
             Route.SubtitleSettings -> SubtitleSettingsScreen(onBack = { nav.back() })

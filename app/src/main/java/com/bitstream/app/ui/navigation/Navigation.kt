@@ -16,6 +16,7 @@ sealed interface Route {
     data object Library : Route
     data object Settings : Route
     data object Providers : Route
+    data object StremioAddons : Route
     data object PlayerSettings : Route
     data object SmoothMotion : Route
     data object SubtitleSettings : Route
@@ -72,6 +73,7 @@ val Route.saveKey: String
         Route.Library -> "library"
         Route.Settings -> "settings"
         Route.Providers -> "providers"
+        Route.StremioAddons -> "stremio-addons"
         Route.PlayerSettings -> "player-settings"
         Route.SmoothMotion -> "smooth-motion"
         Route.SubtitleSettings -> "subtitle-settings"

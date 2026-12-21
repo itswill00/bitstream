@@ -187,6 +187,19 @@ private val EXTRA4_ID = BitStringsExtra4(
     nsfwDesc = "Tampilkan provider dan hasil 18+",
     nsfwLabel = "18+",
     homeSource = "Sumber beranda",
+    stremioTitle = "Addon Stremio",
+    stremioDesc = "Pasang addon lewat URL manifest. Addon katalog dan meta menyediakan judul, addon stream menyediakan sumber yang bisa diputar.",
+    stremioHint = "Stream HTTP, HLS, dan DASH langsung didukung. Stream khusus torrent dilewati dulu.",
+    stremioUrlHint = "https://addon.example/manifest.json",
+    stremioAdd = "Tambah addon",
+    stremioAdding = "Memeriksa addon...",
+    stremioInstalled = "Addon terpasang",
+    stremioEmpty = "Belum ada addon Stremio yang dipasang.",
+    stremioInvalidUrl = "Masukkan URL manifest http(s) yang valid.",
+    stremioNetworkFailed = "Tidak bisa menghubungi manifest addon.",
+    stremioInvalidManifest = "URL itu tidak mengembalikan manifest Stremio yang valid.",
+    stremioAdded = "Addon dipasang",
+    stremioRemoved = "Addon dihapus",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(
