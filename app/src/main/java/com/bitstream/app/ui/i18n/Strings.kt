@@ -928,6 +928,7 @@ data class BitStringsExtra4(
     val playerLayoutPickAction: String = "Choose action",
     val playerLayoutShow: String = "Show button",
     val playerLayoutHide: String = "Hide button",
+    val playerResolutionBadge: String = "Resolution badge",
     val playerLayoutSize: String = "Size",
     val playerLayoutSizeSmall: String = "Small",
     val playerLayoutSizeNormal: String = "Normal",

@@ -82,6 +82,7 @@ internal data class PlayerControlSpec(
     val large: Boolean = false,
     val active: Boolean = false,
     val hidden: Boolean = false,
+    val pillText: String? = null,
     val sizeDp: Int = 42,
     val onClick: () -> Unit = {}
 )
@@ -118,7 +119,8 @@ internal fun playerActionOptions(): List<PlayerActionOption> {
             PlayerActionOption(PlayerControlAction.DOWNLOAD, R.drawable.ic_player_download, s.extra.download),
             PlayerActionOption(PlayerControlAction.SLEEP, R.drawable.ic_player_sleep, s.extra.sleepTimer),
             PlayerActionOption(PlayerControlAction.PIP, R.drawable.ic_player_pip, s.extra.pictureInPicture),
-            PlayerActionOption(PlayerControlAction.EXTERNAL, R.drawable.ic_player_external, s.extra.externalPlayer)
+            PlayerActionOption(PlayerControlAction.EXTERNAL, R.drawable.ic_player_external, s.extra.externalPlayer),
+            PlayerActionOption(PlayerControlAction.RESOLUTION, R.drawable.ic_player_quality, s.extra4.playerResolutionBadge)
         )
     }
 }
@@ -250,6 +252,14 @@ internal fun playerControlSpec(
             label = chipLabel(s.extra.externalPlayer), title = s.extra.externalPlayer,
             contentDescription = s.extra.externalPlayer, active = active, onClick = click
         )
+        PlayerControlAction.RESOLUTION -> PlayerControlSpec(
+            slot, action, R.drawable.ic_player_quality,
+            title = s.extra4.playerResolutionBadge,
+            contentDescription = s.extra4.playerResolutionBadge,
+            active = active,
+            pillText = labelOverrides[action] ?: "1080p",
+            onClick = click
+        )
     }
     return spec.copy(hidden = hidden)
 }
@@ -258,7 +268,7 @@ private enum class ControlSlot { TopLeft, TopRight, Center, BottomChip }
 
 private fun slotFor(id: PlayerControlSlot): ControlSlot = when (id) {
     PlayerControlSlot.BACK -> ControlSlot.TopLeft
-    PlayerControlSlot.LOCK, PlayerControlSlot.SETTINGS -> ControlSlot.TopRight
+    PlayerControlSlot.LOCK, PlayerControlSlot.SETTINGS, PlayerControlSlot.RESOLUTION -> ControlSlot.TopRight
     PlayerControlSlot.REWIND, PlayerControlSlot.PLAY, PlayerControlSlot.FORWARD -> ControlSlot.Center
     else -> ControlSlot.BottomChip
 }
@@ -331,6 +341,15 @@ private fun computePlacements(
     }
     if (lockIndex >= 0) {
         setCenter(lockIndex, rightEdge - widths[lockIndex] / 2f, padTop + heights[lockIndex] / 2f)
+        rightEdge -= widths[lockIndex] + gap
+    }
+    val resolutionIndex = specs.indexOfFirst { it.slot == PlayerControlSlot.RESOLUTION }
+    if (resolutionIndex >= 0) {
+        setCenter(
+            resolutionIndex,
+            rightEdge - widths[resolutionIndex] / 2f,
+            padTop + heights[resolutionIndex] / 2f
+        )
     }
 
     val centerIds = listOf(PlayerControlSlot.REWIND, PlayerControlSlot.PLAY, PlayerControlSlot.FORWARD)
@@ -957,7 +976,22 @@ private fun EditorControlVisual(spec: PlayerControlSpec, selected: Boolean) {
             )
         }
     }
-    if (spec.circle) {
+    if (spec.pillText != null) {
+        Box(
+            modifier = ring
+                .glassSurface(shape, tint = if (spec.active) BitCyan.copy(alpha = 0.22f) else Color(0x59000000))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = spec.pillText,
+                color = if (spec.active) BitCyan else Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    } else if (spec.circle) {
         Box(
             modifier = ring
                 .size(spec.sizeDp.dp)

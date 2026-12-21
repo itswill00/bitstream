@@ -26,7 +26,8 @@ enum class PlayerControlSlot(val key: String) {
     QUALITY("quality"),
     SOURCE("source"),
     NEXT("next"),
-    EPISODES("episodes");
+    EPISODES("episodes"),
+    RESOLUTION("resolution");
 
     companion object {
         fun fromKey(key: String): PlayerControlSlot? = values().firstOrNull { it.key == key }
@@ -56,7 +57,8 @@ enum class PlayerControlAction(val key: String) {
     DOWNLOAD("download"),
     SLEEP("sleep"),
     PIP("pip"),
-    EXTERNAL("external");
+    EXTERNAL("external"),
+    RESOLUTION("resolution");
 
     companion object {
         fun fromKey(key: String): PlayerControlAction? = values().firstOrNull { it.key == key }
@@ -189,19 +191,15 @@ object PlayerLayoutPrefs {
         if (raw.isNullOrBlank()) return defaultAssignments()
         return runCatching {
             val root = JSONObject(raw)
-            val slots = PlayerControlSlot.values().toSet()
-            val parsed = buildMap {
-                root.keys().forEach { slotKey ->
-                    val slot = PlayerControlSlot.fromKey(slotKey) ?: return@forEach
-                    val action = PlayerControlAction.fromKey(root.optString(slotKey)) ?: return@forEach
-                    put(slot, action)
-                }
+            // Start from defaults so maps saved before a new slot existed still
+            // migrate cleanly instead of being rejected as incomplete.
+            val parsed = defaultAssignments().toMutableMap()
+            root.keys().forEach { slotKey ->
+                val slot = PlayerControlSlot.fromKey(slotKey) ?: return@forEach
+                val action = PlayerControlAction.fromKey(root.optString(slotKey)) ?: return@forEach
+                parsed[slot] = action
             }
-            if (parsed.keys == slots && parsed.values.toSet().size == parsed.size) {
-                parsed
-            } else {
-                defaultAssignments()
-            }
+            if (parsed.values.toSet().size == parsed.size) parsed else defaultAssignments()
         }.getOrDefault(defaultAssignments())
     }
 

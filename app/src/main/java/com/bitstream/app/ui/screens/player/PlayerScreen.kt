@@ -1159,6 +1159,7 @@ fun PlayerScreen(
     }
     var safeBounds by remember { mutableStateOf(ComposeRect(0f, 0f, 0f, 0f)) }
     var defaultChipRowHeightPx by remember(playerWindow.isLandscape) { mutableIntStateOf(0) }
+    var resolutionWidthPx by remember(playerWindow.isLandscape) { mutableIntStateOf(0) }
     var editorBaseline by remember { mutableStateOf<Map<String, PlayerControlPlacement>>(emptyMap()) }
     val defaultAssignments = remember { PlayerLayoutPrefs.defaultAssignments() }
     var controlAssignments by remember { mutableStateOf(PlayerLayoutPrefs.loadAssignments(context)) }
@@ -1340,6 +1341,9 @@ fun PlayerScreen(
                 val ny = (cy - safe.top) / safe.height
                 if (nx in 0f..1f && ny in 0f..1f) {
                     measuredControls[slot] = PlayerControlPlacement(nx, ny, 1f)
+                }
+                if (slot == PlayerControlSlot.RESOLUTION) {
+                    resolutionWidthPx = coordinates.size.width
                 }
             }
         }
@@ -2982,17 +2986,29 @@ fun PlayerScreen(
                     Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.width(10.dp))
-                if (prefs.showPlayerResolution) {
+                if (!freeform && prefs.showPlayerResolution) {
                     val label = resolutionLabel
                     when {
                         label != null -> {
-                            InfoPill(label)
+                            Box(
+                                Modifier
+                                    .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
+                                    .alpha(if (ghost) 0f else 1f)
+                            ) {
+                                InfoPill(label)
+                            }
                             Spacer(Modifier.width(10.dp))
                         }
                         // Only genuinely unknown before the track list arrives;
                         // after that a missing size must not spin forever.
                         trackInfo == null && playbackError == null -> {
-                            InfoPillLoading()
+                            Box(
+                                Modifier
+                                    .controlMeasureModifier(PlayerControlSlot.RESOLUTION)
+                                    .alpha(if (ghost) 0f else 1f)
+                            ) {
+                                InfoPillLoading()
+                            }
                             Spacer(Modifier.width(10.dp))
                         }
                     }
@@ -3030,9 +3046,26 @@ fun PlayerScreen(
                         }
                     }
                 } else {
+                    // The resolution badge is a movable freeform control now. Keep
+                    // its default slot reserved so the anchored title does not jump
+                    // under it until the user moves or hides it.
+                    val resolutionAction = controlAssignments[PlayerControlSlot.RESOLUTION]
+                        ?: PlayerControlAction.RESOLUTION
+                    val resolutionShown = prefs.showPlayerResolution &&
+                        resolutionAction == PlayerControlAction.RESOLUTION &&
+                        PlayerControlSlot.RESOLUTION !in hiddenSlots
+                    if (resolutionShown) {
+                        val measured = if (resolutionWidthPx > 0) {
+                            with(localDensity) { resolutionWidthPx.toDp() }
+                        } else {
+                            64.dp
+                        }
+                        val scale = layoutOverrides[PlayerControlSlot.RESOLUTION.key]?.scale ?: 1f
+                        Spacer(Modifier.size(width = measured * scale + 10.dp, height = 0.dp))
+                    }
                     // Reserve the right slots used by the default lock and gear
-                    // buttons so the resolution pill stays clear and vertically
-                    // centred in freeform mode.
+                    // buttons so the top row keeps the default title width and
+                    // vertical centring in freeform mode.
                     if (prefs.showPlayerLock) Spacer(Modifier.size(width = 40.dp, height = 40.dp))
                     if (prefs.showPlayerSettings) Spacer(Modifier.size(width = 50.dp, height = 40.dp))
                 }
@@ -3347,6 +3380,7 @@ fun PlayerScreen(
                 sheetPauseHeld = false
                 openInExternalPlayer()
             }
+            PlayerControlAction.RESOLUTION -> Unit
         }
     }
 
@@ -3375,6 +3409,7 @@ fun PlayerScreen(
         PlayerControlAction.SYNC -> selectedSideSubtitleUrl != null
         PlayerControlAction.PIP -> pipPossible && prefs.pipEnabled && playbackError == null &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+        PlayerControlAction.RESOLUTION -> prefs.showPlayerResolution
     }
 
     fun playerControlSpecs(forEditor: Boolean = false): List<PlayerControlSpec> {
@@ -3402,6 +3437,7 @@ fun PlayerScreen(
                     else -> s.extra.sleepTimer
                 }
             )
+            put(PlayerControlAction.RESOLUTION, resolutionLabel ?: s.auto)
         }
         val activeActions = buildSet<PlayerControlAction> {
             if (activeSubtitle != null) add(PlayerControlAction.SUBTITLES)
@@ -3454,7 +3490,9 @@ fun PlayerScreen(
                     .fillMaxSize()
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
             ) { spec ->
-                when (spec.action) {
+                if (spec.pillText != null) {
+                    InfoPill(spec.pillText)
+                } else when (spec.action) {
                     PlayerControlAction.PLAY -> PlayPauseButton(
                         isPlaying = isPlaying,
                         buffering = buffering

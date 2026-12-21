@@ -94,6 +94,21 @@ class PlayerLayoutPrefsTest {
     }
 
     @Test
+    fun olderAssignmentMapsWithoutResolutionStillLoad() {
+        val old = PlayerLayoutPrefs.defaultAssignments()
+            .filterKeys { it != PlayerControlSlot.RESOLUTION }
+            .toMutableMap()
+        old[PlayerControlSlot.SUBTITLES] = PlayerControlAction.SPEED
+        old[PlayerControlSlot.SPEED] = PlayerControlAction.SUBTITLES
+        val json = org.json.JSONObject()
+        old.forEach { (slot, action) -> json.put(slot.key, action.key) }
+        val decoded = PlayerLayoutPrefs.decodeAssignments(json.toString())
+        assertEquals(PlayerControlAction.SPEED, decoded[PlayerControlSlot.SUBTITLES])
+        assertEquals(PlayerControlAction.SUBTITLES, decoded[PlayerControlSlot.SPEED])
+        assertEquals(PlayerControlAction.RESOLUTION, decoded[PlayerControlSlot.RESOLUTION])
+    }
+
+    @Test
     fun placementsRoundTripSanitizeAndIgnoreUnknownSlots() {
         val source = mapOf(
             "subtitles" to PlayerControlPlacement(0.5f, 0.75f, 1.25f),

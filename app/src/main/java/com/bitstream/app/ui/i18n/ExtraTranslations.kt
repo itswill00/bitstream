@@ -237,6 +237,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     playerLayoutPickAction = "Pilih fungsi",
     playerLayoutShow = "Tampilkan tombol",
     playerLayoutHide = "Sembunyikan tombol",
+    playerResolutionBadge = "Badge resolusi",
     playerLayoutSize = "Ukuran",
     playerLayoutSizeSmall = "Kecil",
     playerLayoutSizeNormal = "Normal",
