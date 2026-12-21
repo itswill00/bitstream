@@ -2947,10 +2947,16 @@ fun PlayerScreen(
                         }
                     }
                     Spacer(Modifier.width(12.dp))
-                } else if (prefs.showPlayerTitle) {
+                } else {
                     // Freeform buttons are drawn by the custom layer; reserve the
-                    // left slot so the anchored title never sits under the back button.
-                    Spacer(Modifier.width(54.dp))
+                    // real back-button slot (width and height) so the anchored title
+                    // and resolution pill keep the default row height and centring.
+                    Spacer(
+                        Modifier.size(
+                            width = if (prefs.showPlayerTitle) 54.dp else 0.dp,
+                            height = 42.dp
+                        )
+                    )
                 }
                 if (prefs.showPlayerTitle) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -3025,9 +3031,10 @@ fun PlayerScreen(
                     }
                 } else {
                     // Reserve the right slots used by the default lock and gear
-                    // buttons so the resolution pill stays clear in freeform mode.
-                    if (prefs.showPlayerLock) Spacer(Modifier.width(40.dp))
-                    if (prefs.showPlayerSettings) Spacer(Modifier.width(50.dp))
+                    // buttons so the resolution pill stays clear and vertically
+                    // centred in freeform mode.
+                    if (prefs.showPlayerLock) Spacer(Modifier.size(width = 40.dp, height = 40.dp))
+                    if (prefs.showPlayerSettings) Spacer(Modifier.size(width = 50.dp, height = 40.dp))
                 }
             }
         }
@@ -3036,7 +3043,7 @@ fun PlayerScreen(
     @Composable
     fun BoxScope.PlayerBottomBand(freeform: Boolean = false, ghost: Boolean = false) {
         AnimatedVisibility(
-            visible = controlsVisible && !locked && (!freeform || prefs.showPlayerProgress),
+            visible = controlsVisible && !locked,
             enter = fadeIn(Motion.fade(Motion.Standard)),
             exit = fadeOut(Motion.fade(Motion.Exit)),
             modifier = Modifier.align(Alignment.BottomStart)
@@ -3892,16 +3899,12 @@ fun PlayerScreen(
                         if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
                             PlayerTopBand(ghost = true)
                         }
-                        if (prefs.showPlayerProgress || prefs.showPlayerChips) {
-                            PlayerBottomBand(ghost = true)
-                        }
+                        PlayerBottomBand(ghost = true)
                     } else {
                         if (prefs.showPlayerTitle || prefs.showPlayerResolution) {
                             PlayerTopBand(freeform = true)
                         }
-                        if (prefs.showPlayerProgress) {
-                            PlayerBottomBand(freeform = true)
-                        }
+                        PlayerBottomBand(freeform = true)
                     }
                     val availableActions = PlayerControlAction.values()
                         .filter { actionAvailable(it) }
@@ -3948,15 +3951,18 @@ fun PlayerScreen(
                         )
                     }
 
-                    if (customLayout) {
-                        PlayerCustomControls(controlSpecs)
-                    } else {
+                    if (!customLayout) {
                         PlayerTransport()
                     }
 
                     // Bottom bar: seek plus the action chips, all in one row. Freeform
-                    // mode keeps the progress bar anchored and moves the buttons.
+                    // mode keeps the progress bar anchored and moves the buttons. The
+                    // band is drawn before the custom buttons so its gradient stays
+                    // behind them instead of dimming the chips below the seek bar.
                     PlayerBottomBand(freeform = customLayout)
+                    if (customLayout) {
+                        PlayerCustomControls(controlSpecs)
+                    }
                 }
             } else {
                 TvPlayerControls(
