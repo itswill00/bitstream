@@ -5137,7 +5137,6 @@ private fun PlayerSettingsTracks(
 private fun PlayerSettingsSmooth(actions: PlayerSettingsActions) {
     val s = LocalStrings.current
     Column(Modifier.fillMaxWidth()) {
-        SheetSection(s.extra2.smoothMotion)
         PlayerSettingsRow(
             R.drawable.ic_player_smooth,
             s.extra4.smTitleShort,
