@@ -287,7 +287,9 @@ device's `Build.SUPPORTED_ABIS`, falling back to the universal APK.
 
 Signing is read from `$BITSTREAM_KEYSTORE` / `$BITSTREAM_KEY_ALIAS` /
 `$BITSTREAM_KEY_PASS` (or `~/.bitstream-keys/bitstream-release.jks`), and is never
-committed. Add your own keystore to build release APKs.
+committed. Add your own keystore to build release APKs. Forked release builds
+must also update the pinned certificate in `app/src/main/cpp/guard.cpp`, because
+the tamper guard degrades release playback when the signing certificate differs.
 
 ### Versioning
 
