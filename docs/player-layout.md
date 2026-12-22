@@ -25,8 +25,8 @@ clear on both sides.
 ## The zones
 
 - **Top band** (`TopStart`, gradient): one row with back, a centred title and
-  source (optional), the resolution pill, the lock and the settings gear
-  (optional). The title is centred on the full band width and only slides aside
+  source (optional), the resolution pill, the lock and the always-available
+  settings gear. The title is centred on the full band width and only slides aside
   when a long title would touch the side controls. It only grows as tall as what
   it is set to show.
 - **Telemetry** (`TopStart`, draggable, optional): a two-line monospace readout of
@@ -78,7 +78,8 @@ side-loaded captions are a separate overlay, so zoom does not move them.
 
 ## What Settings can hide
 
-Every element above has a switch under Settings > Interface > Player: source,
-episode title, resolution, action bar, seek bar, title, lock, settings gear,
-smooth motion chip, stats overlay and icon-only. Hiding an element removes it from
-its zone and the neighbours close the gap.
+Most elements above have a switch under Settings > Interface > Player: source,
+episode title, resolution, action bar, seek bar, title, lock, smooth motion chip,
+stats overlay and icon-only. The settings gear is always shown because it is the
+only in-player entry point to every option. Hiding an element removes it from its
+zone and the neighbours close the gap.
