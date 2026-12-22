@@ -1,15 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ backup/restore rules (D2D, cloud). BitStream stores the
-     OpenSubtitles API key, password and bearer token (encrypted at rest via
-     AndroidKeyStore) under bitstream_opensubtitles, and the other providers'
-     keys and accounts under bitstream_subtitle_providers; Trakt keeps its
-     OAuth tokens under bitstream_trakt. Those must never leave the device, so
-     they are excluded from cloud backup. The TMDB key and Stremio addon URLs
-     (which can embed configuration or debrid tokens) are excluded too, as is
-     Network prefs: a proxy address is a personal detail (and on some setups the
-     host implies who the user is). -->
+<!-- Android 12+ backup/restore allow-list. Only user-facing settings and
+     libraries are included; extension storage, account secrets, watch headers,
+     offline media, extension code and crash logs never leave the device. -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="sharedpref" path="bitstream_settings.xml" />
+        <include domain="sharedpref" path="bitstream_language.xml" />
+        <include domain="sharedpref" path="bitstream_recent.xml" />
+        <include domain="sharedpref" path="bitstream_watchlist.xml" />
+        <include domain="sharedpref" path="bitstream_episode_progress.xml" />
+        <include domain="sharedpref" path="bitstream_providers.xml" />
+        <include domain="sharedpref" path="bitstream_sources.xml" />
+        <include domain="sharedpref" path="bitstream_interface.xml" />
+        <include domain="sharedpref" path="bitstream_search_prefs.xml" />
+        <include domain="sharedpref" path="bitstream_audio.xml" />
+        <include domain="sharedpref" path="bitstream_plugin_removal.xml" />
+        <include domain="sharedpref" path="bitstream_repo_store.xml" />
+        <include domain="sharedpref" path="bitstream_onboarding.xml" />
+        <include domain="sharedpref" path="bitstream_support_prompt.xml" />
         <exclude domain="sharedpref" path="bitstream_opensubtitles.xml" />
         <exclude domain="sharedpref" path="bitstream_subtitle_providers.xml" />
         <exclude domain="sharedpref" path="bitstream_trakt.xml" />
@@ -17,9 +25,23 @@
         <exclude domain="sharedpref" path="bitstream_tmdb.xml" />
         <exclude domain="sharedpref" path="bitstream_stremio.xml" />
     </cloud-backup>
-    <!-- Device-to-device transfer is allow-all by default, so the same secrets
-         must be excluded here too, not only from cloud backup. -->
+    <!-- Device-to-device transfer is allow-all by default, so apply the same
+         allow-list instead of only excluding the secret files. -->
     <device-transfer>
+        <include domain="sharedpref" path="bitstream_settings.xml" />
+        <include domain="sharedpref" path="bitstream_language.xml" />
+        <include domain="sharedpref" path="bitstream_recent.xml" />
+        <include domain="sharedpref" path="bitstream_watchlist.xml" />
+        <include domain="sharedpref" path="bitstream_episode_progress.xml" />
+        <include domain="sharedpref" path="bitstream_providers.xml" />
+        <include domain="sharedpref" path="bitstream_sources.xml" />
+        <include domain="sharedpref" path="bitstream_interface.xml" />
+        <include domain="sharedpref" path="bitstream_search_prefs.xml" />
+        <include domain="sharedpref" path="bitstream_audio.xml" />
+        <include domain="sharedpref" path="bitstream_plugin_removal.xml" />
+        <include domain="sharedpref" path="bitstream_repo_store.xml" />
+        <include domain="sharedpref" path="bitstream_onboarding.xml" />
+        <include domain="sharedpref" path="bitstream_support_prompt.xml" />
         <exclude domain="sharedpref" path="bitstream_opensubtitles.xml" />
         <exclude domain="sharedpref" path="bitstream_subtitle_providers.xml" />
         <exclude domain="sharedpref" path="bitstream_trakt.xml" />

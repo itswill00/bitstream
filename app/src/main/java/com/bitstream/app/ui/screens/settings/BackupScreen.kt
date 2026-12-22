@@ -147,10 +147,10 @@ fun BackupScreen(onBack: () -> Unit) {
                     val oldLanguage = com.bitstream.app.data.AppLanguage.tag(context)
                     val ok = withContext(Dispatchers.IO) {
                         runCatching {
-                            val text = context.contentResolver.openInputStream(uri)?.use {
-                                it.readBytes().decodeToString()
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                                readLimited(input, MAX_BACKUP_BYTES)
                             } ?: error("no input stream")
-                            BackupManager.import(context, text)
+                            BackupManager.import(context, bytes.decodeToString())
                             true
                         }.getOrDefault(false)
                     }
@@ -185,6 +185,23 @@ fun BackupScreen(onBack: () -> Unit) {
             onCancel = { pendingImport = null }
         )
     }
+}
+
+private const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
+
+/** Reads at most [maxBytes] from a picked backup; null when the file is larger. */
+private fun readLimited(input: java.io.InputStream, maxBytes: Int): ByteArray? {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    var total = 0
+    while (true) {
+        val read = input.read(buffer)
+        if (read <= 0) break
+        total += read
+        if (total > maxBytes) return null
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
 }
 
 @Composable

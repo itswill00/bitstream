@@ -9,10 +9,11 @@ import org.json.JSONObject
  * new device can be set up from a previous one.
  *
  * Covers settings, subtitle style, language, recent searches, the watchlist,
- * watch history, per-episode progress, enabled providers, the sources sort and
- * filter choices, the interface and player button layouts, and the network/DNS-proxy choice.
- * Subtitle provider credentials are deliberately excluded: they hold personal
- * API keys and accounts and should not travel inside a shareable file.
+ * watch history, per-episode progress, enabled providers, custom repositories,
+ * the sources sort and filter choices, interface preferences, and the
+ * network/DNS-proxy choice. Subtitle provider credentials are deliberately
+ * excluded: they hold personal API keys and accounts and should not travel
+ * inside a shareable file.
  */
 object BackupManager {
     private const val FORMAT = 1
@@ -28,8 +29,8 @@ object BackupManager {
         "bitstream_providers",
         "bitstream_sources",
         "bitstream_interface",
-        "bitstream_player_layout",
         "bitstream_search_prefs",
+        "bitstream_repo_store",
         "bitstream_network",
         "bitstream_audio",
         "bitstream_plugin_removal"

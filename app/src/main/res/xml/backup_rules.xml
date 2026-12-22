@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pre-Android-12 backup rules: same exclusions as data_extraction_rules.xml,
-     so older devices never upload the OpenSubtitles key/password/token, the other
-     subtitle providers' credentials, the Trakt tokens, the TMDB key, Stremio
-     addon URLs (which may embed tokens) or the proxy address. -->
+<!-- Pre-Android-12 backup allow-list: only user-facing settings and libraries.
+     Extension storage, credentials, watch stream headers, offline media,
+     installed extensions, crash logs and diagnostics stay off device backups. -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="bitstream_opensubtitles.xml" />
-    <exclude domain="sharedpref" path="bitstream_subtitle_providers.xml" />
-    <exclude domain="sharedpref" path="bitstream_trakt.xml" />
-    <exclude domain="sharedpref" path="bitstream_network.xml" />
-    <exclude domain="sharedpref" path="bitstream_tmdb.xml" />
-    <exclude domain="sharedpref" path="bitstream_stremio.xml" />
+    <include domain="sharedpref" path="bitstream_settings.xml" />
+    <include domain="sharedpref" path="bitstream_language.xml" />
+    <include domain="sharedpref" path="bitstream_recent.xml" />
+    <include domain="sharedpref" path="bitstream_watchlist.xml" />
+    <include domain="sharedpref" path="bitstream_episode_progress.xml" />
+    <include domain="sharedpref" path="bitstream_providers.xml" />
+    <include domain="sharedpref" path="bitstream_sources.xml" />
+    <include domain="sharedpref" path="bitstream_interface.xml" />
+    <include domain="sharedpref" path="bitstream_search_prefs.xml" />
+    <include domain="sharedpref" path="bitstream_audio.xml" />
+    <include domain="sharedpref" path="bitstream_plugin_removal.xml" />
+    <include domain="sharedpref" path="bitstream_repo_store.xml" />
+    <include domain="sharedpref" path="bitstream_onboarding.xml" />
+    <include domain="sharedpref" path="bitstream_support_prompt.xml" />
 </full-backup-content>

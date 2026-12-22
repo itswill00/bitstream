@@ -21,9 +21,8 @@ import javax.crypto.spec.SecretKeySpec
  *
  * Migration is transparent: a value without the prefix is a legacy plaintext
  * written by an older build and is returned as-is; the next save rewrites it
- * encrypted. If the Keystore is unavailable (broken keystore, very old
- * device), values fall back to a `plain1:` marker so reads stay consistent
- * instead of losing the account.
+ * encrypted. If the Keystore is unavailable, encoding fails closed and returns
+ * an empty value instead of writing the secret back as plaintext.
  */
 object SecureSecrets {
 
@@ -33,13 +32,19 @@ object SecureSecrets {
     private const val GCM_TAG_BITS = 128
     private const val IV_BYTES = 12
 
-    /** Encrypts [plain] for storage. Blank stays blank so "not set" reads empty. */
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
+    /**
+     * Encrypts [plain] for storage. Blank stays blank so "not set" reads empty.
+     * A Keystore failure returns empty instead of falling back to plaintext.
+     */
     fun encode(context: Context, plain: String?): String {
         if (plain.isNullOrEmpty()) return plain.orEmpty()
         return try {
             ENCRYPTED_PREFIX + SecretCipher.encrypt(androidKey(), plain)
         } catch (_: Throwable) {
-            PLAIN_PREFIX + plain
+            ""
         }
     }
 
@@ -64,22 +69,31 @@ object SecureSecrets {
 
     private val keyLock = Any()
 
-    private fun androidKey(): SecretKey = synchronized(keyLock) {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {
-            return it.secretKey
+    private fun androidKey(): SecretKey {
+        cachedKey?.let { return it }
+        synchronized(keyLock) {
+            cachedKey?.let { return it }
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val key = (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+                ?: run {
+                    val generator = KeyGenerator.getInstance(
+                        KeyProperties.KEY_ALGORITHM_AES,
+                        "AndroidKeyStore"
+                    )
+                    val spec = KeyGenParameterSpec.Builder(
+                        KEY_ALIAS,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                    )
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256)
+                        .build()
+                    generator.init(spec)
+                    generator.generateKey()
+                }
+            cachedKey = key
+            return key
         }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        val spec = KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-        )
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setKeySize(256)
-            .build()
-        generator.init(spec)
-        generator.generateKey()
     }
 }
 

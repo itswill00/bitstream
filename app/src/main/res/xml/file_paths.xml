@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <external-files-path name="updates" path="updates/" />
-    <cache-path name="cache" path="." />
+    <!-- Only the subtitle cache is shared through the provider; never expose
+         the whole cache directory. -->
+    <cache-path name="subs" path="subs/" />
 </paths>
