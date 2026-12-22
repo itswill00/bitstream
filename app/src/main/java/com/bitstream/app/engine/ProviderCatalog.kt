@@ -30,6 +30,25 @@ data class AvailableProvider(
 }
 
 /**
+ * Marks one catalog row installed or uninstalled without refetching the whole
+ * catalog. The Sources screen uses this after an explicit install or uninstall
+ * so the list stays still instead of reloading under the user's finger.
+ */
+fun List<AvailableProvider>.withInstalledVersion(
+    internalName: String,
+    installedVersion: Int?
+): List<AvailableProvider> = map { provider ->
+    if (provider.internalName == internalName) {
+        provider.copy(
+            installed = installedVersion != null,
+            installedVersion = installedVersion
+        )
+    } else {
+        provider
+    }
+}
+
+/**
  * In-memory catalog cache. Opening Sources > Extensions used to refetch every
  * repository and plugin list every time, which is why the page showed its
  * loading state so often. The installed flags are refreshed from disk on each

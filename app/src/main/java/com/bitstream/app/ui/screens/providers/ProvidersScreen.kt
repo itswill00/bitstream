@@ -66,6 +66,7 @@ import com.bitstream.app.engine.isNsfwTypeList
 import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.engine.sourceLanguageKey
+import com.bitstream.app.engine.withInstalledVersion
 import com.bitstream.app.engine.sourceLanguageLabel
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
@@ -264,7 +265,14 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
 
     var tab by remember { mutableIntStateOf(TAB_PROVIDERS) }
     var query by remember { mutableStateOf("") }
+    // Bumped when the loaded plugin registry changes. It refreshes the provider
+    // and installed-extension lists, but must not refetch the catalog.
     var version by remember { mutableIntStateOf(0) }
+    // Only explicit catalog refresh actions (Reload, adding a repository, a
+    // failed fetch retry) bump this. Installing one extension used to bump the
+    // same value as a full reload, which made the whole Extensions tab refresh
+    // after every install.
+    var catalogRevision by remember { mutableIntStateOf(0) }
     var catalog by remember { mutableStateOf<List<AvailableProvider>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     // Distinguishes "the repos returned nothing" from "the catalog could not be
@@ -295,7 +303,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         selected = emptySet()
     }
 
-    LaunchedEffect(tab, version, nsfwAllowed) {
+    LaunchedEffect(tab, catalogRevision, nsfwAllowed) {
         if (tab == TAB_EXTENSIONS) {
             val cached = ProviderCatalogCache.peek()
                 ?.filter { nsfwAllowed || !isNsfwTypeList(it.tvTypes) }
@@ -544,6 +552,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             runCatching { Engine.resyncAndWait(context) }
             ProviderPrefs.bumpVersion()
             version++
+            catalogRevision++
             reloading = false
             NoticeBus.show(s.extra.reloadDone)
         }
@@ -558,6 +567,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
 
     fun uninstall(paths: List<String>) {
         if (paths.isEmpty()) return
+        val removedNames = paths.mapNotNull { path ->
+            pluginNames[path] ?: PluginManager.installedInternalName(context, path)
+        }
         paths.forEach { path ->
             val name = pluginNames[path]
                 ?: PluginManager.installedInternalName(context, path)
@@ -567,6 +579,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         }
         HomeFeedCache.clear(context)
         ProviderPrefs.bumpVersion()
+        // Update only the affected rows. A full catalog reload here made the tab
+        // jump after every uninstall.
+        catalog = removedNames.fold(catalog) { rows, name ->
+            rows.withInstalledVersion(name, null)
+        }
         keptStates = emptyMap()
         version++
         clearSelection()
@@ -579,13 +596,17 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         updatingAll = true
         scope.launch {
             var failed = 0
+            val updated = mutableMapOf<String, Int>()
             try {
                 pending.forEach {
                     val ok = runCatching { installProvider(context, it) }.getOrDefault(false)
-                    if (!ok) failed++
+                    if (ok) updated[it.internalName] = it.version else failed++
                 }
             } finally {
                 updatingAll = false
+                catalog = updated.entries.fold(catalog) { rows, (name, newVersion) ->
+                    rows.withInstalledVersion(name, newVersion)
+                }
                 keptStates = emptyMap()
                 version++
             }
@@ -1024,7 +1045,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             when {
                                 // Reload the catalog rather than tell the user to add
                                 // a repository they may already have.
-                                catalogFailed -> version++
+                                catalogFailed -> catalogRevision++
                                 catalog.isEmpty() -> showAddRepo = true
                                 else -> {
                                     query = ""
@@ -1072,6 +1093,14 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                         if (ok) {
                                             keptStates = keptStates +
                                                 (provider.internalName to previous)
+                                            // Update just this row. The catalog
+                                            // already knows the version; a full
+                                            // reload here is what made the tab
+                                            // refresh after every install.
+                                            catalog = catalog.withInstalledVersion(
+                                                provider.internalName,
+                                                provider.version
+                                            )
                                         }
                                         version++
                                         if (!ok) NoticeBus.show(s.extra2.providerInstallFailed)
@@ -1141,6 +1170,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             onAdded = {
                 showAddRepo = false
                 version++
+                catalogRevision++
                 HomeFeedCache.clear(context)
                 Engine.resync(context)
             }
@@ -1156,6 +1186,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             },
             onChanged = {
                 version++
+                catalogRevision++
                 HomeFeedCache.clear(context)
                 Engine.resync(context)
             }
