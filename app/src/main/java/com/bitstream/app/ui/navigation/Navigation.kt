@@ -6,9 +6,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.bitstream.app.ui.components.BitTab
+import org.json.JSONArray
+import org.json.JSONObject
 
 sealed interface Route {
     data object Home : Route
@@ -107,7 +111,8 @@ val Route.isTabRoot: Boolean
  */
 class AppNavigator internal constructor(
     initialTab: BitTab,
-    initialOverlay: List<Route>
+    initialOverlay: List<Route>,
+    initialTabBackStack: List<BitTab> = emptyList()
 ) {
     var tab by mutableStateOf(initialTab)
         private set
@@ -125,7 +130,7 @@ class AppNavigator internal constructor(
         mutableStateListOf<Route>().apply { addAll(initialOverlay) }
 
     /** Visited tabs behind the active tab, newest last, capped so it cannot grow forever. */
-    private val tabBackStack = mutableStateListOf<BitTab>()
+    private val tabBackStack = mutableStateListOf<BitTab>().apply { addAll(initialTabBackStack) }
 
     val hasOverlay: Boolean get() = overlay.isNotEmpty()
 
@@ -199,14 +204,164 @@ class AppNavigator internal constructor(
         return true
     }
 
-    private companion object {
-        const val MAX_TAB_HISTORY = 10
+    internal fun encodeState(): String {
+        fun build(includeOverlay: Boolean): String {
+            val root = JSONObject()
+                .put("tab", tab.name)
+                .put("back", JSONArray(tabBackStack.map { it.name }))
+            if (includeOverlay) {
+                root.put("overlay", JSONArray(overlay.map { it.encodeRoute() }))
+            }
+            return root.toString()
+        }
+        val full = build(includeOverlay = true)
+        // Keep the saved transaction comfortably below Android's Binder limit;
+        // if a heavy player route is open, restore just the tab/back stack.
+        return if (full.length <= 400_000) full else build(includeOverlay = false)
     }
+
+    companion object {
+        private const val MAX_TAB_HISTORY = 10
+
+        fun restoreState(raw: String?, fallbackTab: BitTab): AppNavigator {
+            val empty = AppNavigator(fallbackTab, emptyList())
+            if (raw.isNullOrBlank()) return empty
+            return runCatching {
+                val root = JSONObject(raw)
+                val tab = BitTab.values().firstOrNull { it.name == root.optString("tab") }
+                    ?: fallbackTab
+                val back = root.optJSONArray("back")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i ->
+                        val name = arr.optString(i)
+                        BitTab.values().firstOrNull { it.name == name }
+                    }
+                }.orEmpty()
+                val overlay = root.optJSONArray("overlay")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i ->
+                        arr.optJSONObject(i)?.decodeRoute()
+                    }
+                }.orEmpty()
+                AppNavigator(tab, overlay, back)
+            }.getOrDefault(empty)
+        }
+    }
+}
+
+private fun Route.encodeRoute(): JSONObject = JSONObject().apply {
+    when (val route = this@encodeRoute) {
+        Route.Home -> put("type", "home")
+        Route.Search -> put("type", "search")
+        Route.Library -> put("type", "library")
+        Route.Settings -> put("type", "settings")
+        Route.Providers -> put("type", "providers")
+        Route.StremioAddons -> put("type", "stremio-addons")
+        Route.PlayerSettings -> put("type", "player-settings")
+        Route.SmoothMotion -> put("type", "smooth-motion")
+        Route.SubtitleSettings -> put("type", "subtitle-settings")
+        Route.Language -> put("type", "language")
+        Route.Backup -> put("type", "backup")
+        Route.Network -> put("type", "network")
+        Route.Tmdb -> put("type", "tmdb")
+        Route.Interface -> put("type", "interface")
+        Route.OnlineSubtitles -> put("type", "online-subtitles")
+        Route.Connections -> put("type", "connections")
+        Route.About -> put("type", "about")
+        Route.Logs -> put("type", "logs")
+        Route.BugReport -> put("type", "bug-report")
+        is Route.LiveDetail -> put("type", "live-detail")
+            .put("apiName", route.apiName)
+            .put("url", route.url)
+        is Route.Category -> put("type", "category")
+            .put("apiName", route.apiName)
+            .put("requestIndex", route.requestIndex)
+            .put("sourceName", route.sourceName)
+            .put("title", route.title)
+        is Route.Play -> put("type", "play")
+            .put("title", route.title)
+            .put("url", route.url)
+            .apply {
+                route.referer?.let { put("referer", it) }
+                route.headers?.let { put("headers", it) }
+                route.subtitles?.let { put("subtitles", it) }
+                route.key?.let { put("key", it) }
+                route.posterUrl?.let { put("posterUrl", it) }
+                route.apiName?.let { put("apiName", it) }
+                route.source?.let { put("source", it) }
+                route.type?.let { put("type2", it) }
+                route.resolveData?.let { put("resolveData", it) }
+                route.detailUrl?.let { put("detailUrl", it) }
+                route.episodes?.let { put("episodes", it) }
+                put("episodeIndex", route.episodeIndex)
+                route.season?.let { put("season", it) }
+                route.episode?.let { put("episode", it) }
+                route.year?.let { put("year", it) }
+                route.malId?.let { put("malId", it) }
+                put("isNsfw", route.isNsfw)
+            }
+    }
+}
+
+private fun JSONObject.decodeRoute(): Route? = when (optString("type")) {
+    "home" -> Route.Home
+    "search" -> Route.Search
+    "library" -> Route.Library
+    "settings" -> Route.Settings
+    "providers" -> Route.Providers
+    "stremio-addons" -> Route.StremioAddons
+    "player-settings" -> Route.PlayerSettings
+    "smooth-motion" -> Route.SmoothMotion
+    "subtitle-settings" -> Route.SubtitleSettings
+    "language" -> Route.Language
+    "backup" -> Route.Backup
+    "network" -> Route.Network
+    "tmdb" -> Route.Tmdb
+    "interface" -> Route.Interface
+    "online-subtitles" -> Route.OnlineSubtitles
+    "connections" -> Route.Connections
+    "about" -> Route.About
+    "logs" -> Route.Logs
+    "bug-report" -> Route.BugReport
+    "live-detail" -> Route.LiveDetail(optString("apiName"), optString("url"))
+    "category" -> Route.Category(
+        apiName = optString("apiName"),
+        requestIndex = optInt("requestIndex"),
+        sourceName = optString("sourceName"),
+        title = optString("title")
+    )
+    "play" -> Route.Play(
+        title = optString("title"),
+        url = optString("url"),
+        referer = optString("referer").ifBlank { null },
+        headers = optString("headers").ifBlank { null },
+        subtitles = optString("subtitles").ifBlank { null },
+        key = optString("key").ifBlank { null },
+        posterUrl = optString("posterUrl").ifBlank { null },
+        apiName = optString("apiName").ifBlank { null },
+        source = optString("source").ifBlank { null },
+        type = optString("type2").ifBlank { null },
+        resolveData = optString("resolveData").ifBlank { null },
+        detailUrl = optString("detailUrl").ifBlank { null },
+        episodes = optString("episodes").ifBlank { null },
+        episodeIndex = optInt("episodeIndex"),
+        season = optInt("season").takeIf { has("season") },
+        episode = optInt("episode").takeIf { has("episode") },
+        year = optInt("year").takeIf { has("year") },
+        malId = optInt("malId").takeIf { has("malId") },
+        isNsfw = optBoolean("isNsfw")
+    )
+    else -> null
 }
 
 @Composable
 fun rememberAppNavigator(initialTab: BitTab = BitTab.Home): AppNavigator {
-    return remember { AppNavigator(initialTab, emptyList()) }
+    return rememberSaveable(
+        saver = Saver(
+            save = { it.encodeState() },
+            restore = { AppNavigator.restoreState(it, initialTab) }
+        )
+    ) {
+        AppNavigator(initialTab, emptyList())
+    }
 }
 
 /**
