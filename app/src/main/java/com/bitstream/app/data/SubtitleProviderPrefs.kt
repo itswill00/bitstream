@@ -35,7 +35,9 @@ object SubtitleProviderPrefs {
         } else {
             value.trim()
         }
-        prefs(ctx).edit().putString("$id.$key", stored).apply()
+        val editor = prefs(ctx).edit().putString("$id.$key", stored)
+        if (key == "email" || key == "password") editor.remove("$id.token")
+        editor.apply()
     }
 
     fun clear(ctx: Context, id: String) {

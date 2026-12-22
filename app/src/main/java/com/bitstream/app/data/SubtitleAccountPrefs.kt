@@ -34,6 +34,7 @@ object SubtitleAccountPrefs {
         prefs(ctx).edit()
             .putString(KEY_USER, username)
             .putString(KEY_PASS, SecureSecrets.encode(ctx, password))
+            .remove(KEY_TOKEN)
             .apply()
     }
 

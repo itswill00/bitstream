@@ -168,7 +168,13 @@ object EpisodeNotifier {
         if (!AIR_DATE.matches(airDate) || airDate > today()) return emptyList()
 
         val from = parsePosition(lastNotified(context, entry.key))
-        if (from != null) {
+        if (from == null) {
+            // First sighting of a followed series: remember the newest aired
+            // episode without alerting for back catalogue the user never followed.
+            markNotified(context, entry.key, position(Aired(season, episode)))
+            return emptyList()
+        }
+        run {
             if (season < from.season || (season == from.season && episode <= from.episode)) {
                 return emptyList()
             }

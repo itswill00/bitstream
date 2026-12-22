@@ -18,6 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Resolves playback links **incrementally** and shares one resolution session
@@ -45,6 +46,7 @@ object PlaybackResolver {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessions = ConcurrentHashMap<String, Session>()
+    private val generation = AtomicLong(0L)
 
     class Session internal constructor(
         private val linksMap: ConcurrentHashMap<String, ExtractorLink>,
@@ -124,6 +126,7 @@ object PlaybackResolver {
         // checks that it still owns the map entry before writing the link cache.
         // A losing race or a reload-cancelled job must not repopulate LinkCache
         // with stale links after the cache was invalidated.
+        val jobGeneration = generation.get()
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val api = APIHolder.getApiFromNameNull(apiName)
@@ -159,7 +162,8 @@ object PlaybackResolver {
             } finally {
                 // The caller cancelled this job (reload/replace), or it lost the
                 // race and is no longer the session in the map: never cache it.
-                val stillCurrent = isActive && sessions[key] === session
+                val stillCurrent = isActive && generation.get() == jobGeneration &&
+                    sessions[key] === session
                 if (stillCurrent && linksMap.isNotEmpty()) {
                     LinkCache.put(apiName, data, linksMap.values.toList(), subsMap.values.toList())
                 }
@@ -204,6 +208,7 @@ object PlaybackResolver {
 
     /** Discards the cached session and starts resolving again from scratch. */
     fun reload(apiName: String, data: String): Session {
+        generation.incrementAndGet()
         sessions.remove(key(apiName, data))?.job?.cancel()
         LinkCache.invalidate(apiName, data)
         return session(apiName, data)
@@ -231,6 +236,8 @@ object PlaybackResolver {
     }
 
     fun clear() {
+        generation.incrementAndGet()
+        sessions.values.forEach { it.job.cancel() }
         sessions.clear()
         LinkCache.clear()
     }

@@ -151,11 +151,15 @@ object TmdbMeta {
         return if (!anyImage && tmdbHasImage) tmdb else filled
     }
 
+    private val COMBINING_MARKS = Regex("\\p{M}+")
+    private val NON_ALNUM = Regex("[^a-z0-9]")
+
     private fun normalizeActorName(name: String): String {
         val decomposed = Normalizer.normalize(name, Normalizer.Form.NFD)
-        return decomposed.replace("\\p{M}+".toRegex(), "")
-            .lowercase(Locale.ROOT)
-            .replace("[^a-z0-9]".toRegex(), "")
+        return NON_ALNUM.replace(
+            COMBINING_MARKS.replace(decomposed, "").lowercase(Locale.ROOT),
+            ""
+        )
     }
 
     /**

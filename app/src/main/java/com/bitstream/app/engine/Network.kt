@@ -33,7 +33,7 @@ object Network {
             val javaProxy = proxyConfig?.let {
                 Proxy(
                     if (it.isSocks) Proxy.Type.SOCKS else Proxy.Type.HTTP,
-                    InetSocketAddress(it.host, it.port)
+                    InetSocketAddress.createUnresolved(it.host, it.port)
                 )
             }
 

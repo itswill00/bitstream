@@ -218,10 +218,15 @@ object VideoPreview {
         retriever = null
         retrieverKey = null
         val created = MediaMetadataRetriever()
-        if (headers.isEmpty()) {
-            created.setDataSource(url)
-        } else {
-            created.setDataSource(url, headers)
+        try {
+            if (headers.isEmpty()) {
+                created.setDataSource(url)
+            } else {
+                created.setDataSource(url, headers)
+            }
+        } catch (t: Throwable) {
+            runCatching { created.release() }
+            throw t
         }
         AppLog.i("Preview", "source opened")
         retriever = created

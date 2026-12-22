@@ -211,6 +211,11 @@ object Trakt {
             }.getOrNull() ?: return@withLock null
             if (res.code != 200) {
                 AppLog.w(TAG, "refresh HTTP ${res.code}")
+                if (res.code == 400 || res.code == 401 || res.code == 403) {
+                    // Refresh token was revoked or expired. Clear the account so
+                    // the UI asks for sign-in instead of retrying a dead token.
+                    TraktPrefs.clear(ctx)
+                }
                 return@withLock null
             }
             val tokens = runCatching { parseTokens(JSONObject(res.body)) }.getOrNull()
@@ -235,7 +240,7 @@ object Trakt {
         val token = TraktPrefs.accessToken(ctx) ?: return null
         val expires = TraktPrefs.expiresAt(ctx)
         if (expires > 0 && System.currentTimeMillis() / 1000 >= expires - 3600) {
-            return refresh(ctx) ?: token
+            return refresh(ctx) ?: TraktPrefs.accessToken(ctx)
         }
         return token
     }

@@ -162,6 +162,9 @@ fun HomeScreen(
     val context = LocalContext.current
     val s = LocalStrings.current
     var reload by remember { mutableIntStateOf(0) }
+    // One-shot force flag; reload itself is never reset because it also drives the
+    // produceState key.
+    var forceRefresh by remember { mutableStateOf(false) }
     // Drives the pull-to-refresh spinner. Set when a pull starts, cleared once
     // the feed has been rebuilt.
     var refreshing by remember { mutableStateOf(false) }
@@ -223,12 +226,14 @@ fun HomeScreen(
             HomeFeedCache.get(context, key)?.first
         }.orEmpty()
         if (memory == null && cached.isNotEmpty()) value = FeedState.Ready(cached)
+        val force = forceRefresh
+        if (force) forceRefresh = false
         val sections = catchingCancellation {
             // Refresh when the cache is older than the TTL or the user asked to
             // reload. The featured carousel is shuffled on every entry regardless,
             // so Home still looks different each visit without hammering every
             // provider on each tab switch.
-            loadHomeFeed(context, provider = selectedProvider, force = reload > 0)
+            loadHomeFeed(context, provider = selectedProvider, force = force)
         }.getOrDefault(emptyList())
         // A failed refresh must not wipe what is already on screen: keep the last
         // good cache instead of collapsing Home to its empty state.
@@ -258,6 +263,7 @@ fun HomeScreen(
             isRefreshing = refreshing,
             onRefresh = {
                 refreshing = true
+                forceRefresh = true
                 reload++
             },
             modifier = Modifier.weight(1f)
@@ -268,7 +274,10 @@ fun HomeScreen(
                     EmptyFeed(
                         hasSources = providers.isNotEmpty(),
                         onOpenSources = onOpenSources,
-                        onRetry = { reload++ }
+                        onRetry = {
+                            forceRefresh = true
+                            reload++
+                        }
                     )
                 } else {
                     FeedContent(
