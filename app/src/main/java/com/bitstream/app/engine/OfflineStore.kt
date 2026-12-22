@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -15,7 +17,9 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
+import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -35,6 +39,8 @@ object OfflineStore {
      * media3 only defines [Download.STOP_REASON_NONE]; the rest are the app's.
      */
     private const val STOP_REASON_PAUSED = 1
+    private const val PREFS = "bitstream_offline_headers"
+    private const val KEY_HEADERS = "by_url"
 
     @Volatile private var cacheInstance: SimpleCache? = null
     @Volatile private var managerInstance: DownloadManager? = null
@@ -77,21 +83,97 @@ object OfflineStore {
         }
     }
 
+    private fun headerPrefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun readHeaderMap(context: Context): MutableMap<String, JSONObject> {
+        val raw = headerPrefs(context).getString(KEY_HEADERS, null) ?: return mutableMapOf()
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return mutableMapOf()
+        return root.keys().asSequence().mapNotNull { key ->
+            root.optJSONObject(key)?.let { key to it }
+        }.toMap().toMutableMap()
+    }
+
+    private fun rememberHeaders(context: Context, url: String, headers: Map<String, String>) {
+        if (headers.isEmpty()) return
+        val map = readHeaderMap(context)
+        map[url] = JSONObject().apply { headers.forEach { (k, v) -> put(k, v) } }
+        if (map.size > 64) {
+            val trimmed = map.entries.toList().takeLast(64).associate { it.key to it.value }
+            map.clear()
+            map.putAll(trimmed)
+        }
+        val root = JSONObject()
+        map.forEach { (k, v) -> root.put(k, v) }
+        headerPrefs(context).edit().putString(KEY_HEADERS, root.toString()).apply()
+    }
+
+    private fun headersFor(context: Context, url: String): Map<String, String> {
+        val obj = readHeaderMap(context)[url] ?: return emptyMap()
+        return buildMap {
+            obj.keys().forEach { key ->
+                val value = obj.optString(key)
+                if (key.isNotBlank() && value.isNotBlank()) put(key, value)
+            }
+        }
+    }
+
     /**
-     * Data source factory that reads and writes through [cache]. The player uses
-     * this so a URL that was downloaded plays from disk; the downloader uses it
-     * too, which is how saved files land in the same store.
+     * Data source that adds the stream's Referer/Cookie/User-Agent when media3
+     * re-opens a queued download. The downloader only knows the URL, so the
+     * headers are persisted by [enqueue] and looked up per request.
+     */
+    private class HeaderAwareDataSource(private val context: Context) : DataSource {
+        private val listeners = mutableListOf<TransferListener>()
+        private var current: DataSource? = null
+
+        override fun addTransferListener(transferListener: TransferListener) {
+            listeners += transferListener
+        }
+
+        override fun open(dataSpec: DataSpec): Long {
+            val headers = headersFor(context, dataSpec.uri.toString())
+            val userAgent = headers.entries
+                .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+                ?: USER_AGENT
+            val props = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+            val upstream = OkHttpDataSource.Factory(app.baseClient)
+                .setUserAgent(userAgent)
+                .apply { if (props.isNotEmpty()) setDefaultRequestProperties(props) }
+            val delegate = DefaultDataSource.Factory(context, upstream).createDataSource()
+            listeners.forEach { delegate.addTransferListener(it) }
+            current = delegate
+            return delegate.open(dataSpec)
+        }
+
+        override fun getUri(): Uri? = current?.uri
+
+        override fun getResponseHeaders(): Map<String, List<String>> =
+            current?.responseHeaders ?: emptyMap()
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            current?.read(buffer, offset, length) ?: -1
+
+        override fun close() {
+            try {
+                current?.close()
+            } finally {
+                current = null
+            }
+        }
+    }
+
+    /**
+     * Data source factory that reads and writes through [cache], using the
+     * per-request headers recorded by [enqueue] for the upstream connection.
      */
     fun cacheDataSourceFactory(context: Context): CacheDataSource.Factory {
         val appContext = context.applicationContext
-        // Build from the current shared client on every call: Network.apply
-        // replaces app.baseClient when the user changes DNS or proxy, and a
-        // cached factory used to keep the old client for the rest of the process.
-        val upstream = OkHttpDataSource.Factory(app.baseClient)
-            .setUserAgent("Bitstream v1.0")
         return CacheDataSource.Factory()
             .setCache(cache(appContext))
-            .setUpstreamDataSourceFactory(DefaultDataSource.Factory(appContext, upstream))
+            .setUpstreamDataSourceFactory(object : DataSource.Factory {
+                override fun createDataSource(): DataSource = HeaderAwareDataSource(appContext)
+            })
     }
 
     /**
@@ -182,8 +264,16 @@ object OfflineStore {
     }
 
     /** Enqueues (or resumes) a download for the URL. [title] rides in the request
-     *  payload so the Downloads tab can show what the row is about. */
-    fun enqueue(context: Context, url: String, mimeType: String?, title: String? = null) {
+     *  payload so the Downloads tab can show what the row is about; [headers]
+     *  are kept beside the request so header-gated streams download too. */
+    fun enqueue(
+        context: Context,
+        url: String,
+        mimeType: String?,
+        title: String? = null,
+        headers: Map<String, String> = emptyMap()
+    ) {
+        rememberHeaders(context, url, headers)
         val request = DownloadRequest.Builder(cacheKey(url), Uri.parse(url))
             .apply {
                 mimeType?.takeIf { it.isNotBlank() }?.let { setMimeType(it) }

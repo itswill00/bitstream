@@ -4438,7 +4438,8 @@ fun PlayerScreen(
                                 context,
                                 variant.url,
                                 OfflineStore.mimeForType(variant.type),
-                                title
+                                title,
+                                playerRequestHeaders(variant)
                             )
                             downloadState = Download.STATE_QUEUED
                             closeAndResume()
@@ -6974,17 +6975,22 @@ private fun buildPlayerDataSourceFactory(
         app.baseClient
     }
 
-    val userAgent = decodeHeaders(variant.headers).entries
+    val props = playerRequestHeaders(variant)
+    val userAgent = props.entries
         .firstOrNull { it.key.equals("User-Agent", true) }?.value ?: USER_AGENT
-
-    val props = decodeHeaders(variant.headers).toMutableMap()
-    variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
-        if (props.keys.none { it.equals("referer", true) }) props["referer"] = ref
-    }
 
     return OkHttpDataSource.Factory(client).setUserAgent(userAgent).apply {
         if (props.isNotEmpty()) setDefaultRequestProperties(props)
     }.let { DefaultDataSource.Factory(context, it) }
+}
+
+/** Request headers for a stream, including the referer when the provider omitted it. */
+private fun playerRequestHeaders(variant: StreamVariant): Map<String, String> {
+    val props = decodeHeaders(variant.headers).toMutableMap()
+    variant.referer?.takeIf { it.isNotBlank() }?.let { ref ->
+        if (props.keys.none { it.equals("referer", ignoreCase = true) }) props["referer"] = ref
+    }
+    return props
 }
 
 private fun createPlayer(
