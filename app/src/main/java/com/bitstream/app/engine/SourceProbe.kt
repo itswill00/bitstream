@@ -1,7 +1,6 @@
 package com.bitstream.app.engine
 
 import android.os.SystemClock
-import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
@@ -9,7 +8,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /** What a short probe of a source link found: reachable, and roughly how fast. */
 data class SourceHealth(
@@ -73,9 +71,7 @@ object SourceProbe {
     }
 
     private fun fetch(link: ExtractorLink): SourceHealth {
-        val client = app.baseClient.newBuilder()
-            .callTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            .build()
+        val client = Network.clientWithTimeouts(TIMEOUT_MS)
         val isHls = link.isM3u8 || isHlsUrl(link.url)
         val isManifest = isHls || link.isDash || isDashUrl(link.url)
         val request = Request.Builder().url(link.url).get().apply {

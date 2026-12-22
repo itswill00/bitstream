@@ -2,12 +2,10 @@ package com.bitstream.app.engine
 
 import android.graphics.BitmapFactory
 import androidx.palette.graphics.Palette
-import com.lagradost.cloudstream3.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /**
  * Picks a colour out of a poster so the detail page can take on the artwork's own
@@ -27,10 +25,7 @@ object PosterPalette {
             val color = runCatching {
                 // Bound both the request and the body: bytes() buffered an
                 // unbounded poster and ignored the coroutine timeout.
-                val client = app.baseClient.newBuilder()
-                    .callTimeout(6, TimeUnit.SECONDS)
-                    .readTimeout(6, TimeUnit.SECONDS)
-                    .build()
+                val client = Network.clientWithTimeouts(6_000L, 6_000L)
                 val request = okhttp3.Request.Builder().url(url).build()
                 val bytes = client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@use null

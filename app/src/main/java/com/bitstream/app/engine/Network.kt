@@ -8,6 +8,8 @@ import com.lagradost.cloudstream3.insecureApp
 import okhttp3.OkHttpClient
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * Applies the user's DNS over HTTPS and proxy settings to the shared OkHttp
@@ -21,6 +23,18 @@ import java.net.Proxy
 object Network {
     private var original: OkHttpClient? = null
     private var originalInsecure: OkHttpClient? = null
+    private val derived = ConcurrentHashMap<String, OkHttpClient>()
+
+    /** Cached client with custom timeouts; cleared when network settings change. */
+    fun clientWithTimeouts(callTimeoutMs: Long, readTimeoutMs: Long = callTimeoutMs): OkHttpClient {
+        val key = "$callTimeoutMs:$readTimeoutMs"
+        return derived.getOrPut(key) {
+            app.baseClient.newBuilder()
+                .callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+                .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+                .build()
+        }
+    }
 
     @OptIn(UnsafeSSL::class)
     fun apply(context: Context) {
@@ -48,6 +62,7 @@ object Network {
 
             app.baseClient = base.newBuilder().configured()
             insecureApp.baseClient = baseInsecure.newBuilder().configured()
+            derived.clear()
             AppLog.i(
                 "Network",
                 "Applied dns=$doh proxy=${if (proxyConfig != null) "on" else "off"}"

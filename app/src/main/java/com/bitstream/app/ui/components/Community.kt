@@ -132,6 +132,7 @@ private fun CommunityRow(
  * A one-time invitation shown on Home after the user has settled in. Dismissing
  * it is remembered so it never nags; the links stay available in Settings.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TelegramPrompt(
     onChannel: () -> Unit,
@@ -178,7 +179,10 @@ fun TelegramPrompt(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
             GlassButton(text = s.extra2.telegramJoin, onClick = onChannel)
             GhostButton(text = s.extra2.telegramSupport, onClick = onSupport)
         }

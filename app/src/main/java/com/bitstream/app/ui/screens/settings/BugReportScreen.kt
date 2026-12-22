@@ -11,6 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +60,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BugReportScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
@@ -83,7 +87,21 @@ fun BugReportScreen(onBack: () -> Unit) {
             }
         }
     }
-    val previewReport = remember(description, includeLogs, logText, crash) { buildReport() }
+    val previewReport = remember(description, includeLogs, logText, crash) {
+        buildString {
+            append(description.trim().ifBlank { "(no description)" })
+            append("\n\n--- device ---\n")
+            append(deviceSummary)
+            if (includeLogs) {
+                append("\n\n--- app log (preview) ---\n")
+                append(logText.lineSequence().take(40).joinToString("\n").ifBlank { "(empty)" })
+                if (crash != null) {
+                    append("\n\n--- last crash ---\n")
+                    append(crash.take(1200))
+                }
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -163,8 +181,10 @@ fun BugReportScreen(onBack: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 240.dp)
                 .clip(SmoothCornerShape(14.dp))
                 .background(InkSurfaceVariant)
+                .verticalScroll(rememberScrollState())
                 .padding(14.dp)
         ) {
             Text(
@@ -176,7 +196,10 @@ fun BugReportScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             ActionPill(s.copy, R.drawable.ic_set_copy) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("bug report", buildReport()))
@@ -185,9 +208,6 @@ fun BugReportScreen(onBack: () -> Unit) {
             ActionPill(s.btnShare, R.drawable.ic_set_share) {
                 share(context, "Bitstream bug report", buildReport())
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionPill(s.openGithub, R.drawable.ic_set_code) {
                 val body = buildReport()
                 val title = description.lineSequence()

@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +63,7 @@ import kotlinx.coroutines.launch
  * Tracker accounts that keep watch history in sync. Today that is Trakt; the
  * screen is named "Connections" because AniList slots in beside it later.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConnectionsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
@@ -273,7 +276,10 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     GhostButton(text = s.extra2.traktCopyCode) {
                         val code = device?.userCode ?: return@GhostButton
                         val clipboard = context.getSystemService(

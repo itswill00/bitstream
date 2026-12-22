@@ -34,14 +34,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -203,9 +201,7 @@ object StremioAddons {
 internal suspend fun fetchStremioJson(url: String): String? = withContext(Dispatchers.IO) {
     withTimeoutOrNull(STREMIO_REQUEST_TIMEOUT_MS) {
         runCatching {
-            val client = app.baseClient.newBuilder()
-                .callTimeout(STREMIO_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                .build()
+            val client = Network.clientWithTimeouts(STREMIO_REQUEST_TIMEOUT_MS)
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json")
