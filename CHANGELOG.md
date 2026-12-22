@@ -3,6 +3,83 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.22-1639](https://github.com/itswill00/bitstream/releases/tag/v2026.12.22-1639)
+
+> **Release focus:** a full audit pass across the player, security, storage,
+> extensions and release builds, plus a fix that stops the Extensions tab
+> reloading its catalog after every install.
+>
+> **Full diff:** [v2026.12.21-2206...v2026.12.22-1639](https://github.com/itswill00/bitstream/compare/v2026.12.21-2206...v2026.12.22-1639)
+
+### Added
+
+- **Storage panel**: Settings > Data & storage > Storage shows temporary cache
+  split into posters, subtitles and other, plus offline downloads and free space.
+  Clearing the cache keeps downloads, watch history, lists and settings.
+  Commits: [`1858001`](https://github.com/itswill00/bitstream/commit/1858001),
+  [`ca8d924`](https://github.com/itswill00/bitstream/commit/ca8d924)
+- **Player diagnostics**: the playback error screen can copy a redacted report
+  with device info, error code, message, stream URL and the recent app log. The
+  one-time gesture guide can be replayed from Player settings.
+  Commit: [`1858001`](https://github.com/itswill00/bitstream/commit/1858001)
+
+### Changed
+
+- **Player**: the settings gear is always visible, with quick speed, aspect,
+  subtitle, quality and audio controls, scroll fades on the bottom bar, haptics,
+  a remembered aspect mode, a responsive error screen and a denser compact
+  landscape HUD. Offline downloads now keep the stream's Referer, Cookies and
+  User-Agent.
+  Commits: [`fdd577d`](https://github.com/itswill00/bitstream/commit/fdd577d),
+  [`e3d0b4a`](https://github.com/itswill00/bitstream/commit/e3d0b4a),
+  [`23a1d4f`](https://github.com/itswill00/bitstream/commit/23a1d4f),
+  [`cd414d6`](https://github.com/itswill00/bitstream/commit/cd414d6)
+- **Sources and extensions**: installing, updating or uninstalling one extension
+  now updates only that row instead of reloading the whole catalog. A full reload
+  still runs from Reload plugins, repository changes and failed-fetch retries.
+  Commit: [`7313983`](https://github.com/itswill00/bitstream/commit/7313983)
+- **Security**: WebView extractors reject SSL errors and lose file/content
+  access, system logs are filtered per process and URL-redacted, backups use a
+  strict allow-list, FileProvider is narrowed, backup import is capped, secrets
+  fail closed, deep links are validated, updater URLs and sizes are checked, and
+  repository/plugin downloads require HTTPS with size caps. Release signing now
+  fails closed instead of falling back to an unsigned APK.
+  Commits: [`d3cb60c`](https://github.com/itswill00/bitstream/commit/d3cb60c),
+  [`01758c8`](https://github.com/itswill00/bitstream/commit/01758c8),
+  [`3893e98`](https://github.com/itswill00/bitstream/commit/3893e98),
+  [`1152303`](https://github.com/itswill00/bitstream/commit/1152303)
+- **Engine**: plugin loading is serialized, sync stamps only successful default
+  installs, the catalog picks the highest provider version, episode notifications
+  baseline the first sighting, proxy DNS resolves off the main thread, Trakt and
+  subtitle tokens reset when credentials change, and TMDB, Stremio, preview and
+  resolver caches are bounded.
+  Commits: [`1aa572c`](https://github.com/itswill00/bitstream/commit/1aa572c),
+  [`55f6450`](https://github.com/itswill00/bitstream/commit/55f6450),
+  [`a2782d0`](https://github.com/itswill00/bitstream/commit/a2782d0)
+- **App**: navigation state survives recreation and process death, settings search
+  has an empty state, onboarding respects the keyboard, and action rows, bug
+  report previews, accessibility labels and RTL arrows are more robust.
+  Commits: [`16c954d`](https://github.com/itswill00/bitstream/commit/16c954d),
+  [`fd43873`](https://github.com/itswill00/bitstream/commit/fd43873),
+  [`b1ab146`](https://github.com/itswill00/bitstream/commit/b1ab146)
+- **Release builds**: stripped the VCS metadata AGP embeds and documented Play
+  Protect warnings, appeals and Android developer verification.
+  Commits: [`9f9de26`](https://github.com/itswill00/bitstream/commit/9f9de26),
+  [`f963872`](https://github.com/itswill00/bitstream/commit/f963872)
+
+### Fixed
+
+- **Home**: duplicate Compose keys and a forced cache bypass after pull-to-refresh.
+  Commit: [`55f6450`](https://github.com/itswill00/bitstream/commit/55f6450)
+- **Search**: a stale genre query no longer covers a new search.
+  Commit: [`166e218`](https://github.com/itswill00/bitstream/commit/166e218)
+- **Extensions**: uninstall now resolves the real internal name and clears saved
+  metadata, and plugin load failures no longer leave providers behind.
+  Commit: [`1aa572c`](https://github.com/itswill00/bitstream/commit/1aa572c)
+- **Playback**: subtitle tokens are reset with credentials, resolver cache races
+  are fixed, and the preview retriever no longer leaks.
+  Commits: [`55f6450`](https://github.com/itswill00/bitstream/commit/55f6450)
+
 ## [2026.12.21-2206](https://github.com/itswill00/bitstream/releases/tag/v2026.12.21-2206)
 
 > **Release focus:** remove the movable button layout editor and restore the
