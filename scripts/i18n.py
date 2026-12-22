@@ -222,11 +222,23 @@ def block_for(lang: Lang, bucket: str) -> tuple[Path, str] | None:
 
 
 EXTRA2_MAP_MARKER = "private val EXTRA2_BY_LANG: Map<String, BitStringsExtra2> = mapOf("
+EXTRA_MAP_MARKERS = {
+    "extra2": (EXTRA2_MAP_MARKER, "BitStringsExtra2"),
+    "extra3": (
+        "private val EXTRA3_BY_LANG: Map<String, BitStringsExtra3> = mapOf(",
+        "BitStringsExtra3",
+    ),
+    "extra4": (
+        "private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(",
+        "BitStringsExtra4",
+    ),
+}
 
 
-def add_extra2_mapping(code: str, marker: str) -> None:
+def add_extra_mapping(bucket: str, code: str, marker: str) -> None:
+    map_marker, _ = EXTRA_MAP_MARKERS[bucket]
     text = EXTRA.read_text()
-    i = text.index(EXTRA2_MAP_MARKER)
+    i = text.index(map_marker)
     j = text.index("\n)", i)
     body = text[i:j]
     if re.search(r'"' + re.escape(code) + r'"\s+to\s+' + re.escape(marker), body):
@@ -242,25 +254,32 @@ def add_extra2_mapping(code: str, marker: str) -> None:
     EXTRA.write_text(prefix + f'\n    "{code}" to {marker},' + text[j:])
 
 
-def ensure_extra2(lang: Lang) -> Lang:
-    """Create an empty extra2 block and map entry for a language on demand."""
-    if lang.extra2:
+def ensure_extra(lang: Lang, bucket: str) -> Lang:
+    """Create an empty extra block and map entry for a language on demand."""
+    if bucket == "extra2" and lang.extra2:
         return lang
-    marker = f"EXTRA2_{lang.code.upper()}"
+    map_marker, class_name = EXTRA_MAP_MARKERS[bucket]
+    marker = f"EXTRA{bucket[-1].upper()}_{lang.code.upper()}"
     text = EXTRA.read_text()
-    block = f"private val {marker} = BitStringsExtra2("
+    block = f"private val {marker} = {class_name}("
     if block not in text:
-        map_position = text.index(EXTRA2_MAP_MARKER)
+        map_position = text.index(map_marker)
         text = (
             text[:map_position]
-            + f"private val {marker} = BitStringsExtra2(\n)\n\n"
+            + f"private val {marker} = {class_name}(\n)\n\n"
             + text[map_position:]
         )
         EXTRA.write_text(text)
-    add_extra2_mapping(lang.code, marker)
-    updated = replace(lang, extra2=marker)
-    LANGS[lang.code] = updated
-    return updated
+    add_extra_mapping(bucket, lang.code, marker)
+    if bucket == "extra2":
+        updated = replace(lang, extra2=marker)
+        LANGS[lang.code] = updated
+        return updated
+    return lang
+
+
+def ensure_extra2(lang: Lang) -> Lang:
+    return ensure_extra(lang, "extra2")
 
 
 def assigned_keys(path: Path, marker: str) -> set[str]:
@@ -398,13 +417,15 @@ def remove_assignment(path: Path, marker: str, name: str) -> bool:
     i = text.index(marker)
     j = text.index("\n)", i)
     body = text[i:j]
-    new_body, count = re.subn(
-        r'^\s+' + re.escape(name) + r'\s*=.*\n', "", body, count=1, flags=re.M
-    )
-    if not count:
-        return False
-    path.write_text(text[:i] + new_body + text[j:])
-    return True
+    starts = list(re.finditer(r'^    ([A-Za-z0-9_]+)\s*=', body, re.M))
+    for index, match in enumerate(starts):
+        if match.group(1) != name:
+            continue
+        start = match.start()
+        end = starts[index + 1].start() if index + 1 < len(starts) else len(body)
+        path.write_text(text[:i] + body[:start] + body[end:] + text[j:])
+        return True
+    return False
 
 
 def missing_for(lang: Lang, bucket: str) -> dict[str, Field]:
@@ -600,8 +621,8 @@ def cmd_translate(args: argparse.Namespace) -> None:
             warn(f"unknown language {code}")
             continue
         for bucket in buckets:
-            if bucket == "extra2":
-                lang = ensure_extra2(lang)
+            if bucket in EXTRA_MAP_MARKERS:
+                lang = ensure_extra(lang, bucket)
             missing = missing_for(lang, bucket)
             if not missing:
                 continue
