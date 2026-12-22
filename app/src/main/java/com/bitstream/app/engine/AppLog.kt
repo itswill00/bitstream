@@ -131,9 +131,21 @@ object LogcatReader {
                 out
             }.getOrDefault(emptyList())
 
-            if (!onlyThisApp) return@withContext lines
-            val pkg = context.packageName
-            lines.filter { it.contains(pkg) }
+            val pid = android.os.Process.myPid()
+            val filtered = if (!onlyThisApp) {
+                lines
+            } else {
+                // threadtime lines start with "MM-DD HH:MM:SS.mmm PID TID ..."; match
+                // by PID instead of package name, since logcat lines rarely contain it.
+                lines.filter { line ->
+                    val tokens = line.trim().split(Regex("\\s+"), limit = 4)
+                    tokens.getOrNull(2)?.toIntOrNull() == pid
+                }
+            }
+            // System logs can contain tokenized URLs from providers, OkHttp and
+            // WebView extractors. Redact before the screen, clipboard or share sheet
+            // ever sees them.
+            filtered.map { redactUrlsInText(it) }
         }
 
     suspend fun clear() = withContext(Dispatchers.IO) {

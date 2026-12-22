@@ -128,9 +128,13 @@ actual class WebViewResolver actual constructor(
                     (getContext() as? Context)
                         ?: throw RuntimeException("No base context in WebViewResolver")
                 ).apply {
-                    // Bare minimum to bypass captcha
+                    // Bare minimum to bypass captcha. File/content access is not
+                    // needed for this resolver and would expose local files to a
+                    // page loaded by a third-party extension.
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
 
                     webViewUserAgent = settings.userAgentString
                     // Don't set user agent, setting user agent will make cloudflare break.
@@ -251,7 +255,9 @@ actual class WebViewResolver actual constructor(
                         handler: SslErrorHandler?,
                         error: SslError?
                     ) {
-                        handler?.proceed() // Ignore ssl issues
+                        // Never bypass certificate validation: a MITM on an extractor
+                        // page could otherwise read cookies or inject scripts.
+                        handler?.cancel()
                     }
                 }
                 webView?.loadUrl(url, headers.toMap())
