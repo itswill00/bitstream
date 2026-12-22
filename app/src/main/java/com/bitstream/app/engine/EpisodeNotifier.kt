@@ -174,32 +174,30 @@ object EpisodeNotifier {
             markNotified(context, entry.key, position(Aired(season, episode)))
             return emptyList()
         }
-        run {
-            if (season < from.season || (season == from.season && episode <= from.episode)) {
-                return emptyList()
-            }
-            // Same season: list every episode between the last notified one and the
-            // newest. A season jump just reports the newest, which is what is known.
-            if (season == from.season) {
-                val episodes = catchingCancellation {
-                    TmdbMeta.getJson(
-                        "tv/$id/season/$season",
-                        mapOf("language" to "en-US")
-                    ).optJSONArray("episodes")
-                }.getOrNull()
-                val out = mutableListOf<Aired>()
-                for (i in 0 until (episodes?.length() ?: 0)) {
-                    val e = episodes!!.optJSONObject(i) ?: continue
-                    val number = e.optInt("episode_number", 0)
-                    val date = e.optString("air_date")
-                    if (number > from.episode && number <= episode &&
-                        AIR_DATE.matches(date) && date <= today()
-                    ) {
-                        out.add(Aired(season, number))
-                    }
+        if (season < from.season || (season == from.season && episode <= from.episode)) {
+            return emptyList()
+        }
+        // Same season: list every episode between the last notified one and the
+        // newest. A season jump just reports the newest, which is what is known.
+        if (season == from.season) {
+            val episodes = catchingCancellation {
+                TmdbMeta.getJson(
+                    "tv/$id/season/$season",
+                    mapOf("language" to "en-US")
+                ).optJSONArray("episodes")
+            }.getOrNull()
+            val out = mutableListOf<Aired>()
+            for (i in 0 until (episodes?.length() ?: 0)) {
+                val e = episodes!!.optJSONObject(i) ?: continue
+                val number = e.optInt("episode_number", 0)
+                val date = e.optString("air_date")
+                if (number > from.episode && number <= episode &&
+                    AIR_DATE.matches(date) && date <= today()
+                ) {
+                    out.add(Aired(season, number))
                 }
-                if (out.isNotEmpty()) return out
             }
+            if (out.isNotEmpty()) return out
         }
         return listOf(Aired(season, episode))
     }
