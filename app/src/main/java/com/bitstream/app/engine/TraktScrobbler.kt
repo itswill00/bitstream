@@ -40,8 +40,8 @@ class TraktScrobbler(
 
     private suspend fun id(): Int? {
         if (!resolved) {
-            resolved = true
             tmdbId = runCatching { TmdbMeta.tmdbId(title, year, isTv) }.getOrNull()
+            if (tmdbId != null) resolved = true
         }
         return tmdbId
     }

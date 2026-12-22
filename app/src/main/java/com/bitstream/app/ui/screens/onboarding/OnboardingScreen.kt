@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.onboarding
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -418,9 +420,12 @@ private fun SourcesStep(
     fun enabledFor(provider: AvailableProvider): Boolean =
         apiNamesFor(provider).all { it !in disabledSet }
 
-    val installedPaths = remember(providers, installRevision) {
-        providers.filter { it.installed || java.io.File(pathOf(it)).exists() }
-            .map { pathOf(it) }.toSet()
+    var installedPaths by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(providers, installRevision) {
+        installedPaths = withContext(Dispatchers.IO) {
+            providers.filter { it.installed || java.io.File(pathOf(it)).exists() }
+                .map { pathOf(it) }.toSet()
+        }
     }
 
     // The megarepo can bring hundreds of extensions, so a search field keeps the

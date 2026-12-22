@@ -11,6 +11,7 @@ object PluginRemovalPrefs {
     private const val PREFS = "bitstream_plugin_removal"
     private const val KEY_REMOVED = "removed_plugins"
 
+    private val lock = Any()
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun removed(ctx: Context): Set<String> =
@@ -21,8 +22,10 @@ object PluginRemovalPrefs {
 
     fun setRemoved(ctx: Context, internalName: String, removed: Boolean) {
         if (internalName.isBlank()) return
-        val current = removed(ctx).toMutableSet()
-        if (removed) current.add(internalName) else current.remove(internalName)
-        prefs(ctx).edit().putStringSet(KEY_REMOVED, current).apply()
+        synchronized(lock) {
+            val current = removed(ctx).toMutableSet()
+            if (removed) current.add(internalName) else current.remove(internalName)
+            prefs(ctx).edit().putStringSet(KEY_REMOVED, current).apply()
+        }
     }
 }

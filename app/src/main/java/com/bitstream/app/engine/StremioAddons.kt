@@ -117,9 +117,9 @@ object StremioAddons {
                 ?: return@mapNotNull null
             StremioLoadedAddon(addon, manifest, baseUrl)
         }
-        loaded = parsed
         val shouldRegister = parsed.any { it.addon.enabled }
         synchronized(lock) {
+            loaded = parsed
             if (shouldRegister) {
                 if (api == null) {
                     val created = StremioApi()

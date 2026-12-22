@@ -5,8 +5,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Fallback metadata for Stremio catalog items when none of the installed addons
@@ -20,13 +23,24 @@ internal object StremioTmdb {
     private const val STILL_BASE = "https://image.tmdb.org/t/p/w300"
     private const val MAX_CAST = 20
     private const val MAX_SEASONS = 40
+    private const val MAX_CACHE = 64
 
     private data class Target(val id: Int, val tv: Boolean)
 
+    private val cache = ConcurrentHashMap<String, StremioMeta>()
+    private val seasonGate = Semaphore(4)
+
     suspend fun fetch(type: String, id: String): StremioMeta? = withContext(Dispatchers.IO) {
+        val cacheKey = "$type|$id"
+        cache[cacheKey]?.let { return@withContext it }
         val isSeries = type.equals("series", true) || type.equals("anime", true)
         val target = resolveTarget(id, isSeries) ?: return@withContext null
-        if (target.tv) fetchSeries(target, id) else fetchMovie(target, id)
+        val meta = if (target.tv) fetchSeries(target, id) else fetchMovie(target, id)
+        if (meta != null) {
+            if (cache.size >= MAX_CACHE && !cache.containsKey(cacheKey)) cache.clear()
+            cache[cacheKey] = meta
+        }
+        meta
     }
 
     private suspend fun getJson(
@@ -118,7 +132,9 @@ internal object StremioTmdb {
         }.orEmpty()
         val videos = coroutineScope {
             seasons.map { season ->
-                async { fetchSeason(target.id, originalId, season) }
+                async {
+                    seasonGate.withPermit { fetchSeason(target.id, originalId, season) }
+                }
             }.awaitAll().flatten()
         }
         val runtimeList = root.optJSONArray("episode_run_time")

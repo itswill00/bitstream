@@ -12,6 +12,7 @@ object ProviderPrefs {
     private const val KEY_DISABLED = "disabled_providers"
 
     private val versionState = mutableIntStateOf(0)
+    private val lock = Any()
 
     /** Read in Compose to react to provider changes. */
     val version: Int get() = versionState.intValue
@@ -26,10 +27,12 @@ object ProviderPrefs {
 
     fun setEnabled(name: String, enabled: Boolean, ctx: Context? = null) {
         val c = context(ctx) ?: return
-        val current = disabled(c).toMutableSet()
-        if (enabled) current.remove(name) else current.add(name)
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putStringSet(KEY_DISABLED, current).apply()
+        synchronized(lock) {
+            val current = disabled(c).toMutableSet()
+            if (enabled) current.remove(name) else current.add(name)
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putStringSet(KEY_DISABLED, current).apply()
+        }
         versionState.intValue++
     }
 
@@ -42,10 +45,12 @@ object ProviderPrefs {
     fun setEnabledAll(names: Collection<String>, enabled: Boolean, ctx: Context? = null) {
         val c = context(ctx) ?: return
         if (names.isEmpty()) return
-        val current = disabled(c).toMutableSet()
-        if (enabled) current.removeAll(names.toSet()) else current.addAll(names)
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putStringSet(KEY_DISABLED, current).apply()
+        synchronized(lock) {
+            val current = disabled(c).toMutableSet()
+            if (enabled) current.removeAll(names.toSet()) else current.addAll(names)
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putStringSet(KEY_DISABLED, current).apply()
+        }
         versionState.intValue++
     }
 
