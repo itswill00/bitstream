@@ -377,7 +377,9 @@ author. Distribute via sideload / your own release APKs, not the Play Store.
 <summary><strong>Why Play Protect may warn about the APK</strong></summary>
 
 On first install Android Play Protect sometimes shows a warning that Bitstream
-is an unrecognized or harmful app. This is expected for any sideloaded app that
+is an unrecognized or harmful app. A warning can appear on a new build even when
+the previous release installed cleanly: Play Protect evaluates each APK hash,
+and every release is a new hash. This is expected for any sideloaded app that
 loads third-party code at runtime, and it is not a sign the APK is malware:
 
 - **Bitstream loads `.cs3` extensions at runtime** (`PathClassLoader`). This is
@@ -391,23 +393,34 @@ loads third-party code at runtime, and it is not a sign the APK is malware:
   serve streams over `http://`.
 
 None of this means the app is malicious. The signature is a single, consistent
-release key (v1 + v2 + v3), the build is not debuggable, and the source is public
-under GPL-3.0.
+release key (APK Signature Scheme v2 and v3), the build is not debuggable, and the
+source is public under GPL-3.0.
 
 What to do when the warning appears:
 
 1. Tap **More details** and read why Play Protect flagged it.
-2. Tap **Install anyway** / **Allow anyway** to continue. You may also need to
-   allow "Install unknown apps" for the app you are installing from (file manager
-   or browser).
-3. If Play Protect blocks it outright, install from a source you trust and review
-   the APK signature yourself:
-   ```bash
-   apksigner verify --print-certs bitstream-<version>-release.apk
-   ```
-   The certificate should match the one listed in the release notes.
+2. If it says **Play Protect hasn't seen this app before** or **App scan
+   recommended**, tap **Scan app**, then install. This is normal for a new APK
+   hash and can reappear on every release.
+3. If it says **Harmful app blocked**, leave Play Protect on, verify the APK
+   SHA-256 from the release page, and file an appeal. Do not ask users to disable
+   Play Protect.
+4. If it says the app is from an **unverified developer**, the package needs to
+   be registered in Android's developer verification console. See
+   [`docs/developer-verification.md`](docs/developer-verification.md).
+5. You may also need to allow "Install unknown apps" for the app you are
+   installing from (file manager or browser).
 
-If you believe the warning is a false positive, submit an appeal to Google:
+Verify the APK signature yourself before installing:
+
+```bash
+apksigner verify --print-certs bitstream-<version>-release.apk
+```
+
+The certificate should match the one listed in the release notes.
+
+If you believe a harmful-app warning is a false positive, submit an appeal to
+Google:
 
 - **Play Protect appeal form**:
   https://support.google.com/googleplay/android-developer/contact/protectappeals

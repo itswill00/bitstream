@@ -8,6 +8,17 @@ https://support.google.com/googleplay/android-developer/contact/protectappeals
 Fill in the placeholders in `[brackets]` (APK version, SHA-256 digest, release
 link) before submitting.
 
+Play Protect evaluates every APK hash separately. A new release can show a scan
+warning even when the previous release installed cleanly, so first check which
+prompt users see:
+
+- **App scan recommended / Play Protect hasn't seen this app** is an unknown-hash
+  prompt, not a malware verdict. The user taps **Scan app** and installs; appeals
+  do not remove it.
+- **Harmful app blocked** is the classification this appeal is for.
+- **Unverified developer** is Android developer verification, not a malware
+  verdict. Register the package using `docs/developer-verification.md` instead.
+
 ## Short version (when the form has one small text box)
 
 Bitstream is an open source (GPL-3.0) Android media center whose source lives at

@@ -24,3 +24,5 @@ dist/
 # Python (release tooling)
 __pycache__/
 *.pyc
+# Android developer verification challenge file (one-time, never commit)
+app/src/main/assets/adi-registration.properties

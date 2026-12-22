@@ -55,6 +55,10 @@ The universal `bitstream-<version>-release.apk` is the safe choice; `arm64-v8a`
 covers most phones and `armeabi-v7a` older 32-bit ones. It installs over the
 previous version with the same signing key, or updates from inside the app.
 
+Play Protect may ask to scan a new build because the APK hash is new. Choose
+**Scan app**, then install. If it reports a harmful app, stop and compare the
+APK SHA-256 with the one in this release before appealing the classification.
+
 ## Build
 
 Built and signed from commit `<short sha>`. Every build shares the release

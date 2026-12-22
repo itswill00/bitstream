@@ -89,6 +89,17 @@ title, because GitHub already prints it above the body. The Telegram announcemen
 follows `docs/telegram-release.md`: a Rich Message in English with the evergreen
 `assets/telegram-banner.jpg` banner, sent with credentials from the environment.
 
+## Release checklist
+
+- Build the exact tagged commit with `scripts/build.sh -t release -s`.
+- Verify the signing certificate and record every APK SHA-256.
+- Scan the universal APK with VirusTotal and keep the report link.
+- If Play Protect reports **Harmful app blocked** for that exact SHA-256, file
+  the appeal from `docs/play-protect-appeal.md` before announcing the release.
+- Distribute from the GitHub release, not from temporary file-sharing links.
+- Check that package registration is current in Android Developer Console; see
+  `docs/developer-verification.md`.
+
 ## Build and test
 
 Always build incrementally; never run `clean`, and never delete `build/`,
