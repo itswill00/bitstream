@@ -8,6 +8,8 @@ import com.lagradost.cloudstream3.plugins.RepositoryManager.ONLINE_PLUGINS_FOLDE
 import com.lagradost.cloudstream3.plugins.RepositoryManager.sanitize
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -36,6 +38,7 @@ object PluginManager {
 
     private val pluginData: MutableMap<String, PluginData> = LinkedHashMap()
     private val metaLock = Any()
+    private val loadMutex = Mutex()
 
     private fun readMeta(context: Context): MutableMap<String, JSONObject> {
         val raw = context.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
@@ -247,6 +250,7 @@ object PluginManager {
         internalName: String,
         url: String?
     ): Boolean = withContext(Dispatchers.IO) {
+      loadMutex.withLock {
         val path = file.absolutePath
         if (synchronized(plugins) { plugins.containsKey(path) }) return@withContext true
         if (!file.exists()) {
@@ -318,6 +322,7 @@ object PluginManager {
             Log.e(TAG, "Failed to load plugin '$internalName' ($path)", t)
             false
         }
+      }
     }
 
     suspend fun loadAllInstalled(context: Context): List<String> {
@@ -362,11 +367,18 @@ object PluginManager {
         return fromManifest ?: file.nameWithoutExtension.substringBeforeLast('.')
     }
 
-    /** Unloads a plugin and deletes its file. */
-    fun uninstallByPath(absolutePath: String) {
+    /** Unloads a plugin, deletes its file and clears its saved metadata. */
+    fun uninstallByPath(context: Context, absolutePath: String) {
         unloadPlugin(absolutePath)
         runCatching { File(absolutePath).delete() }
+        removeMeta(context, absolutePath)
     }
+
+    /** Best available internal name for an installed path, including unloaded files. */
+    fun installedInternalName(context: Context, absolutePath: String): String? =
+        internalNameFor(absolutePath)
+            ?: metaFor(context, absolutePath)?.optString("internalName")?.takeIf { it.isNotBlank() }
+            ?: File(absolutePath).takeIf { it.exists() }?.let { internalNameOf(it) }
 
     fun unloadPlugin(absolutePath: String) {
         synchronized(pluginData) { pluginData.remove(absolutePath) }

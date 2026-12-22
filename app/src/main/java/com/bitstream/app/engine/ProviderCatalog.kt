@@ -160,8 +160,17 @@ private suspend fun fetchProviderCatalog(context: Context): CatalogFetch =
             // offer Retry instead of telling the user to add a repository.
             throw failure ?: IllegalStateException("Could not read any repository")
         }
+        val canonicalRepo = RepositoryManager.PREBUILT_REPOSITORIES.firstOrNull()?.url
+        val bestByName = result.groupBy { it.internalName }.mapValues { (_, rows) ->
+            rows.maxWithOrNull(
+                compareBy<AvailableProvider> { it.version }
+                    .thenBy { it.installed }
+                    .thenBy { it.installedVersion ?: -1 }
+                    .thenBy { if (it.repoUrl == canonicalRepo) 1 else 0 }
+            ) ?: rows.first()
+        }
         CatalogFetch(
-            rows = result.distinctBy { it.internalName }.sortedBy { it.name.lowercase() },
+            rows = bestByName.values.sortedBy { it.name.lowercase() },
             complete = failedRepos == 0
         )
     }

@@ -129,15 +129,20 @@ object Engine {
     /** Append a line to the in-app engine log (also used by the player). */
     fun note(text: String) = log(text)
 
+    private val logLock = Any()
+
     private fun log(text: String) {
-        _state.value = _state.value.copy(logs = (_state.value.logs + text).takeLast(40))
+        synchronized(logLock) {
+            val current = _state.value
+            _state.value = current.copy(logs = (current.logs + text).takeLast(40))
+        }
         AppLog.i("Engine", text)
     }
 
     private val syncMutex = Mutex()
     private suspend fun sync(context: Context, force: Boolean) {
         syncMutex.withLock {
-        _state.value = EngineState(syncing = true, message = "Loading plugins…")
+        _state.value = _state.value.copy(syncing = true, message = "Loading plugins…")
         try {
             // Register the virtual Stremio provider from the stored addons before
             // counting providers, so it behaves like any other source.
@@ -296,6 +301,7 @@ object Engine {
 
         val byName = allPlugins.groupBy { it.second.internalName.lowercase() }
         var installFailed = false
+        var anyInstalled = false
 
         DEFAULT_PROVIDERS.forEach { name ->
             if (PluginRemovalPrefs.isRemoved(context, name)) {
@@ -319,12 +325,15 @@ object Engine {
             val force = installed != null && entry.second.version > installed
             val ok = PluginManager.install(context, entry.second, entry.first, force = force)
             log("Install $name: ${if (ok) "ok" else "failed"}")
-            if (!ok) installFailed = true
+            if (ok) anyInstalled = true else installFailed = true
             delay(250)
         }
         if (installFailed) {
             log("Some default providers failed; keeping the current set")
         }
-        return true
+        // Stamp the 24h sync only when at least one default is usable (or none
+        // are expected because the user uninstalled them all). A reachable repo
+        // JSON with every plugin download blocked must retry next launch.
+        return anyInstalled || !installFailed
     }
 }

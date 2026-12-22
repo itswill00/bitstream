@@ -560,9 +560,10 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         if (paths.isEmpty()) return
         paths.forEach { path ->
             val name = pluginNames[path]
+                ?: PluginManager.installedInternalName(context, path)
                 ?: path.substringAfterLast('/').removeSuffix(".cs3")
             PluginRemovalPrefs.setRemoved(context, name, true)
-            PluginManager.uninstallByPath(path)
+            PluginManager.uninstallByPath(context, path)
         }
         HomeFeedCache.clear(context)
         ProviderPrefs.bumpVersion()
