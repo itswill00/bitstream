@@ -168,12 +168,23 @@ shopt -s nullglob
 
 BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)"
 APKSIGNER="$BUILD_TOOLS/apksigner"
-if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -z "$KS_PASS" ]; then
-  echo "⚠️  Keystore found but BITSTREAM_KEY_PASS is not set; building unsigned."
-fi
 CAN_SIGN=0
 if [ "$DO_SIGN" != "0" ] && [ -f "$KEYSTORE" ] && [ -n "$KS_PASS" ] && [ -x "$APKSIGNER" ]; then
   CAN_SIGN=1
+fi
+# A release must never silently fall back to an unsigned APK when signing was
+# requested (or left on by default). Use --no-sign only when that is intentional.
+if [ "$TYPE" = "release" ] && [ "$DO_SIGN" != "0" ] && [ "$CAN_SIGN" != "1" ]; then
+  if [ ! -f "$KEYSTORE" ]; then
+    echo "✗ Keystore not found: $KEYSTORE" >&2
+  elif [ -z "$KS_PASS" ]; then
+    echo "✗ BITSTREAM_KEY_PASS is not set; refusing to build an unsigned release." >&2
+  elif [ ! -x "$APKSIGNER" ]; then
+    echo "✗ apksigner not found under $BUILD_TOOLS" >&2
+  else
+    echo "✗ Signing requested but prerequisites are missing." >&2
+  fi
+  exit 1
 fi
 
 emit() { # $1 = input apk, $2 = output basename
@@ -181,9 +192,14 @@ emit() { # $1 = input apk, $2 = output basename
   if [ "$CAN_SIGN" = 1 ]; then
     "$APKSIGNER" sign \
       --ks "$KEYSTORE" --ks-key-alias "$KS_ALIAS" \
-      --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+      --ks-pass env:BITSTREAM_KEY_PASS --key-pass env:BITSTREAM_KEY_PASS \
       --out "$out" "$input"
-    "$APKSIGNER" verify "$out" >/dev/null 2>&1 && echo "  ✓ signed $name"
+    if ! "$APKSIGNER" verify "$out" >/dev/null 2>&1; then
+      echo "✗ apksigner verification failed for $name" >&2
+      rm -f "$out"
+      exit 1
+    fi
+    echo "  ✓ signed $name"
   else
     cp "$input" "$out"
     echo "  • $name (unsigned)"
@@ -193,14 +209,13 @@ emit() { # $1 = input apk, $2 = output basename
 if [ "$TYPE" = "release" ]; then
   OUTDIR="$PROJECT_DIR/app/build/outputs/apk/release"
   DEFAULT_OUT="$DIST/$NAME_PREFIX-$VERSION-release.apk" # universal (updater default)
-  ARM64_OUT=""
-  FOUND=0
+    FOUND=0
   for apk in "$OUTDIR"/*.apk; do
     FOUND=1
     base="$(basename "$apk")"
     case "$base" in
       *armeabi-v7a*) name="$NAME_PREFIX-$VERSION-armeabi-v7a-release.apk" ;;
-      *arm64-v8a*)   name="$NAME_PREFIX-$VERSION-arm64-v8a-release.apk"; ARM64_OUT="$DIST/$name" ;;
+      *arm64-v8a*)   name="$NAME_PREFIX-$VERSION-arm64-v8a-release.apk";  ;;
       *x86_64*)      name="$NAME_PREFIX-$VERSION-x86_64-release.apk" ;;
       *x86*)         name="$NAME_PREFIX-$VERSION-x86-release.apk" ;;
       *)             name="$NAME_PREFIX-$VERSION-release.apk" ;;
@@ -209,9 +224,12 @@ if [ "$TYPE" = "release" ]; then
   done
   [ "$FOUND" = 1 ] || { echo "APK release tidak ditemukan." >&2; exit 1; }
 
-  # Always provide a universal/default APK for the updater and older clients.
-  if [ ! -f "$DEFAULT_OUT" ] && [ -n "$ARM64_OUT" ]; then
-    cp "$ARM64_OUT" "$DEFAULT_OUT"
+  # Always provide a real universal/default APK for the updater and older
+  # clients. Never relabel an ABI split as universal: 32-bit devices and the
+  # updater fallback would get an APK that cannot install.
+  if [ ! -f "$DEFAULT_OUT" ]; then
+    echo "✗ Universal release APK was not produced; refusing to relabel an ABI split." >&2
+    exit 1
   fi
   OUTPUT="$DEFAULT_OUT"
   echo "▶ Artifacts:"

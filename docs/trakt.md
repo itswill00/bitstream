@@ -39,15 +39,16 @@ sdk.dir=/opt/android-sdk
 traktClientId=your_client_id
 ```
 
-`local.properties` is the default. The build also accepts a Gradle property or
-an environment variable with the same name:
+`local.properties` is the default. The build script also accepts the uppercase
+environment variable `TRAKT_CLIENT_ID`:
 
 ```bash
-scripts/build.sh -PtraktClientId=...
-TRAKT_CLIENTID=... scripts/build.sh
+TRAKT_CLIENT_ID=your_client_id scripts/build.sh -t release -s
 ```
 
-The property name is case-sensitive: `traktClientId`.
+When invoking Gradle directly, the property name is case-sensitive
+(`-PtraktClientId=...`); `scripts/build.sh` itself only accepts its own flags,
+not `-P` properties.
 
 ## 3. Verify
 

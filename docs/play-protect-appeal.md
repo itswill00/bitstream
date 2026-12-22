@@ -29,14 +29,14 @@ public source and restore normal install behaviour.
 ### Why Play Protect flagged this build
 
 Bitstream is an extension-based media center. It runs third-party CloudStream
-extensions (`.cs3` files, which are signed dex archives) by loading them at
-runtime with `PathClassLoader`. This is the mechanism the app is built on and is
+extensions (`.cs3` files, which package dalvik bytecode with a manifest) by loading
+them at runtime with `PathClassLoader`. This is the mechanism the app is built on and is
 fully documented in the repository (`app/src/main/java/com/lagradost/cloudstream3/plugins/PluginManager.kt`).
 
 Play Protect recognises this pattern as characteristic of a dropper, because
 "download a file and execute it" is also what malware does. In Bitstream the
-loaded files are user-installed extensions the user actively chose, not hidden
-payloads.
+loaded files are community extensions installed from documented repositories,
+not hidden payloads.
 
 The APK also declares `REQUEST_INSTALL_PACKAGES` for its in-app updater and
 permits cleartext HTTP because some video providers serve streams over plain
@@ -47,10 +47,11 @@ permits cleartext HTTP because some video providers serve streams over plain
 - The app does not execute hidden or encrypted code beyond the extension API it
   documents.
 - There is no obfuscation, reflection-driven payload unpacking, or app cloning.
-- The APK is signed with a single, stable release key (v1 + v2 + v3), is not
-  `debuggable`, and its signature can be verified with `apksigner`.
-- Bitstream ships no media sources. All content comes from extensions that the
-  user chooses to install.
+- The APK is signed with a single, stable release key (APK Signature Scheme v2
+  and v3; v1 is unnecessary at minSdk 24), is not `debuggable`, and its signature
+  can be verified with `apksigner`.
+- Bitstream ships no media sources. All content comes from community extensions
+  installed from the repositories the user configures.
 
 ### How to verify
 

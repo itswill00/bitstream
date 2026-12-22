@@ -22,10 +22,12 @@ val localProps = Properties().apply {
 }
 
 fun buildSecret(name: String): String {
+    val upperEnv = name.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()
     val raw = listOf(
         project.findProperty(name) as String?,
         localProps.getProperty(name),
-        System.getenv(name)
+        System.getenv(name),
+        System.getenv(upperEnv)
     ).firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()
     return raw.replace("\\", "\\\\").replace("\"", "\\\"")
 }
