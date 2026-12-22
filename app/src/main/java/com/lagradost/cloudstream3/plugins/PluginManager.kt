@@ -199,6 +199,8 @@ object PluginManager {
             }
         }
 
+    private const val MAX_PLUGIN_BYTES = 64 * 1024 * 1024
+
     /** Downloads bytes, preferring jsDelivr for raw GitHub URLs with a raw fallback. */
     private suspend fun fetchBytes(rawUrl: String): ByteArray? {
         val url = RepositoryManager.normalizeRepoInput(rawUrl)
@@ -208,9 +210,17 @@ object PluginManager {
             url
         }
         suspend fun fetch(target: String): ByteArray? = catchingCancellation {
+            if (!target.startsWith("https://", ignoreCase = true)) {
+                return@catchingCancellation null
+            }
             val response = app.get(target)
             if (response.code !in 200..299) return@catchingCancellation null
-            val bytes = response.okhttpResponse.body.bytes()
+            val body = response.okhttpResponse.body
+            if (body.contentLength() > MAX_PLUGIN_BYTES) return@catchingCancellation null
+            val bytes = com.bitstream.app.engine.SubtitleFiles.readLimited(
+                body,
+                MAX_PLUGIN_BYTES
+            ) ?: return@catchingCancellation null
             if (bytes.isEmpty()) return@catchingCancellation null
             // A .cs3 is a zip archive. A 200 HTML error page must never be saved as
             // a plugin file, or it can never be loaded again.

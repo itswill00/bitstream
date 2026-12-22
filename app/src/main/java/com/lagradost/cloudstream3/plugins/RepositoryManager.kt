@@ -45,11 +45,20 @@ object RepositoryManager {
         context = ctx.applicationContext
     }
 
-    /** Adds https:// when a pasted host has no scheme, and trims stray whitespace. */
+    /**
+     * Adds https:// when a pasted host has no scheme, upgrades plain http to
+     * https, and trims stray whitespace. Extension code and repository manifests
+     * must never be transported in cleartext.
+     */
     internal fun normalizeRepoInput(input: String): String {
         val clean = input.trim().trimStart('\uFEFF')
         if (clean.isEmpty()) return clean
-        return if (SCHEME_REGEX.containsMatchIn(clean)) clean else "https://$clean"
+        val upgraded = if (clean.startsWith("http://", ignoreCase = true)) {
+            "https://" + clean.substring(7)
+        } else {
+            clean
+        }
+        return if (SCHEME_REGEX.containsMatchIn(upgraded)) upgraded else "https://$upgraded"
     }
 
     /**
@@ -123,9 +132,13 @@ object RepositoryManager {
      * lets [getText] fall back to the raw URL when the mirror does not have the file.
      */
     private suspend fun fetchText(url: String): String? = catchingCancellation {
+        if (!url.startsWith("https://", ignoreCase = true)) return@catchingCancellation null
         val response = app.get(url)
         if (response.code !in 200..299) return@catchingCancellation null
-        val body = response.text.trim().trimStart('\uFEFF')
+        val body = com.bitstream.app.engine.SubtitleFiles.readLimited(
+            response.okhttpResponse.body,
+            2 * 1024 * 1024
+        )?.toString(Charsets.UTF_8)?.trim()?.trimStart('\uFEFF') ?: return@catchingCancellation null
         if (body.isEmpty() || body.startsWith("<")) null else body
     }.getOrNull()
 

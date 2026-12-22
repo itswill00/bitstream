@@ -48,6 +48,9 @@ object UpdateBus {
  */
 object Updater {
     private const val API_URL = "https://api.github.com/repos/itswill00/bitstream/releases/latest"
+    private const val UPDATE_URL_PREFIX =
+        "https://github.com/itswill00/bitstream/releases/download/"
+    private const val MAX_UPDATE_BYTES = 256L * 1024 * 1024
     private const val TAG = "Updater"
 
     /** ABI tokens used in release asset names (e.g. `...-arm64-v8a-release.apk`). */
@@ -112,6 +115,8 @@ object Updater {
                 val asset = assets.optJSONObject(i) ?: continue
                 val name = asset.optString("name")
                 if (!name.endsWith(".apk", ignoreCase = true)) continue
+                // TV hand-off assets must never be picked for phone installs.
+                if (name.startsWith("bitstream-tv-", ignoreCase = true)) continue
                 val url = asset.optString("browser_download_url")
                 if (url.isBlank()) continue
                 val abi = KNOWN_ABIS.firstOrNull { name.contains("-$it-") }
@@ -172,9 +177,17 @@ object Updater {
         // a crafted name with "../" would otherwise write outside updates/.
         val safeVersion = info.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val target = File(dir, "bitstream-$safeVersion.apk")
+        // Only download from our own GitHub release path, over HTTPS, and cap the
+        // size before a bad feed or redirect can fill app storage.
+        if (!info.apkUrl.startsWith(UPDATE_URL_PREFIX, ignoreCase = true)) return@withContext null
+        if (info.apkSize > MAX_UPDATE_BYTES) return@withContext null
         try {
             val body = app.get(info.apkUrl).okhttpResponse.body
             val total = body.contentLength().takeIf { it > 0 } ?: info.apkSize
+            if (total > MAX_UPDATE_BYTES) {
+                runCatching { body.close() }
+                return@withContext null
+            }
 
             body.byteStream().use { input ->
                 target.outputStream().use { output ->
@@ -187,6 +200,9 @@ object Updater {
                         currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read <= 0) break
+                        if (done + read > MAX_UPDATE_BYTES) {
+                            throw IllegalStateException("Update larger than expected")
+                        }
                         output.write(buffer, 0, read)
                         done += read
                         if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))

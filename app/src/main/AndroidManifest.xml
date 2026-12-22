@@ -58,7 +58,10 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="bitstream" />
+                <data android:scheme="bitstream" android:host="detail" />
+                <data android:scheme="bitstream" android:host="search" />
+                <data android:scheme="bitstream" android:host="library" />
+                <data android:scheme="bitstream" android:host="continue" />
             </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"

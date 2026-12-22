@@ -442,7 +442,7 @@ class MainActivity : ComponentActivity() {
                             deepLink.value = null
                             // Launcher shortcuts and share links both arrive here:
                             // the host picks a tab, otherwise it is a detail link.
-                            when (uri.host) {
+                            when (uri.host?.lowercase()) {
                                 "search" -> nav.selectTab(BitTab.Search)
                                 "library" -> {
                                     LibraryTabRequest.request(1)
@@ -452,10 +452,12 @@ class MainActivity : ComponentActivity() {
                                     LibraryTabRequest.request(0)
                                     nav.selectTab(BitTab.Library)
                                 }
-                                else -> {
+                                "detail" -> {
                                     val api = uri.getQueryParameter("api")
                                     val url = uri.getQueryParameter("url")
-                                    if (!api.isNullOrBlank() && !url.isNullOrBlank()) {
+                                    val validUrl = url != null &&
+                                        (url.startsWith("https://") || url.startsWith("http://"))
+                                    if (!api.isNullOrBlank() && validUrl) {
                                         nav.push(Route.LiveDetail(api, url))
                                     }
                                 }
