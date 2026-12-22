@@ -18,12 +18,6 @@
         <include domain="sharedpref" path="bitstream_repo_store.xml" />
         <include domain="sharedpref" path="bitstream_onboarding.xml" />
         <include domain="sharedpref" path="bitstream_support_prompt.xml" />
-        <exclude domain="sharedpref" path="bitstream_opensubtitles.xml" />
-        <exclude domain="sharedpref" path="bitstream_subtitle_providers.xml" />
-        <exclude domain="sharedpref" path="bitstream_trakt.xml" />
-        <exclude domain="sharedpref" path="bitstream_network.xml" />
-        <exclude domain="sharedpref" path="bitstream_tmdb.xml" />
-        <exclude domain="sharedpref" path="bitstream_stremio.xml" />
     </cloud-backup>
     <!-- Device-to-device transfer is allow-all by default, so apply the same
          allow-list instead of only excluding the secret files. -->
@@ -42,11 +36,5 @@
         <include domain="sharedpref" path="bitstream_repo_store.xml" />
         <include domain="sharedpref" path="bitstream_onboarding.xml" />
         <include domain="sharedpref" path="bitstream_support_prompt.xml" />
-        <exclude domain="sharedpref" path="bitstream_opensubtitles.xml" />
-        <exclude domain="sharedpref" path="bitstream_subtitle_providers.xml" />
-        <exclude domain="sharedpref" path="bitstream_trakt.xml" />
-        <exclude domain="sharedpref" path="bitstream_network.xml" />
-        <exclude domain="sharedpref" path="bitstream_tmdb.xml" />
-        <exclude domain="sharedpref" path="bitstream_stremio.xml" />
     </device-transfer>
 </data-extraction-rules>
