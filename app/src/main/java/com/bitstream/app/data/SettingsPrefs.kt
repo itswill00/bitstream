@@ -36,6 +36,7 @@ object SettingsPrefs {
     private const val KEY_DOUBLE_TAP_SEEK = "double_tap_seek_ms"
     private const val KEY_CONTROLS_TIMEOUT = "controls_timeout_sec"
     private const val KEY_PLAYBACK_SPEED = "playback_speed"
+    private const val KEY_ASPECT_MODE = "aspect_mode"
     private const val KEY_ORIENTATION = "screen_orientation"
 
     // Gestures
@@ -234,6 +235,13 @@ object SettingsPrefs {
 
     fun setPlaybackSpeed(ctx: Context, value: Float) {
         prefs(ctx).edit().putFloat(KEY_PLAYBACK_SPEED, value).apply()
+    }
+
+    /** Last chosen aspect mode: 0 fit, 1 zoom, 2 fill. */
+    fun aspectMode(ctx: Context): Int = prefs(ctx).getInt(KEY_ASPECT_MODE, 0).coerceIn(0, 2)
+
+    fun setAspectMode(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_ASPECT_MODE, value.coerceIn(0, 2)).apply()
     }
 
     /** Player orientation: 0 = follow the device, 1 = landscape, 2 = portrait. */

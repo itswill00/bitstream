@@ -974,7 +974,9 @@ fun PlayerScreen(
                 .takeIf { it >= 0 } ?: SPEEDS.indexOf(1.0f)
         )
     }
-    var aspectIndex by remember { mutableIntStateOf(0) }
+    var aspectIndex by remember {
+        mutableIntStateOf(SettingsPrefs.aspectMode(context).coerceIn(ASPECT_MODES.indices))
+    }
     var trackInfo by remember { mutableStateOf<Tracks?>(null) }
     // Community intro/recap/credits timestamps (TheIntroDB) for the skip buttons.
     var skipStamps by remember { mutableStateOf<List<SkipStamps.Stamp>>(emptyList()) }
@@ -1078,6 +1080,12 @@ fun PlayerScreen(
     fun bumpControls() {
         controlsVisible = true
         controlsEpoch++
+    }
+
+    fun cycleAspect() {
+        aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
+        SettingsPrefs.setAspectMode(context, aspectIndex)
+        bumpControls()
     }
 
     val subStyle = subStyleState.value
@@ -2687,7 +2695,10 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .background(remember { Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)) })
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(
+                        horizontal = if (playerWindow.isCompactLandscape) 12.dp else 16.dp,
+                        vertical = if (playerWindow.isCompactLandscape) 6.dp else 10.dp
+                    ),
                 left = {
                     CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
                 },
@@ -2775,7 +2786,12 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .background(remember { Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2000000))) })
                     .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp)
+                    .padding(
+                        start = if (playerWindow.isCompactLandscape) 14.dp else 18.dp,
+                        end = if (playerWindow.isCompactLandscape) 14.dp else 18.dp,
+                        top = if (playerWindow.isCompactLandscape) 6.dp else 10.dp,
+                        bottom = if (playerWindow.isCompactLandscape) 10.dp else 18.dp
+                    )
             ) {
                 if (prefs.showPlayerProgress) {
                     PlayerProgressRow(
@@ -2788,7 +2804,7 @@ fun PlayerScreen(
                     )
                 }
                 if (prefs.showPlayerChips) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(if (playerWindow.isCompactLandscape) 6.dp else 10.dp))
                     // One centred, scrollable action bar, like ExoPlayer's bottom
                     // bar and MX Player's option row. The direct buttons are the
                     // frequent ones; everything else lives in the settings gear.
@@ -2872,8 +2888,7 @@ fun PlayerScreen(
                                 active = aspectIndex != 0,
                                 contentDescription = s.extra2.aspectLabel
                             ) {
-                                aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
-                                bumpControls()
+                                cycleAspect()
                             }
                             if (videoHeights.size > 1) {
                                 OptionChip(
@@ -4370,10 +4385,7 @@ fun PlayerScreen(
                     into()
                     sheets.showSpeedSheet = true
                 },
-                onAspect = {
-                    aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
-                    bumpControls()
-                },
+                onAspect = { cycleAspect() },
                 onQuality = {
                     into()
                     sheets.showQualitySheet = true
@@ -5153,12 +5165,13 @@ private fun PlayerQuickChip(
     onClick: () -> Unit
 ) {
     val haptics = rememberHaptics()
+    val compact = LocalBitWindow.current.isCompactLandscape
     Pressable(onClick = { haptics.play(Haptic.Tap); onClick() }, modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .glassSurface(SmoothCornerShape(14.dp), tint = Color(0x14FFFFFF))
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = if (compact) 7.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -5206,12 +5219,13 @@ private fun PlayerSettingsRow(
     onClick: () -> Unit
 ) {
     val haptics = rememberHaptics()
+    val compact = LocalBitWindow.current.isCompactLandscape
     Pressable(onClick = { haptics.play(Haptic.Tap); onClick() }, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .glassSurface(SmoothCornerShape(16.dp), tint = Color(0x14FFFFFF))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
