@@ -2,6 +2,7 @@ package com.bitstream.app.ui.screens.player
 
 import android.content.Context
 import androidx.media3.common.PlaybackException
+import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.DeviceInfo
 import com.bitstream.app.engine.redactUrlForLog
 import com.bitstream.app.engine.redactUrlsInText
@@ -17,7 +18,8 @@ internal fun formatPlaybackErrorDetails(
     code: Int,
     message: String?,
     cause: String?,
-    url: String
+    url: String,
+    logTail: String? = null
 ): String = buildString {
     appendLine("Bitstream playback error")
     appendLine(device.trim())
@@ -28,7 +30,12 @@ internal fun formatPlaybackErrorDetails(
     cause?.takeIf { it.isNotBlank() }?.let {
         appendLine("Cause: ${redactUrlsInText(it)}")
     }
-    append("Stream: ${redactUrlForLog(url)}")
+    appendLine("Stream: ${redactUrlForLog(url)}")
+    logTail?.takeIf { it.isNotBlank() }?.let {
+        appendLine()
+        appendLine("--- recent log ---")
+        append(redactUrlsInText(it))
+    }
 }
 
 internal fun playbackErrorDetails(
@@ -41,5 +48,6 @@ internal fun playbackErrorDetails(
     code = error.errorCode,
     message = error.message,
     cause = error.cause?.let { "${it.javaClass.simpleName}: ${it.message.orEmpty()}" },
-    url = url
+    url = url,
+    logTail = AppLog.text(40)
 )

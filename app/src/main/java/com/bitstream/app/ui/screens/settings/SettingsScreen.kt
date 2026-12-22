@@ -249,7 +249,8 @@ fun SettingsScreen(
             s.extra4.storageTitle, s.extra4.storageDesc,
             s.extra4.storageCacheTitle, s.extra4.storageCacheDesc,
             s.extra4.storageClearCache, s.extra4.storageDownloadsTitle,
-            s.extra4.storageDownloadsDesc, s.extra4.storageFreeTitle
+            s.extra4.storageDownloadsDesc, s.extra4.storageFreeTitle,
+            s.extra4.storageFreeDesc, s.extra4.storageOpenDownloads
         )
         val debugVisible = hit(
             s.sectionDebug, s.settingsLogs, s.settingsLogsDesc,

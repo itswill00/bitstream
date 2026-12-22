@@ -2,6 +2,7 @@ package com.bitstream.app.ui.screens.settings
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,6 +95,13 @@ fun StorageScreen(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 title = s.extra4.storageCacheTitle,
                 value = current?.let { formatBytes(it.cacheBytes) } ?: s.loading,
                 desc = s.extra4.storageCacheDesc,
+                breakdown = current?.let {
+                    listOf(
+                        s.extra4.storagePosterCache to formatBytes(it.imageCacheBytes),
+                        s.extra4.storageSubtitleCache to formatBytes(it.subtitleCacheBytes),
+                        s.extra4.storageOtherCache to formatBytes(it.otherCacheBytes)
+                    )
+                }.orEmpty(),
                 actionLabel = s.extra4.storageClearCache,
                 actionEnabled = current != null && !busy,
                 onAction = { confirmClear = true }
@@ -150,6 +158,7 @@ private fun StorageCard(
     title: String,
     value: String,
     desc: String,
+    breakdown: List<Pair<String, String>> = emptyList(),
     actionLabel: String? = null,
     actionEnabled: Boolean = true,
     onAction: (() -> Unit)? = null
@@ -185,12 +194,34 @@ private fun StorageCard(
             style = MaterialTheme.typography.bodySmall,
             color = CloudMuted
         )
+        if (breakdown.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                breakdown.forEach { (label, size) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = size,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CloudMuted,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(14.dp))
-            Pressable(
-                onClick = { if (actionEnabled) onAction() },
-                modifier = Modifier.alpha(if (actionEnabled) 1f else 0.5f)
-            ) {
+            val button: @Composable () -> Unit = {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -204,6 +235,11 @@ private fun StorageCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+            if (actionEnabled) {
+                Pressable(onClick = onAction) { button() }
+            } else {
+                Box(Modifier.alpha(0.5f)) { button() }
             }
         }
     }

@@ -949,6 +949,9 @@ data class BitStringsExtra4(
     val storageCacheTitle: String = "Temporary cache",
     val storageCacheDesc: String =
         "Posters, temporary subtitles and feed data. Clearing this keeps your downloads, history and settings.",
+    val storagePosterCache: String = "Posters",
+    val storageSubtitleCache: String = "Subtitles",
+    val storageOtherCache: String = "Other",
     val storageClearCache: String = "Clear cache",
     val storageClearCacheConfirm: String =
         "Clear all temporary cache? Offline downloads, watch history, lists and settings are kept.",
