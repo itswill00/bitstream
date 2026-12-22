@@ -710,7 +710,11 @@ private fun ProviderSetupRow(
                         color = BitCyan
                     )
                 }
-                installed -> BitToggle(checked = enabled, onCheckedChange = { onToggle() })
+                installed -> BitToggle(
+                    checked = enabled,
+                    onCheckedChange = { onToggle() },
+                    contentDescription = provider.name
+                )
                 else -> {
                     Text(
                         text = s.extra.setupInstall,

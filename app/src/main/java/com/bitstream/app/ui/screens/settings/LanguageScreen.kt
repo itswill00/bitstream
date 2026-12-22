@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,7 +83,13 @@ fun LanguageScreen(onBack: () -> Unit) {
 
 @Composable
 private fun LanguageRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .semantics { this.selected = selected }
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,5 +1,8 @@
 package com.bitstream.app.ui.components
 
+import com.bitstream.app.ui.i18n.LocalStrings
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -51,6 +54,7 @@ fun GlassSearchField(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val s = LocalStrings.current
     val isTv = LocalIsTv.current
     var focused by remember { mutableStateOf(false) }
     val shape = SmoothCornerShape(18.dp)
@@ -92,15 +96,20 @@ fun GlassSearchField(
                 cursorBrush = SolidColor(BitCyan),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = placeholder }
             )
         }
         if (value.isNotEmpty()) {
             Spacer(Modifier.width(6.dp))
-            Pressable(onClick = {
-                onChange("")
-                focusManager.clearFocus()
-            }) {
+            Pressable(
+                onClick = {
+                    onChange("")
+                    focusManager.clearFocus()
+                },
+                modifier = Modifier.semantics { contentDescription = s.clear }
+            ) {
                 Box(
                     modifier = Modifier
                         .size(30.dp)

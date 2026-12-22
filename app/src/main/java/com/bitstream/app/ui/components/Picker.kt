@@ -441,6 +441,7 @@ fun PickerRow(
         onClick()
     }, modifier = Modifier
         .fillMaxWidth()
+        .semantics { this.selected = selected }
         .tvInitialFocus(requester, enabled = isTv && selected)) {
         Row(
             modifier = Modifier

@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -166,7 +168,7 @@ fun TelegramPrompt(
                     color = CloudMuted
                 )
             }
-            Pressable(onClick = onDismiss) {
+            Pressable(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = s.close }) {
                 Text(
                     text = "✕",
                     color = CloudFaint,

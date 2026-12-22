@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -269,7 +271,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun SizeChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Pressable(onClick = onClick, modifier = modifier) {
+    Pressable(onClick = onClick, modifier = modifier.semantics { this.selected = selected }) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

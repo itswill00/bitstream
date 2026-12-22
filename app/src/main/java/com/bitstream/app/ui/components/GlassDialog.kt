@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -243,7 +245,9 @@ fun GlassDialogField(
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize
             ),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(BitCyan),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = placeholder }
         )
     }
 }

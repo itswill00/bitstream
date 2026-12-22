@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -120,7 +122,9 @@ fun BugReportScreen(onBack: () -> Unit) {
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize
                 ),
                 cursorBrush = SolidColor(BitCyan),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics { contentDescription = s.bugReportPlaceholder }
             )
         }
 
@@ -141,7 +145,11 @@ fun BugReportScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f)
             )
-            BitToggle(checked = includeLogs, onCheckedChange = { includeLogs = it })
+            BitToggle(
+                checked = includeLogs,
+                onCheckedChange = { includeLogs = it },
+                contentDescription = s.bugReportIncludeLogs
+            )
         }
 
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))

@@ -1,5 +1,8 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -165,7 +168,14 @@ private fun SliderRow(
 
 @Composable
 private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+    val description = String.format(java.util.Locale.US, "#%06X", color and 0xFFFFFF)
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            this.selected = selected
+            contentDescription = description
+        }
+    ) {
         Box(
             modifier = Modifier
                 .size(38.dp)
@@ -182,7 +192,10 @@ private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun SubtitleToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Pressable(onClick = { onChange(!checked) }) {
+    Pressable(
+        onClick = { onChange(!checked) },
+        modifier = Modifier.semantics { this.selected = checked }
+    ) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))

@@ -1717,7 +1717,11 @@ private fun ProviderRow(
             }
             if (!selecting) {
                 Spacer(Modifier.width(12.dp))
-                BitToggle(checked = enabled, onCheckedChange = onToggleEnabled)
+                BitToggle(
+                    checked = enabled,
+                    onCheckedChange = onToggleEnabled,
+                    contentDescription = name
+                )
             }
         }
     }

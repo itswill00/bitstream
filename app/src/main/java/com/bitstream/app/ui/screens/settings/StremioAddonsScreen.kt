@@ -266,6 +266,10 @@ private fun StremioAddonRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        BitToggle(checked = addon.enabled, onCheckedChange = onToggle)
+        BitToggle(
+            checked = addon.enabled,
+            onCheckedChange = onToggle,
+            contentDescription = addon.name
+        )
     }
 }

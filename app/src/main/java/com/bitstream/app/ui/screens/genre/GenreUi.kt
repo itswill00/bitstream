@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -147,7 +148,7 @@ internal fun GenrePill(
             }
         }
         if (browsing) {
-            Pressable(onClick = onClear) {
+            Pressable(onClick = onClear, modifier = Modifier.semantics { contentDescription = s.clear }) {
                 Box(
                     modifier = Modifier.size(28.dp),
                     contentAlignment = Alignment.Center

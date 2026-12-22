@@ -1103,7 +1103,7 @@ private fun SearchBar(
                     onQueryChange("")
                     focusManager.clearFocus()
                 },
-                modifier = Modifier.semantics { contentDescription = s.extra.remove }
+                modifier = Modifier.semantics { contentDescription = s.clear }
             ) {
                 Box(
                     modifier = Modifier

@@ -728,7 +728,7 @@ private fun LibraryToolbar(
                         onQueryChange("")
                         focusManager.clearFocus()
                     },
-                    modifier = Modifier.semantics { contentDescription = strings.extra.remove }
+                    modifier = Modifier.semantics { contentDescription = strings.clear }
                 ) {
                     Box(
                         modifier = Modifier

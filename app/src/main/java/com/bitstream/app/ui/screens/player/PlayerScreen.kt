@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
@@ -4817,6 +4819,7 @@ private fun OptionChip(
         onClick = { haptics.play(Haptic.Tap); onClick() },
         modifier = Modifier
             .glassSurface(RoundedCornerShape(50), tint = bg)
+            .semantics { this.selected = active }
     ) {
         Row(
             modifier = Modifier
@@ -6192,7 +6195,11 @@ private fun SmoothMotionControls(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(10.dp))
-                BitToggle(checked = smoothEnabled, onCheckedChange = onEnabledChange)
+                BitToggle(
+                    checked = smoothEnabled,
+                    onCheckedChange = onEnabledChange,
+                    contentDescription = smoothMotionLabel
+                )
             }
             SmoothDivider()
             Row(
@@ -6208,7 +6215,11 @@ private fun SmoothMotionControls(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(10.dp))
-                BitToggle(checked = showStats, onCheckedChange = onShowStatsChange)
+                BitToggle(
+                    checked = showStats,
+                    onCheckedChange = onShowStatsChange,
+                    contentDescription = s.extra2.smShowStats
+                )
             }
             SmoothDivider()
             Column(
@@ -6544,7 +6555,10 @@ private fun smoothStatusText(status: FrameInterpolationStatus?): String {
 @Composable
 private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    Pressable(onClick = { haptics.play(if (selected) Haptic.Tap else Haptic.Select); onClick() }) {
+    Pressable(
+        onClick = { haptics.play(if (selected) Haptic.Tap else Haptic.Select); onClick() },
+        modifier = Modifier.semantics { this.selected = selected }
+    ) {
         Text(
             text = label,
             color = if (selected) Ink else Color.White,

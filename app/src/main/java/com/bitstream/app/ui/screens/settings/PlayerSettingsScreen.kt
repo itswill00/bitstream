@@ -309,7 +309,12 @@ private fun ToggleCard(
             }
         }
         Spacer(Modifier.width(12.dp))
-        BitToggle(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        BitToggle(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            contentDescription = title
+        )
     }
 }
 
