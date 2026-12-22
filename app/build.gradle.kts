@@ -87,6 +87,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // AGP 9 writes META-INF/version-control-info.textproto by default.
+            // It leaks the commit hash and looks like an instrumented build to
+            // Play Protect. dependenciesInfo only controls the Play dependency
+            // block, so disable VCS info explicitly for release.
+            vcsInfo {
+                include = false
+            }
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -109,9 +116,8 @@ android {
         buildConfig = true
     }
 
-    // Drop the META-INF/version-control-info.textproto entry AGP embeds by
-    // default. It leaks the git revision to anyone who unzips the APK and gives
-    // Play Protect's heuristics an extra "instrumented build" signal.
+    // Keep the Google Play dependency metadata block out of the signing block.
+    // These builds are distributed directly, so nobody consumes it.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
@@ -132,6 +138,10 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Build-tool metadata, not part of the app. It is left unsigned
+            // inside META-INF and adds another "instrumented build" signal for
+            // install-time scanners.
+            excludes += "META-INF/version-control-info.textproto"
         }
     }
 
