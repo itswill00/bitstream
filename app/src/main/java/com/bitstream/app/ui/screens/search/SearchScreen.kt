@@ -202,6 +202,9 @@ fun SearchScreen(
             browsingGenre = true
             pendingGenreName = request.genreName?.takeIf { it.isNotBlank() }
             if (pendingGenreName == null) selectedGenreId = 0
+            // A restored search query must not keep covering the genre results.
+            query = ""
+            focusManager.clearFocus()
         }
     }
 

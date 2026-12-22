@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -199,6 +200,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 .widthIn(max = 720.dp)
                 .fillMaxHeight()
                 .systemBarsPadding()
+                .imePadding()
                 .padding(horizontal = window.pagePadding.coerceAtLeast(24.dp))
         ) {
             SetupHeader(

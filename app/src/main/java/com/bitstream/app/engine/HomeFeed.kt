@@ -338,6 +338,7 @@ private suspend fun loadProviderSections(api: MainAPI): List<HomeSection> = coro
             val hasNext = response?.hasNext == true
             response?.items?.mapNotNull { pageList ->
                 val items = pageList.list.mapNotNull { toLive(it) }
+                    .distinctBy { "${it.apiName}|${it.url}" }
                 if (items.isEmpty()) null else HomeSection(
                     name = pageList.name,
                     items = items,

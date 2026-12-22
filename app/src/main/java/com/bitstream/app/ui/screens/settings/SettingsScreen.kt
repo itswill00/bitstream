@@ -59,6 +59,7 @@ import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.foldForSearch
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.ConfirmDialog
+import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.GlassDialog
 import com.bitstream.app.ui.components.GlassDialogActions
 import com.bitstream.app.ui.components.GlassDialogButton
@@ -324,6 +325,15 @@ fun SettingsScreen(
             // The banner above is outside the masonry, so its first group had no
             // gap before the playback label and sat right against the card.
             Spacer(Modifier.height(if (window.isCompactLandscape) 14.dp else 18.dp))
+        } else if (searching) {
+            EmptyState(
+                message = s.extra2.noMatches,
+                action = s.extra2.clearFilter,
+                onAction = { query = "" },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (window.isCompactLandscape) 120.dp else 180.dp)
+            )
         }
         SettingsMasonry(
             // A single search hit should span the page, not sit in half of it.
