@@ -305,11 +305,111 @@ private val EXTRA4_ID = BitStringsExtra4(
     smDiagnosticsSection = "Diagnosa & gambar",
     downloadsPauseAll = "Jeda semua",
     downloadsResumeAll = "Lanjutkan semua",
+    storageTitle = "Penyimpanan",
+    storageDesc = "Cache, unduhan offline, dan ruang kosong.",
+    storageCacheTitle = "Cache sementara",
+    storageCacheDesc = "Poster, subtitle sementara, dan data beranda. Unduhan, riwayat, dan pengaturan tetap aman.",
+    storageClearCache = "Hapus cache",
+    storageClearCacheConfirm = "Hapus semua cache sementara? Unduhan offline, riwayat tonton, daftar, dan pengaturan tidak ikut terhapus.",
+    storageDownloadsTitle = "Unduhan offline",
+    storageDownloadsDesc = "Video dan audio tersimpan. Kelola dari tab Unduhan.",
+    storageDownloadSummary = { count, size ->
+        when (count) {
+            0 -> "Belum ada unduhan"
+            1 -> "1 unduhan · $size"
+            else -> "$count unduhan · $size"
+        }
+    },
+    storageOpenDownloads = "Buka Unduhan",
+    storageFreeTitle = "Ruang kosong",
+    storageFreeDesc = "Penyimpanan yang tersedia untuk unduhan dan cache baru.",
+    gestureHintsReplayDesc = "Tampilkan lagi panduan geser dan ketuk dua kali saat video berikutnya dibuka.",
+    gestureHintsReset = "Panduan gestur akan muncul saat video berikutnya dibuka.",
+    copyErrorDetails = "Salin detail error",
+    errorDetailsCopied = "Detail error disalin",
+)
+
+private val EXTRA4_ES = BitStringsExtra4(
+    storageTitle = "Almacenamiento",
+    storageDesc = "Caché, descargas sin conexión y espacio libre.",
+    storageCacheTitle = "Caché temporal",
+    storageCacheDesc = "Pósteres, subtítulos temporales y datos de inicio. Limpiarla conserva descargas, historial y ajustes.",
+    storageClearCache = "Limpiar caché",
+    storageClearCacheConfirm = "¿Limpiar toda la caché temporal? Las descargas sin conexión, el historial, las listas y los ajustes se conservan.",
+    storageDownloadsTitle = "Descargas sin conexión",
+    storageDownloadsDesc = "Video y audio guardados. Gestiónalos desde la pestaña Descargas.",
+    storageDownloadSummary = { count, size ->
+        when (count) {
+            0 -> "Sin descargas"
+            1 -> "1 descarga · $size"
+            else -> "$count descargas · $size"
+        }
+    },
+    storageOpenDownloads = "Abrir Descargas",
+    storageFreeTitle = "Espacio libre",
+    storageFreeDesc = "Almacenamiento disponible para nuevas descargas y caché.",
+    gestureHintsReplayDesc = "Vuelve a mostrar la guía de gestos y doble toque la próxima vez que se abra un video.",
+    gestureHintsReset = "La guía de gestos aparecerá la próxima vez que se abra un video.",
+    copyErrorDetails = "Copiar detalles del error",
+    errorDetailsCopied = "Detalles del error copiados",
+)
+
+private val EXTRA4_PT = BitStringsExtra4(
+    storageTitle = "Armazenamento",
+    storageDesc = "Cache, downloads offline e espaço livre.",
+    storageCacheTitle = "Cache temporário",
+    storageCacheDesc = "Pôsteres, legendas temporárias e dados da tela inicial. Limpar mantém downloads, histórico e configurações.",
+    storageClearCache = "Limpar cache",
+    storageClearCacheConfirm = "Limpar todo o cache temporário? Downloads offline, histórico, listas e configurações são mantidos.",
+    storageDownloadsTitle = "Downloads offline",
+    storageDownloadsDesc = "Vídeo e áudio salvos. Gerencie na aba Downloads.",
+    storageDownloadSummary = { count, size ->
+        when (count) {
+            0 -> "Nenhum download"
+            1 -> "1 download · $size"
+            else -> "$count downloads · $size"
+        }
+    },
+    storageOpenDownloads = "Abrir Downloads",
+    storageFreeTitle = "Espaço livre",
+    storageFreeDesc = "Armazenamento disponível para novos downloads e cache.",
+    gestureHintsReplayDesc = "Mostre novamente o guia de gestos e toque duplo na próxima vez que um vídeo abrir.",
+    gestureHintsReset = "O guia de gestos aparecerá na próxima vez que um vídeo abrir.",
+    copyErrorDetails = "Copiar detalhes do erro",
+    errorDetailsCopied = "Detalhes do erro copiados",
+)
+
+private val EXTRA4_FR = BitStringsExtra4(
+    storageTitle = "Stockage",
+    storageDesc = "Cache, téléchargements hors ligne et espace libre.",
+    storageCacheTitle = "Cache temporaire",
+    storageCacheDesc = "Affiches, sous-titres temporaires et données d'accueil. Vider le cache conserve les téléchargements, l'historique et les réglages.",
+    storageClearCache = "Vider le cache",
+    storageClearCacheConfirm = "Vider tout le cache temporaire ? Les téléchargements hors ligne, l'historique, les listes et les réglages sont conservés.",
+    storageDownloadsTitle = "Téléchargements hors ligne",
+    storageDownloadsDesc = "Vidéo et audio enregistrés. Gérez-les depuis l'onglet Téléchargements.",
+    storageDownloadSummary = { count, size ->
+        when (count) {
+            0 -> "Aucun téléchargement"
+            1 -> "1 téléchargement · $size"
+            else -> "$count téléchargements · $size"
+        }
+    },
+    storageOpenDownloads = "Ouvrir les téléchargements",
+    storageFreeTitle = "Espace libre",
+    storageFreeDesc = "Stockage disponible pour les nouveaux téléchargements et le cache.",
+    gestureHintsReplayDesc = "Réafficher le guide des gestes et du double-appui à la prochaine ouverture d'une vidéo.",
+    gestureHintsReset = "Le guide des gestes s'affichera à la prochaine ouverture d'une vidéo.",
+    copyErrorDetails = "Copier les détails de l'erreur",
+    errorDetailsCopied = "Détails de l'erreur copiés",
 )
 
 private val EXTRA4_BY_LANG: Map<String, BitStringsExtra4> = mapOf(
     "in" to EXTRA4_ID,
-    "id" to EXTRA4_ID
+    "id" to EXTRA4_ID,
+    "es" to EXTRA4_ES,
+    "pt" to EXTRA4_PT,
+    "fr" to EXTRA4_FR
 )
 
 private val EXTRA3_BY_LANG: Map<String, BitStringsExtra3> = mapOf(

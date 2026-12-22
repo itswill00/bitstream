@@ -25,12 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +50,6 @@ import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.EpisodeCheckScheduler
 import com.bitstream.app.engine.HomeFeedCache
 import com.bitstream.app.engine.ProviderPrefs
-import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.foldForSearch
@@ -81,11 +77,6 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -101,6 +92,7 @@ fun SettingsScreen(
     onOpenConnections: () -> Unit,
     onOpenInterface: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenStorage: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenBugReport: () -> Unit
@@ -108,10 +100,6 @@ fun SettingsScreen(
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
-    val scope = rememberCoroutineScope()
-
-    var cacheLabel by remember { mutableStateOf("") }
-    var cacheRev by remember { mutableIntStateOf(0) }
     var episodeNotif by remember { mutableStateOf(SettingsPrefs.episodeNotifications(context)) }
     var hapticsOn by remember { mutableStateOf(SettingsPrefs.haptics(context)) }
     var nsfwOn by remember { mutableStateOf(InterfacePrefs.nsfwEnabled(context)) }
@@ -138,10 +126,6 @@ fun SettingsScreen(
     val batteryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { batteryExempt = isIgnoringBatteryOptimizations(context) }
-    LaunchedEffect(cacheRev) {
-        val bytes = withContext(Dispatchers.IO) { dirSize(context.cacheDir) }
-        cacheLabel = formatBytes(bytes)
-    }
 
     fun toast(message: String) {
         NoticeBus.show(message)
@@ -182,6 +166,7 @@ fun SettingsScreen(
             s.keepScreenOn, s.keepScreenOnDesc,
             s.longPressSpeed, s.longPressSpeedDesc,
             s.gestureBrightness, s.gestureSeek, s.gestureVolume,
+            s.extra.gestureHintsTitle, s.extra4.gestureHintsReplayDesc,
             s.skipIntro, s.skipIntroDesc,
             s.controlsTimeout, s.controlsTimeoutDesc,
             s.extra.orientation, s.extra.orientationDesc,
@@ -260,7 +245,11 @@ fun SettingsScreen(
             s.clearWatchHistory, s.clearWatchHistoryDesc,
             s.clearSearches, s.clearSearchesDesc,
             s.clearCache, s.clearCacheDesc,
-            s.clearMyList, s.clearMyListDesc
+            s.clearMyList, s.clearMyListDesc,
+            s.extra4.storageTitle, s.extra4.storageDesc,
+            s.extra4.storageCacheTitle, s.extra4.storageCacheDesc,
+            s.extra4.storageClearCache, s.extra4.storageDownloadsTitle,
+            s.extra4.storageDownloadsDesc, s.extra4.storageFreeTitle
         )
         val debugVisible = hit(
             s.sectionDebug, s.settingsLogs, s.settingsLogsDesc,
@@ -497,6 +486,11 @@ fun SettingsScreen(
         if (dataVisible) {
             SettingsGroup(s.dataStorage, R.drawable.ic_set_storage) {
                 SettingsRow(
+                    R.drawable.ic_set_storage,
+                    s.extra4.storageTitle, s.extra4.storageDesc, onOpenStorage
+                )
+                RowDivider()
+                SettingsRow(
                     R.drawable.ic_set_archive,
                     s.extra.backupTitle, s.extra.backupDesc, onOpenBackup
                 )
@@ -521,39 +515,6 @@ fun SettingsScreen(
                     confirmAction = {
                         RecentSearches.clear(context)
                         toast(s.done)
-                    }
-                }
-                RowDivider()
-                SettingsRow(
-                    R.drawable.ic_set_trash,
-                    s.clearCache,
-                    if (cacheLabel.isBlank()) s.clearCacheDesc
-                    else "${s.clearCacheDesc} · ${s.cacheUsage(cacheLabel)}"
-                ) {
-                    confirmTitle = s.clearCache
-                    confirmAction = {
-                        HomeFeedCache.clear(context)
-                        PlaybackResolver.clear()
-                        com.bitstream.app.engine.ProviderCatalogCache.clear()
-                        com.bitstream.app.engine.ProviderSearchCache.clear()
-                        // The size shown above covers the whole cache dir, so clear the
-                        // image cache and side-loaded subtitles too or it barely drops.
-                        // Clearing touches disk, so keep it off the main thread.
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    val loader = coil3.SingletonImageLoader.get(context)
-                                    loader.memoryCache?.clear()
-                                    loader.diskCache?.clear()
-                                }
-                                runCatching {
-                                    com.bitstream.app.engine.SubtitleFiles.dir(context)
-                                        .listFiles()?.forEach { it.delete() }
-                                }
-                            }
-                            toast(s.done)
-                            cacheRev++
-                        }
                     }
                 }
                 RowDivider()
@@ -678,23 +639,6 @@ private fun AboutCard(onOpenAbout: () -> Unit) {
             Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
         }
     }
-}
-
-/** Total size of a directory tree, used for the "cache" figure in Data & storage. */
-private fun dirSize(dir: File?): Long {
-    if (dir == null || !dir.exists()) return 0L
-    return runCatching {
-        dir.walkTopDown().filter { it.isFile }.map { it.length() }.sum()
-    }.getOrDefault(0L)
-}
-
-private fun formatBytes(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
-    val kb = bytes / 1024.0
-    if (kb < 1024) return String.format(Locale.US, "%.0f KB", kb)
-    val mb = kb / 1024.0
-    if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
-    return String.format(Locale.US, "%.2f GB", mb / 1024.0)
 }
 
 /** True when this device needs a runtime notification grant and does not have it. */

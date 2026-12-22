@@ -62,7 +62,10 @@ Tap toggles the chrome, double-tap the sides seeks by the configured step,
 double-tap the centre toggles play/pause, a horizontal drag scrubs, a vertical
 drag on the right changes the volume and on the left the brightness, a long press
 boosts the speed, and a two-finger pinch zooms the video from fit to 3x. The
-side-loaded captions are a separate overlay, so zoom does not move them.
+side-loaded captions are a separate overlay, so zoom does not move them. The
+first-run guide can be replayed from Settings > Player > Gestures. When playback
+fails, the error overlay can copy redacted diagnostics (device info, error code,
+message and stream URL) for a bug report.
 
 ## Rules that keep it tidy
 

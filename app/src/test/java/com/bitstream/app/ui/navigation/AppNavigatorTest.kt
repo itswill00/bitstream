@@ -79,6 +79,17 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun storageRouteRoundTripsThroughSaveableEncoding() {
+        val nav = navigator(BitTab.Settings)
+        nav.push(Route.Storage)
+        assertEquals(Route.Settings, nav.backTarget)
+        val restored = AppNavigator.restoreState(nav.encodeState(), BitTab.Home)
+        assertEquals(Route.Storage, restored.current)
+        assertTrue(restored.back())
+        assertEquals(Route.Settings, restored.current)
+    }
+
+    @Test
     fun nestedOverlaysGoBackToThePreviousOverlay() {
         val nav = navigator(BitTab.Home)
         val first = Route.LiveDetail("provider", "https://example.test/one")

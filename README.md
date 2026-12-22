@@ -118,8 +118,9 @@ when Android asks.
   with 60/90/120 fps caps and a tuning page. Off by default.
 - **Lock-screen and notification controls** through a media session, plus
   play-in-another-app hand-off.
-- Sleep timer, volume boost, software decoding preference, gesture hints and a
-  live playback stats overlay.
+- Sleep timer, volume boost, software decoding preference, a replayable
+  first-run gesture guide, playback error details that can be copied for a bug
+  report, and a live playback stats overlay.
 
 ### Subtitles
 
@@ -141,7 +142,9 @@ when Android asks.
 - **Trakt** device-code sign-in with scrobble start/pause/stop and token refresh.
 - **New-episode notifications** backed by WorkManager and TMDB.
 - **Backup and restore** as a readable JSON document, with credentials left out.
-- **Data and storage** tools: clear history, searches, cache and list.
+- **Data and storage**: a storage panel with cache, download and free-space
+  sizes, plus clear history, searches, cache and list. Clearing cache keeps
+  offline downloads, history, lists and settings.
 - **Connections**, network (DNS over HTTPS and HTTP/SOCKS proxy), interface,
   player, subtitle and smooth-motion pages.
 - In-app **logs and bug report** with clipboard and GitHub issue helpers.

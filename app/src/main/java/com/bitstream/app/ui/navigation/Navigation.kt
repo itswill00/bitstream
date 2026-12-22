@@ -26,6 +26,7 @@ sealed interface Route {
     data object SubtitleSettings : Route
     data object Language : Route
     data object Backup : Route
+    data object Storage : Route
     data object Network : Route
     data object Tmdb : Route
     data object Interface : Route
@@ -84,6 +85,7 @@ val Route.saveKey: String
         Route.SubtitleSettings -> "subtitle-settings"
         Route.Language -> "language"
         Route.Backup -> "backup"
+        Route.Storage -> "storage"
         Route.Network -> "network"
         Route.Tmdb -> "tmdb"
         Route.Interface -> "interface"
@@ -260,6 +262,7 @@ private fun Route.encodeRoute(): JSONObject = JSONObject().apply {
         Route.SubtitleSettings -> put("type", "subtitle-settings")
         Route.Language -> put("type", "language")
         Route.Backup -> put("type", "backup")
+        Route.Storage -> put("type", "storage")
         Route.Network -> put("type", "network")
         Route.Tmdb -> put("type", "tmdb")
         Route.Interface -> put("type", "interface")
@@ -313,6 +316,7 @@ private fun JSONObject.decodeRoute(): Route? = when (optString("type")) {
     "subtitle-settings" -> Route.SubtitleSettings
     "language" -> Route.Language
     "backup" -> Route.Backup
+    "storage" -> Route.Storage
     "network" -> Route.Network
     "tmdb" -> Route.Tmdb
     "interface" -> Route.Interface

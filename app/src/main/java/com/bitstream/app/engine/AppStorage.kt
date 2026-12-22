@@ -1,0 +1,66 @@
+package com.bitstream.app.engine
+
+import android.content.Context
+import android.os.StatFs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Sizes shown by the storage panel, measured off the main thread. */
+data class StorageSnapshot(
+    val cacheBytes: Long,
+    val downloadCount: Int,
+    val downloadBytes: Long,
+    val freeBytes: Long
+)
+
+/**
+ * Shared cache clearing and size accounting.
+ *
+ * Cache lives under `cacheDir` (posters, temporary subtitles and resolver data);
+ * offline downloads live under `filesDir/offline` and are deliberately separate
+ * so clearing the cache never touches saved media.
+ */
+object AppCaches {
+    suspend fun clear(context: Context) {
+        withContext(Dispatchers.IO) {
+            HomeFeedCache.clear(context)
+            PlaybackResolver.clear()
+            ProviderCatalogCache.clear()
+            ProviderSearchCache.clear()
+            runCatching { TmdbMeta.clearCache() }
+            runCatching { TmdbGenres.clearCache() }
+            runCatching {
+                val loader = coil3.SingletonImageLoader.get(context)
+                loader.memoryCache?.clear()
+                loader.diskCache?.clear()
+            }
+            runCatching {
+                SubtitleFiles.dir(context).listFiles()?.forEach { it.delete() }
+            }
+        }
+    }
+
+    suspend fun snapshot(context: Context): StorageSnapshot = withContext(Dispatchers.IO) {
+        val downloads = OfflineStore.listDownloads(context)
+        val downloadBytes = downloads.sumOf { row ->
+            if (row.totalBytes > 0) row.totalBytes else row.bytesDownloaded
+        }
+        val freeBytes = runCatching {
+            StatFs(context.filesDir.path).availableBytes
+        }.getOrDefault(0L)
+        StorageSnapshot(
+            cacheBytes = dirSize(context.cacheDir),
+            downloadCount = downloads.size,
+            downloadBytes = downloadBytes,
+            freeBytes = freeBytes
+        )
+    }
+
+    private fun dirSize(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        return runCatching {
+            dir.walkTopDown().filter { it.isFile }.map { it.length() }.sum()
+        }.getOrDefault(0L)
+    }
+}

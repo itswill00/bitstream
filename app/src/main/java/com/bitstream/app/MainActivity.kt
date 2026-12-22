@@ -110,6 +110,7 @@ import com.bitstream.app.ui.screens.settings.NetworkSettingsScreen
 import com.bitstream.app.ui.screens.settings.OnlineSubtitlesScreen
 import com.bitstream.app.ui.screens.settings.PlayerSettingsScreen
 import com.bitstream.app.ui.screens.settings.SettingsScreen
+import com.bitstream.app.ui.screens.settings.StorageScreen
 import com.bitstream.app.ui.screens.settings.SmoothMotionSettingsScreen
 import com.bitstream.app.ui.screens.settings.StremioAddonsScreen
 import com.bitstream.app.ui.screens.settings.SubtitleSettingsScreen
@@ -825,6 +826,7 @@ private fun RouteDestination(
                 onOpenConnections = { nav.push(Route.Connections) },
                 onOpenInterface = { nav.push(Route.Interface) },
                 onOpenBackup = { nav.push(Route.Backup) },
+                onOpenStorage = { nav.push(Route.Storage) },
                 onOpenAbout = { nav.push(Route.About) },
                 onOpenLogs = { nav.push(Route.Logs) },
                 onOpenBugReport = { nav.push(Route.BugReport) }
@@ -845,6 +847,13 @@ private fun RouteDestination(
             Route.Tmdb -> TmdbSettingsScreen(onBack = { nav.back() })
             Route.Interface -> InterfaceSettingsScreen(onBack = { nav.back() })
             Route.Backup -> BackupScreen(onBack = { nav.back() })
+            Route.Storage -> StorageScreen(
+                onBack = { nav.back() },
+                onOpenDownloads = {
+                    LibraryTabRequest.request(2)
+                    nav.selectTab(BitTab.Library)
+                }
+            )
             Route.About -> AboutScreen(
                 onBack = { nav.back() },
                 onReplayOnboarding = onReplayOnboarding

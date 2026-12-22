@@ -944,6 +944,33 @@ data class BitStringsExtra4(
     val tmdbUsingCustom: String = "Using your key",
     val tmdbClear: String = "Clear key",
     val tmdbGetKey: String = "Get a free API key",
+    val storageTitle: String = "Storage",
+    val storageDesc: String = "Cache, offline downloads and free space.",
+    val storageCacheTitle: String = "Temporary cache",
+    val storageCacheDesc: String =
+        "Posters, temporary subtitles and feed data. Clearing this keeps your downloads, history and settings.",
+    val storageClearCache: String = "Clear cache",
+    val storageClearCacheConfirm: String =
+        "Clear all temporary cache? Offline downloads, watch history, lists and settings are kept.",
+    val storageDownloadsTitle: String = "Offline downloads",
+    val storageDownloadsDesc: String =
+        "Saved video and audio. Manage them from the Downloads tab.",
+    val storageDownloadSummary: (Int, String) -> String = { count, size ->
+        when (count) {
+            0 -> "No downloads"
+            1 -> "1 download · $size"
+            else -> "$count downloads · $size"
+        }
+    },
+    val storageOpenDownloads: String = "Open Downloads",
+    val storageFreeTitle: String = "Free space",
+    val storageFreeDesc: String = "Available storage for new downloads and cache.",
+    val gestureHintsReplayDesc: String =
+        "Show the swipe and double-tap guide again the next time a video opens.",
+    val gestureHintsReset: String =
+        "The gesture guide will show the next time a video opens.",
+    val copyErrorDetails: String = "Copy error details",
+    val errorDetailsCopied: String = "Error details copied",
 )
 
 val EnglishStrings = BitStrings(

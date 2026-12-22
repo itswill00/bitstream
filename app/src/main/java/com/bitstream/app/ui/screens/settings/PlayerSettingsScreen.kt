@@ -42,6 +42,7 @@ import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -271,6 +272,14 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             gestureVolume = it
             SettingsPrefs.setGestureVolume(context, it)
         }
+        ActionCard(
+            icon = R.drawable.ic_set_swipe,
+            title = s.extra.gestureHintsTitle,
+            desc = s.extra4.gestureHintsReplayDesc
+        ) {
+            SettingsPrefs.setGestureHintsSeen(context, false)
+            NoticeBus.show(s.extra4.gestureHintsReset)
+        }
 
         }
         Spacer(Modifier.height(window.overlayBottomPadding))
@@ -315,6 +324,39 @@ private fun ToggleCard(
             enabled = enabled,
             contentDescription = title
         )
+    }
+}
+
+@Composable
+private fun ActionCard(
+    @DrawableRes icon: Int,
+    title: String,
+    desc: String,
+    onClick: () -> Unit
+) {
+    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 5.dp)
+                .clip(SmoothCornerShape(18.dp))
+                .background(InkSurface)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIcon(icon)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(text = desc, style = MaterialTheme.typography.bodySmall, color = CloudMuted)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(text = "›", color = Color(0xFF5F6675), style = MaterialTheme.typography.titleLarge)
+        }
     }
 }
 

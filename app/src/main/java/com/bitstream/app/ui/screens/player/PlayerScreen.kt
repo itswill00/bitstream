@@ -959,6 +959,7 @@ fun PlayerScreen(
     var playerDurationMs by remember { mutableLongStateOf(0L) }
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    var playbackErrorDetail by remember { mutableStateOf<String?>(null) }
     // First-run gesture guide. Shown once per install, then never again.
     var showGestureHints by remember {
         mutableStateOf(!isTv && !SettingsPrefs.gestureHintsSeen(context))
@@ -1310,6 +1311,7 @@ fun PlayerScreen(
 
     fun switchVariant(link: ExtractorLink) {
         playbackError = null
+        playbackErrorDetail = null
         buffering = true
         sheets.showSourceSheet = false
         // A manual source switch supersedes a pending next-episode resolution.
@@ -1384,6 +1386,7 @@ fun PlayerScreen(
     /** Retry the current stream from the same URL (e.g. a transient network error). */
     fun retryPlayback() {
         playbackError = null
+        playbackErrorDetail = null
         buffering = true
         runCatching {
             val at = exo.currentPosition
@@ -1395,6 +1398,7 @@ fun PlayerScreen(
     /** Move to another resolved source, or open the picker when none is known yet. */
     fun tryAnotherSource() {
         playbackError = null
+        playbackErrorDetail = null
         val known = nextUntriedSource()
         if (known != null) {
             switchVariant(known)
@@ -1417,6 +1421,7 @@ fun PlayerScreen(
         episodeSwitchJob?.cancel()
         val token = ++episodeSwitchToken
         playbackError = null
+        playbackErrorDetail = null
         episodeSwitchJob = scope.launch {
             val link = PlaybackResolver.firstLink(api, next.data)
             if (token != episodeSwitchToken) return@launch
@@ -1629,6 +1634,7 @@ fun PlayerScreen(
                     switchVariant(next)
                 } else {
                     playbackError = friendlyPlaybackError(error, s)
+                    playbackErrorDetail = playbackErrorDetails(error, variant.url, context)
                 }
             }
 
@@ -3412,6 +3418,21 @@ fun PlayerScreen(
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("link", variant.url))
                         Toast.makeText(context, s.extra2.copied, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onCopyDetails = {
+                    runCatching {
+                        val payload = playbackErrorDetail ?: buildString {
+                            appendLine(message)
+                            append(variant.url)
+                        }
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("playback-error", payload))
+                        Toast.makeText(
+                            context,
+                            s.extra4.errorDetailsCopied,
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 },
                 onOpen = {
@@ -5299,6 +5320,7 @@ private fun PlayerError(
     onRetry: () -> Unit,
     onNextSource: () -> Unit,
     onCopy: () -> Unit,
+    onCopyDetails: () -> Unit,
     onOpen: () -> Unit
 ) {
     val s = LocalStrings.current
@@ -5363,6 +5385,7 @@ private fun PlayerError(
                 )
                 if (canNextSource) ErrorButton(s.tryAnotherSource) { onNextSource() }
                 ErrorButton(s.copyLink) { onCopy() }
+                ErrorButton(s.extra4.copyErrorDetails) { onCopyDetails() }
                 ErrorButton(s.openInBrowser) { onOpen() }
             }
         }
