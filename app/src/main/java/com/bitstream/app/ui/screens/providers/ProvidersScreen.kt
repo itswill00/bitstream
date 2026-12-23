@@ -383,10 +383,21 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             }
         }
     }
+    // Pre-fold the searchable fields once per list so typing in the search
+    // field does not re-normalize every name on each keystroke.
+    val providerSearchIndex = remember(apis, pluginNames) {
+        apis.associate { api ->
+            api.name to listOf(
+                foldForSearch(api.name),
+                foldForSearch(api.mainUrl),
+                foldForSearch(api.sourcePlugin?.let { pluginNames[it] }.orEmpty())
+            )
+        }
+    }
 
     val providerItems = remember(
         apis, enabledSet, pluginNames, providerSort, providerFilter, query, builtInLabel,
-        filters.providerLanguages, filters.providerTypes, typeGroups
+        filters.providerLanguages, filters.providerTypes, typeGroups, providerSearchIndex
     ) {
         val q = foldForSearch(query)
         val filtered = apis.filter { api ->
@@ -403,9 +414,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 typeGroups
             )
             val matchesQuery = q.isBlank() ||
-                foldForSearch(api.name).contains(q) ||
-                foldForSearch(api.mainUrl).contains(q) ||
-                foldForSearch(api.sourcePlugin?.let { pluginNames[it] }.orEmpty()).contains(q)
+                providerSearchIndex[api.name].orEmpty().any { it.contains(q) }
             matchesFilter && matchesLanguage && matchesType && matchesQuery
         }
         val sorted = when (providerSort) {
@@ -472,15 +481,18 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         }
     }
 
+    val installedSearchIndex = remember(installedPlugins) {
+        installedPlugins.associate { it.path to foldForSearch(it.internalName) }
+    }
     val installedSorted = remember(
         installedPlugins, catalogByInternal, query, extensionSort,
-        filters.extensionLanguages, filters.extensionTypes, typeGroups
+        filters.extensionLanguages, filters.extensionTypes, typeGroups, installedSearchIndex
     ) {
         val q = foldForSearch(query)
         val filtered = installedPlugins.filter { plugin ->
             val meta = catalogByInternal[plugin.internalName]
             val matchesQuery = q.isBlank() ||
-                foldForSearch(plugin.internalName).contains(q)
+                installedSearchIndex[plugin.path]?.contains(q) == true
             val matchesLanguage = filters.extensionLanguages.isEmpty() ||
                 sourceLanguageKey(meta?.language) in filters.extensionLanguages
             val matchesType = matchesSourceTypeFilter(
@@ -511,9 +523,19 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         }
     }
 
+    val catalogSearchIndex = remember(catalog) {
+        catalog.associate { provider ->
+            provider.internalName to listOf(
+                foldForSearch(provider.name),
+                foldForSearch(provider.internalName),
+                foldForSearch(provider.language.orEmpty()),
+                foldForSearch(provider.repoName)
+            )
+        }
+    }
     val availableItems = remember(
         catalog, extensionFilter, query, extensionSort, keptStates,
-        filters.extensionLanguages, filters.extensionTypes, typeGroups
+        filters.extensionLanguages, filters.extensionTypes, typeGroups, catalogSearchIndex
     ) {
         val q = foldForSearch(query)
         fun wasInstalled(provider: AvailableProvider) =
@@ -534,10 +556,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 typeGroups
             )
             val matchesQuery = q.isBlank() ||
-                foldForSearch(provider.name).contains(q) ||
-                foldForSearch(provider.internalName).contains(q) ||
-                foldForSearch(provider.language.orEmpty()).contains(q) ||
-                foldForSearch(provider.repoName).contains(q)
+                catalogSearchIndex[provider.internalName].orEmpty().any { it.contains(q) }
             matchesFilter && matchesLanguage && matchesType && matchesQuery
         }
         when (extensionSort) {
