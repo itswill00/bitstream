@@ -214,11 +214,12 @@ fun SettingsScreen(
             s.extra2.playerShowLockLabel, s.extra2.playerShowLockDesc,
             s.extra2.playerActionBarLabel, s.extra2.playerActionBarDesc,
             s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc,
-            s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc,
-            s.extra2.playerStatsLabel, s.extra2.playerStatsDesc,
             s.extra2.glassEffects, s.extra2.glassEffectsDesc,
             s.extra3.sectionNavigation, s.extra3.navAutoHide, s.extra3.navAutoHideDesc
-        )
+        ) || (BuildConfig.DEBUG && hit(
+            s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc,
+            s.extra2.playerStatsLabel, s.extra2.playerStatsDesc
+        ))
         val alertsVisible = hit(
             s.extra2.sectionAlerts,
             s.extra.episodeNotifications, s.extra.episodeNotificationsDesc,
@@ -549,17 +550,6 @@ fun SettingsScreen(
             }
         }
 
-        }
-
-        if (searching && !playbackVisible && !providersVisible && !appVisible &&
-            !alertsVisible && !networkVisible && !dataVisible && !debugVisible
-        ) {
-            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 14.dp else 24.dp))
-            Text(
-                text = s.noResults(query),
-                color = CloudMuted,
-                style = MaterialTheme.typography.bodyMedium
-            )
         }
 
         Spacer(Modifier.height(window.bottomPadding))
