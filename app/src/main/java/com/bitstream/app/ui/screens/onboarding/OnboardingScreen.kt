@@ -401,7 +401,7 @@ private fun SourcesStep(
     val window = LocalBitWindow.current
     val compact = window.isCompactLandscape
 
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val providerVersion = ProviderPrefs.version
     val disabledSet = remember(providerVersion) { ProviderPrefs.disabled(context) }
 
