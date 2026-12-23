@@ -30,6 +30,11 @@ internal object StremioTmdb {
     private val cache = ConcurrentHashMap<String, StremioMeta>()
     private val seasonGate = Semaphore(4)
 
+    /** Drops cached fallback metadata, e.g. after a TMDB key change. */
+    fun clearCache() {
+        cache.clear()
+    }
+
     suspend fun fetch(type: String, id: String): StremioMeta? = withContext(Dispatchers.IO) {
         val cacheKey = "$type|$id"
         cache[cacheKey]?.let { return@withContext it }

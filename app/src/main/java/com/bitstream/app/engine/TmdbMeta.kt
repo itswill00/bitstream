@@ -128,6 +128,7 @@ object TmdbMeta {
         imdbCache.clear()
         idCache.clear()
         matchCache.clear()
+        StremioTmdb.clearCache()
     }
 
     /**
