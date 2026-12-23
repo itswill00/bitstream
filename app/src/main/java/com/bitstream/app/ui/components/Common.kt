@@ -72,25 +72,21 @@ import com.bitstream.app.ui.theme.SmoothCornerShape
 // Neutral placeholder gradients for posters that have not loaded yet. They used
 // to carry the brand colours, which made a slow or failed poster stand out as a
 // blue or violet card against the monochrome UI.
-private val PosterBrushes = listOf(
+private val PosterGradients = listOf(
     listOf(Color(0xFF1A1D26), Color(0xFF2A2E3A)),
     listOf(Color(0xFF14161C), Color(0xFF23262F)),
     listOf(Color(0xFF1E2129), Color(0xFF31353F)),
     listOf(Color(0xFF171A21), Color(0xFF272B34)),
     listOf(Color(0xFF20232B), Color(0xFF343844)),
     listOf(Color(0xFF181B22), Color(0xFF282C36))
-).map { colors -> Brush.linearGradient(colors, Offset.Zero, Offset.Infinite) }
-
-private val PosterScrim = Brush.verticalGradient(
-    colors = listOf(Color.Transparent, Color(0x99000000))
 )
 
-private val ResumeScrim = Brush.verticalGradient(
-    0f to Color.Transparent,
-    0.62f to Color.Transparent,
-    0.86f to Color(0x66000000),
-    1f to Color(0xB3000000)
-)
+private fun posterBrush(index: Int): Brush =
+    Brush.linearGradient(
+        PosterGradients[index % PosterGradients.size],
+        Offset.Zero,
+        Offset.Infinite
+    )
 
 /**
  * The primary call to action as a liquid-glass pill: a translucent, tinted
@@ -370,7 +366,15 @@ fun ResumePosterCard(
     val context = LocalContext.current
     val interfaceRevision = InterfacePrefs.revision
     val showTitle = remember(interfaceRevision) { InterfacePrefs.showPosterTitle(context) }
-    val background = PosterBrushes[index % PosterBrushes.size]
+    val background = remember(index) { posterBrush(index) }
+    val scrim = remember {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.62f to Color.Transparent,
+            0.86f to Color(0x66000000),
+            1f to Color(0xB3000000)
+        )
+    }
     Column(modifier = modifier.width(width)) {
         Box(
             modifier = Modifier
@@ -390,7 +394,7 @@ fun ResumePosterCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ResumeScrim)
+                    .background(scrim)
             )
             ResumeProgressBadge(
                 progress = progress,
@@ -487,7 +491,10 @@ fun RemotePosterCard(
     val showTitle = remember(interfaceRevision) { InterfacePrefs.showPosterTitle(context) }
     val showProvider = remember(interfaceRevision) { InterfacePrefs.showPosterProvider(context) }
     val showRating = remember(interfaceRevision) { InterfacePrefs.showPosterRating(context) }
-    val background = PosterBrushes[index % PosterBrushes.size]
+    val background = remember(index) { posterBrush(index) }
+    val scrim = remember {
+        Brush.verticalGradient(colors = listOf(Color.Transparent, Color(0x99000000)))
+    }
     Column(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(width))
@@ -510,7 +517,7 @@ fun RemotePosterCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(PosterScrim)
+                    .background(scrim)
             )
             if (rating != null && showRating) {
                 Row(

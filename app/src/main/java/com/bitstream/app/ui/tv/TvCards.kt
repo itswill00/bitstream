@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,10 +29,6 @@ import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.CloudWhite
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
-
-private val TvPosterScrim = Brush.verticalGradient(
-    listOf(Color.Transparent, Color(0x99000000))
-)
 
 /**
  * Poster tile for TV rows and grids. The whole tile is one focus target so the
@@ -49,6 +46,9 @@ fun TvPosterCard(
     progress: Float? = null,
     rating: Double? = null
 ) {
+    val scrim = remember {
+        Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
+    }
     TvFocusable(
         onClick = onClick,
         modifier = modifier.width(width),
@@ -77,7 +77,7 @@ fun TvPosterCard(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(TvPosterScrim)
+                        .background(scrim)
                 )
                 if (rating != null && rating > 0.0) {
                     Box(
