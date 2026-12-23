@@ -8,9 +8,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Intro / recap / credits timestamps for the "Skip intro" and "Skip credits"
- * buttons, fetched from TheIntroDB (https://theintrodb.org), the same keyless API
- * CloudStream uses. Best effort: anything that fails simply yields no stamps, and
- * the player falls back to its manual "Skip intro" seconds.
+ * buttons, fetched from the same keyless sources CloudStream uses: AniSkip,
+ * TheIntroDB and IntroDb. Best effort: anything that fails yields no stamps.
  */
 object SkipStamps {
     enum class Kind(val prefKey: String) {
@@ -24,6 +23,7 @@ object SkipStamps {
 
     private const val HOST = "https://api.theintrodb.org"
     private const val ANI_HOST = "https://api.aniskip.com"
+    private const val INTRODB_HOST = "https://api.introdb.app"
     private const val MAX_CACHE = 200
     private const val END_GUARD_MS = 301L
     private val cache = ConcurrentHashMap<String, List<Stamp>>()
@@ -45,9 +45,10 @@ object SkipStamps {
             stamp.kind.prefKey in allowedTypes
 
     /**
-     * Skip timestamps for the current title/episode from both sources, merged and
-     * sorted. [tmdbId] drives TheIntroDB; [malId] plus [episodeNumber] drives
-     * AniSkip for anime. Either source may be missing and is then skipped.
+     * Skip timestamps for the current title/episode. Sources are tried in
+     * CloudStream order and the first non-empty result wins: AniSkip for anime
+     * (via [malId] and [episodeNumber]), TheIntroDB via [tmdbId], then IntroDb
+     * via [resolveImdbId] when the earlier sources had nothing.
      */
     suspend fun load(
         tmdbId: Int,
@@ -56,14 +57,17 @@ object SkipStamps {
         episode: Int?,
         malId: Int? = null,
         episodeNumber: Int? = null,
-        durationMs: Long = 0L
+        durationMs: Long = 0L,
+        resolveImdbId: (suspend () -> String?)? = null
     ): List<Stamp> = withContext(Dispatchers.IO) {
         val introId = tmdbId.takeIf { it > 0 }
         val aniMal = malId?.takeIf { it > 0 }
         val aniEp = episodeNumber?.takeIf { it > 0 }
         val canIntro = introId != null && (!isTv || (season != null && episode != null))
         val canAni = aniMal != null && aniEp != null
-        if (!canIntro && !canAni) return@withContext emptyList()
+        val canIntroDb = isTv && season != null && episode != null &&
+            resolveImdbId != null
+        if (!canIntro && !canAni && !canIntroDb) return@withContext emptyList()
 
         // AniSkip takes the episode length when known, so a lookup made before
         // the player reported duration must not be reused after it arrives.
@@ -72,18 +76,25 @@ object SkipStamps {
         cache[key]?.let { return@withContext it }
 
         val stamps = catchingCancellation {
-            // Match CloudStream: use the first source with results instead of
-            // merging two databases, which could stack different ranges for the
-            // same opening/ending.
             val ani = if (canAni) aniSkip(aniMal, aniEp, durationMs) else emptyList()
-            val picked = if (ani.isNotEmpty()) {
-                ani
-            } else if (canIntro) {
+            val intro = if (ani.isEmpty() && canIntro) {
                 theIntroDb(introId, isTv, season, episode, durationMs)
             } else {
                 emptyList()
             }
-            picked.sortedBy { it.startMs }
+            val fallback = if (ani.isEmpty() && intro.isEmpty() && canIntroDb) {
+                val imdb = catchingCancellation { resolveImdbId() }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                if (imdb != null) {
+                    introDb(imdb, season, episode, durationMs)
+                } else {
+                    emptyList()
+                }
+            } else {
+                emptyList()
+            }
+            (ani.ifEmpty { intro }).ifEmpty { fallback }.sortedBy { it.startMs }
         }.getOrDefault(emptyList())
 
         // Do not cache an empty result: it may just be a transient network error,
@@ -127,6 +138,44 @@ object SkipStamps {
                 addAll(read("preview", Kind.Preview))
             }.sortedBy { it.startMs }
         }.getOrDefault(emptyList())
+    }
+
+    /** IntroDb (introdb.app), a keyless IMDB-keyed fallback CloudStream uses. */
+    private suspend fun introDb(
+        imdbId: String,
+        season: Int,
+        episode: Int,
+        durationMs: Long
+    ): List<Stamp> = catchingCancellation {
+        val url = "$INTRODB_HOST/segments?imdb_id=$imdbId&season=$season&episode=$episode"
+        val root = JSONObject(app.get(url).text)
+        listOfNotNull(
+            parseIntroDbSegment(root.optJSONObject("intro"), Kind.Intro, durationMs),
+            parseIntroDbSegment(root.optJSONObject("recap"), Kind.Recap, durationMs),
+            parseIntroDbSegment(root.optJSONObject("outro"), Kind.Credits, durationMs)
+        ).sortedBy { it.startMs }
+    }.getOrDefault(emptyList())
+
+    internal fun parseIntroDbSegment(
+        obj: JSONObject?,
+        kind: Kind,
+        durationMs: Long
+    ): Stamp? {
+        if (obj == null) return null
+        val start = when {
+            obj.has("start_ms") -> obj.optLong("start_ms")
+            obj.has("start_sec") -> obj.optDouble("start_sec", Double.NaN)
+                .takeUnless { it.isNaN() }?.times(1000.0)?.toLong() ?: -1L
+            else -> -1L
+        }
+        val end = when {
+            obj.has("end_ms") -> obj.optLong("end_ms")
+            obj.has("end_sec") -> obj.optDouble("end_sec", Double.NaN)
+                .takeUnless { it.isNaN() }?.times(1000.0)?.toLong() ?: durationMs
+            else -> durationMs
+        }
+        if (start < 0 || end <= start) return null
+        return Stamp(kind, start, end)
     }
 
     /**

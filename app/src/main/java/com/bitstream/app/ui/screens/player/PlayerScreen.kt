@@ -1226,7 +1226,8 @@ fun PlayerScreen(
             episode = currentSubEpisode,
             malId = malId,
             episodeNumber = currentSubEpisode,
-            durationMs = playerDurationMs
+            durationMs = playerDurationMs,
+            resolveImdbId = { TmdbMeta.imdbId(title, year, isTv) }
         )
     }
 
