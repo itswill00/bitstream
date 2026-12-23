@@ -67,9 +67,12 @@ fun TmdbSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val window = LocalBitWindow.current
     var apiKey by remember { mutableStateOf(TmdbPrefs.apiKey(context)) }
+    var savedKey by remember { mutableStateOf(apiKey) }
     val latestKey by rememberUpdatedState(apiKey)
 
     fun persist(value: String) {
+        if (value == savedKey) return
+        savedKey = value
         TmdbPrefs.setApiKey(context, value)
         TmdbMeta.clearCache()
         TmdbGenres.clearCache()
