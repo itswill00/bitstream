@@ -917,6 +917,7 @@ data class BitStringsExtra4(
     val smTitleShort: String = "Smooth motion",
     val smExperimentalTag: String = "(experimental) unstable",
     val playerSettings: String = "Player settings",
+    val playerVideo: String = "Video",
     val aspectFit: String = "Fit",
     val aspectZoom: String = "Zoom",
     val aspectFill: String = "Fill",
