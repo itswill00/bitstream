@@ -139,7 +139,6 @@ internal object SettingsSearch {
                 s.dataStorage, s.extra.backupTitle, s.extra.backupDesc,
                 s.clearWatchHistory, s.clearWatchHistoryDesc,
                 s.clearSearches, s.clearSearchesDesc,
-                s.clearCache, s.clearCacheDesc,
                 s.clearMyList, s.clearMyListDesc,
                 s.extra4.storageTitle, s.extra4.storageDesc,
                 s.extra4.storageCacheTitle, s.extra4.storageCacheDesc,
