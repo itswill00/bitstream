@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SettingsPrefs
@@ -75,6 +77,13 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun SmoothMotionSettingsScreen(onBack: () -> Unit) {
+    if (!BuildConfig.DEBUG) {
+        // A restored navigation state from a debug build can still point here
+        // after an update; leave immediately instead of showing a dead page.
+        LaunchedEffect(Unit) { onBack() }
+        Box(Modifier.fillMaxSize().background(Ink))
+        return
+    }
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
