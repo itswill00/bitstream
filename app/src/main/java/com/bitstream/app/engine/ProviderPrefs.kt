@@ -38,6 +38,7 @@ object ProviderPrefs {
 
     /** Notify Compose readers after a change that is not a provider toggle. */
     fun bumpVersion() {
+        ProviderSearchCache.clear()
         versionState.intValue++
     }
 

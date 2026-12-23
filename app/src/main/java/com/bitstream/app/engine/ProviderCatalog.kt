@@ -215,6 +215,9 @@ suspend fun installProvider(context: Context, available: AvailableProvider): Boo
         installed
     }
     // Home, Search and Sources cache their provider lists keyed on this revision.
-    if (ok) ProviderPrefs.bumpVersion()
+    if (ok) {
+        ProviderPrefs.bumpVersion()
+        HomeFeedCache.clear(context)
+    }
     return ok
 }
