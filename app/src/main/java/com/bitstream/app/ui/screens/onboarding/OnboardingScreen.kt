@@ -435,16 +435,26 @@ private fun SourcesStep(
     }
 
     // The megarepo can bring hundreds of extensions, so a search field keeps the
-    // step usable instead of one enormous scroll.
+    // step usable instead of one enormous scroll. Fold the searchable fields
+    // once per catalog instead of on every typed character.
+    val providerSearchIndex = remember(providers) {
+        providers.associate { provider ->
+            "${provider.internalName}|${provider.repoUrl}" to listOf(
+                foldForSearch(provider.name),
+                foldForSearch(provider.internalName),
+                foldForSearch(provider.language.orEmpty())
+            )
+        }
+    }
     val foldedQuery = foldForSearch(query)
-    val visible = remember(providers, foldedQuery) {
+    val visible = remember(providers, foldedQuery, providerSearchIndex) {
         if (foldedQuery.isBlank()) {
             providers
         } else {
-            providers.filter {
-                foldForSearch(it.name).contains(foldedQuery) ||
-                    foldForSearch(it.internalName).contains(foldedQuery) ||
-                    foldForSearch(it.language.orEmpty()).contains(foldedQuery)
+            providers.filter { provider ->
+                providerSearchIndex["${provider.internalName}|${provider.repoUrl}"]
+                    .orEmpty()
+                    .any { it.contains(foldedQuery) }
             }
         }
     }

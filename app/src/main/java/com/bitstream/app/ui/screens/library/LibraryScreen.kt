@@ -141,13 +141,22 @@ fun LibraryScreen(
     val watchUpdatedAt = remember(watchRevision, listRevision) {
         WatchStore.all(context).associate { watchKey(it.apiName, it.title) to it.updatedAt }
     }
-    val visibleList = remember(listEntries, listQuery, listSort, watchUpdatedAt) {
+    val listSearchIndex = remember(listEntries) {
+        listEntries.associate { entry ->
+            entry.key to Pair(
+                foldForSearch(entry.title),
+                foldForSearch(entry.apiName.orEmpty())
+            )
+        }
+    }
+    val visibleList = remember(listEntries, listQuery, listSort, watchUpdatedAt, listSearchIndex) {
         val q = foldForSearch(listQuery)
         val filtered = if (q.isBlank()) {
             listEntries
         } else {
-            listEntries.filter {
-                foldForSearch(it.title).contains(q) || foldForSearch(it.apiName.orEmpty()).contains(q)
+            listEntries.filter { entry ->
+                val fields = listSearchIndex[entry.key] ?: return@filter false
+                fields.first.contains(q) || fields.second.contains(q)
             }
         }
         when (listSort) {
