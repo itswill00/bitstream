@@ -38,12 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
-import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.RecentSearches
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SettingsPrefs
-import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.data.UpdatePrefs
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistStore
@@ -64,7 +62,6 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RowDivider
 import com.bitstream.app.ui.components.SettingsGroup
 import com.bitstream.app.ui.components.SettingsMasonry
-import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.SettingsRow
 import com.bitstream.app.ui.components.SettingsToggleRow
@@ -130,10 +127,6 @@ fun SettingsScreen(
         NoticeBus.show(message)
     }
 
-    fun openUrl(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -178,46 +171,6 @@ fun SettingsScreen(
         if (!searching) {
             Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
             AboutCard(onOpenAbout)
-
-            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
-            Pressable(
-                onClick = {
-                    SupportPromptPrefs.markSupportOpened(context)
-                    openUrl(AppInfo.DONATION_URL)
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SettingsIcon(R.drawable.ic_set_heart)
-                    Spacer(Modifier.width(13.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = s.extra.support,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = BitCyan,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = s.extra.supportDesc,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CloudMuted,
-                            maxLines = 2
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "›",
-                        color = Color(0xFF5F6675),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                }
-            }
         }
 
         val visibleGroupCount = listOf(
@@ -225,8 +178,8 @@ fun SettingsScreen(
             networkVisible, dataVisible, debugVisible
         ).count { it }
         if (visibleGroupCount > 0) {
-            // The banner above is outside the masonry, so its first group had no
-            // gap before the playback label and sat right against the card.
+            // The About card above is outside the masonry, so the first group
+            // needs its own gap before the group label.
             Spacer(Modifier.height(if (window.isCompactLandscape) 14.dp else 18.dp))
         } else if (searching) {
             EmptyState(
