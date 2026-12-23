@@ -132,8 +132,9 @@ when Android asks.
 - **Import a subtitle** from a local file or a pasted URL.
 - Automatic subtitle selection based on your preferred language, with a
   downloaded-file cache and format detection for SRT, VTT, ASS and TTML.
-- **Skip intro / recap / credits** from TheIntroDB and AniSkip, including a
-  configurable auto-skip countdown.
+- **Skip intro / recap / credits** from AniSkip, TheIntroDB and IntroDb,
+  including an instant or timed auto-skip countdown with selectable segment
+  types.
 
 ### Library and settings
 
