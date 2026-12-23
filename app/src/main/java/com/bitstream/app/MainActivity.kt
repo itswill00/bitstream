@@ -224,12 +224,7 @@ class MainActivity : ComponentActivity() {
             val context = LocalContext.current
             val configuration = LocalConfiguration.current
             val lang = remember(configuration) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    configuration.locales[0].language
-                } else {
-                    @Suppress("DEPRECATION")
-                    configuration.locale.language
-                }
+                configuration.locales[0].language
             }
             var onboarding by remember { mutableStateOf(!OnboardingPrefs.isDone(context)) }
             // Authoritative window from onConfigurationChanged; the resources

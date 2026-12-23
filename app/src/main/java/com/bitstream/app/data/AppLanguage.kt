@@ -2,7 +2,6 @@ package com.bitstream.app.data
 
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
 import java.util.Locale
 
 /**
@@ -76,12 +75,7 @@ object AppLanguage {
     fun current(ctx: Context): String {
         tag(ctx)?.let { return it }
         val config = ctx.resources.configuration
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            config.locales[0].language
-        } else {
-            @Suppress("DEPRECATION")
-            config.locale.language
-        }
+        return config.locales[0].language
     }
 
     fun set(ctx: Context, tag: String?) {
@@ -98,12 +92,7 @@ object AppLanguage {
             // by an earlier choice, or formatting and lowercasing stay on the old
             // language until the process restarts.
             val config = base.resources.configuration
-            val system = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                config.locales[0]
-            } else {
-                @Suppress("DEPRECATION")
-                config.locale
-            }
+            val system = config.locales[0]
             if (system != null) Locale.setDefault(system)
             return base
         }

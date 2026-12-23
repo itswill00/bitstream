@@ -641,9 +641,7 @@ private fun needsNotificationPermission(ctx: Context): Boolean =
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
 
-/** Pre-Android 6 has no battery optimization, so the app counts as exempt. */
 private fun isIgnoringBatteryOptimizations(ctx: Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
     val power = ctx.getSystemService(PowerManager::class.java) ?: return true
     return power.isIgnoringBatteryOptimizations(ctx.packageName)
 }

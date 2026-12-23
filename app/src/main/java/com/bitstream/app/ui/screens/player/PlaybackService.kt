@@ -61,17 +61,9 @@ class PlaybackService : Service() {
             if (keepNotification) {
                 // Paused playback: leave the media notification in the shade so it
                 // can be tapped to resume, while dropping the foreground slot.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                } else {
-                    @Suppress("DEPRECATION")
-                    stopForeground(false)
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopForeground(STOP_FOREGROUND_DETACH)
             } else {
-                @Suppress("DEPRECATION")
-                stopForeground(true)
+                stopForeground(STOP_FOREGROUND_REMOVE)
             }
         }
         super.onDestroy()
