@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -263,8 +264,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
     val listState = rememberLazyListState()
 
-    var tab by remember { mutableIntStateOf(TAB_PROVIDERS) }
-    var query by remember { mutableStateOf("") }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_PROVIDERS) }
+    var query by rememberSaveable { mutableStateOf("") }
     // Bumped when the loaded plugin registry changes. It refreshes the provider
     // and installed-extension lists, but must not refetch the catalog.
     var version by remember { mutableIntStateOf(0) }
