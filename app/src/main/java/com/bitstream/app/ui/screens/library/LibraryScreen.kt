@@ -29,9 +29,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,14 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,8 +68,8 @@ import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.ConfirmDialog
+import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.Pressable
-import com.bitstream.app.ui.components.SearchGlyph
 import com.bitstream.app.ui.components.remainingLabel
 import com.bitstream.app.ui.components.timeAgo
 import com.bitstream.app.ui.components.ProgressTrack
@@ -93,7 +86,6 @@ import com.bitstream.app.ui.navigation.LibraryTabRequest
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.BitCyan
-import com.bitstream.app.ui.theme.CloudFaint
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
@@ -690,64 +682,13 @@ private fun LibraryToolbar(
     onDone: () -> Unit,
     doneLabel: String
 ) {
-    val focusManager = LocalFocusManager.current
     val window = LocalBitWindow.current
-    val strings = LocalStrings.current
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = window.pagePadding)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(SmoothCornerShape(18.dp))
-                .background(InkSurfaceVariant)
-                .padding(start = 16.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SearchGlyph(size = 20.dp, color = CloudMuted)
-            Spacer(Modifier.width(12.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = extra.librarySearchHint,
-                        color = CloudFaint,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    cursorBrush = SolidColor(BitCyan),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (query.isNotEmpty()) {
-                Spacer(Modifier.width(6.dp))
-                Pressable(
-                    onClick = {
-                        onQueryChange("")
-                        focusManager.clearFocus()
-                    },
-                    modifier = Modifier.semantics { contentDescription = strings.clear }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(InkSurface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = "✕", color = CloudMuted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
+        GlassSearchField(
+            value = query,
+            placeholder = extra.librarySearchHint,
+            onChange = onQueryChange
+        )
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier
