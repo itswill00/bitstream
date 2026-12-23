@@ -64,6 +64,7 @@ object TmdbMeta {
     private val cache = ConcurrentHashMap<String, Enrichment>()
     private val imdbCache = ConcurrentHashMap<String, String>()
     private val idCache = ConcurrentHashMap<String, Int>()
+    private val matchCache = ConcurrentHashMap<String, Pair<Int, Boolean>>()
 
     /** Clears a cache once it fills up, so a long session cannot grow it forever. */
     private fun <K, V> ConcurrentHashMap<K, V>.boundedPut(key: K, value: V) {
@@ -126,6 +127,7 @@ object TmdbMeta {
         cache.clear()
         imdbCache.clear()
         idCache.clear()
+        matchCache.clear()
     }
 
     /**
@@ -250,16 +252,22 @@ object TmdbMeta {
         isTv: Boolean,
         year: Int?
     ): Pair<Int, Boolean>? {
+        val clean = title.trim()
+        if (clean.isBlank()) return null
+        val cacheKey = "$clean|$year|$isTv"
+        matchCache[cacheKey]?.let { return it }
         val root = getJson(
             "search/multi",
             mapOf(
-                "query" to title,
+                "query" to clean,
                 "language" to "en-US",
                 "include_adult" to "false"
             )
         )
         val results = root.optJSONArray("results") ?: return null
-        return pickBestTmdbMatch(results, isTv, year)
+        val match = pickBestTmdbMatch(results, isTv, year) ?: return null
+        matchCache.boundedPut(cacheKey, match)
+        return match
     }
 
     private suspend fun fetchDetails(id: Int, tv: Boolean): Details {
