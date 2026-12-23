@@ -197,6 +197,10 @@ fun SectionLabel(text: String, @DrawableRes icon: Int? = null) {
     }
 }
 
+private val SettingsIconBrush = Brush.verticalGradient(
+    listOf(Color(0xFF262B37), Color(0xFF15171E))
+)
+
 /**
  * The leading icon of a settings row: a line glyph on a soft frosted tile.
  *
@@ -215,7 +219,7 @@ fun SettingsIcon(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF262B37), Color(0xFF15171E))))
+            .background(SettingsIconBrush)
             .border(1.dp, Color(0x14FFFFFF), shape),
         contentAlignment = Alignment.Center
     ) {

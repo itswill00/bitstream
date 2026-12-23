@@ -129,6 +129,13 @@ private sealed interface FeedState {
     data class Ready(val sections: List<HomeSection>) : FeedState
 }
 
+private val HeroTopScrim = Brush.verticalGradient(
+    listOf(Color(0x99000000), Color.Transparent)
+)
+private val HeroBottomScrim = Brush.verticalGradient(
+    listOf(Color.Transparent, Color(0xE6000000))
+)
+
 /** A poster on Home that a long-press can act on. */
 private sealed interface HomePoster {
     data class Live(val item: LiveResult) : HomePoster
@@ -926,14 +933,14 @@ private fun HeroSlide(
                 .fillMaxWidth()
                 .height(if (compact) 96.dp else 130.dp)
                 .align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
+                .background(HeroTopScrim)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (compact) 180.dp else 280.dp)
                 .align(Alignment.BottomCenter)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+                .background(HeroBottomScrim)
         )
 
         item.type?.takeIf { it.isNotBlank() }?.let { typeLabel(it) }?.let { label ->
