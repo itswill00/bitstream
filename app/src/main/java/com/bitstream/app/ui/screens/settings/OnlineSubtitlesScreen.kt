@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -62,10 +64,12 @@ import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -120,6 +124,7 @@ fun OnlineSubtitlesScreen(onBack: () -> Unit) {
 private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val configured = remember(version) { provider.isConfigured(context) }
     var enabled by remember(version) {
         mutableStateOf(SubtitleProviderPrefs.isEnabled(context, provider.id))
@@ -131,7 +136,20 @@ private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () ->
             .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
             .padding(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = enabled,
+                    role = Role.Switch,
+                    onValueChange = {
+                        haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                        enabled = it
+                        SubtitleProviderPrefs.setEnabled(context, provider.id, it)
+                    }
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             SettingsIcon(R.drawable.ic_set_cloud_cc)
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
@@ -157,11 +175,8 @@ private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () ->
             }
             BitToggle(
                 checked = enabled,
-                onCheckedChange = {
-                    enabled = it
-                    SubtitleProviderPrefs.setEnabled(context, provider.id, it)
-                },
-                contentDescription = provider.name
+                onCheckedChange = {},
+                visualOnly = true
             )
         }
 
