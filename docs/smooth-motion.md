@@ -3,6 +3,10 @@
 > **Experimental and unstable.** Frame interpolation can flicker, stutter, or
 > corrupt the video on some devices and sources. It is off by default and should
 > be treated as a testing feature.
+>
+> **Debug builds only.** Release builds do not create the controller, expose the
+> settings page, or show the player chip/stats. The feature stays in the source
+> for testing until it is stable enough to ship.
 
 An optional player feature that turns 24, 25 or 30 fps video into 60, 90 or
 120 fps by drawing in-between frames on the GPU. It is off by default: it costs

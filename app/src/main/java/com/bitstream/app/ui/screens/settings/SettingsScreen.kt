@@ -153,7 +153,6 @@ fun SettingsScreen(
         // One predicate per group, so a search keeps only the groups that match.
         val playbackVisible = hit(
             s.sectionPlayback, s.player, s.playerDesc,
-            s.extra2.smoothMotion, s.extra2.smoothMotionDesc,
             s.subtitleSettings, s.subtitleSettingsDesc,
             s.onlineSubtitles, s.onlineSubtitlesDesc,
             // Labels inside the Player, Smooth motion, Subtitle and Online
@@ -179,14 +178,16 @@ fun SettingsScreen(
             s.extra2.autoPipTitle, s.extra2.autoPipDesc,
             s.extra2.softwareDecodingTitle, s.extra2.softwareDecodingDesc,
             s.extra2.sectionPerformance, s.extra2.sectionSkip,
-            s.extra2.smRateCap, s.extra2.smShowStats,
-            s.extra2.smToggleDesc, s.extra2.smToggleStatsDesc,
-            s.extra2.smMatchScreen, s.extra2.smNotesSection,
-            s.extra2.smStatusSection, s.extra2.smBatteryNote,
             s.osUsername, s.osPassword, s.osApiKey, s.osSignIn, s.osSignOut,
             s.extra2.subtitleProvidersHint, s.extra2.signOutConfirm,
             s.extra4.tmdbTitle, s.extra4.tmdbDesc, s.extra4.tmdbApiKey
-        )
+        ) || (BuildConfig.DEBUG && hit(
+            s.extra2.smoothMotion, s.extra2.smoothMotionDesc,
+            s.extra2.smRateCap, s.extra2.smShowStats,
+            s.extra2.smToggleDesc, s.extra2.smToggleStatsDesc,
+            s.extra2.smMatchScreen, s.extra2.smNotesSection,
+            s.extra2.smStatusSection, s.extra2.smBatteryNote
+        ))
         val providersVisible = hit(
             s.extra2.tabProviders, s.sourceProvider, s.sourceProviderDesc,
             s.extra4.stremioTitle, s.extra4.stremioDesc
@@ -336,11 +337,13 @@ fun SettingsScreen(
                     R.drawable.ic_set_play_circle,
                     s.player, s.playerDesc, onOpenPlayerSettings
                 )
-                RowDivider()
-                SettingsRow(
-                    R.drawable.ic_set_motion,
-                    s.extra2.smoothMotion, s.extra2.smoothMotionDesc, onOpenSmoothMotion
-                )
+                if (BuildConfig.DEBUG) {
+                    RowDivider()
+                    SettingsRow(
+                        R.drawable.ic_set_motion,
+                        s.extra2.smoothMotion, s.extra2.smoothMotionDesc, onOpenSmoothMotion
+                    )
+                }
                 RowDivider()
                 SettingsRow(
                     R.drawable.ic_set_captions,

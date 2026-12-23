@@ -188,6 +188,7 @@ import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationEffect
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationStatus
 import io.github.ivorisnoob.smoothmotion.ui.keepKnownAspectRatio
 import io.github.ivorisnoob.smoothmotion.ui.releaseKnownAspectRatio
+import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.SupportPromptPrefs
@@ -674,7 +675,9 @@ fun PlayerScreen(
     var showStatsOverlay by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
     // Smooth motion choices are hoisted so the player sheet, the engine and the
     // display mode lock all read the same values.
-    var smoothEnabled by remember { mutableStateOf(!isTv && SettingsPrefs.smoothMotion(context)) }
+    var smoothEnabled by remember {
+        mutableStateOf(BuildConfig.DEBUG && !isTv && SettingsPrefs.smoothMotion(context))
+    }
     var smoothCap by remember { mutableIntStateOf(SettingsPrefs.smoothMotionMaxFps(context)) }
     // Highest mode at the current resolution. "Match screen" asks for the panel
     // rate, so the output does not beat against the panel.
@@ -7073,6 +7076,9 @@ private fun createSmoothMotion(
     smoothEnabled: Boolean,
     initialTarget: Int
 ): MotionController? = runCatching {
+    // Frame interpolation is still experimental: keep it available in debug
+    // builds for testing, but out of the release player until it is stable.
+    if (!BuildConfig.DEBUG) return@runCatching null
     if (isTv) return@runCatching null
     if (!FrameInterpolationSupport.isSupported(context)) return@runCatching null
     val motion = MotionController(context, exo).apply {

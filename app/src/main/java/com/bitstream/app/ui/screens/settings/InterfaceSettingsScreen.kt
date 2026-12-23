@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.ui.glass.GlassPolicy
@@ -252,15 +253,17 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
                 playerIconsOnly = it
                 InterfacePrefs.setPlayerIconsOnly(context, it)
             }
-            RowDivider()
-            SettingsToggleRow(R.drawable.ic_set_stats, s.extra2.playerStatsLabel, s.extra2.playerStatsDesc, playerStats) {
-                playerStats = it
-                InterfacePrefs.setPlayerShowStats(context, it)
-            }
-            RowDivider()
-            SettingsToggleRow(R.drawable.ic_set_motion, s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc, playerSmooth) {
-                playerSmooth = it
-                InterfacePrefs.setPlayerShowSmooth(context, it)
+            if (BuildConfig.DEBUG) {
+                RowDivider()
+                SettingsToggleRow(R.drawable.ic_set_stats, s.extra2.playerStatsLabel, s.extra2.playerStatsDesc, playerStats) {
+                    playerStats = it
+                    InterfacePrefs.setPlayerShowStats(context, it)
+                }
+                RowDivider()
+                SettingsToggleRow(R.drawable.ic_set_motion, s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc, playerSmooth) {
+                    playerSmooth = it
+                    InterfacePrefs.setPlayerShowSmooth(context, it)
+                }
             }
         }
 

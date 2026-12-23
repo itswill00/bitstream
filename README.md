@@ -114,13 +114,11 @@ when Android asks.
   retry and storage usage in Library.
 - **Picture in picture** with play/pause and next-episode actions, auto-enter on
   Android 12+ and a source-rect transition.
-- **Smooth motion (experimental) - unstable**: optional GPU frame interpolation
-  with 60/90/120 fps caps and a tuning page. Off by default.
 - **Lock-screen and notification controls** through a media session, plus
   play-in-another-app hand-off.
 - Sleep timer, volume boost, software decoding preference, a replayable
-  first-run gesture guide, playback error details that can be copied for a bug
-  report, and a live playback stats overlay.
+  first-run gesture guide, and playback error details that can be copied for a
+  bug report.
 
 ### Subtitles
 
@@ -146,7 +144,7 @@ when Android asks.
   sizes, plus clear history, searches, cache and list. Clearing cache keeps
   offline downloads, history, lists and settings.
 - **Connections**, network (DNS over HTTPS and HTTP/SOCKS proxy), interface,
-  player, subtitle and smooth-motion pages.
+  player and subtitle pages.
 - In-app **logs and bug report** with clipboard and GitHub issue helpers.
 
 ## Design language
