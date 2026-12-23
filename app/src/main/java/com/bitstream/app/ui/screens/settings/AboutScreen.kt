@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +59,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
     val s = LocalStrings.current
@@ -103,7 +106,10 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
         }
 
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 11.dp else 18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             PillButton(s.openRepository, R.drawable.ic_set_code) { openUrl(AppInfo.GITHUB_REPO_URL) }
             PillButton(s.shareApp, R.drawable.ic_set_share) {
                 val intent = Intent(Intent.ACTION_SEND).apply {
