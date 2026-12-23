@@ -101,6 +101,9 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterMinWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -194,46 +197,49 @@ fun LibraryScreen(
         }
     }
     var downloadSpeeds by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     // Poll on every tab: the header count and the Downloads badge read this list,
     // and refreshing only on tab 2 left them stale while a download finished.
-    LaunchedEffect(tab) {
-        // The download index and the cache live on disk, so every read runs off
-        // the main thread; the first is done here for an immediate first paint.
-        val initial = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context) }
-        downloads = initial
-        var prevBytes = initial.associate { it.url to it.bytesDownloaded }
-        var prevTime = System.currentTimeMillis()
-        while (true) {
-            // Tick every second only while the Downloads tab is open or a transfer
-            // is live. Otherwise back off so an idle Library is not polled hard.
-            val busy = tab == 2 || downloads.any {
-                it.state == Download.STATE_DOWNLOADING ||
-                    it.state == Download.STATE_QUEUED
-            }
-            delay(if (busy) 1_000 else 5_000)
-            val now = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context) }
-            val time = System.currentTimeMillis()
-            if (tab == 2) {
-                val seconds = ((time - prevTime).coerceAtLeast(1)) / 1000.0
-                downloadSpeeds = buildMap {
-                    now.forEach { row ->
-                        val before = prevBytes[row.url]
-                        if (before != null && row.state == Download.STATE_DOWNLOADING &&
-                            row.bytesDownloaded >= before
-                        ) {
-                            put(row.url, ((row.bytesDownloaded - before) / seconds).toLong())
+    LaunchedEffect(tab, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // The download index and the cache live on disk, so every read runs off
+            // the main thread; the first is done here for an immediate first paint.
+            val initial = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context) }
+            downloads = initial
+            var prevBytes = initial.associate { it.url to it.bytesDownloaded }
+            var prevTime = System.currentTimeMillis()
+            while (true) {
+                // Tick every second only while the Downloads tab is open or a transfer
+                // is live. Otherwise back off so an idle Library is not polled hard.
+                val busy = tab == 2 || downloads.any {
+                    it.state == Download.STATE_DOWNLOADING ||
+                        it.state == Download.STATE_QUEUED
+                }
+                delay(if (busy) 1_000 else 5_000)
+                val now = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context) }
+                val time = System.currentTimeMillis()
+                if (tab == 2) {
+                    val seconds = ((time - prevTime).coerceAtLeast(1)) / 1000.0
+                    downloadSpeeds = buildMap {
+                        now.forEach { row ->
+                            val before = prevBytes[row.url]
+                            if (before != null && row.state == Download.STATE_DOWNLOADING &&
+                                row.bytesDownloaded >= before
+                            ) {
+                                put(row.url, ((row.bytesDownloaded - before) / seconds).toLong())
+                            }
                         }
                     }
+                    freeBytes = withContext(Dispatchers.IO) {
+                        runCatching {
+                            android.os.StatFs(OfflineStore.cacheDir(context).path).availableBytes
+                        }.getOrDefault(0L)
+                    }
                 }
-                freeBytes = withContext(Dispatchers.IO) {
-                    runCatching {
-                        android.os.StatFs(OfflineStore.cacheDir(context).path).availableBytes
-                    }.getOrDefault(0L)
-                }
+                downloads = now
+                prevBytes = now.associate { it.url to it.bytesDownloaded }
+                prevTime = time
             }
-            downloads = now
-            prevBytes = now.associate { it.url to it.bytesDownloaded }
-            prevTime = time
         }
     }
 

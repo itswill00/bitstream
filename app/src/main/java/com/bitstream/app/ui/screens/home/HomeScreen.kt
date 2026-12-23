@@ -109,6 +109,9 @@ import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.tv.LocalIsTv
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -741,23 +744,26 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
         mutableStateOf(WatchlistStore.contains(context, current.url))
     }
 
-    LaunchedEffect(count, autoRotate) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(count, autoRotate, lifecycleOwner) {
         if (autoRotate && count > 1) {
-            while (true) {
-                val pageBeforeWait = pagerState.currentPage
-                delay(6_500)
-                // A manual swipe during the wait changes the page; restart the
-                // whole interval instead of advancing straight after the user
-                // just chose a slide.
-                if (pagerState.isScrollInProgress || pagerState.currentPage != pageBeforeWait) {
-                    continue
-                }
-                try {
-                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                } catch (c: CancellationException) {
-                    // A user drag cancels the animation. Only stop rotating when
-                    // this coroutine itself was cancelled, not on a drag.
-                    currentCoroutineContext().ensureActive()
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    val pageBeforeWait = pagerState.currentPage
+                    delay(6_500)
+                    // A manual swipe during the wait changes the page; restart the
+                    // whole interval instead of advancing straight after the user
+                    // just chose a slide.
+                    if (pagerState.isScrollInProgress || pagerState.currentPage != pageBeforeWait) {
+                        continue
+                    }
+                    try {
+                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                    } catch (c: CancellationException) {
+                        // A user drag cancels the animation. Only stop rotating when
+                        // this coroutine itself was cancelled, not on a drag.
+                        currentCoroutineContext().ensureActive()
+                    }
                 }
             }
         }

@@ -36,6 +36,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -128,28 +131,31 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
     var sessionDown by remember { mutableLongStateOf(0L) }
     var sessionUp by remember { mutableLongStateOf(0L) }
     var trafficOk by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        var prev = NetworkDiagnostics.trafficSnapshot()
-        var prevAt = System.currentTimeMillis()
-        trafficOk = prev.rxBytes >= 0 && prev.txBytes >= 0
-        while (true) {
-            delay(1_000)
-            val now = NetworkDiagnostics.trafficSnapshot()
-            val at = System.currentTimeMillis()
-            val elapsed = at - prevAt
-            if (now.rxBytes >= 0 && prev.rxBytes >= 0) {
-                val dRx = (now.rxBytes - prev.rxBytes).coerceAtLeast(0)
-                val dTx = (now.txBytes - prev.txBytes).coerceAtLeast(0)
-                liveDown = NetworkFormat.bytesPerSecond(dRx, elapsed)
-                liveUp = NetworkFormat.bytesPerSecond(dTx, elapsed)
-                sessionDown += dRx
-                sessionUp += dTx
-                connInfo = NetworkDiagnostics.connectionInfo(context)
-            } else {
-                trafficOk = false
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var prev = NetworkDiagnostics.trafficSnapshot()
+            var prevAt = System.currentTimeMillis()
+            trafficOk = prev.rxBytes >= 0 && prev.txBytes >= 0
+            while (true) {
+                delay(1_000)
+                val now = NetworkDiagnostics.trafficSnapshot()
+                val at = System.currentTimeMillis()
+                val elapsed = at - prevAt
+                if (now.rxBytes >= 0 && prev.rxBytes >= 0) {
+                    val dRx = (now.rxBytes - prev.rxBytes).coerceAtLeast(0)
+                    val dTx = (now.txBytes - prev.txBytes).coerceAtLeast(0)
+                    liveDown = NetworkFormat.bytesPerSecond(dRx, elapsed)
+                    liveUp = NetworkFormat.bytesPerSecond(dTx, elapsed)
+                    sessionDown += dRx
+                    sessionUp += dTx
+                    connInfo = NetworkDiagnostics.connectionInfo(context)
+                } else {
+                    trafficOk = false
+                }
+                prev = now
+                prevAt = at
             }
-            prev = now
-            prevAt = at
         }
     }
 
