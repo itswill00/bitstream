@@ -90,8 +90,9 @@ inside the controls.
 - Keep the single ExoPlayer and existing source, quality and episode switching.
 - Keep subtitle invariants: delay is per title, positive means earlier, side
   loaded tracks use the Compose overlay, and the sync screen stays left/right.
-- Disable touch gestures, PiP, forced landscape orientation and Smooth Motion on
-  TV. TV is already landscape and GPU frame interpolation is not a TV feature.
+- Disable touch gestures, PiP and forced landscape orientation on TV. Smooth
+  Motion is debug-only and stays disabled on TV, which is already landscape and
+  does not need GPU frame interpolation.
 - Controls use large 10-foot targets, a visible focus ring and readable contrast
   at 3 meters.
 
