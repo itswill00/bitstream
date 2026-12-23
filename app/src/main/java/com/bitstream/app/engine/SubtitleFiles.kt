@@ -44,7 +44,7 @@ object SubtitleFiles {
     }
 
     fun readLimited(body: ResponseBody, maxBytes: Int = MAX_DOWNLOAD_BYTES): ByteArray? =
-        body.byteStream().use { readLimited(it, maxBytes) }
+        body.use { readLimited(it.byteStream(), maxBytes) }
 
     private val UNSAFE_FILENAME_CHARS = Regex("[^A-Za-z0-9_-]")
 
