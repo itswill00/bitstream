@@ -968,6 +968,7 @@ data class BitStringsExtra4(
     val storageOpenDownloads: String = "Open Downloads",
     val storageFreeTitle: String = "Free space",
     val storageFreeDesc: String = "Available storage for new downloads and cache.",
+    val logClearFailed: String = "Could not clear the system log",
     val gestureHintsReplayDesc: String =
         "Show the swipe and double-tap guide again the next time a video opens.",
     val gestureHintsReset: String =

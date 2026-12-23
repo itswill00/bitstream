@@ -207,9 +207,9 @@ fun LogsScreen(onBack: () -> Unit) {
                     toast(s.done)
                 } else {
                     scope.launch {
-                        LogcatReader.clear()
+                        val cleared = LogcatReader.clear()
                         reload++
-                        toast(s.done)
+                        toast(if (cleared) s.done else s.extra4.logClearFailed)
                     }
                 }
             },

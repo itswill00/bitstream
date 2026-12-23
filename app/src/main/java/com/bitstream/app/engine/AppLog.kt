@@ -148,7 +148,10 @@ object LogcatReader {
             filtered.map { redactUrlsInText(it) }
         }
 
-    suspend fun clear() = withContext(Dispatchers.IO) {
-        runCatching { ProcessBuilder("logcat", "-c").start().waitFor() }
+    suspend fun clear(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val process = ProcessBuilder("logcat", "-c").start()
+            process.waitFor() == 0
+        }.getOrDefault(false)
     }
 }

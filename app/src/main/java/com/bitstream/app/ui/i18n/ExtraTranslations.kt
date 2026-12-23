@@ -324,6 +324,7 @@ private val EXTRA4_ID = BitStringsExtra4(
         }
     },
     storageOpenDownloads = "Buka Unduhan",
+    logClearFailed = "Tidak bisa menghapus log sistem",
     storageFreeTitle = "Ruang kosong",
     storageFreeDesc = "Penyimpanan yang tersedia untuk unduhan dan cache baru.",
     gestureHintsReplayDesc = "Tampilkan lagi panduan geser dan ketuk dua kali saat video berikutnya dibuka.",
