@@ -1872,12 +1872,28 @@ private data class SimilarItem(
     val open: () -> Unit
 )
 
+private val airDateFormat = object : ThreadLocal<Pair<Locale, SimpleDateFormat>>() {
+    override fun initialValue(): Pair<Locale, SimpleDateFormat> {
+        val locale = Locale.getDefault()
+        return locale to SimpleDateFormat("d MMM yyyy", locale)
+    }
+}
+
 /** Providers write `date` as seconds or milliseconds; accept both. */
 private fun formatAirDate(date: Long?): String {
     if (date == null || date <= 0L) return ""
     val millis = if (date > 10_000_000_000L) date else date * 1000L
     return runCatching {
-        SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(millis))
+        val locale = Locale.getDefault()
+        val cached = airDateFormat.get()
+        val format = if (cached.first == locale) {
+            cached.second
+        } else {
+            SimpleDateFormat("d MMM yyyy", locale).also {
+                airDateFormat.set(locale to it)
+            }
+        }
+        format.format(Date(millis))
     }.getOrDefault("")
 }
 
