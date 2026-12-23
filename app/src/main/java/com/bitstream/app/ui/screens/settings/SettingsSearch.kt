@@ -41,6 +41,7 @@ internal object SettingsSearch {
                 // subtitles pages, so a search for a specific toggle still lands
                 // on the right group from the settings root.
                 s.playerTitle, s.sectionControls, s.sectionGestures,
+                s.resumePlayback, s.autoPlayFirst,
                 s.autoPlayNextSource, s.autoNextEpisode, s.autoSubtitle, s.autoSubtitleDesc,
                 s.defaultQuality, s.defaultQualityDesc,
                 s.doubleTapSeek, s.doubleTapSeekDesc,
@@ -51,12 +52,14 @@ internal object SettingsSearch {
                 s.skipIntro, s.skipIntroDesc,
                 s.controlsTimeout, s.controlsTimeoutDesc,
                 s.extra.orientation, s.extra.orientationDesc,
-                s.extra.pictureInPicture, s.extra.skipStamps, s.extra.skipStampsDesc,
+                s.extra.pictureInPicture, s.extra2.pipDesc,
+                s.extra.skipStamps, s.extra.skipStampsDesc,
                 s.extra.bufferTitle, s.extra.bufferDesc,
                 s.extra.preferredSubtitleLang, s.extra.preferredSubtitleLangDesc,
                 s.extra.deviceLanguage,
                 s.extra2.previewSeekBarTitle, s.extra2.previewSeekBarDesc,
                 s.extra2.autoSkipTitle, s.extra2.autoSkipDesc,
+                s.extra2.autoSkipCountdownTitle, s.extra3.autoSkipCountdownDesc,
                 s.extra2.autoPipTitle, s.extra2.autoPipDesc,
                 s.extra2.softwareDecodingTitle, s.extra2.softwareDecodingDesc,
                 s.extra2.sectionPerformance, s.extra2.sectionSkip,
