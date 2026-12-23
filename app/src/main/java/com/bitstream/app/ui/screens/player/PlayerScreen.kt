@@ -565,6 +565,7 @@ private fun BoxScope.SkipOverlay(
     skipStamps: List<SkipStamps.Stamp>,
     hasNextEpisode: Boolean,
     isPlaying: Boolean,
+    buffering: Boolean,
     locked: Boolean,
     prefs: PlayerScreenPrefs,
     s: BitStrings,
@@ -579,6 +580,9 @@ private fun BoxScope.SkipOverlay(
     var countdown by remember { mutableStateOf<Int?>(null) }
     var seenInteraction by remember { mutableIntStateOf(interactionEpoch) }
     var wasPlaying by remember { mutableStateOf(isPlaying) }
+    // ExoPlayer reports isPlaying=false while buffering; only a real pause
+    // should stop and decline the auto-skip countdown.
+    val paused = !isPlaying && !buffering
 
     LaunchedEffect(exo) {
         while (true) {
@@ -646,8 +650,8 @@ private fun BoxScope.SkipOverlay(
     }
 
     // Pausing during the countdown also declines the segment.
-    LaunchedEffect(isPlaying, stamp) {
-        if (isPlaying) {
+    LaunchedEffect(paused, stamp) {
+        if (!paused) {
             wasPlaying = true
         } else {
             if (wasPlaying && stamp != null && countdown != null) {
@@ -661,7 +665,7 @@ private fun BoxScope.SkipOverlay(
     LaunchedEffect(stamp, toNextEpisode, prefs.autoSkipEnabled, prefs.autoSkipCountdownSec) {
         countdown = null
         val active = stamp
-        if (!isPlaying || active == null || !SkipStamps.autoSkipAllowed(
+        if (paused || active == null || !SkipStamps.autoSkipAllowed(
                 active, declined, prefs.autoSkipEnabled, prefs.autoSkipTypes
             )
         ) {
@@ -675,9 +679,9 @@ private fun BoxScope.SkipOverlay(
         for (i in seconds downTo 1) {
             countdown = i
             delay(1_000)
-            if (!isPlaying || declined == active) break
+            if (declined == active) break
         }
-        if (countdown != null && isPlaying && declined != active) {
+        if (countdown != null && declined != active) {
             countdown = null
             skipNow()
         } else {
@@ -3410,6 +3414,7 @@ fun PlayerScreen(
                 skipStamps = skipStamps,
                 hasNextEpisode = hasNextEpisode,
                 isPlaying = isPlaying,
+                buffering = buffering,
                 locked = locked,
                 prefs = prefs,
                 s = s,
