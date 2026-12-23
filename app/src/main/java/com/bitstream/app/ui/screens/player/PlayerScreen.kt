@@ -2354,7 +2354,10 @@ fun PlayerScreen(
             // previous episode's side-loaded file, which then matched no track and
             // showed nothing. The init path already filters files this way.
             saved.key != null && saved.episode == currentData -> {
-                if (SubtitleFiles.isUsableRef(context, saved.key)) {
+                val usable = withContext(Dispatchers.IO) {
+                    SubtitleFiles.isUsableRef(context, saved.key)
+                }
+                if (usable) {
                     chooseSubtitle(saved.key, saved.label.orEmpty(), saved.lang, persist = false)
                 } else {
                     // The remembered file is gone or unreadable (for example a
