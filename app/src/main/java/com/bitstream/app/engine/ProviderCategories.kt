@@ -16,10 +16,13 @@ object ProviderCategories {
 
     fun categoryFor(tvTypes: List<String>, language: String?): String = when {
         language == "id" -> "indonesian"
+        tvTypes.isEmpty() -> "other"
+        // Check breadth before the single-genre buckets so a provider that
+        // covers many types lands in Multi instead of crowding Anime or Asian.
+        tvTypes.size >= MULTI_THRESHOLD -> "multi"
         tvTypes.any { it in ANIME_TYPES } -> "anime"
         tvTypes.any { it in ASIAN_TYPES } -> "asian"
-        tvTypes.isNotEmpty() && tvTypes.all { it in MOVIE_SERIES_TYPES } -> "movies"
-        tvTypes.size >= MULTI_THRESHOLD -> "multi"
+        tvTypes.all { it in MOVIE_SERIES_TYPES } -> "movies"
         else -> "other"
     }
 
