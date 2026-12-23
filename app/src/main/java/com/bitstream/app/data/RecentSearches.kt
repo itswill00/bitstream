@@ -45,6 +45,7 @@ object RecentSearches {
     }
 
     fun clear(ctx: Context) {
+        lastQuery = ""
         prefs(ctx).edit().remove(KEY).apply()
     }
 }
