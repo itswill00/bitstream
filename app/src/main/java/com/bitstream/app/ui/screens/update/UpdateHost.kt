@@ -73,6 +73,7 @@ fun UpdateHost() {
                     if (!force && UpdatePrefs.skippedVersion(context) == info.version) {
                         // fall through to a pending manual check below
                     } else {
+                        permissionNeeded = false
                         available = info
                     }
                 }
@@ -138,6 +139,7 @@ fun UpdateHost() {
             },
             onSkip = {
                 UpdatePrefs.setSkippedVersion(context, info.version)
+                permissionNeeded = false
                 available = null
             },
             onCancel = {
@@ -146,7 +148,10 @@ fun UpdateHost() {
                 progress = null
             },
             // Dismissed without skipping: it can surface again on a later launch.
-            onLater = { available = null }
+            onLater = {
+                permissionNeeded = false
+                available = null
+            }
         )
     }
 
