@@ -17,10 +17,10 @@ object SettingsPrefs {
     private const val KEY_AUTOPLAY_NEXT_SOURCE = "autoplay_next_source"
     private const val KEY_AUTO_NEXT_EPISODE = "auto_next_episode"
     private const val KEY_DEFAULT_QUALITY = "default_quality_height"
-    private const val KEY_SKIP_INTRO = "skip_intro_seconds"
     private const val KEY_SKIP_STAMPS = "skip_stamps_enabled"
     private const val KEY_AUTO_SKIP = "auto_skip_enabled"
     private const val KEY_AUTO_SKIP_COUNTDOWN = "auto_skip_countdown"
+    private const val KEY_AUTO_SKIP_TYPES = "auto_skip_types"
     private const val KEY_VOLUME_BOOST = "volume_boost_db"
     private const val KEY_SOFTWARE_DECODING = "software_decoding"
     private const val KEY_PREVIEW_SEEK = "preview_seek_bar"
@@ -59,10 +59,12 @@ object SettingsPrefs {
     val SEEK_OPTIONS_MS = listOf(5_000, 10_000, 15_000, 30_000)
     val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
     val TIMEOUT_OPTIONS_S = listOf(2, 3, 4, 6, 0) // 0 = Never
-    val SKIP_INTRO_OPTIONS_S = listOf(0, 30, 60, 85, 120)
 
-    /** Options for the auto-skip countdown, in seconds. */
-    val AUTO_SKIP_OPTIONS_S = listOf(3, 5, 8, 10)
+    /** Options for the auto-skip countdown, in seconds; 0 skips instantly. */
+    val AUTO_SKIP_OPTIONS_S = listOf(0, 3, 5, 8, 10)
+
+    /** Stable ids for skip segments; matches SkipStamps.Kind.prefKey. */
+    val AUTO_SKIP_TYPE_KEYS = listOf("intro", "recap", "credits", "preview")
 
     /** 0 = follow the device, 1 = force landscape, 2 = force portrait. */
     val ORIENTATION_OPTIONS = listOf(0, 1, 2)
@@ -112,13 +114,7 @@ object SettingsPrefs {
         prefs(ctx).edit().putInt(KEY_DEFAULT_QUALITY, value).apply()
     }
 
-    fun skipIntroSeconds(ctx: Context): Int = prefs(ctx).getInt(KEY_SKIP_INTRO, 0)
-
-    fun setSkipIntroSeconds(ctx: Context, value: Int) {
-        prefs(ctx).edit().putInt(KEY_SKIP_INTRO, value).apply()
-    }
-
-    /** Show "Skip intro / credits" from TheIntroDB timestamps (best effort). */
+    /** Show skip popups from community timestamps (best effort). */
     fun skipStamps(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SKIP_STAMPS, true)
 
     fun setSkipStamps(ctx: Context, value: Boolean) {
@@ -126,8 +122,8 @@ object SettingsPrefs {
     }
 
     /**
-     * Automatically skip intro, recap and credits a moment after the button
-     * appears, CloudStream-style. Off by default, like CloudStream.
+     * Automatically skip matching segments after a countdown, CloudStream-style.
+     * Off by default, like CloudStream.
      */
     fun autoSkip(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_SKIP, false)
 
@@ -135,12 +131,22 @@ object SettingsPrefs {
         prefs(ctx).edit().putBoolean(KEY_AUTO_SKIP, value).apply()
     }
 
-    /** Seconds the auto-skip countdown runs before skipping. */
+    /** Seconds the auto-skip countdown runs before skipping; 0 = instant. */
     fun autoSkipCountdown(ctx: Context): Int =
-        prefs(ctx).getInt(KEY_AUTO_SKIP_COUNTDOWN, 5).coerceIn(1, 15)
+        prefs(ctx).getInt(KEY_AUTO_SKIP_COUNTDOWN, 5).coerceIn(0, 15)
 
     fun setAutoSkipCountdown(ctx: Context, value: Int) {
-        prefs(ctx).edit().putInt(KEY_AUTO_SKIP_COUNTDOWN, value.coerceIn(1, 15)).apply()
+        prefs(ctx).edit().putInt(KEY_AUTO_SKIP_COUNTDOWN, value.coerceIn(0, 15)).apply()
+    }
+
+    /** Segment types that the auto-skip timer may skip. */
+    fun autoSkipTypes(ctx: Context): Set<String> {
+        val stored = prefs(ctx).getStringSet(KEY_AUTO_SKIP_TYPES, null)
+        return stored?.toSet() ?: AUTO_SKIP_TYPE_KEYS.toSet()
+    }
+
+    fun setAutoSkipTypes(ctx: Context, value: Set<String>) {
+        prefs(ctx).edit().putStringSet(KEY_AUTO_SKIP_TYPES, value.toSet()).apply()
     }
 
     /** Volume boost (dB) applied to the decoded audio; 0 = off. */

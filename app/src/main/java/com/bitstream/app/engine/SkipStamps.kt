@@ -13,14 +13,36 @@ import java.util.concurrent.ConcurrentHashMap
  * the player falls back to its manual "Skip intro" seconds.
  */
 object SkipStamps {
-    enum class Kind { Intro, Recap, Credits, Preview }
+    enum class Kind(val prefKey: String) {
+        Intro("intro"),
+        Recap("recap"),
+        Credits("credits"),
+        Preview("preview")
+    }
 
     data class Stamp(val kind: Kind, val startMs: Long, val endMs: Long)
 
     private const val HOST = "https://api.theintrodb.org"
     private const val ANI_HOST = "https://api.aniskip.com"
     private const val MAX_CACHE = 200
+    private const val END_GUARD_MS = 301L
     private val cache = ConcurrentHashMap<String, List<Stamp>>()
+
+    /** The stamp under the playhead, stopping just before its end. */
+    fun activeAt(stamps: List<Stamp>, positionMs: Long): Stamp? =
+        stamps.firstOrNull {
+            positionMs >= it.startMs && positionMs + END_GUARD_MS < it.endMs
+        }
+
+    /** Whether the auto-skip timer may fire for [stamp] right now. */
+    fun autoSkipAllowed(
+        stamp: Stamp?,
+        declined: Stamp?,
+        enabled: Boolean,
+        allowedTypes: Set<String>
+    ): Boolean =
+        enabled && stamp != null && stamp != declined &&
+            stamp.kind.prefKey in allowedTypes
 
     /**
      * Skip timestamps for the current title/episode from both sources, merged and
@@ -50,14 +72,18 @@ object SkipStamps {
         cache[key]?.let { return@withContext it }
 
         val stamps = catchingCancellation {
-            buildList {
-                if (canIntro) addAll(theIntroDb(introId, isTv, season, episode))
-                if (canAni) addAll(aniSkip(aniMal, aniEp, durationMs))
+            // Match CloudStream: use the first source with results instead of
+            // merging two databases, which could stack different ranges for the
+            // same opening/ending.
+            val ani = if (canAni) aniSkip(aniMal, aniEp, durationMs) else emptyList()
+            val picked = if (ani.isNotEmpty()) {
+                ani
+            } else if (canIntro) {
+                theIntroDb(introId, isTv, season, episode, durationMs)
+            } else {
+                emptyList()
             }
-                // Both sources can carry the same segment; keep one per kind/range,
-                // otherwise the player would stack two identical buttons.
-                .distinctBy { it.kind to it.startMs }
-                .sortedBy { it.startMs }
+            picked.sortedBy { it.startMs }
         }.getOrDefault(emptyList())
 
         // Do not cache an empty result: it may just be a transient network error,
@@ -75,7 +101,8 @@ object SkipStamps {
         tmdbId: Int,
         isTv: Boolean,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        durationMs: Long
     ): List<Stamp> {
         val query = if (isTv) {
             "tmdb_id=$tmdbId&season=$season&episode=$episode"
@@ -88,8 +115,8 @@ object SkipStamps {
                 val arr = root.optJSONArray(key) ?: return emptyList()
                 return (0 until arr.length()).mapNotNull { i ->
                     val obj = arr.optJSONObject(i) ?: return@mapNotNull null
-                    val start = obj.optLong("start_ms", -1)
-                    val end = obj.optLong("end_ms", -1)
+                    val start = obj.optLong("start_ms", 0L)
+                    val end = if (obj.has("end_ms")) obj.optLong("end_ms") else durationMs
                     if (start < 0 || end <= start) null else Stamp(kind, start, end)
                 }
             }

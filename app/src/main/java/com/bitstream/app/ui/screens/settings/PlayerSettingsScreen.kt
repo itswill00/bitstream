@@ -5,6 +5,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.engine.SkipStamps
 import com.bitstream.app.ui.components.BackPill
+import com.bitstream.app.ui.components.PickerChoiceChip
+import com.bitstream.app.ui.components.PickerDialog
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsMasonry
@@ -56,6 +61,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayerSettingsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
@@ -71,10 +77,11 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var seekMs by remember { mutableIntStateOf(SettingsPrefs.doubleTapSeekMs(context)) }
     var quality by remember { mutableIntStateOf(SettingsPrefs.defaultQualityHeight(context)) }
     var timeout by remember { mutableIntStateOf(SettingsPrefs.controlsTimeoutSec(context)) }
-    var skipIntro by remember { mutableIntStateOf(SettingsPrefs.skipIntroSeconds(context)) }
     var skipStampsEnabled by remember { mutableStateOf(SettingsPrefs.skipStamps(context)) }
     var autoSkip by remember { mutableStateOf(SettingsPrefs.autoSkip(context)) }
     var autoSkipCountdown by remember { mutableIntStateOf(SettingsPrefs.autoSkipCountdown(context)) }
+    var autoSkipTypes by remember { mutableStateOf(SettingsPrefs.autoSkipTypes(context)) }
+    var showAutoSkipTypes by remember { mutableStateOf(false) }
     var bufferProfile by remember { mutableIntStateOf(SettingsPrefs.bufferProfile(context)) }
     var softwareDecoding by remember { mutableStateOf(SettingsPrefs.softwareDecoding(context)) }
     var previewSeek by remember { mutableStateOf(SettingsPrefs.previewSeekBar(context)) }
@@ -196,16 +203,6 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.extra2.sectionSkip, R.drawable.ic_set_skip)
         SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
-        SegmentedCard(
-            icon = R.drawable.ic_set_skip,
-            title = s.skipIntro,
-            desc = s.skipIntroDesc,
-            options = SettingsPrefs.SKIP_INTRO_OPTIONS_S,
-            selected = skipIntro
-        ) {
-            skipIntro = it
-            SettingsPrefs.setSkipIntroSeconds(context, it)
-        }
         ToggleCard(R.drawable.ic_set_scissors, s.extra.skipStamps, s.extra.skipStampsDesc, skipStampsEnabled) {
             skipStampsEnabled = it
             SettingsPrefs.setSkipStamps(context, it)
@@ -223,6 +220,20 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ) {
             autoSkipCountdown = it
             SettingsPrefs.setAutoSkipCountdown(context, it)
+        }
+        val selectedSkipTypes = SkipStamps.Kind.entries
+            .filter { it.prefKey in autoSkipTypes }
+            .map { skipKindLabel(s, it) }
+        ActionCard(
+            icon = R.drawable.ic_set_skip,
+            title = s.extra4.autoSkipTypesTitle,
+            desc = if (selectedSkipTypes.isEmpty()) {
+                s.extra4.autoSkipTypesNone
+            } else {
+                selectedSkipTypes.joinToString(", ")
+            }
+        ) {
+            showAutoSkipTypes = true
         }
 
         }
@@ -288,6 +299,57 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(window.overlayBottomPadding))
     }
+
+    if (showAutoSkipTypes) {
+        PickerDialog(
+            title = s.extra4.autoSkipTypesTitle,
+            subtitle = s.extra4.autoSkipTypesDesc,
+            maxWidth = 520.dp,
+            onClose = { showAutoSkipTypes = false }
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SkipStamps.Kind.entries.forEach { kind ->
+                    val key = kind.prefKey
+                    val selected = key in autoSkipTypes
+                    PickerChoiceChip(label = skipKindLabel(s, kind), selected = selected) {
+                        autoSkipTypes = if (selected) autoSkipTypes - key else autoSkipTypes + key
+                        SettingsPrefs.setAutoSkipTypes(context, autoSkipTypes)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PickerChoiceChip(
+                    label = s.all,
+                    selected = autoSkipTypes.containsAll(SettingsPrefs.AUTO_SKIP_TYPE_KEYS)
+                ) {
+                    autoSkipTypes = SettingsPrefs.AUTO_SKIP_TYPE_KEYS.toSet()
+                    SettingsPrefs.setAutoSkipTypes(context, autoSkipTypes)
+                }
+                PickerChoiceChip(
+                    label = s.extra4.autoSkipTypesNone,
+                    selected = autoSkipTypes.isEmpty()
+                ) {
+                    autoSkipTypes = emptySet()
+                    SettingsPrefs.setAutoSkipTypes(context, autoSkipTypes)
+                }
+            }
+        }
+    }
+}
+
+private fun skipKindLabel(
+    s: com.bitstream.app.ui.i18n.BitStrings,
+    kind: SkipStamps.Kind
+): String = when (kind) {
+    SkipStamps.Kind.Intro -> s.extra4.skipTypeIntro
+    SkipStamps.Kind.Recap -> s.extra4.skipTypeRecap
+    SkipStamps.Kind.Credits -> s.extra4.skipTypeCredits
+    SkipStamps.Kind.Preview -> s.extra4.skipTypePreview
 }
 
 @Composable
@@ -434,7 +496,6 @@ private fun segmentLabel(
         else -> "${value}p"
     }
     s.controlsTimeout -> if (value <= 0) s.never else s.secondsShort(value)
-    s.skipIntro -> if (value <= 0) s.subtitlesOff else s.secondsShort(value)
     s.extra.bufferTitle -> when (value) {
         0 -> s.extra.bufferLow
         1 -> s.extra.bufferBalanced
@@ -442,7 +503,8 @@ private fun segmentLabel(
         else -> s.extra.bufferMax
     }
     s.doubleTapSeek -> s.secondsShort(value / 1000)
-    s.extra2.autoSkipCountdownTitle -> s.secondsShort(value)
+    s.extra2.autoSkipCountdownTitle ->
+        if (value <= 0) s.extra4.autoSkipInstant else s.secondsShort(value)
     s.extra.orientation -> when (value) {
         0 -> s.auto
         1 -> s.extra.orientationLandscape

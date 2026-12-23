@@ -693,7 +693,7 @@ data class BitStringsExtra2(
     val subtitleTrack: String = "Subtitle",
     val autoSkipTitle: String = "Auto-skip intros and credits",
     val autoSkipDesc: String =
-        "Count down and skip on its own when community timestamps match. Off by default.",
+        "Count down and skip the selected segment types. Cancel by tapping the screen or pressing any key. Off by default.",
     val autoSkipCountdownTitle: String = "Auto-skip countdown",
     val softwareDecodingTitle: String = "Prefer software decoding",
     val softwareDecodingDesc: String =
@@ -772,7 +772,8 @@ data class BitStringsExtra3(
     val smBackendSection: String = "Engine backend",
     val addedToList: String = "Added to My list",
     val audioNumber: (Int) -> String = { n -> "Audio $n" },
-    val autoSkipCountdownDesc: String = "How long the button waits before it skips.",
+    val autoSkipCountdownDesc: String =
+        "How long to wait before automatically skipping. Set to 0 to skip instantly.",
     val dubbed: String = "Dubbed",
     val emptyCategory: String = "No titles in this category yet.",
     val emptyNoSources: String = "No sources enabled yet. Turn one on to get started.",
@@ -969,6 +970,14 @@ data class BitStringsExtra4(
     val storageFreeTitle: String = "Free space",
     val storageFreeDesc: String = "Available storage for new downloads and cache.",
     val logClearFailed: String = "Could not clear the system log",
+    val autoSkipTypesTitle: String = "Auto-skip types",
+    val autoSkipTypesDesc: String = "Choose which segments the auto-skip timer may skip.",
+    val autoSkipTypesNone: String = "None",
+    val autoSkipInstant: String = "Instant",
+    val skipTypeIntro: String = "Intro",
+    val skipTypeRecap: String = "Recap",
+    val skipTypeCredits: String = "Credits",
+    val skipTypePreview: String = "Outro",
     val gestureHintsReplayDesc: String =
         "Show the swipe and double-tap guide again the next time a video opens.",
     val gestureHintsReset: String =
