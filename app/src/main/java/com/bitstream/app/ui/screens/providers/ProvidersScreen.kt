@@ -1514,12 +1514,12 @@ private fun MultiSelectFilterDialog(
     GlassDialog(onDismiss = onDismiss, dismissOnOutsideClick = true) {
         GlassDialogTitle(title)
         Spacer(Modifier.height(14.dp))
-        LazyColumn(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
                 .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
         ) {
-            items(options, key = { it.first }) { (key, label) ->
+            options.forEach { (key, label) ->
                 val checked = key in draft
                 Pressable(
                     onClick = {
