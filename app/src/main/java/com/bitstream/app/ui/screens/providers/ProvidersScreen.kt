@@ -2157,8 +2157,8 @@ private fun ManageRepositoriesDialog(
 private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
     val s = LocalStrings.current
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var url by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var addJob by remember { mutableStateOf<Job?>(null) }
