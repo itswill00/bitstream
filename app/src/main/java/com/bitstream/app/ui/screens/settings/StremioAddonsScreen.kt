@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
@@ -42,11 +44,13 @@ import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.GlassSearchField
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -210,6 +214,7 @@ private fun StremioAddonRow(
 ) {
     val s = LocalStrings.current
     val extra = s.extra4
+    val haptics = rememberHaptics()
     val resourceLabels = manifest?.resources?.mapNotNull { name ->
         when (name) {
             "catalog" -> extra.stremioResourceCatalog
@@ -228,6 +233,14 @@ private fun StremioAddonRow(
             .fillMaxWidth()
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
+            .toggleable(
+                value = addon.enabled,
+                role = Role.Switch,
+                onValueChange = {
+                    haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                    onToggle(it)
+                }
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -269,8 +282,8 @@ private fun StremioAddonRow(
         Spacer(Modifier.width(12.dp))
         BitToggle(
             checked = addon.enabled,
-            onCheckedChange = onToggle,
-            contentDescription = addon.name
+            onCheckedChange = {},
+            visualOnly = true
         )
     }
 }
