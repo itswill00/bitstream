@@ -1948,33 +1948,37 @@ fun PlayerScreen(
             resumeAfterSheetIfNeeded()
             return@rememberLauncherForActivityResult
         }
-        val copied = runCatching {
-            // Keep the file's own format: naming every import ".srt" made media3
-            // parse a VTT/ASS body with the SubRip parser (no cues) and the startup
-            // cache sanitize then deleted it as a mismatch. Detect the format from
-            // the payload and write it with the matching extension.
-            val dir = SubtitleFiles.dir(context)
-            val bytes = context.contentResolver.openInputStream(uri)?.use {
-                SubtitleFiles.readLimited(it)
-            } ?: error("no input stream")
-            val ext = SubtitleFiles.extensionFor(String(bytes, Charsets.UTF_8))
-                ?: error("not a subtitle")
-            val file = File(dir, "imported_${System.currentTimeMillis()}.$ext")
-            file.writeBytes(bytes)
-            SubtitleFiles.prune(context)
-            file
-        }.getOrNull()
-        if (copied == null) {
-            Toast.makeText(context, s.extra.subtitleImportFailed, Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val copied = withContext(Dispatchers.IO) {
+                runCatching {
+                    // Keep the file's own format: naming every import ".srt" made media3
+                    // parse a VTT/ASS body with the SubRip parser (no cues) and the startup
+                    // cache sanitize then deleted it as a mismatch. Detect the format from
+                    // the payload and write it with the matching extension.
+                    val dir = SubtitleFiles.dir(context)
+                    val bytes = context.contentResolver.openInputStream(uri)?.use {
+                        SubtitleFiles.readLimited(it)
+                    } ?: error("no input stream")
+                    val ext = SubtitleFiles.extensionFor(String(bytes, Charsets.UTF_8))
+                        ?: error("not a subtitle")
+                    val file = File(dir, "imported_${System.currentTimeMillis()}.$ext")
+                    file.writeBytes(bytes)
+                    SubtitleFiles.prune(context)
+                    file
+                }.getOrNull()
+            }
+            if (copied == null) {
+                Toast.makeText(context, s.extra.subtitleImportFailed, Toast.LENGTH_SHORT).show()
+                resumeAfterSheetIfNeeded()
+                return@launch
+            }
+            val url = runCatching {
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copied).toString()
+            }.getOrElse { Uri.fromFile(copied).toString() }
+            downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, url)
+            chooseSubtitle(url, s.extra.subtitleImported, null)
             resumeAfterSheetIfNeeded()
-            return@rememberLauncherForActivityResult
         }
-        val url = runCatching {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copied).toString()
-        }.getOrElse { Uri.fromFile(copied).toString() }
-        downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, url)
-        chooseSubtitle(url, s.extra.subtitleImported, null)
-        resumeAfterSheetIfNeeded()
     }
 
     fun importSubtitleLink(raw: String) {
