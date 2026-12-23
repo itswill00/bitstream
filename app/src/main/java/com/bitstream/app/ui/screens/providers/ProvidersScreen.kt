@@ -954,7 +954,10 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             selected = false,
                             uninstallLabel = s.uninstall,
                             onUninstall = { pendingUninstall = listOf(plugin.path) },
-                            onClick = {}
+                            onClick = {
+                                tab = TAB_PROVIDERS
+                                query = plugin.internalName
+                            }
                         )
                         Spacer(Modifier.height(8.dp))
                     }
@@ -1804,36 +1807,38 @@ private fun InstalledRow(
             }
         }
     } else {
-        Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CloudMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Pressable(onClick = onUninstall) {
-                Box(
-                    modifier = Modifier
-                        .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
+        Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+            Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = uninstallLabel,
-                        color = CloudMuted,
-                        style = MaterialTheme.typography.labelLarge
+                        text = name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CloudMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Pressable(onClick = onUninstall) {
+                    Box(
+                        modifier = Modifier
+                            .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = uninstallLabel,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
         }
