@@ -153,6 +153,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.graphics.graphicsLayer
 import coil3.network.NetworkHeaders
@@ -882,13 +883,14 @@ fun LiveDetailScreen(
                         Spacer(Modifier.height(sectionGap))
                         SectionHeader(title = s.cast)
                         Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            actors.forEach { data ->
+                            itemsIndexed(
+                                actors,
+                                key = { index, data -> "$index|${data.actor.name}" }
+                            ) { _, data ->
                                 CastItem(
                                     actor = data.actor,
                                     role = data.roleString,
@@ -984,13 +986,14 @@ fun LiveDetailScreen(
                         Spacer(Modifier.height(sectionGap))
                         SectionHeader(title = s.similar)
                         Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            similarItems.forEachIndexed { i, item ->
+                            itemsIndexed(
+                                similarItems,
+                                key = { index, item -> "$index|${item.name}" }
+                            ) { i, item ->
                                 Pressable(onClick = item.open) {
                                     RemotePosterCard(
                                         title = item.name,
