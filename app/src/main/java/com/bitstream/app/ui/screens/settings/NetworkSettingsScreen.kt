@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +72,9 @@ import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.NoticeBus
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
@@ -91,6 +95,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
+    val haptics = rememberHaptics()
 
     var dns by remember { mutableIntStateOf(NetworkPrefs.dnsProvider(context)) }
     var proxyEnabled by remember { mutableStateOf(NetworkPrefs.proxyEnabled(context)) }
@@ -276,6 +281,17 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
+                        .toggleable(
+                            value = proxyEnabled,
+                            role = Role.Switch,
+                            onValueChange = {
+                                haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                                proxyEnabled = it
+                                NetworkPrefs.setProxyEnabled(context, it)
+                                saveProxyIfValid()
+                                Network.apply(context)
+                            }
+                        )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -296,13 +312,8 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     BitToggle(
                         checked = proxyEnabled,
-                        onCheckedChange = {
-                            proxyEnabled = it
-                            NetworkPrefs.setProxyEnabled(context, it)
-                            saveProxyIfValid()
-                            Network.apply(context)
-                        },
-                        contentDescription = s.extra.proxy
+                        onCheckedChange = {},
+                        visualOnly = true
                     )
                 }
 

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,9 @@ import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.NoticeBus
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.SectionLabel
 import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsPageHeader
@@ -70,6 +74,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val window = LocalBitWindow.current
     val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
 
     var signedIn by remember { mutableStateOf(TraktPrefs.isSignedIn(context)) }
     var name by remember { mutableStateOf(TraktPrefs.displayName(context)) }
@@ -218,7 +223,20 @@ fun ConnectionsScreen(onBack: () -> Unit) {
 
             if (signedIn) {
                 Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = scrobble,
+                            role = Role.Switch,
+                            onValueChange = {
+                                haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                                scrobble = it
+                                TraktPrefs.setScrobbleEnabled(context, it)
+                            }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     SettingsIcon(R.drawable.ic_set_refresh)
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
@@ -236,11 +254,8 @@ fun ConnectionsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     BitToggle(
                         checked = scrobble,
-                        onCheckedChange = {
-                            scrobble = it
-                            TraktPrefs.setScrobbleEnabled(context, it)
-                        },
-                        contentDescription = s.extra2.traktScrobble
+                        onCheckedChange = {},
+                        visualOnly = true
                     )
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +50,9 @@ import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.DeviceInfo
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.NoticeBus
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.SettingsIcon
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -66,6 +70,7 @@ fun BugReportScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
+    val haptics = rememberHaptics()
     var description by remember { mutableStateOf("") }
     var includeLogs by remember { mutableStateOf(true) }
 
@@ -152,6 +157,14 @@ fun BugReportScreen(onBack: () -> Unit) {
                 .fillMaxWidth()
                 .clip(SmoothCornerShape(16.dp))
                 .background(InkSurface)
+                .toggleable(
+                    value = includeLogs,
+                    role = Role.Switch,
+                    onValueChange = {
+                        haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                        includeLogs = it
+                    }
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -165,8 +178,8 @@ fun BugReportScreen(onBack: () -> Unit) {
             )
             BitToggle(
                 checked = includeLogs,
-                onCheckedChange = { includeLogs = it },
-                contentDescription = s.bugReportIncludeLogs
+                onCheckedChange = {},
+                visualOnly = true
             )
         }
 
