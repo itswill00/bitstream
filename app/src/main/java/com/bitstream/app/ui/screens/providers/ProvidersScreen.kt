@@ -328,7 +328,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     // previous tab's scroll offset.
     LaunchedEffect(tab) {
         keptStates = emptyMap()
-        listState.scrollToItem(0)
+        listState.requestScrollToItem(0)
     }
     LaunchedEffect(
         query, providerFilter, extensionFilter, providerSort, extensionSort,
@@ -336,7 +336,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         filters.extensionLanguages, filters.extensionTypes
     ) {
         keptStates = emptyMap()
-        listState.scrollToItem(0)
+        listState.requestScrollToItem(0)
     }
 
     val disabledSet = remember(providerVersion) { ProviderPrefs.disabled(context) }

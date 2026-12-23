@@ -277,7 +277,9 @@ fun SearchScreen(
     LaunchedEffect(query) {
         RecentSearches.lastQuery = query
         if (query != lastGridQuery) {
-            gridState.scrollToItem(0)
+            // The result grid is detached while a search is loading, so a
+            // suspending reset here could delay the effect. Request it instead.
+            gridState.requestScrollToItem(0)
             lastGridQuery = query
         }
     }

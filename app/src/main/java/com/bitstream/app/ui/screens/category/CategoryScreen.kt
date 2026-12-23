@@ -169,7 +169,9 @@ fun CategoryScreen(
             return@LaunchedEffect
         }
         skipInitialLoad = false
-        gridState.scrollToItem(0)
+        // Non-suspending reset: the first composition may not have laid the
+        // grid out yet, and this effect must still start loading immediately.
+        gridState.requestScrollToItem(0)
         generation++
         val gen = generation
         items = emptyList()
