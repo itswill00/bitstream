@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,7 +111,7 @@ fun SettingsScreen(
     // denied: without it, Android drops every notification silently.
     var showNotifHelp by remember { mutableStateOf(false) }
     // Settings search: hides the groups and the banner that do not match.
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     // Android 13+ requires an explicit grant, and the toggle used to schedule the
     // worker without ever asking. Requesting here keeps the promise the toggle makes.
     val notifPermission = rememberLauncherForActivityResult(
