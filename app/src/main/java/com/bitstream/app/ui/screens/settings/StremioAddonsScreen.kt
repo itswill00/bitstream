@@ -114,7 +114,8 @@ fun StremioAddonsScreen(onBack: () -> Unit) {
                 url = it
                 error = null
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            onSearch = { addAddon() }
         )
         Spacer(Modifier.height(10.dp))
         GlassButton(

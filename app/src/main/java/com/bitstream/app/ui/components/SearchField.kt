@@ -51,7 +51,8 @@ fun GlassSearchField(
     value: String,
     placeholder: String,
     onChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSearch: (() -> Unit)? = null
 ) {
     val focusManager = LocalFocusManager.current
     val s = LocalStrings.current
@@ -95,7 +96,10 @@ fun GlassSearchField(
                 ),
                 cursorBrush = SolidColor(BitCyan),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focusManager.clearFocus()
+                    onSearch?.invoke()
+                }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { contentDescription = placeholder }
