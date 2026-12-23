@@ -227,8 +227,17 @@ fun LibraryScreen(
                             android.os.StatFs(OfflineStore.cacheDir(context).path).availableBytes
                         }.getOrDefault(0L)
                     }
+                    downloads = now
+                } else {
+                    // Outside the Downloads tab the list is only used for the
+                    // header count and badge. Progress-only changes would
+                    // recompose the whole Library every second, so only publish
+                    // structural or state changes here.
+                    val changed = now.size != downloads.size ||
+                        now.associate { it.url to it.state } !=
+                        downloads.associate { it.url to it.state }
+                    if (changed) downloads = now
                 }
-                downloads = now
                 prevBytes = now.associate { it.url to it.bytesDownloaded }
                 prevTime = time
             }
