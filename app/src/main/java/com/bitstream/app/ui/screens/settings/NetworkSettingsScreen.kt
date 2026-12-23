@@ -110,7 +110,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
         NetworkPrefs.setProxy(context, t, h.trim(), number)
     }
     val latestProxy = rememberUpdatedState(Triple(host, port, proxyType))
-    LaunchedEffect(host, port) {
+    LaunchedEffect(host, port, proxyType) {
         if (host.trim().isNotBlank() && parsedPort != null && parsedPort in 1..65535) {
             delay(350)
             saveProxyIfValid()
