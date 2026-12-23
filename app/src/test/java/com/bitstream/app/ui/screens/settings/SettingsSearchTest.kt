@@ -36,6 +36,7 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.visible(SettingsSection.PLAYBACK, s, "auto-play first", debugBuild = false))
         assertTrue(SettingsSearch.visible(SettingsSection.PLAYBACK, s, "auto-skip countdown", debugBuild = false))
         assertTrue(SettingsSearch.visible(SettingsSection.PLAYBACK, s, "auto-skip types", debugBuild = false))
+        assertTrue(SettingsSearch.visible(SettingsSection.PLAYBACK, s, "instant", debugBuild = false))
         assertTrue(SettingsSearch.visible(SettingsSection.NETWORK, s, "diagnostics", debugBuild = false))
         assertTrue(SettingsSearch.visible(SettingsSection.DATA, s, "storage", debugBuild = false))
         assertTrue(SettingsSearch.visible(SettingsSection.DEBUG, s, "report a bug", debugBuild = false))
