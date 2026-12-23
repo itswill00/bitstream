@@ -216,7 +216,8 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             title = s.extra2.autoSkipCountdownTitle,
             desc = s.extra3.autoSkipCountdownDesc,
             options = SettingsPrefs.AUTO_SKIP_OPTIONS_S,
-            selected = autoSkipCountdown
+            selected = autoSkipCountdown,
+            enabled = autoSkip
         ) {
             autoSkipCountdown = it
             SettingsPrefs.setAutoSkipCountdown(context, it)
@@ -231,7 +232,8 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
                 s.extra4.autoSkipTypesNone
             } else {
                 selectedSkipTypes.joinToString(", ")
-            }
+            },
+            enabled = autoSkip
         ) {
             showAutoSkipTypes = true
         }
@@ -409,9 +411,13 @@ private fun ActionCard(
     @DrawableRes icon: Int,
     title: String,
     desc: String,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Pressable(
+        onClick = { if (enabled) onClick() },
+        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -444,12 +450,14 @@ private fun SegmentedCard(
     desc: String?,
     options: List<Int>,
     selected: Int,
+    enabled: Boolean = true,
     onChange: (Int) -> Unit
 ) {
     val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
             .padding(vertical = 5.dp)
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
@@ -478,7 +486,7 @@ private fun SegmentedCard(
                 Segment(
                     label = segmentLabel(s, title, option),
                     selected = option == selected
-                ) { onChange(option) }
+                ) { if (enabled) onChange(option) }
             }
         }
     }
