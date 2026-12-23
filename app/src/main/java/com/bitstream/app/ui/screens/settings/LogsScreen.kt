@@ -83,6 +83,12 @@ fun LogsScreen(onBack: () -> Unit) {
 
     val appLines = remember(revision) { AppLog.snapshot() }
     val crash = remember(revision) { CrashLog.read(context) }
+    val appReport = remember(revision, crash) {
+        buildString {
+            crash?.let { append(it).append("\n\n") }
+            append(AppLog.text())
+        }
+    }
 
     LaunchedEffect(tab, onlyApp, reload) {
         if (tab != 1) return@LaunchedEffect
@@ -147,13 +153,10 @@ fun LogsScreen(onBack: () -> Unit) {
         ) {
             if (tab == 0) {
                 ActionPill(s.copy, R.drawable.ic_set_copy) {
-                    copyText(buildString {
-                        crash?.let { append(it).append("\n\n") }
-                        append(AppLog.text())
-                    })
+                    copyText(appReport)
                 }
                 ActionPill(s.btnShare, R.drawable.ic_set_share) {
-                    share(context, "$s.settingsLogs (Bitstream)", AppLog.text())
+                    share(context, "$s.settingsLogs (Bitstream)", appReport)
                 }
                 ActionPill(s.clear, R.drawable.ic_set_trash) { confirmClear = true }
             } else {
