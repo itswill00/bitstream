@@ -40,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -322,7 +324,10 @@ private fun SystemLogList(lines: List<String>, loading: Boolean) {
 
 @Composable
 private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+    Pressable(
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected }
+    ) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
