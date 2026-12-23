@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -27,11 +26,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -81,16 +86,29 @@ fun Modifier.tvFocusEffect(
         animationSpec = tween(durationMillis = 120),
         label = "tvFocusRing"
     )
+    val strokePx = with(LocalDensity.current) { TvDimens.FocusRing.toPx() }
+    val paint = remember {
+        Paint().apply {
+            style = PaintingStyle.Stroke
+            isAntiAlias = true
+        }
+    }
     return this
         .graphicsLayer {
+            // Read the animated values in the layer/draw phase so focus changes
+            // do not recompose the card or button content.
             scaleX = scale
             scaleY = scale
         }
-        .border(
-            width = if (enabled && focused) TvDimens.FocusRing else 0.dp,
-            color = ring,
-            shape = shape
-        )
+        .drawWithContent {
+            drawContent()
+            if (enabled && focused) {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                paint.color = ring
+                paint.strokeWidth = strokePx
+                drawIntoCanvas { canvas -> canvas.drawOutline(outline, paint) }
+            }
+        }
 }
 
 /**
@@ -105,11 +123,9 @@ fun TvFocusable(
     focusedScale: Float = TvDimens.FocusScale,
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
-    content: @Composable (focused: Boolean) -> Unit
+    content: @Composable () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val pressed by interaction.collectIsPressedAsState()
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
             interactionSource = interaction,
@@ -134,7 +150,7 @@ fun TvFocusable(
             .then(clickModifier)
             .semantics { role = Role.Button }
     ) {
-        content(focused || pressed)
+        content()
     }
 }
 

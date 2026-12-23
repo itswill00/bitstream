@@ -29,6 +29,10 @@ import com.bitstream.app.ui.theme.CloudWhite
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
+private val TvPosterScrim = Brush.verticalGradient(
+    listOf(Color.Transparent, Color(0x99000000))
+)
+
 /**
  * Poster tile for TV rows and grids. The whole tile is one focus target so the
  * ring encloses the artwork and the title together.
@@ -73,11 +77,7 @@ fun TvPosterCard(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0x99000000))
-                            )
-                        )
+                        .background(TvPosterScrim)
                 )
                 if (rating != null && rating > 0.0) {
                     Box(
