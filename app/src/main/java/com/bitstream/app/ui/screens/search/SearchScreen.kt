@@ -354,8 +354,9 @@ fun SearchScreen(
             if (live.isNotEmpty()) {
                 // Debounced search runs while the user is still typing. Wait a
                 // moment before recording the query, otherwise every prefix that
-                // produced results would fill the recent history.
-                delay(1_200)
+                // produced results would fill the recent history. An explicit
+                // submit is already deliberate, so record it right away.
+                if (!immediate) delay(1_200)
                 RecentSearches.add(context, trimmed)
                 recentVersion++
             }
