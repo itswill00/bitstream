@@ -35,6 +35,9 @@ object AppCaches {
             ProviderSearchCache.clear()
             runCatching { TmdbMeta.clearCache() }
             runCatching { TmdbGenres.clearCache() }
+            runCatching { SkipStamps.clearCache() }
+            runCatching { SubtitleCues.clearCache() }
+            runCatching { PosterPalette.clearCache() }
             runCatching {
                 val loader = coil3.SingletonImageLoader.get(context)
                 loader.memoryCache?.clear()

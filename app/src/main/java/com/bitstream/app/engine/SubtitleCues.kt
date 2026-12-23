@@ -53,6 +53,10 @@ object SubtitleCues {
     /** Re-selecting or re-opening sync for the same file should not re-download it. */
     private val cache = ConcurrentHashMap<String, List<SubtitleCue>>()
 
+    fun clearCache() {
+        cache.clear()
+    }
+
     suspend fun load(
         context: Context,
         url: String,

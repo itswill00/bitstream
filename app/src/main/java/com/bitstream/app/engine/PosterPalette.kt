@@ -18,6 +18,10 @@ object PosterPalette {
 
     private val cache = ConcurrentHashMap<String, Int>()
 
+    fun clearCache() {
+        cache.clear()
+    }
+
     suspend fun accent(url: String?): Int? {
         if (url.isNullOrBlank() || !url.startsWith("http")) return null
         cache[url]?.let { return it }

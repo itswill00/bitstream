@@ -28,6 +28,10 @@ object SkipStamps {
     private const val END_GUARD_MS = 301L
     private val cache = ConcurrentHashMap<String, List<Stamp>>()
 
+    fun clearCache() {
+        cache.clear()
+    }
+
     /** The stamp under the playhead, stopping just before its end. */
     fun activeAt(stamps: List<Stamp>, positionMs: Long): Stamp? =
         stamps.firstOrNull {
