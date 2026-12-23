@@ -208,17 +208,24 @@ private fun JSONObject.optRating(key: String): Double? {
     return parsed?.takeIf { it.isFinite() && it >= 0.1 }
 }
 
+private val YEAR_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
+private val HOURS_REGEX = Regex("""(\d+)\s*h""")
+private val MINUTES_REGEX = Regex("""(\d+)\s*min""")
+private val DIGITS_REGEX = Regex("""\d+""")
+private val FOUR_K_REGEX = Regex("""\b(4k|uhd|2160p)\b""")
+private val QUALITY_HEIGHT_REGEX = Regex("""\b(1440|1080|720|480|360|240)p\b""")
+
 private fun parseYear(releaseInfo: String?): Int? =
-    Regex("""\b(19\d{2}|20\d{2})\b""").find(releaseInfo.orEmpty())
+    YEAR_REGEX.find(releaseInfo.orEmpty())
         ?.groupValues?.get(1)?.toIntOrNull()
 
 private fun parseRuntimeMinutes(raw: String?): Int? {
     val text = raw?.trim()?.lowercase(Locale.ROOT) ?: return null
     if (text.isEmpty()) return null
-    val hours = Regex("""(\d+)\s*h""").find(text)?.groupValues?.get(1)?.toIntOrNull()
-    val minutes = Regex("""(\d+)\s*min""").find(text)?.groupValues?.get(1)?.toIntOrNull()
+    val hours = HOURS_REGEX.find(text)?.groupValues?.get(1)?.toIntOrNull()
+    val minutes = MINUTES_REGEX.find(text)?.groupValues?.get(1)?.toIntOrNull()
     if (hours != null || minutes != null) return (hours ?: 0) * 60 + (minutes ?: 0)
-    return Regex("""\d+""").find(text)?.value?.toIntOrNull()
+    return DIGITS_REGEX.find(text)?.value?.toIntOrNull()
 }
 
 fun parseStremioManifest(json: String): StremioManifest? {
@@ -478,7 +485,7 @@ fun parseStremioStreams(json: String): List<StremioStream> {
 /** Picks a video height from a stream label, used for source sorting. */
 fun stremioQualityHeight(label: String): Int {
     val text = label.lowercase(Locale.ROOT)
-    if (Regex("""\b(4k|uhd|2160p)\b""").containsMatchIn(text)) return 2160
-    return Regex("""\b(1440|1080|720|480|360|240)p\b""").find(text)
+    if (FOUR_K_REGEX.containsMatchIn(text)) return 2160
+    return QUALITY_HEIGHT_REGEX.find(text)
         ?.groupValues?.get(1)?.toIntOrNull() ?: 0
 }

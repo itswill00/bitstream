@@ -111,9 +111,11 @@ object OpenSubtitles {
             }
     }
 
+    private val WORD_SPLIT = Regex("[^a-z0-9]+")
+
     /** Drops results that share no meaningful word with the query. */
     private fun isRelevant(result: Result, query: String): Boolean {
-        val words = query.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length > 2 }
+        val words = query.lowercase().split(WORD_SPLIT).filter { it.length > 2 }
         if (words.isEmpty()) return true
         val haystack = "${result.name} ${result.release.orEmpty()}".lowercase()
         val hits = words.count { haystack.contains(it) }

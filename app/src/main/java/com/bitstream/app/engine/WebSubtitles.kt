@@ -128,10 +128,11 @@ object WebSubtitles {
             }.getOrNull()
         }
 
+    private val SEASON_EPISODE = Regex("(?i)(?:s(\\d{1,2})|season\\s*(\\d{1,2}))\\D*e(\\d{1,3})|e(\\d{1,3})")
+
     /** Best-effort S{..}E{..} parse, returning (season, episode). */
     private fun parseSeasonEpisode(name: String): Pair<Int?, Int?> {
-        val regex = Regex("(?i)(?:s(\\d{1,2})|season\\s*(\\d{1,2}))\\D*e(\\d{1,3})|e(\\d{1,3})")
-        val m = regex.find(name) ?: return null to null
+        val m = SEASON_EPISODE.find(name) ?: return null to null
         val season = m.groupValues[1].ifBlank { m.groupValues[2] }.toIntOrNull()
         val episode = m.groupValues[3].ifBlank { m.groupValues[4] }.toIntOrNull()
         return season to episode

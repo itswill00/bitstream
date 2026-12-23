@@ -8,6 +8,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val MANIFEST_MAX_BYTES = 512 * 1024
 private val DIMENSION_REGEX = Regex("""(2160|1440|1080|720|480|360|240)p""", RegexOption.IGNORE_CASE)
 private val HEIGHT_REGEX = Regex("""(\d{3,4})""")
+private val HLS_RESOLUTION_REGEX = Regex("""RESOLUTION=\d+x(\d+)""")
+private val DASH_HEIGHT_REGEX = Regex("""height="(\d+)"""")
 
 /**
  * Resolution label a link already advertises through its `quality` field, its
@@ -84,10 +86,10 @@ suspend fun probeResolution(link: ExtractorLink): String? {
 /** Highest declared height in an already-fetched playlist or manifest text. */
 fun manifestResolution(text: String, isM3u8: Boolean): String? {
     val heights = if (isM3u8) {
-        Regex("""RESOLUTION=\d+x(\d+)""").findAll(text)
+        HLS_RESOLUTION_REGEX.findAll(text)
             .mapNotNull { it.groupValues[1].toIntOrNull() }
     } else {
-        Regex("""height="(\d+)"""").findAll(text)
+        DASH_HEIGHT_REGEX.findAll(text)
             .mapNotNull { it.groupValues[1].toIntOrNull() }
     }.toList()
     return heights.maxOrNull()?.let { heightLabel(it) }

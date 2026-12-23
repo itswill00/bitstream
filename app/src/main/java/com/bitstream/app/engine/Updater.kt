@@ -52,6 +52,7 @@ object Updater {
         "https://github.com/itswill00/bitstream/releases/download/"
     private const val MAX_UPDATE_BYTES = 256L * 1024 * 1024
     private const val TAG = "Updater"
+    private val UNSAFE_VERSION_CHARS = Regex("[^A-Za-z0-9._-]")
 
     /** ABI tokens used in release asset names (e.g. `...-arm64-v8a-release.apk`). */
     private val KNOWN_ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
@@ -175,7 +176,7 @@ object Updater {
             .apply { mkdirs() }
         // Sanitize the version from the asset name before it becomes a path:
         // a crafted name with "../" would otherwise write outside updates/.
-        val safeVersion = info.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeVersion = info.version.replace(UNSAFE_VERSION_CHARS, "_")
         val target = File(dir, "bitstream-$safeVersion.apk")
         // Only download from our own GitHub release path, over HTTPS, and cap the
         // size before a bad feed or redirect can fill app storage.

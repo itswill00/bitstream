@@ -274,9 +274,11 @@ private fun parseNotes(raw: String): List<NoteLine> {
     return out
 }
 
+private val MARKDOWN_LINK = Regex("\\[([^\\]]+)]\\(([^)]+)\\)")
+
 /** Drops the inline markdown that would otherwise show up as literal symbols. */
 private fun cleanNoteText(text: String): String {
-    val withoutLinks = Regex("\\[([^\\]]+)]\\(([^)]+)\\)")
+    val withoutLinks = MARKDOWN_LINK
         .replace(text) { match ->
             val label = match.groupValues[1]
             val url = match.groupValues[2]
