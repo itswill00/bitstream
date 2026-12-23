@@ -1122,16 +1122,19 @@ private fun SearchBar(
 
 /** Type buckets shown as search filters, in display order. */
 private val SEARCH_TYPE_BUCKETS = listOf("movie", "series", "anime")
+private val SEARCH_MOVIE_TYPES = setOf("Movie", "AnimeMovie", "Torrent", "Video")
+private val SEARCH_SERIES_TYPES = setOf(
+    "TvSeries", "AsianDrama", "Cartoon", "Documentary", "Live", "Others", "OVA", "ONA"
+)
+private val SEARCH_ANIME_TYPES = setOf("Anime", "AnimeMovie", "OVA", "ONA")
 
 private fun matchesSearchType(type: String?, bucket: String?): Boolean {
     if (bucket == null) return true
     val t = type.orEmpty()
     return when (bucket) {
-        "movie" -> t in setOf("Movie", "AnimeMovie", "Torrent", "Video")
-        "series" -> t in setOf(
-            "TvSeries", "AsianDrama", "Cartoon", "Documentary", "Live", "Others", "OVA", "ONA"
-        )
-        "anime" -> t in setOf("Anime", "AnimeMovie", "OVA", "ONA")
+        "movie" -> t in SEARCH_MOVIE_TYPES
+        "series" -> t in SEARCH_SERIES_TYPES
+        "anime" -> t in SEARCH_ANIME_TYPES
         "nsfw" -> com.bitstream.app.engine.isNsfwType(t)
         else -> true
     }
