@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +85,9 @@ import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
 import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.GlassSearchField
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.Pressable
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.findActivity
 import com.bitstream.app.ui.components.foldForSearch
 import com.bitstream.app.ui.glass.glassSurface
@@ -648,22 +652,13 @@ private fun ProviderSetupRow(
     onInstall: () -> Unit
 ) {
     val s = LocalStrings.current
+    val haptics = rememberHaptics()
     val content = remember(provider) {
         ProviderCategories.describe(provider.tvTypes).toMutableList().apply {
             if (isNsfwTypeList(provider.tvTypes)) add(s.extra4.nsfwLabel)
         }
     }
-
-    Pressable(
-        onClick = {
-            when {
-                installing -> Unit
-                installed -> onToggle()
-                else -> onInstall()
-            }
-        },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -719,8 +714,8 @@ private fun ProviderSetupRow(
                 }
                 installed -> BitToggle(
                     checked = enabled,
-                    onCheckedChange = { onToggle() },
-                    contentDescription = provider.name
+                    onCheckedChange = {},
+                    visualOnly = true
                 )
                 else -> {
                     Text(
@@ -732,6 +727,25 @@ private fun ProviderSetupRow(
                 }
             }
         }
+    }
+    val baseModifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+    if (installed) {
+        Box(
+            modifier = baseModifier.toggleable(
+                value = enabled,
+                enabled = !installing,
+                role = Role.Switch,
+                onValueChange = {
+                    haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                    onToggle()
+                }
+            )
+        ) { rowContent() }
+    } else {
+        Pressable(
+            onClick = { if (!installing) onInstall() },
+            modifier = baseModifier
+        ) { rowContent() }
     }
 }
 
