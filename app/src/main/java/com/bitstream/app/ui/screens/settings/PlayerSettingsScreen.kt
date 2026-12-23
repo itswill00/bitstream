@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
@@ -42,7 +44,9 @@ import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.SettingsPageHeader
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.BitToggle
+import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.NoticeBus
+import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -295,6 +299,11 @@ private fun ToggleCard(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit
 ) {
+    val haptics = rememberHaptics()
+    val onToggle: (Boolean) -> Unit = {
+        haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+        onChange(it)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -302,6 +311,12 @@ private fun ToggleCard(
             .padding(vertical = 5.dp)
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onToggle
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -320,9 +335,9 @@ private fun ToggleCard(
         Spacer(Modifier.width(12.dp))
         BitToggle(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = onToggle,
             enabled = enabled,
-            contentDescription = title
+            visualOnly = true
         )
     }
 }
