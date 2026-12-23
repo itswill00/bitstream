@@ -185,7 +185,10 @@ internal fun GenreResults(
     var items by remember { mutableStateOf<List<TmdbGenres.Item>>(emptyList()) }
     var page by remember { mutableIntStateOf(0) }
     var hasNext by remember { mutableStateOf(true) }
-    var loading by remember { mutableStateOf(false) }
+    // Start in the loading state: the grid is not composed until the first
+    // page arrives, so showing the empty state first also caused a scroll
+    // request on an attached-but-not-laid-out grid below.
+    var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -231,7 +234,10 @@ internal fun GenreResults(
     }
 
     LaunchedEffect(isTv, genreId, sort, reload) {
-        gridState.scrollToItem(0)
+        // Request the reset instead of suspending on the first layout: on the
+        // initial load the grid is still showing the loading state and has no
+        // layout to scroll yet.
+        gridState.requestScrollToItem(0)
         generation++
         val gen = generation
         items = emptyList()
