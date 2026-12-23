@@ -496,6 +496,21 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         }
     }
 
+    // A search or filter change can hide rows that were selected. Drop hidden
+    // entries so the selection count and bulk actions only cover what is on
+    // screen, matching the Library's selection behaviour.
+    LaunchedEffect(selecting, tab, visibleProviderNames, installedSorted) {
+        if (!selecting) return@LaunchedEffect
+        val allowed = if (tab == TAB_PROVIDERS) {
+            visibleProviderNames
+        } else {
+            installedSorted.map { it.path }.toSet()
+        }
+        if (!selected.all { it in allowed }) {
+            selected = selected.filterTo(mutableSetOf()) { it in allowed }
+        }
+    }
+
     val availableItems = remember(
         catalog, extensionFilter, query, extensionSort, keptStates,
         filters.extensionLanguages, filters.extensionTypes, typeGroups
