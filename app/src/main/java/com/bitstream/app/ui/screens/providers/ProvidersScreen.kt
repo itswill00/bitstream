@@ -1851,65 +1851,74 @@ private fun AvailableRow(
     updateLabel: String,
     onInstall: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassSurface(SmoothCornerShape(16.dp), tint = InkSurface)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = CloudMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+    val canAct = !installed || updateAvailable
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(SmoothCornerShape(16.dp), tint = InkSurface)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            when {
+                !installed -> ActionPill(installLabel, installing)
+                updateAvailable -> ActionPill(updateLabel, installing)
+                else -> Text(
+                    text = installedLabel,
+                    color = BitCyan,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
-        Spacer(Modifier.width(10.dp))
-        when {
-            !installed -> ActionPill(installLabel, installing, onInstall)
-            updateAvailable -> ActionPill(updateLabel, installing, onInstall)
-            else -> Text(
-                text = installedLabel,
-                color = BitCyan,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+    }
+    if (canAct) {
+        Pressable(
+            onClick = { if (!installing) onInstall() },
+            modifier = Modifier.fillMaxWidth()
+        ) { content() }
+    } else {
+        content()
     }
 }
 
 @Composable
-private fun ActionPill(label: String, busy: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = { if (!busy) onClick() }) {
-        Box(
-            modifier = Modifier
-                .glassSurface(RoundedCornerShape(50), tint = BitCyan.copy(alpha = 0.92f))
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            if (busy) {
-                CircularProgressIndicator(
-                    color = Ink,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(16.dp)
-                )
-            } else {
-                Text(
-                    text = label,
-                    color = Ink,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+private fun ActionPill(label: String, busy: Boolean) {
+    Box(
+        modifier = Modifier
+            .glassSurface(RoundedCornerShape(50), tint = BitCyan.copy(alpha = 0.92f))
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        if (busy) {
+            CircularProgressIndicator(
+                color = Ink,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(16.dp)
+            )
+        } else {
+            Text(
+                text = label,
+                color = Ink,
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }
