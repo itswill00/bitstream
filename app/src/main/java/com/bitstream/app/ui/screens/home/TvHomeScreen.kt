@@ -100,6 +100,9 @@ fun TvHomeScreen(
     val context = LocalContext.current
     val s = LocalStrings.current
     var reload by remember { mutableIntStateOf(0) }
+    // One-shot force flag, so only an explicit refresh skips the cache TTL and
+    // later recompositions or provider switches still use the cached feed.
+    var forceRefresh by remember { mutableStateOf(false) }
     var selectedProvider by remember { mutableStateOf(InterfacePrefs.homeProvider(context)) }
     var providerDialog by remember { mutableStateOf(false) }
 
@@ -155,8 +158,10 @@ fun TvHomeScreen(
             HomeFeedCache.get(context, key)?.first
         }.orEmpty()
         if (memory == null && cached.isNotEmpty()) value = TvFeedState.Ready(cached)
+        val force = forceRefresh
+        if (force) forceRefresh = false
         val sections = runCatching {
-            loadHomeFeed(context, provider = selectedProvider, force = reload > 0)
+            loadHomeFeed(context, provider = selectedProvider, force = force)
         }.getOrDefault(emptyList())
         value = when {
             sections.isNotEmpty() -> TvFeedState.Ready(sections)
@@ -179,7 +184,10 @@ fun TvHomeScreen(
                     selectedProvider ?: s.all
                 } else null,
                 onOpenProviders = { providerDialog = true },
-                onRefresh = { reload++ },
+                onRefresh = {
+                    forceRefresh = true
+                    reload++
+                },
                 randomEnabled = (feed as? TvFeedState.Ready)?.sections?.any { it.items.isNotEmpty() } == true,
                 onRandom = {
                     val pool = (feed as? TvFeedState.Ready)?.sections
@@ -200,7 +208,10 @@ fun TvHomeScreen(
                 TvFeedState.Empty -> TvEmptyHome(
                     hasSources = providers.isNotEmpty(),
                     onOpenSources = onOpenSources,
-                    onRetry = { reload++ }
+                    onRetry = {
+                        forceRefresh = true
+                        reload++
+                    }
                 )
                 is TvFeedState.Ready -> TvFeedContent(
                     sections = state.sections,
