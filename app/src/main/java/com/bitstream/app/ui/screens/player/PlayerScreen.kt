@@ -554,6 +554,168 @@ private class MutableDataSourceFactory(initial: DataSource.Factory) : DataSource
     override fun createDataSource(): DataSource = delegate.createDataSource()
 }
 
+/**
+ * Community intro/recap/credits chip and auto-skip countdown. Kept as a
+ * top-level composable so the giant PlayerScreen method does not absorb its
+ * state and temporary registers.
+ */
+@Composable
+private fun BoxScope.SkipOverlay(
+    exo: Player,
+    skipStamps: List<SkipStamps.Stamp>,
+    hasNextEpisode: Boolean,
+    isPlaying: Boolean,
+    locked: Boolean,
+    prefs: PlayerScreenPrefs,
+    s: BitStrings,
+    interactionEpoch: Int,
+    onNextEpisode: () -> Unit,
+    onInteract: () -> Unit
+) {
+    var pos by remember { mutableLongStateOf(0L) }
+    var lastPos by remember { mutableLongStateOf(0L) }
+    var declined by remember { mutableStateOf<SkipStamps.Stamp?>(null) }
+    var hiddenFor by remember { mutableStateOf<SkipStamps.Stamp?>(null) }
+    var countdown by remember { mutableStateOf<Int?>(null) }
+    var seenInteraction by remember { mutableIntStateOf(interactionEpoch) }
+    var wasPlaying by remember { mutableStateOf(isPlaying) }
+
+    LaunchedEffect(exo) {
+        while (true) {
+            val next = exo.currentPosition.coerceAtLeast(0L)
+            // A backward seek clears the declined segment so it can offer
+            // auto-skip again, matching CloudStream.
+            if (next < lastPos - 1_000L) declined = null
+            lastPos = next
+            pos = next
+            delay(300)
+        }
+    }
+    val duration = exo.duration
+    val stamp = SkipStamps.activeAt(skipStamps, pos)
+    // CloudStream shows "Next episode" when the stamp ends within 20 seconds of
+    // the video and there is an episode after this one.
+    val toNextEpisode = stamp != null && hasNextEpisode && duration > 0 &&
+        duration - stamp.endMs < NEXT_EPISODE_TAIL_MS
+    val baseLabel = when {
+        toNextEpisode -> s.nextEpisode
+        stamp != null -> when (stamp.kind) {
+            SkipStamps.Kind.Intro -> s.skipIntroButton
+            SkipStamps.Kind.Recap -> s.extra.skipRecapButton
+            SkipStamps.Kind.Credits -> s.extra.skipCreditsButton
+            SkipStamps.Kind.Preview -> s.extra.skipPreviewButton
+        }
+        else -> null
+    }
+
+    fun skipNow() {
+        val current = stamp ?: return
+        if (toNextEpisode) {
+            onNextEpisode()
+        } else {
+            // Jump just past the end so the last frames of the skipped segment
+            // are not shown, like CloudStream's 500 ms margin.
+            val end = (current.endMs + SKIP_CHAPTER_END_MARGIN_MS).let { target ->
+                if (duration > 0) target.coerceAtMost(duration) else target
+            }
+            exo.seekTo(end)
+        }
+        onInteract()
+    }
+
+    // Clear stale decline/hide state once the segment leaves the playhead.
+    LaunchedEffect(stamp) {
+        if (stamp == null) {
+            declined = null
+            hiddenFor = null
+        } else if (hiddenFor != null && hiddenFor != stamp) {
+            hiddenFor = null
+        }
+    }
+
+    // A touch on the player cancels an active countdown and declines this
+    // segment so it does not immediately start again.
+    LaunchedEffect(interactionEpoch, stamp) {
+        if (interactionEpoch != seenInteraction) {
+            seenInteraction = interactionEpoch
+            if (stamp != null && countdown != null) {
+                countdown = null
+                declined = stamp
+            }
+        }
+    }
+
+    // Pausing during the countdown also declines the segment.
+    LaunchedEffect(isPlaying, stamp) {
+        if (isPlaying) {
+            wasPlaying = true
+        } else {
+            if (wasPlaying && stamp != null && countdown != null) {
+                countdown = null
+                declined = stamp
+            }
+            wasPlaying = false
+        }
+    }
+
+    LaunchedEffect(stamp, toNextEpisode, prefs.autoSkipEnabled, prefs.autoSkipCountdownSec) {
+        countdown = null
+        val active = stamp
+        if (!isPlaying || active == null || !SkipStamps.autoSkipAllowed(
+                active, declined, prefs.autoSkipEnabled, prefs.autoSkipTypes
+            )
+        ) {
+            return@LaunchedEffect
+        }
+        val seconds = prefs.autoSkipCountdownSec
+        if (seconds <= 0) {
+            skipNow()
+            return@LaunchedEffect
+        }
+        for (i in seconds downTo 1) {
+            countdown = i
+            delay(1_000)
+            if (!isPlaying || declined == active) break
+        }
+        if (countdown != null && isPlaying && declined != active) {
+            countdown = null
+            skipNow()
+        } else {
+            countdown = null
+        }
+    }
+
+    val label = baseLabel?.let { if (countdown != null) "$it ($countdown)" else it }
+    var lastLabel by remember { mutableStateOf("") }
+    SideEffect { if (label != null) lastLabel = label }
+
+    // CloudStream hides the button a few seconds after it appears so it does
+    // not sit on screen through a long intro. A declined countdown hides it
+    // sooner, and an active countdown keeps it visible.
+    LaunchedEffect(stamp, countdown, declined) {
+        if (stamp == null || countdown != null) return@LaunchedEffect
+        delay(if (declined == stamp) 4_000 else 6_000)
+        if (countdown == null) hiddenFor = stamp
+    }
+
+    val skipBottom = (LocalBitWindow.current.height * 0.33f).coerceIn(104.dp, 132.dp)
+    AnimatedVisibility(
+        visible = label != null && !locked && (stamp == null || hiddenFor != stamp),
+        enter = fadeIn(Motion.fade(Motion.Standard)),
+        exit = fadeOut(Motion.fade(Motion.Exit)),
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .windowInsetsPadding(rememberSymmetricSafeDrawing())
+            .padding(end = 18.dp, bottom = skipBottom)
+    ) {
+        OptionChip(
+            icon = R.drawable.ic_player_skip_intro,
+            label = lastLabel.ifBlank { baseLabel.orEmpty() },
+            active = true
+        ) { skipNow() }
+    }
+}
+
 private data class PlayerScreenPrefs(
     val doubleTapMs: Int,
     val keepScreenOnPref: Boolean,
@@ -1083,14 +1245,9 @@ fun PlayerScreen(
     // Set when the user dismisses the auto-next card for the current episode.
     var autoNextCancelled by remember { mutableStateOf(false) }
 
-    // Bumped on any deliberate player interaction so an auto-skip countdown can
-    // be cancelled and that segment declined, like CloudStream's onPlayerInteraction.
-    var interactionEpoch by remember { mutableIntStateOf(0) }
-
     fun bumpControls() {
         controlsVisible = true
         controlsEpoch++
-        interactionEpoch++
     }
 
     fun cycleAspect() {
@@ -1219,7 +1376,8 @@ fun PlayerScreen(
             return
         }
         val now = System.currentTimeMillis()
-        interactionEpoch++
+        // Any tap counts as a player interaction for the skip countdown.
+        controlsEpoch++
         if (now - lastTapMs.longValue < 260L) {
             lastTapMs.longValue = 0L
             val fraction = x / width.coerceAtLeast(1)
@@ -3103,152 +3261,6 @@ fun PlayerScreen(
     }
 
     @Composable
-    fun BoxScope.SkipOverlay() {
-        var pos by remember { mutableLongStateOf(0L) }
-        var lastPos by remember { mutableLongStateOf(0L) }
-        var declined by remember { mutableStateOf<SkipStamps.Stamp?>(null) }
-        var hiddenFor by remember { mutableStateOf<SkipStamps.Stamp?>(null) }
-        var countdown by remember { mutableStateOf<Int?>(null) }
-        var seenInteraction by remember { mutableIntStateOf(interactionEpoch) }
-        var wasPlaying by remember { mutableStateOf(isPlaying) }
-
-        LaunchedEffect(exo) {
-            while (true) {
-                val next = exo.currentPosition.coerceAtLeast(0L)
-                // A backward seek clears the declined segment so it can offer
-                // auto-skip again, matching CloudStream.
-                if (next < lastPos - 1_000L) declined = null
-                lastPos = next
-                pos = next
-                delay(300)
-            }
-        }
-        val duration = exo.duration
-        val stamp = SkipStamps.activeAt(skipStamps, pos)
-        // CloudStream shows "Next episode" when the stamp ends within 20 seconds of
-        // the video and there is an episode after this one.
-        val toNextEpisode = stamp != null && hasNextEpisode && duration > 0 &&
-            duration - stamp.endMs < NEXT_EPISODE_TAIL_MS
-        val baseLabel = when {
-            toNextEpisode -> s.nextEpisode
-            stamp != null -> when (stamp.kind) {
-                SkipStamps.Kind.Intro -> s.skipIntroButton
-                SkipStamps.Kind.Recap -> s.extra.skipRecapButton
-                SkipStamps.Kind.Credits -> s.extra.skipCreditsButton
-                SkipStamps.Kind.Preview -> s.extra.skipPreviewButton
-            }
-            else -> null
-        }
-
-        fun skipNow() {
-            val current = stamp ?: return
-            if (toNextEpisode) {
-                playNextEpisode()
-            } else {
-                // Jump just past the end so the last frames of the skipped
-                // segment are not shown, like CloudStream's 500 ms margin.
-                val end = (current.endMs + SKIP_CHAPTER_END_MARGIN_MS).let { target ->
-                    if (duration > 0) target.coerceAtMost(duration) else target
-                }
-                exo.seekTo(end)
-            }
-            bumpControls()
-        }
-
-        // Clear stale decline/hide state once the segment leaves the playhead.
-        LaunchedEffect(stamp) {
-            if (stamp == null) {
-                declined = null
-                hiddenFor = null
-            } else if (hiddenFor != null && hiddenFor != stamp) {
-                hiddenFor = null
-            }
-        }
-
-        // A touch on the player cancels an active countdown and declines this
-        // segment so it does not immediately start again.
-        LaunchedEffect(interactionEpoch, stamp) {
-            if (interactionEpoch != seenInteraction) {
-                seenInteraction = interactionEpoch
-                if (stamp != null && countdown != null) {
-                    countdown = null
-                    declined = stamp
-                }
-            }
-        }
-
-        // Pausing during the countdown also declines the segment.
-        LaunchedEffect(isPlaying, stamp) {
-            if (isPlaying) {
-                wasPlaying = true
-            } else {
-                if (wasPlaying && stamp != null && countdown != null) {
-                    countdown = null
-                    declined = stamp
-                }
-                wasPlaying = false
-            }
-        }
-
-        LaunchedEffect(stamp, toNextEpisode, prefs.autoSkipEnabled, prefs.autoSkipCountdownSec) {
-            countdown = null
-            val active = stamp
-            if (!isPlaying || active == null || !SkipStamps.autoSkipAllowed(
-                    active, declined, prefs.autoSkipEnabled, prefs.autoSkipTypes
-                )
-            ) {
-                return@LaunchedEffect
-            }
-            val seconds = prefs.autoSkipCountdownSec
-            if (seconds <= 0) {
-                skipNow()
-                return@LaunchedEffect
-            }
-            for (i in seconds downTo 1) {
-                countdown = i
-                delay(1_000)
-                if (!isPlaying || declined == active) break
-            }
-            if (countdown != null && isPlaying && declined != active) {
-                countdown = null
-                skipNow()
-            } else {
-                countdown = null
-            }
-        }
-
-        val label = baseLabel?.let { if (countdown != null) "$it ($countdown)" else it }
-        var lastLabel by remember { mutableStateOf("") }
-        SideEffect { if (label != null) lastLabel = label }
-
-        // CloudStream hides the button a few seconds after it appears so it does
-        // not sit on screen through a long intro. A declined countdown hides it
-        // sooner, and an active countdown keeps it visible.
-        LaunchedEffect(stamp, countdown, declined) {
-            if (stamp == null || countdown != null) return@LaunchedEffect
-            delay(if (declined == stamp) 4_000 else 6_000)
-            if (countdown == null) hiddenFor = stamp
-        }
-
-        val skipBottom = (playerWindow.height * 0.33f).coerceIn(104.dp, 132.dp)
-        AnimatedVisibility(
-            visible = label != null && !locked && (stamp == null || hiddenFor != stamp),
-            enter = fadeIn(Motion.fade(Motion.Standard)),
-            exit = fadeOut(Motion.fade(Motion.Exit)),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(rememberSymmetricSafeDrawing())
-                .padding(end = 18.dp, bottom = skipBottom)
-        ) {
-            OptionChip(
-                icon = R.drawable.ic_player_skip_intro,
-                label = lastLabel.ifBlank { baseLabel.orEmpty() },
-                active = true
-            ) { skipNow() }
-        }
-    }
-
-    @Composable
     fun BoxScope.PlayerLockHint() {
         // Lock indicator: only for a moment while locked; tap to unlock.
         AnimatedVisibility(
@@ -3393,7 +3405,18 @@ fun PlayerScreen(
         if (playbackError == null) {
             // The skip chip is its own layer, outside the controls, so it stays
             // reachable while the chrome is hidden, the way CloudStream shows it.
-            SkipOverlay()
+            SkipOverlay(
+                exo = exo,
+                skipStamps = skipStamps,
+                hasNextEpisode = hasNextEpisode,
+                isPlaying = isPlaying,
+                locked = locked,
+                prefs = prefs,
+                s = s,
+                interactionEpoch = controlsEpoch,
+                onNextEpisode = { playNextEpisode() },
+                onInteract = { bumpControls() }
+            )
 
             if (!isTv) {
                 PlayerLockHint()
@@ -3537,7 +3560,7 @@ fun PlayerScreen(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         if (down.isConsumed) return@awaitEachGesture
-                        interactionEpoch++
+                        controlsEpoch++
                         val startPos = down.position
                         var lastPos = startPos
                         // A touch that starts in a system edge (top bar pull-down,
