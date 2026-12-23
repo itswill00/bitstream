@@ -117,6 +117,7 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
         if (host.trim().isNotBlank() && parsedPort != null && parsedPort in 1..65535) {
             delay(350)
             saveProxyIfValid()
+            if (proxyEnabled) Network.apply(context)
         }
     }
 
