@@ -33,6 +33,7 @@ object ProviderPrefs {
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putStringSet(KEY_DISABLED, current).apply()
         }
+        ProviderSearchCache.clear()
         versionState.intValue++
     }
 
@@ -52,6 +53,7 @@ object ProviderPrefs {
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putStringSet(KEY_DISABLED, current).apply()
         }
+        ProviderSearchCache.clear()
         versionState.intValue++
     }
 
