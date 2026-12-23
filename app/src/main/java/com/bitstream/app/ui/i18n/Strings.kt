@@ -389,11 +389,13 @@ data class BitStringsExtra(
     val playerShowEpisode: String = "Show the episode title",
     val playerShowEpisodeDesc: String = "The episode name after the season and episode number.",
     val playerShowResolution: String = "Show the resolution badge",
-    val playerShowResolutionDesc: String = "The quality pill in the top corner while playing.",
+    val playerShowResolutionDesc: String =
+        "The resolution pill in the top corner; tap it to open video options.",
     val playerShowProgress: String = "Show the playback bar",
     val playerShowProgressDesc: String = "The seek bar and time in the bottom bar.",
-    val playerShowChips: String = "Show the quick actions",
-    val playerShowChipsDesc: String = "The quality, source, next episode and episodes buttons.",
+    val playerShowChips: String = "Show the action bar",
+    val playerShowChipsDesc: String =
+        "The Subtitles, Audio, Video, Episodes and Next buttons under the seek bar.",
     val libraryStats: (Int, Int, Int) -> String = { watching, saved, downloads ->
         "$watching to continue · $saved saved · $downloads downloaded"
     },

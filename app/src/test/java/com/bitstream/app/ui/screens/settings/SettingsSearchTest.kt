@@ -20,7 +20,7 @@ class SettingsSearchTest {
         assertFalse(SettingsSearch.visible(SettingsSection.PLAYBACK, s, "smooth motion", debugBuild = false))
         assertFalse(SettingsSearch.visible(SettingsSection.APP, s, "smooth motion", debugBuild = false))
         assertTrue(SettingsSearch.visible(SettingsSection.PLAYBACK, s, "smooth motion", debugBuild = true))
-        assertTrue(SettingsSearch.visible(SettingsSection.APP, s, "smooth motion", debugBuild = true))
+        assertFalse(SettingsSearch.visible(SettingsSection.APP, s, "smooth motion", debugBuild = true))
     }
 
     @Test

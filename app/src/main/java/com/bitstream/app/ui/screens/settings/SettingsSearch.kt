@@ -68,7 +68,8 @@ internal object SettingsSearch {
                 s.extra2.sectionPerformance, s.extra2.sectionSkip,
                 s.osUsername, s.osPassword, s.osApiKey, s.osSignIn, s.osSignOut,
                 s.extra2.subtitleProvidersHint, s.extra2.signOutConfirm,
-                s.extra4.tmdbTitle, s.extra4.tmdbDesc, s.extra4.tmdbApiKey
+                s.extra4.tmdbTitle, s.extra4.tmdbDesc, s.extra4.tmdbApiKey,
+                s.extra4.playerVideo, s.quality, s.source, s.subtitles, s.audio
             ) || (debugBuild && hit(
                 s.extra2.smoothMotion, s.extra2.smoothMotionDesc,
                 s.extra2.smRateCap, s.extra2.smShowStats,
@@ -107,7 +108,6 @@ internal object SettingsSearch {
                 s.extra2.glassEffects, s.extra2.glassEffectsDesc,
                 s.extra3.sectionNavigation, s.extra3.navAutoHide, s.extra3.navAutoHideDesc
             ) || (debugBuild && hit(
-                s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc,
                 s.extra2.playerStatsLabel, s.extra2.playerStatsDesc
             ))
 

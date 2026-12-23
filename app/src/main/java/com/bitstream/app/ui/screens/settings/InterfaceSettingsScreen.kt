@@ -75,7 +75,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
     var playerChips by remember { mutableStateOf(InterfacePrefs.playerShowChips(context)) }
     var playerIconsOnly by remember { mutableStateOf(InterfacePrefs.playerIconsOnly(context)) }
     var playerStats by remember { mutableStateOf(InterfacePrefs.playerShowStats(context)) }
-    var playerSmooth by remember { mutableStateOf(InterfacePrefs.playerShowSmooth(context)) }
     var playerTitle by remember { mutableStateOf(InterfacePrefs.playerShowTitle(context)) }
     var playerLock by remember { mutableStateOf(InterfacePrefs.playerShowLock(context)) }
     // Landscape splits the independent groups across two balanced columns;
@@ -258,11 +257,6 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
                 SettingsToggleRow(R.drawable.ic_set_stats, s.extra2.playerStatsLabel, s.extra2.playerStatsDesc, playerStats) {
                     playerStats = it
                     InterfacePrefs.setPlayerShowStats(context, it)
-                }
-                RowDivider()
-                SettingsToggleRow(R.drawable.ic_set_motion, s.extra2.playerSmoothChipLabel, s.extra2.playerSmoothChipDesc, playerSmooth) {
-                    playerSmooth = it
-                    InterfacePrefs.setPlayerShowSmooth(context, it)
                 }
             }
         }
