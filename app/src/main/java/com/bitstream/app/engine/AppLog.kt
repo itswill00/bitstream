@@ -31,6 +31,10 @@ object AppLog {
     private val lock = Any()
     private val entries = ArrayDeque<Line>()
     private val revisionState = mutableIntStateOf(0)
+    private val timestampFormat = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    }
 
     /** Read in Compose to recompose when new lines arrive. */
     val revision: Int get() = revisionState.intValue
@@ -54,7 +58,7 @@ object AppLog {
     fun snapshot(): List<Line> = synchronized(lock) { entries.toList() }
 
     fun format(line: Line): String {
-        val ts = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(line.at))
+        val ts = timestampFormat.get().format(Date(line.at))
         return "$ts ${line.level.name.first()} ${line.tag}: ${line.message}"
     }
 
@@ -120,6 +124,8 @@ object DeviceInfo {
  * for debugging.
  */
 object LogcatReader {
+    private val WHITESPACE = Regex("\\s+")
+
     suspend fun read(maxLines: Int = 3000, onlyThisApp: Boolean, context: Context): List<String> =
         withContext(Dispatchers.IO) {
             val lines = runCatching {
@@ -138,7 +144,7 @@ object LogcatReader {
                 // threadtime lines start with "MM-DD HH:MM:SS.mmm PID TID ..."; match
                 // by PID instead of package name, since logcat lines rarely contain it.
                 lines.filter { line ->
-                    val tokens = line.trim().split(Regex("\\s+"), limit = 4)
+                    val tokens = line.trim().split(WHITESPACE, limit = 4)
                     tokens.getOrNull(2)?.toIntOrNull() == pid
                 }
             }

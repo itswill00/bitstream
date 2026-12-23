@@ -83,11 +83,11 @@ fun LogsScreen(onBack: () -> Unit) {
 
     val appLines = remember(revision) { AppLog.snapshot() }
     val crash = remember(revision) { CrashLog.read(context) }
-    val appReport = remember(revision, crash) {
-        buildString {
-            crash?.let { append(it).append("\n\n") }
-            append(AppLog.text())
-        }
+    // Built only when the user copies or shares, so a burst of log lines while
+    // this screen is open does not reformat the whole ring buffer on each update.
+    fun appReport(): String = buildString {
+        crash?.let { append(it).append("\n\n") }
+        append(AppLog.text())
     }
 
     LaunchedEffect(tab, onlyApp, reload) {
@@ -153,10 +153,10 @@ fun LogsScreen(onBack: () -> Unit) {
         ) {
             if (tab == 0) {
                 ActionPill(s.copy, R.drawable.ic_set_copy) {
-                    copyText(appReport)
+                    copyText(appReport())
                 }
                 ActionPill(s.btnShare, R.drawable.ic_set_share) {
-                    share(context, "$s.settingsLogs (Bitstream)", appReport)
+                    share(context, "$s.settingsLogs (Bitstream)", appReport())
                 }
                 ActionPill(s.clear, R.drawable.ic_set_trash) { confirmClear = true }
             } else {
