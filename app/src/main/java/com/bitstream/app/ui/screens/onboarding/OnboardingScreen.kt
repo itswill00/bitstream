@@ -83,7 +83,6 @@ import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.GlassButton
-import com.bitstream.app.ui.components.SettingsMasonry
 import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.Haptic
 import com.bitstream.app.ui.components.Pressable
@@ -355,18 +354,18 @@ private fun LanguageStep() {
 
     Column(modifier = Modifier.fillMaxSize()) {
         StepTitle(s.extra.setupLanguageTitle, s.extra.setupLanguageDesc)
-        Column(
+        val window = LocalBitWindow.current
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(
+                if (window.isLandscape && window.width >= 720.dp) 2 else 1
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            val window = LocalBitWindow.current
-            SettingsMasonry(
-                columns = if (window.isLandscape && window.width >= 720.dp) 2 else 1,
-                gap = 0.dp
-            ) {
-            AppLanguage.choices.forEach { choice ->
+            items(AppLanguage.choices, key = { it.tag }) { choice ->
                 SetupRow(
                     title = if (choice.tag.isEmpty()) s.extra.languageSystemDefault else choice.label,
                     selected = choice.tag == current
@@ -381,8 +380,9 @@ private fun LanguageStep() {
                     }
                 }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
         }
     }
 }
