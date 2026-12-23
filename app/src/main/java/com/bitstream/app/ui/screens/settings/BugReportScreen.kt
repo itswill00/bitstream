@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,8 +72,8 @@ fun BugReportScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val window = LocalBitWindow.current
     val haptics = rememberHaptics()
-    var description by remember { mutableStateOf("") }
-    var includeLogs by remember { mutableStateOf(true) }
+    var description by rememberSaveable { mutableStateOf("") }
+    var includeLogs by rememberSaveable { mutableStateOf(true) }
 
     val revision = AppLog.revision
     val logText = remember(revision) { AppLog.text(300) }
