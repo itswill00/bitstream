@@ -30,8 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -151,18 +153,23 @@ fun ShimmerBox(
         ),
         label = "shimmerX"
     )
+    val bandBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(InkSurface, InkSurfaceVariant, InkSurface),
+            start = Offset.Zero,
+            end = Offset(400f, 0f)
+        )
+    }
     Box(
         modifier = modifier
             .clip(SmoothCornerShape(corner))
             .drawBehind {
-                val sweep = x.value
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(InkSurface, InkSurfaceVariant, InkSurface),
-                        start = Offset(sweep - 400f, 0f),
-                        end = Offset(sweep, 0f)
-                    )
-                )
+                // Keep one gradient brush and slide it instead of building a
+                // new shader for every skeleton box on every frame.
+                drawRect(color = InkSurface)
+                translate(left = x.value - 400f) {
+                    drawRect(brush = bandBrush, size = Size(400f, size.height))
+                }
             }
     )
 }

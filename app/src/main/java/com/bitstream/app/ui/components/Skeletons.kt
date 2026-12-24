@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -76,23 +77,26 @@ fun ShimmerHomeFeed() {
         window.isLandscape -> (window.height * 0.58f).coerceIn(240.dp, 380.dp)
         else -> (window.height * 0.60f).coerceIn(360.dp, 500.dp)
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = 6.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        ShimmerBox(
-            modifier = Modifier
-                .padding(horizontal = window.pagePadding)
-                .fillMaxWidth()
-                .height(heroHeight),
-            corner = 26.dp
-        )
-        repeat(3) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShimmerSectionHeader()
-                ShimmerPosterRow(count = 3)
+        item(key = "hero") {
+            ShimmerBox(
+                modifier = Modifier
+                    .padding(horizontal = window.pagePadding)
+                    .fillMaxWidth()
+                    .height(heroHeight),
+                corner = 26.dp
+            )
+        }
+        repeat(3) { index ->
+            item(key = "section-$index") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShimmerSectionHeader()
+                    ShimmerPosterRow(count = 3)
+                }
             }
         }
     }
