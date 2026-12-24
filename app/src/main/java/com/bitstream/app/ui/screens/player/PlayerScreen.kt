@@ -742,7 +742,6 @@ private data class PlayerScreenPrefs(
     val showPlayerProgress: Boolean,
     val showPlayerChips: Boolean,
     val playerIconsOnly: Boolean,
-    val showSmoothChip: Boolean,
     val showPlayerTitle: Boolean,
     val showPlayerLock: Boolean,
     val orientationPref: Int,
@@ -772,7 +771,6 @@ private class PlayerSheetState {
 private class PlayerSettingsActions(
     val onClose: () -> Unit,
     val onSpeed: () -> Unit,
-    val onAspect: () -> Unit,
     val onQuality: () -> Unit,
     val onSource: () -> Unit,
     val onVolumeBoost: () -> Unit,
@@ -1252,12 +1250,6 @@ fun PlayerScreen(
     fun bumpControls() {
         controlsVisible = true
         controlsEpoch++
-    }
-
-    fun cycleAspect() {
-        aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
-        SettingsPrefs.setAspectMode(context, aspectIndex)
-        bumpControls()
     }
 
     val subStyle = subStyleState.value
@@ -4513,7 +4505,6 @@ fun PlayerScreen(
                     into()
                     sheets.showSpeedSheet = true
                 },
-                onAspect = { cycleAspect() },
                 onQuality = {
                     into()
                     sheets.showQualitySheet = true
@@ -6698,23 +6689,6 @@ private fun telemetryDetail(
     return listOfNotNull(hz, frames, unmatched).joinToString(" · ")
 }
 
-/**
- * The player chip. It collects the status itself, so a status change repaints the
- * chip and not the whole player.
- */
-@Composable
-private fun SmoothMotionChip(smoothMotion: MotionController, onClick: () -> Unit) {
-    val s = LocalStrings.current
-    val status by smoothMotion.status.collectAsState()
-    OptionChip(
-        icon = R.drawable.ic_player_smooth,
-        label = null,
-        active = status is FrameInterpolationStatus.Active,
-        contentDescription = s.extra2.smoothMotion,
-        onClick = onClick
-    )
-}
-
 /** One read of the engine counters, shared by the overlay and the sheet. */
 private fun snapshotStats(control: FrameInterpolationControl): SmoothStats = SmoothStats(
     sourceFps = control.sourceFps,
@@ -6859,7 +6833,6 @@ private fun loadPlayerScreenPrefs(context: Context): PlayerScreenPrefs = PlayerS
     showPlayerProgress = InterfacePrefs.playerShowProgress(context),
     showPlayerChips = InterfacePrefs.playerShowChips(context),
     playerIconsOnly = InterfacePrefs.playerIconsOnly(context),
-    showSmoothChip = InterfacePrefs.playerShowSmooth(context),
     showPlayerTitle = InterfacePrefs.playerShowTitle(context),
     showPlayerLock = InterfacePrefs.playerShowLock(context),
     orientationPref = SettingsPrefs.orientation(context),
