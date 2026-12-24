@@ -20,8 +20,7 @@ data class EngineState(
     val syncing: Boolean = false,
     val plugins: Int = 0,
     val providers: Int = 0,
-    val message: String = "Not synced yet",
-    val logs: List<String> = emptyList()
+    val message: String = "Not synced yet"
 )
 
 /**
@@ -129,13 +128,10 @@ object Engine {
     /** Append a line to the in-app engine log (also used by the player). */
     fun note(text: String) = log(text)
 
-    private val logLock = Any()
-
     private fun log(text: String) {
-        synchronized(logLock) {
-            val current = _state.value
-            _state.value = current.copy(logs = (current.logs + text).takeLast(40))
-        }
+        // Keep diagnostics in the shared ring buffer. Pushing every log line
+        // through EngineState used to invalidate every screen collecting the
+        // engine state, which caused startup and search-time recompositions.
         AppLog.i("Engine", text)
     }
 
