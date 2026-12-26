@@ -1,5 +1,6 @@
 package com.bitstream.app.engine
 
+import com.bitstream.app.data.InterfacePrefs
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MimeTypes
@@ -41,6 +42,7 @@ object OfflineStore {
     private const val STOP_REASON_PAUSED = 1
     private const val PREFS = "bitstream_offline_headers"
     private const val KEY_HEADERS = "by_url"
+    private const val KEY_NSFW_IDS = "nsfw_ids"
 
     @Volatile private var cacheInstance: SimpleCache? = null
     @Volatile private var managerInstance: DownloadManager? = null
@@ -271,9 +273,11 @@ object OfflineStore {
         url: String,
         mimeType: String?,
         title: String? = null,
-        headers: Map<String, String> = emptyMap()
+        headers: Map<String, String> = emptyMap(),
+        nsfw: Boolean = false
     ) {
         rememberHeaders(context, url, headers)
+        setNsfw(context, cacheKey(url), nsfw)
         val request = DownloadRequest.Builder(cacheKey(url), Uri.parse(url))
             .apply {
                 mimeType?.takeIf { it.isNotBlank() }?.let { setMimeType(it) }
@@ -306,6 +310,25 @@ object OfflineStore {
         if (!started) runCatching { manager(context).removeDownload(cacheKey(url)) }
     }
 
+    private fun nsfwIds(context: Context): Set<String> =
+        headerPrefs(context).getStringSet(KEY_NSFW_IDS, emptySet()).orEmpty()
+
+    private fun setNsfw(context: Context, id: String, nsfw: Boolean) {
+        val ids = nsfwIds(context)
+        if ((id in ids) == nsfw) return
+        headerPrefs(context).edit()
+            .putStringSet(KEY_NSFW_IDS, if (nsfw) ids + id else ids - id)
+            .apply()
+    }
+
+    /**
+     * Starts the download service. The manager is created paused, so downloads
+     * cut off by a restart or an app update stay queued until the service runs.
+     */
+    fun ensureRunning(context: Context) {
+        runCatching { DownloadService.start(context, OfflineDownloadService::class.java) }
+    }
+
     /** Pauses an in-flight download (DOWNLOADING / QUEUED). */
     fun pause(context: Context, url: String) {
         runCatching { manager(context).setStopReason(cacheKey(url), STOP_REASON_PAUSED) }
@@ -314,6 +337,7 @@ object OfflineStore {
     /** Resumes a download paused by [pause]. */
     fun resume(context: Context, url: String) {
         runCatching { manager(context).setStopReason(cacheKey(url), Download.STOP_REASON_NONE) }
+        ensureRunning(context)
     }
 
     /**
@@ -330,6 +354,7 @@ object OfflineStore {
                         ?: return@runCatching
                     runCatching { mgr.removeDownload(cacheKey(url)) }
                     mgr.addDownload(request)
+                    ensureRunning(context)
                 }
             }
         }
@@ -343,16 +368,28 @@ object OfflineStore {
         val percent: Int,
         val bytesDownloaded: Long,
         val totalBytes: Long,
-        val updateTimeMs: Long
+        val startTimeMs: Long,
+        /** "M3U8", "DASH" or null, for playing the finished file. */
+        val type: String?
     )
 
-    /** Live list of every download, most recent first. */
-    fun listDownloads(context: Context): List<DownloadRow> = runCatching {
+    /** Running downloads with live progress; call on the main thread. */
+    fun currentDownloads(context: Context): List<Download> =
+        runCatching { manager(context).currentDownloads.toList() }.getOrDefault(emptyList())
+
+    /** Every download, newest first. */
+    fun listDownloads(context: Context, live: List<Download> = emptyList()): List<DownloadRow> = runCatching {
         val index = manager(context).getDownloadIndex()
+        val liveById = live.associateBy { it.request.id }
+        val hidden = if (InterfacePrefs.nsfwEnabled(context)) emptySet() else nsfwIds(context)
         val out = mutableListOf<DownloadRow>()
         index.getDownloads().use { cursor ->
             while (cursor.moveToNext()) {
-                val d = cursor.download
+                val stored = cursor.download
+                if (stored.state == Download.STATE_REMOVING || stored.request.id in hidden) continue
+                // The index is only written every few seconds; the running task
+                // has the current byte count.
+                val d = liveById[stored.request.id]?.takeIf { it.state == stored.state } ?: stored
                 val title = d.request.data.toString(Charsets.UTF_8).takeIf { it.isNotBlank() }
                     ?: d.request.uri.lastPathSegment ?: d.request.id
                 out.add(
@@ -363,14 +400,19 @@ object OfflineStore {
                         percent = (d.percentDownloaded.coerceIn(0f, 100f)).toInt(),
                         bytesDownloaded = d.bytesDownloaded.coerceAtLeast(0L),
                         totalBytes = d.contentLength.coerceAtLeast(0L),
-                        updateTimeMs = d.updateTimeMs
+                        startTimeMs = d.startTimeMs,
+                        type = when (d.request.mimeType) {
+                            MimeTypes.APPLICATION_M3U8 -> "M3U8"
+                            MimeTypes.APPLICATION_MPD -> "DASH"
+                            else -> null
+                        }
                     )
                 )
             }
         }
-        // Most recently touched first, as advertised. media3's own cursor order
-        // is unspecified, and the old sort put completed rows above active ones.
-        out.sortedByDescending { it.updateTimeMs }
+        // By start time, so pausing or finishing a row does not move it under
+        // the user's finger.
+        out.sortedByDescending { it.startTimeMs }
     }.getOrDefault(emptyList())
 
     /** media3 MIME type for a provider link type ("M3U8" / "DASH" / other). */

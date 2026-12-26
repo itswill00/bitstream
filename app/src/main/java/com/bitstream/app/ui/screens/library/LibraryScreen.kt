@@ -171,6 +171,7 @@ fun LibraryScreen(
     // Downloads refresh every second while the tab is shown; the byte delta
     // between samples gives the live download speed.
     var downloads by remember { mutableStateOf<List<OfflineStore.DownloadRow>>(emptyList()) }
+    var downloadsLoaded by remember { mutableStateOf(false) }
     var freeBytes by remember { mutableLongStateOf(0L) }
     var confirmRemoveDownload by remember { mutableStateOf<OfflineStore.DownloadRow?>(null) }
     var confirmRemoveFinished by remember { mutableStateOf(false) }
@@ -205,8 +206,18 @@ fun LibraryScreen(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // The download index and the cache live on disk, so every read runs off
             // the main thread; the first is done here for an immediate first paint.
-            val initial = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context) }
+            var live = OfflineStore.currentDownloads(context)
+            val initial = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context, live) }
             downloads = initial
+            downloadsLoaded = true
+            // Downloads interrupted by a restart only continue once the service runs.
+            if (initial.any {
+                    it.state == Download.STATE_QUEUED || it.state == Download.STATE_DOWNLOADING ||
+                        it.state == Download.STATE_RESTARTING
+                }
+            ) {
+                OfflineStore.ensureRunning(context)
+            }
             var prevBytes = initial.associate { it.url to it.bytesDownloaded }
             var prevTime = System.currentTimeMillis()
             while (true) {
@@ -217,7 +228,8 @@ fun LibraryScreen(
                         it.state == Download.STATE_QUEUED
                 }
                 delay(if (busy) 1_000 else 5_000)
-                val now = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context) }
+                live = OfflineStore.currentDownloads(context)
+                val now = withContext(Dispatchers.IO) { OfflineStore.listDownloads(context, live) }
                 val time = System.currentTimeMillis()
                 if (tab == 2) {
                     val seconds = ((time - prevTime).coerceAtLeast(1)) / 1000.0
@@ -259,7 +271,11 @@ fun LibraryScreen(
             .background(Ink)
             .systemBarsPadding()
     ) {
-        val stats = extra.libraryStats(continueEntries.size, listEntries.size, downloads.size)
+        val stats = extra.libraryStats(
+            continueEntries.size,
+            listEntries.size,
+            downloads.count { it.state == Download.STATE_COMPLETED }
+        )
         if (window.isLandscape) {
             // Landscape has width to spare but very little height, so the title,
             // stats and the three segment tabs share one line.
@@ -465,7 +481,10 @@ fun LibraryScreen(
             }
         } else {
             if (downloads.isEmpty()) {
-                EmptyState(extra.downloadsEmpty, icon = R.drawable.ic_player_download)
+                // Nothing until the index is read, so the empty text never flashes.
+                if (downloadsLoaded) {
+                    EmptyState(extra.downloadsEmpty, icon = R.drawable.ic_player_download)
+                }
             } else {
                 LazyVerticalGrid(
                     // Downloads carry a title, progress and actions, so two
@@ -487,9 +506,7 @@ fun LibraryScreen(
                     )
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        val used = downloads.sumOf {
-                            (if (it.totalBytes > 0) it.totalBytes else it.bytesDownloaded)
-                        }
+                        val used = downloads.sumOf { it.bytesDownloaded }
                         val activeDownloads = downloads.filter {
                             it.state == Download.STATE_DOWNLOADING ||
                                 it.state == Download.STATE_QUEUED
@@ -497,26 +514,26 @@ fun LibraryScreen(
                         val pausedDownloads = downloads.filter {
                             it.state == Download.STATE_STOPPED
                         }
+                        // Storage on its own line: beside the bulk actions the free
+                        // space was squeezed out in longer languages.
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = buildString {
+                                append(extra.downloadsStorage(formatBytes(context, used)))
+                                if (freeBytes > 0) {
+                                    append(" · ")
+                                    append(extra.storageFree(formatBytes(context, freeBytes)))
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CloudMuted
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = buildString {
-                                    append(extra.downloadsStorage(formatBytes(context, used)))
-                                    if (freeBytes > 0) {
-                                        append(" · ")
-                                        append(extra.storageFree(formatBytes(context, freeBytes)))
-                                    }
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = CloudMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
                             if (activeDownloads.isNotEmpty()) {
-                                Spacer(Modifier.width(10.dp))
                                 Pressable(onClick = {
                                     activeDownloads.forEach { OfflineStore.pause(context, it.url) }
                                 }) {
@@ -529,7 +546,6 @@ fun LibraryScreen(
                                     )
                                 }
                             } else if (pausedDownloads.isNotEmpty()) {
-                                Spacer(Modifier.width(10.dp))
                                 Pressable(onClick = {
                                     pausedDownloads.forEach { OfflineStore.resume(context, it.url) }
                                 }) {
@@ -543,7 +559,6 @@ fun LibraryScreen(
                                 }
                             }
                             if (downloads.any { it.state == Download.STATE_COMPLETED }) {
-                                Spacer(Modifier.width(10.dp))
                                 Pressable(onClick = { confirmRemoveFinished = true }) {
                                     Text(
                                         text = extra.removeFinished,
@@ -555,12 +570,27 @@ fun LibraryScreen(
                                 }
                             }
                         }
+                        }
                     }
                     gridItemsIndexed(downloads, key = { _, d -> d.url }) { _, row ->
                         DownloadRow(
                             row = row,
                             extra = extra,
                             speed = downloadSpeeds[row.url] ?: 0L,
+                            onPlay = if (row.state != Download.STATE_COMPLETED) {
+                                null
+                            } else {
+                                {
+                                    onResumePlay(
+                                        PlayRequest(
+                                            title = row.title,
+                                            url = row.url,
+                                            key = "download:${row.url}",
+                                            type = row.type
+                                        )
+                                    )
+                                }
+                            },
                             onPause = { OfflineStore.pause(context, row.url) },
                             onResume = { OfflineStore.resume(context, row.url) },
                             onRetry = { OfflineStore.retry(context, row.url) },
@@ -635,7 +665,7 @@ fun LibraryScreen(
 
 private fun downloadStateLabel(extra: BitStringsExtra, state: Int): String = when (state) {
     Download.STATE_COMPLETED -> extra.downloadStateDone
-    Download.STATE_QUEUED -> extra.downloadStateQueued
+    Download.STATE_QUEUED, Download.STATE_RESTARTING -> extra.downloadStateQueued
     Download.STATE_STOPPED -> extra.downloadStatePaused
     Download.STATE_FAILED -> extra.downloadStateFailed
     else -> extra.downloadStateDownloading
@@ -786,6 +816,7 @@ private fun DownloadRow(
     row: OfflineStore.DownloadRow,
     extra: BitStringsExtra,
     speed: Long,
+    onPlay: (() -> Unit)?,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,
@@ -817,6 +848,8 @@ private fun DownloadRow(
             .fillMaxWidth()
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
+            // A finished download plays on tap.
+            .then(if (onPlay != null) Modifier.clickable(onClick = onPlay) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -829,21 +862,20 @@ private fun DownloadRow(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(7.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StateChip(
-                    label = downloadStateLabel(extra, row.state),
-                    done = done,
-                    failed = failed
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = sizeLine,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CloudMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            StateChip(
+                label = downloadStateLabel(extra, row.state),
+                done = done,
+                failed = failed
+            )
+            Spacer(Modifier.height(5.dp))
+            // Its own line: beside the chip, percent and speed were cut off.
+            Text(
+                text = sizeLine,
+                style = MaterialTheme.typography.labelSmall,
+                color = CloudMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             if (active) {
                 Spacer(Modifier.height(9.dp))
                 ProgressTrack(progress = row.percent / 100f)

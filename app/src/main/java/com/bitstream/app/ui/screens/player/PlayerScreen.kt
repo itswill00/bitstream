@@ -4502,8 +4502,9 @@ fun PlayerScreen(
                                 context,
                                 variant.url,
                                 OfflineStore.mimeForType(variant.type),
-                                title,
-                                playerRequestHeaders(variant)
+                                downloadTitle(title, currentSubSeason, currentSubEpisode),
+                                playerRequestHeaders(variant),
+                                nsfw = isNsfw
                             )
                             downloadState = Download.STATE_QUEUED
                             closeAndResume()
@@ -4596,6 +4597,13 @@ fun PlayerScreen(
 @Composable
 private fun PlayerBackHandler(enabled: Boolean, onBack: () -> Unit) {
     BackHandler(enabled = enabled, onBack = onBack)
+}
+
+/** Episodes keep their number, so downloads of one series can be told apart. */
+private fun downloadTitle(title: String, season: Int?, episode: Int?): String = when {
+    episode == null -> title
+    season == null -> "$title · E$episode"
+    else -> "$title · S$season:E$episode"
 }
 
 /** Human readable sleep-timer countdown, e.g. "15m 12s left". */
