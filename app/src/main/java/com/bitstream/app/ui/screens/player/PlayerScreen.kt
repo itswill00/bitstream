@@ -215,6 +215,7 @@ import com.bitstream.app.engine.SkipStamps
 import com.bitstream.app.engine.SubtitleCue
 import com.bitstream.app.engine.SubtitleCues
 import com.bitstream.app.engine.SubtitleParserFactoryImpl
+import com.bitstream.app.engine.SubtitleLanguages
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleFileRef
 import com.bitstream.app.engine.SubtitleFiles
@@ -1973,7 +1974,9 @@ fun PlayerScreen(
             textGroups.forEach { group ->
                 for (trackIndex in 0 until group.length) {
                     val format = group.getTrackFormat(trackIndex)
-                    val label = format.label ?: format.language ?: s.extra2.subtitleNumber(size + 1)
+                    val label = format.label
+                        ?: SubtitleLanguages.displayName(format.language)
+                        ?: s.extra2.subtitleNumber(size + 1)
                     add(
                         SubtitleEntry(
                             key = trackKey(format),
@@ -2256,8 +2259,9 @@ fun PlayerScreen(
                         handle = group,
                         trackIndex = index,
                         key = audioTrackKey(format.id, format.language, format.label),
-                        label = format.label,
-                        lang = format.language,
+                        label = format.label?.takeIf { it.isNotBlank() }
+                            ?: SubtitleLanguages.displayName(format.language),
+                        lang = format.language?.takeIf { it != "und" },
                         selected = group.isSelected && group.isTrackSelected(index)
                     )
                 }
@@ -3896,9 +3900,10 @@ fun PlayerScreen(
                         label = entry.label,
                         lang = entry.lang,
                         kind = subtitleKind(entry.key),
-                        badge = flagForLanguage(entry.lang)
+                        badge = flagForLanguage(SubtitleLanguages.normalize(entry.lang))
                             ?: flagForLanguage(entry.label)
-                            ?: languageCodeLabel(entry.lang).ifBlank { entry.label.take(2).uppercase() },
+                            ?: languageCodeLabel(SubtitleLanguages.normalize(entry.lang))
+                                .ifBlank { entry.label.take(2).uppercase() },
                         detail = subtitleSourceDetail(entry.key),
                         selected = entry.selected || (!subtitlesOff && selectedSubtitleKey == entry.key)
                     )

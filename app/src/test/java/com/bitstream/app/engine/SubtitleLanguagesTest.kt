@@ -17,4 +17,13 @@ class SubtitleLanguagesTest {
         assertEquals("EN", SubtitleLanguages.subdlCode("en"))
         assertEquals("ID", SubtitleLanguages.subdlCode("id-ID"))
     }
+
+    @Test
+    fun `media3 macrolanguage tags normalise to their language`() {
+        assertEquals("id", SubtitleLanguages.normalize("ms-ind"))
+        assertEquals("id", SubtitleLanguages.normalize("in"))
+        assertEquals("hr", SubtitleLanguages.normalize("hbs-hrv"))
+        assertEquals("sr", SubtitleLanguages.normalize("hbs-srp"))
+        assertEquals("no", SubtitleLanguages.normalize("no-nob"))
+    }
 }

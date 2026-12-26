@@ -1,5 +1,7 @@
 package com.bitstream.app.engine
 
+import java.util.Locale
+
 /**
  * Language code helpers for the subtitle providers.
  *
@@ -37,7 +39,10 @@ object SubtitleLanguages {
         "in" to "id", "iw" to "he", "ji" to "yi", "jw" to "jv", "mo" to "ro",
         "pt-br" to "pt-br", "pt_br" to "pt-br", "pb" to "pt-br", "br-pt" to "pt-br",
         "zh-hans" to "zh-cn", "zh-hant" to "zh-tw", "zht" to "zh-tw", "zhe" to "zh-cn",
-        "zh-cn" to "zh-cn", "zh-tw" to "zh-tw"
+        "zh-cn" to "zh-cn", "zh-tw" to "zh-tw",
+        // media3 rewrites these to macrolanguage tags on the tracks it reads.
+        "ms-ind" to "id", "hbs-hrv" to "hr", "hbs-srp" to "sr", "hbs-bos" to "bs",
+        "no-nob" to "no", "no-nno" to "no"
     )
 
     /** SubDL's few non ISO codes (from subdl.com/api-files/language_list.json). */
@@ -56,6 +61,16 @@ object SubtitleLanguages {
             if (names.containsKey(base)) return base
         }
         return raw
+    }
+
+    /** Name of [code] in the app language, or null when it names no language. */
+    fun displayName(code: String?): String? {
+        val normalized = normalize(code)?.takeIf { it != "und" } ?: return null
+        val locale = Locale.getDefault()
+        val name = Locale.forLanguageTag(normalized).getDisplayName(locale)
+        return name.takeIf { it.isNotBlank() }
+            ?.replaceFirstChar { it.titlecase(locale) }
+            ?: normalized
     }
 
     /** English name for a code, as SubSource reports and expects. */
