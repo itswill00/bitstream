@@ -2771,6 +2771,7 @@ fun PlayerScreen(
             runCatching { Util.handlePlayPauseButtonAction(exo) }
         }
         PipActions.onNext = { runCatching { playNextEpisode() } }
+        PipActions.onLeave = { runCatching { exo.pause() } }
         onDispose { PipActions.clear() }
     }
 

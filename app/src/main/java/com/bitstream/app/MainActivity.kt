@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.lifecycle.Lifecycle
 import androidx.activity.ComponentActivity
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.BackHandler
@@ -93,6 +94,7 @@ import com.bitstream.app.ui.navigation.isTabRoot
 import com.bitstream.app.ui.navigation.rememberAppNavigator
 import com.bitstream.app.ui.navigation.rememberNavFoldState
 import com.bitstream.app.ui.navigation.saveKey
+import com.bitstream.app.ui.screens.player.PipActions
 import com.bitstream.app.ui.screens.detail.LiveDetailScreen
 import com.bitstream.app.ui.screens.category.CategoryScreen
 import com.bitstream.app.ui.screens.home.HomeScreen
@@ -740,6 +742,17 @@ class MainActivity : ComponentActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         pipMode.value = isInPictureInPictureMode
+        // Closing the window stops the activity instead of bringing it back;
+        // without a pause the audio kept playing with nothing on screen.
+        if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
+            PipActions.onLeave?.invoke()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // TV has no picture in picture or screen-off listening: Home means stop.
+        if (TvMode.isTv(this)) PipActions.onLeave?.invoke()
     }
 
     override fun onResume() {

@@ -15,9 +15,13 @@ object PipActions {
     var onPlayPause: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
 
+    /** The player left the screen for good: PiP closed, or Home pressed on TV. */
+    var onLeave: (() -> Unit)? = null
+
     fun clear() {
         onPlayPause = null
         onNext = null
+        onLeave = null
     }
 }
 
