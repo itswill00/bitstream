@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.bitstream.app.ui.tv.swallowHeldSelect
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurface
@@ -86,6 +87,7 @@ fun MediaActionSheet(
                     .fillMaxWidth()
                     .padding(16.dp)
                     .navigationBarsPadding()
+                    .swallowHeldSelect()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
                     .padding(vertical = if (window.isCompactLandscape) 8.dp else 12.dp)
             ) {

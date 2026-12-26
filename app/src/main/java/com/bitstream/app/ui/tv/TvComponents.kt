@@ -1,5 +1,12 @@
 package com.bitstream.app.ui.tv
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -254,4 +261,22 @@ fun Modifier.tvInitialFocus(
         runCatching { requester.requestFocus() }
     }
     return this.focusRequester(requester)
+}
+
+/**
+ * Ignores the OK release that opened a surface with a long press; without this
+ * the release clicked the first action the moment the sheet appeared.
+ */
+@Composable
+fun Modifier.swallowHeldSelect(): Modifier {
+    var armed by remember { mutableStateOf(false) }
+    return onPreviewKeyEvent { event ->
+        val select = event.key == Key.DirectionCenter || event.key == Key.Enter ||
+            event.key == Key.NumPadEnter
+        if (!select) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+            armed = true
+        }
+        !armed
+    }
 }

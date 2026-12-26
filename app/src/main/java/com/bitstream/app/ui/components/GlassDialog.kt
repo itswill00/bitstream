@@ -162,14 +162,18 @@ fun GlassDialogButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    /** Takes TV focus when the dialog opens. */
+    tvFocus: Boolean = primary,
     enabled: Boolean = true,
     busy: Boolean = false
 ) {
     val isTv = LocalIsTv.current
     val requester = remember { FocusRequester() }
+    // Only the state at open: a button enabled by typing must not pull focus away.
+    val enabledAtOpen = remember { enabled }
     Pressable(
         onClick = { if (enabled && !busy) onClick() },
-        modifier = modifier.tvInitialFocus(requester, enabled = isTv && primary && enabled)
+        modifier = modifier.tvInitialFocus(requester, enabled = isTv && tvFocus && enabledAtOpen)
     ) {
         Box(
             modifier = Modifier
@@ -287,16 +291,19 @@ fun ConfirmDialog(
         )
         Spacer(Modifier.height(20.dp))
         GlassDialogActions {
+            // Cancel gets TV focus, so a double OK press cannot wipe anything.
             GlassDialogButton(
                 label = cancelLabel,
                 onClick = onCancel,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                tvFocus = true
             )
             GlassDialogButton(
                 label = confirmLabel,
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f),
-                primary = true
+                primary = true,
+                tvFocus = false
             )
         }
     }
