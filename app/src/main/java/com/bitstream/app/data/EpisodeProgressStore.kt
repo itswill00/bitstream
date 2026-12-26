@@ -29,7 +29,8 @@ data class EpisodeProgress(
 object EpisodeProgressStore {
     private const val PREFS = "bitstream_episode_progress"
     private const val KEY = "entries"
-    private const val MAX = 400
+    // Long-running series pass a thousand episodes on their own.
+    private const val MAX = 2000
     private const val FIELD = "\u0002"
 
     private val revisionState = mutableIntStateOf(0)
