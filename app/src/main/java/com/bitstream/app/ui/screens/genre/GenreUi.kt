@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -166,6 +167,17 @@ internal fun GenrePill(
 }
 
 /**
+ * Pages of the last genre browse, so coming back from a title keeps the grid and
+ * its scroll position instead of starting over at page one.
+ */
+private object GenreMemory {
+    var key: String? = null
+    var items: List<TmdbGenres.Item> = emptyList()
+    var page = 0
+    var hasNext = true
+}
+
+/**
  * TMDB discover results for one genre, rendered inside the search page. It owns
  * its paging and pull-to-refresh state; tapping a title hands it to the caller,
  * which opens the provider match sheet.
@@ -182,13 +194,19 @@ internal fun GenreResults(
 ) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
-    var items by remember { mutableStateOf<List<TmdbGenres.Item>>(emptyList()) }
-    var page by remember { mutableIntStateOf(0) }
-    var hasNext by remember { mutableStateOf(true) }
+    val requestKey = "$isTv|$genreId|$sort|$lang"
+    val restored = remember { GenreMemory.key == requestKey && GenreMemory.items.isNotEmpty() }
+    var items by remember {
+        mutableStateOf(if (restored) GenreMemory.items else emptyList())
+    }
+    var page by remember { mutableIntStateOf(if (restored) GenreMemory.page else 0) }
+    var hasNext by remember { mutableStateOf(!restored || GenreMemory.hasNext) }
     // Start in the loading state: the grid is not composed until the first
     // page arrives, so showing the empty state first also caused a scroll
     // request on an attached-but-not-laid-out grid below.
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(!restored) }
+    // The request the grid's scroll position belongs to.
+    var shownKey by rememberSaveable { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -217,6 +235,10 @@ internal fun GenreResults(
             }
             page = nextPage
             hasNext = result.hasNext && result.items.isNotEmpty()
+            GenreMemory.key = requestKey
+            GenreMemory.items = items
+            GenreMemory.page = page
+            GenreMemory.hasNext = hasNext
         } catch (c: CancellationException) {
             throw c
         } catch (t: Throwable) {
@@ -233,11 +255,27 @@ internal fun GenreResults(
         loadPage(generation, scanEmpty = genreId == TmdbGenres.NSFW_GENRE_ID)
     }
 
-    LaunchedEffect(isTv, genreId, sort, reload) {
+    var handledReload by remember { mutableIntStateOf(reload) }
+    LaunchedEffect(requestKey, reload) {
+        val refresh = reload != handledReload
+        handledReload = reload
+        if (!refresh && GenreMemory.key == requestKey && GenreMemory.items.isNotEmpty()) {
+            // The same browse as before: keep its pages and position.
+            generation++
+            items = GenreMemory.items
+            page = GenreMemory.page
+            hasNext = GenreMemory.hasNext
+            loading = false
+            failed = false
+            if (shownKey != requestKey) gridState.requestScrollToItem(0)
+            shownKey = requestKey
+            return@LaunchedEffect
+        }
         // Request the reset instead of suspending on the first layout: on the
         // initial load the grid is still showing the loading state and has no
         // layout to scroll yet.
         gridState.requestScrollToItem(0)
+        shownKey = requestKey
         generation++
         val gen = generation
         items = emptyList()
