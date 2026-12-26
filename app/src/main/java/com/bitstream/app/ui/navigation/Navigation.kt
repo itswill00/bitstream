@@ -136,6 +136,9 @@ class AppNavigator internal constructor(
 
     val hasOverlay: Boolean get() = overlay.isNotEmpty()
 
+    /** Saved-state keys of the pushed pages, bottom first. */
+    val overlayKeys: List<String> get() = overlay.map { it.saveKey }
+
     val current: Route
         get() = overlay.lastOrNull() ?: routeForTab(tab)
 

@@ -269,6 +269,15 @@ class MainActivity : ComponentActivity() {
                         // is off screen. Without it, opening a detail page over Home
                         // or switching tabs rebuilt the page from the top.
                         val destinationState = rememberSaveableStateHolder()
+                        // A popped page starts fresh next time instead of
+                        // restoring the scroll position of its last visit.
+                        var openKeys by remember { mutableStateOf(nav.overlayKeys) }
+                        LaunchedEffect(nav.overlayKeys) {
+                            val now = nav.overlayKeys
+                            openKeys.filterNot { it in now }
+                                .forEach(destinationState::removeState)
+                            openKeys = now
+                        }
                         // Effects can be turned off in Settings; the revision read
                         // makes the nav and the backdrop react without a restart.
                         val interfaceRevision = InterfacePrefs.revision
