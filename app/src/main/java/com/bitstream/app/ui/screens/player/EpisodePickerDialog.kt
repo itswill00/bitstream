@@ -80,6 +80,8 @@ fun EpisodePickerOverlay(
     }
 
     PickerSplitOverlay(
+        // Centred on cutout devices, like the player controls.
+        windowInsets = rememberSymmetricSafeDrawing(),
         title = s.episodes,
         subtitle = playingTitle,
         onClose = onClose,

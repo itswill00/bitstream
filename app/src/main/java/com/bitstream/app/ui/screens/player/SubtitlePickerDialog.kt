@@ -89,6 +89,8 @@ fun SubtitlePickerOverlay(
         }
     }
     PickerSplitOverlay(
+        // Centred on cutout devices, like the player controls.
+        windowInsets = rememberSymmetricSafeDrawing(),
         title = s.subtitles,
         subtitle = activeName ?: if (offSelected) s.subtitlesOff else null,
         onClose = onClose,

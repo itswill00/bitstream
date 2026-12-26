@@ -380,6 +380,9 @@ fun PickerSplitOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Ink)
+            // Drawn over the player, not in a dialog: swallow taps on empty
+            // space so they cannot reach the hidden controls underneath.
+            .pointerInput(Unit) { detectTapGestures { } }
             .windowInsetsPadding(windowInsets)
     ) {
         Column(

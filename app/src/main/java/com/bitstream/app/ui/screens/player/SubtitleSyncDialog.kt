@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,6 +111,8 @@ fun SubtitleSyncDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(Ink)
+            // Drawn over the player: empty space must not reach its controls.
+            .pointerInput(Unit) { detectTapGestures { } }
             .windowInsetsPadding(rememberSymmetricSafeDrawing())
     ) {
         Row(Modifier.fillMaxSize()) {
