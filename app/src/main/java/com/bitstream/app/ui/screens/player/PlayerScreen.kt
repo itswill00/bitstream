@@ -1613,9 +1613,9 @@ fun PlayerScreen(
             downloadedSubs = emptyList()
             // A new episode must not inherit the previous one's side-loaded track:
             // the stale key would keep drawing the old file and block auto-select.
+            // The language is kept, so the same one is picked for this episode.
             selectedSubtitleKey = null
             selectedSubtitleLabel = null
-            selectedSubtitleLang = null
             syncCues = emptyList()
             failedUrls = emptySet()
             appliedDefaultQuality = false
@@ -2371,16 +2371,26 @@ fun PlayerScreen(
     // track, fetch one from the enabled providers instead.
     var autoSubtitleAppliedFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(trackInfo, prefs.autoSubtitle, selectedSubtitleKey, subtitlesOff) {
-        if (!prefs.autoSubtitle || subtitlesOff || selectedSubtitleKey != null) return@LaunchedEffect
+        // A language chosen on the previous episode is followed even with auto
+        // subtitles off.
+        val carried = selectedSubtitleLang?.takeIf { SubtitleLanguages.englishName(it) != null }
+        if ((!prefs.autoSubtitle && carried == null) || subtitlesOff || selectedSubtitleKey != null) {
+            return@LaunchedEffect
+        }
+        // Embedded tracks are unknown until the track list arrives.
+        if (trackInfo == null) return@LaunchedEffect
         val mediaId = exo.currentMediaItem?.mediaId ?: return@LaunchedEffect
         if (autoSubtitleAppliedFor == mediaId) return@LaunchedEffect
-        val wantLang = SettingsPrefs.preferredSubtitleLang(context)
+        // Normalised on both sides: media3 reports Indonesian as "ms-ind" and
+        // Android may report the device language as "in".
+        val wantRaw = carried
+            ?: SettingsPrefs.preferredSubtitleLang(context)
             ?: Locale.getDefault().language
+        val wantLang = SubtitleLanguages.normalize(wantRaw) ?: wantRaw
         val base = wantLang.substringBefore('-')
         val match = subtitleEntries.firstOrNull { entry ->
-            val lang = entry.lang ?: return@firstOrNull false
-            lang.equals(wantLang, true) || lang.startsWith("$base-", true) ||
-                lang.substringBefore('-').equals(base, true)
+            val lang = SubtitleLanguages.normalize(entry.lang) ?: return@firstOrNull false
+            lang == wantLang || lang.substringBefore('-') == base
         }
         if (match != null) {
             autoSubtitleAppliedFor = mediaId
