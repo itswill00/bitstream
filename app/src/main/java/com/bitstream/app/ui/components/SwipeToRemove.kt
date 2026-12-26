@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.ui.theme.Motion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -50,6 +51,12 @@ fun SwipeToRemove(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    // No swiping with a remote, and the clip cut off the row's focus ring; TV
+    // removes from the long-press menu instead.
+    if (LocalIsTv.current) {
+        Box(modifier = modifier) { content() }
+        return
+    }
     val haptics = rememberHaptics()
     val density = LocalDensity.current
     val revealPx = with(density) { RevealWidth.toPx() }

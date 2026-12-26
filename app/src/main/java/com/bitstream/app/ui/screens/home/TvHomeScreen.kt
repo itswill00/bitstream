@@ -56,6 +56,8 @@ import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.homeProviders
 import com.bitstream.app.engine.loadHomeFeed
+import com.bitstream.app.ui.components.continueWatchingActions
+import com.bitstream.app.ui.components.MediaActionSheet
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.CloudMuted
@@ -349,6 +351,17 @@ private fun TvFeedContent(
     onSeeAllList: () -> Unit
 ) {
     val s = LocalStrings.current
+    var actionWatch by remember {
+        mutableStateOf<com.bitstream.app.data.WatchEntry?>(null)
+    }
+    actionWatch?.let { entry ->
+        MediaActionSheet(
+            title = entry.title,
+            subtitle = entry.apiName.orEmpty(),
+            actions = continueWatchingActions(entry),
+            onDismiss = { actionWatch = null }
+        )
+    }
     val featured = remember(sections) {
         sections.flatMap { it.items }
             .distinctBy { it.apiName + "|" + it.url }
@@ -407,7 +420,8 @@ private fun TvFeedContent(
                                 } else {
                                     onResumePlay(entry.toPlayRequest())
                                 }
-                            }
+                            },
+                            onLongClick = { actionWatch = entry }
                         )
                     }
                 }

@@ -44,7 +44,8 @@ fun TvPosterCard(
     width: Dp = 148.dp,
     aspectRatio: Float = 2f / 3f,
     progress: Float? = null,
-    rating: Double? = null
+    rating: Double? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     val scrim = remember {
         Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
@@ -53,7 +54,8 @@ fun TvPosterCard(
         onClick = onClick,
         modifier = modifier.width(width),
         shape = RoundedCornerShape(16.dp),
-        focusedScale = 1.045f
+        focusedScale = 1.045f,
+        onLongClick = onLongClick
     ) {
         Column(
             modifier = Modifier

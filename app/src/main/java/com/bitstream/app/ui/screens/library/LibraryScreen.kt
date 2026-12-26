@@ -64,6 +64,7 @@ import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.engine.OfflineStore
 import com.bitstream.app.engine.watchKey
+import com.bitstream.app.ui.components.continueWatchingActions
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.MediaActionSheet
@@ -135,6 +136,8 @@ fun LibraryScreen(
     var listSort by rememberSaveable { mutableIntStateOf(0) }
     // The saved title whose long-press action sheet is open.
     var actionEntry by remember { mutableStateOf<WatchlistEntry?>(null) }
+    // The Continue watching row whose long-press menu is open.
+    var actionWatch by remember { mutableStateOf<WatchEntry?>(null) }
     // WatchStore keys by "provider|title" while WatchlistEntry uses the detail
     // URL, so join on the same derived key instead of only the title. Two
     // providers can list the same title and must not share a timestamp.
@@ -392,7 +395,8 @@ fun LibraryScreen(
                                         onResumePlay(entry.toPlayRequest())
                                     }
                                 },
-                                onRemove = remove
+                                onRemove = remove,
+                                onLongPress = { actionWatch = entry }
                             )
                         }
                     }
@@ -650,6 +654,15 @@ fun LibraryScreen(
                 confirmRemoveFinished = false
             },
             onCancel = { confirmRemoveFinished = false }
+        )
+    }
+
+    actionWatch?.let { entry ->
+        MediaActionSheet(
+            title = entry.title,
+            subtitle = entry.apiName.orEmpty(),
+            actions = continueWatchingActions(entry),
+            onDismiss = { actionWatch = null }
         )
     }
 
@@ -954,9 +967,10 @@ private fun ContinueRow(
     entry: WatchEntry,
     extra: BitStringsExtra,
     onResume: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onLongPress: () -> Unit
 ) {
-    Pressable(onClick = onResume, modifier = Modifier.fillMaxWidth()) {
+    Pressable(onClick = onResume, onLongClick = onLongPress, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
