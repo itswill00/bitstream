@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.loadSectionPage
+import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.BackButton
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.FitTitle
@@ -129,16 +130,21 @@ fun CategoryScreen(
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
 
-    suspend fun loadPage(gen: Int) {
+    suspend fun loadPage(gen: Int, replace: Boolean = false) {
         try {
-            val nextPage = page + 1
+            val nextPage = if (replace) 1 else page + 1
             val (more, hasMore) = loadSectionPage(apiName, requestIndex, sourceName, nextPage)
             if (gen != generation) return
-            if (more.isNotEmpty()) {
-                items = (items + more).distinctBy { it.apiName + "|" + it.url }
+            // Some providers ignore the page number and repeat page one; stop when
+            // a page adds nothing new instead of asking forever.
+            val merged = (if (replace) more else items + more)
+                .distinctBy { it.apiName + "|" + it.url }
+            val grew = if (replace) merged.isNotEmpty() else merged.size > items.size
+            if (grew) {
+                items = merged
                 page = nextPage
             }
-            hasNext = hasMore && more.isNotEmpty()
+            hasNext = hasMore && grew
             failed = false
             if (items.isNotEmpty()) {
                 CategoryMemory.put(memoryKey, CategorySnapshot(items, page, hasNext))
@@ -172,14 +178,20 @@ fun CategoryScreen(
         gridState.requestScrollToItem(0)
         generation++
         val gen = generation
-        items = emptyList()
-        page = 0
-        hasNext = true
+        // A refresh keeps the grid until the new first page arrives, so pulling
+        // down while offline does not wipe it.
+        val replace = reload > 0 && items.isNotEmpty()
+        if (!replace) {
+            items = emptyList()
+            page = 0
+            hasNext = true
+        }
         failed = false
         loading = true
         CategoryMemory.remove(memoryKey)
-        loadPage(gen)
+        loadPage(gen, replace)
         refreshing = false
+        if (replace && failed) NoticeBus.show(s.errorLoading)
     }
 
     // Load the next page when the last row comes into view.
@@ -286,6 +298,15 @@ fun CategoryScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                         }
+                    }
+                } else if (failed && items.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(
+                            message = s.errorLoading,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
+                            action = s.retry,
+                            onAction = { scope.launch { loadNext() } }
+                        )
                     }
                 } else if (failed) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
