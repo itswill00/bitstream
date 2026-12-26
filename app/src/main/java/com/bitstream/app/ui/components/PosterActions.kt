@@ -53,7 +53,9 @@ fun watchlistActions(entry: WatchlistEntry): List<MediaAction> {
     return listOf(
         MediaAction(label = s.extra.removeFromList, icon = R.drawable.ic_remove) {
             WatchlistStore.remove(context, entry.key)
-            NoticeBus.show(s.extra.removedFromList)
+            NoticeBus.show(s.extra.removedFromList, s.extra.undo) {
+                WatchlistStore.add(context, entry)
+            }
         },
         MediaAction(label = s.btnShare, icon = R.drawable.ic_share) {
             shareTitle(context, entry.title, entry.apiName, entry.url, s.btnShare)
@@ -66,13 +68,19 @@ fun watchlistActions(entry: WatchlistEntry): List<MediaAction> {
 fun continueWatchingActions(entry: WatchEntry): List<MediaAction> {
     val s = LocalStrings.current
     val context = LocalContext.current
-    return listOf(
-        MediaAction(label = s.extra.removedFromContinue, icon = R.drawable.ic_remove) {
+    return listOfNotNull(
+        MediaAction(label = s.extra4.removeFromContinue, icon = R.drawable.ic_remove) {
             WatchStore.remove(context, entry.key)
-            NoticeBus.show(s.extra.removedFromContinue)
+            NoticeBus.show(s.extra.removedFromContinue, s.extra.undo) {
+                WatchStore.save(context, entry)
+            }
         },
-        MediaAction(label = s.btnShare, icon = R.drawable.ic_share) {
-            shareTitle(context, entry.title, entry.apiName, entry.url, s.btnShare)
+        // The entry's own url is the stream, which is signed and useless to
+        // anyone else; only the title page is worth sharing.
+        entry.detailUrl?.takeIf { it.isNotBlank() }?.let { detail ->
+            MediaAction(label = s.btnShare, icon = R.drawable.ic_share) {
+                shareTitle(context, entry.title, entry.apiName, detail, s.btnShare)
+            }
         }
     )
 }

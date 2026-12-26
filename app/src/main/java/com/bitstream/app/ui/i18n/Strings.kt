@@ -985,6 +985,8 @@ data class BitStringsExtra4(
         "The gesture guide will show the next time a video opens.",
     val copyErrorDetails: String = "Copy error details",
     val errorDetailsCopied: String = "Error details copied",
+    val removeFromContinue: String = "Remove from Continue watching",
+    val bugReportCopied: String = "Full report copied. Paste it into the issue.",
 )
 
 val EnglishStrings = BitStrings(

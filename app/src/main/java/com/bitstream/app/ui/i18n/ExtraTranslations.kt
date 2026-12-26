@@ -339,6 +339,8 @@ private val EXTRA4_ID = BitStringsExtra4(
     gestureHintsReset = "Panduan gestur akan muncul saat video berikutnya dibuka.",
     copyErrorDetails = "Salin detail error",
     errorDetailsCopied = "Detail error disalin",
+    removeFromContinue = "Hapus dari Lanjutkan menonton",
+    bugReportCopied = "Laporan lengkap disalin. Tempel di isian issue.",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(
