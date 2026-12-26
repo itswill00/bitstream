@@ -402,13 +402,15 @@ fun LiveDetailScreen(
         resolveJob?.cancel()
         resolving = true
         status = s.findingLink
-        showSheet = false
         sheetLinks = emptyList()
         sheetSubs = emptyList()
         sheetTitle = title
         sheetData = data
 
+        // Without auto-play the source list opens right away and fills as links
+        // arrive, so the tap visibly does something.
         val autoPlay = SettingsPrefs.autoPlay(context)
+        showSheet = !autoPlay
         val collected = mutableListOf<ExtractorLink>()
         val collectedSubs = mutableListOf<SubtitleFile>()
         var started = false
@@ -440,8 +442,6 @@ fun LiveDetailScreen(
                                             }
                                             playLink(link, title, collectedSubs.toList(), data)
                                         }
-                                    } else {
-                                        showSheet = true
                                     }
                                 }
                             }
@@ -468,6 +468,8 @@ fun LiveDetailScreen(
             } else {
                 ""
             }
+            // The status line is in the header, which may be scrolled away.
+            if (autoPlay && collected.isEmpty()) NoticeBus.show(status)
         }
     }
 
@@ -1047,7 +1049,8 @@ fun LiveDetailScreen(
                 EpisodeRow(
                     number = episode.episode ?: fallbackNumber,
                     name = episode.name
-                        ?: "${s.extra2.episodeTag} $fallbackNumber",
+                        ?: "${s.extra2.episodeTag} ${episode.episode ?: fallbackNumber}",
+                    busy = resolving && sheetData == episode.data,
                     duration = formatRuntime(episode.runTime),
                     airDate = formatAirDate(episode.date),
                     rating = episode.score?.toDouble(10)?.takeIf { it >= 0.1 },
@@ -1467,6 +1470,8 @@ private fun EpisodeRow(
     description: String? = null,
     progress: Float? = null,
     watched: Boolean = false,
+    /** Its sources are being looked up. */
+    busy: Boolean = false,
     // Landscape panes are narrow and short: a shorter row shows more episodes
     // without shrinking the text into unreadable columns.
     compact: Boolean = false,
@@ -1521,11 +1526,19 @@ private fun EpisodeRow(
                 // CloudStream puts the play state on the episode artwork itself,
                 // in the middle of the thumbnail, instead of parking a small
                 // play glyph at the far right of the row.
-                EpisodePlayBadge(
-                    watched = watched,
-                    progress = progress,
-                    compact = compact
-                )
+                if (busy) {
+                    CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(if (compact) 26.dp else 30.dp)
+                    )
+                } else {
+                    EpisodePlayBadge(
+                        watched = watched,
+                        progress = progress,
+                        compact = compact
+                    )
+                }
             }
             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
             Column(Modifier.weight(1f)) {
