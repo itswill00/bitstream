@@ -401,6 +401,10 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (onBack != null) {
+                    BackButton(onBack)
+                    Spacer(Modifier.width(10.dp))
+                }
                 Text(
                     text = s.searchTitle,
                     style = MaterialTheme.typography.titleLarge,
@@ -477,10 +481,6 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (onBack != null) {
-                    BackButton(onBack)
-                    Spacer(Modifier.width(10.dp))
-                }
                 Box(modifier = Modifier.weight(1f)) {
                     SearchBar(
                         query = query,
