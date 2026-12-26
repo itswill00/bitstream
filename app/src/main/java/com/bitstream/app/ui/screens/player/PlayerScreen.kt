@@ -3644,9 +3644,7 @@ fun PlayerScreen(
 
                         if (!longPress && mode == 1) {
                             seekPreviewMs?.let { exo.seekTo(it) }
-                        } else if (!longPress && mode == 0 && !aborted && !pinching && !moved &&
-                            !inSystemGestureEdge
-                        ) {
+                        } else if (!longPress && mode == 0 && !aborted && !pinching && !moved) {
                             val held = System.currentTimeMillis() - startTime
                             if (held < 450L) {
                                 handleTap(lastPos.x, size.width)
