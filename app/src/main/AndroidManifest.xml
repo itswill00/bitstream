@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Haptic feedback on toggles, pickers and nav changes. -->
@@ -87,6 +88,11 @@
 
         <!-- Runs media3 downloads in the foreground so they survive the app
              leaving the screen. -->
+        <!-- Restarts waiting downloads once their requirements are met again. -->
+        <service
+            android:name="androidx.media3.exoplayer.scheduler.PlatformScheduler$PlatformSchedulerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
             android:name=".engine.OfflineDownloadService"
             android:exported="false"
