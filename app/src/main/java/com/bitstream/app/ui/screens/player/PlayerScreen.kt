@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import android.Manifest
@@ -560,6 +562,11 @@ private class MutableDataSourceFactory(initial: DataSource.Factory) : DataSource
  * top-level composable so the giant PlayerScreen method does not absorb its
  * state and temporary registers.
  */
+/** The skip chip's action while it is on screen, for the TV remote. */
+private object TvSkipKey {
+    var action: (() -> Unit)? = null
+}
+
 @Composable
 private fun BoxScope.SkipOverlay(
     exo: Player,
@@ -704,8 +711,15 @@ private fun BoxScope.SkipOverlay(
     }
 
     val skipBottom = (LocalBitWindow.current.height * 0.33f).coerceIn(104.dp, 132.dp)
+    val skipShown = label != null && !locked && (stamp == null || hiddenFor != stamp)
+    // While it shows, OK on a TV remote skips instead of pausing.
+    val currentSkip by rememberUpdatedState { skipNow() }
+    DisposableEffect(skipShown) {
+        if (skipShown) TvSkipKey.action = { currentSkip() }
+        onDispose { TvSkipKey.action = null }
+    }
     AnimatedVisibility(
-        visible = label != null && !locked && (stamp == null || hiddenFor != stamp),
+        visible = skipShown,
         enter = fadeIn(Motion.fade(Motion.Standard)),
         exit = fadeOut(Motion.fade(Motion.Exit)),
         modifier = Modifier
@@ -3674,11 +3688,13 @@ fun PlayerScreen(
 
     @Composable
     fun PlayerStage() {
+        var rootSelfFocused by remember { mutableStateOf(false) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
                 .focusRequester(tvRootFocus)
+                .onFocusChanged { rootSelfFocused = it.isFocused }
                 .onPreviewKeyEvent { event ->
                     if (!isTv || anySheetOpen || playbackError != null) {
                         return@onPreviewKeyEvent false
@@ -3734,6 +3750,13 @@ fun PlayerScreen(
                         }
                     }
                     if (controlsVisible) {
+                        // A focused button can disappear (next episode, start
+                        // over), leaving focus on the root where the arrows do
+                        // nothing: hand it back to play/pause.
+                        if (rootSelfFocused && event.key in DPAD_KEYS) {
+                            runCatching { tvPlayFocus.requestFocus() }
+                            return@onPreviewKeyEvent true
+                        }
                         // Restart the auto-hide timer while the user navigates the
                         // controls, but let focus traversal handle the D-pad.
                         controlsEpoch++
@@ -3741,8 +3764,17 @@ fun PlayerScreen(
                     }
                     when (event.key) {
                         Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
-                            togglePlay()
-                            bumpControls()
+                            // A held OK repeats; acting on repeats flipped pause
+                            // back and forth.
+                            if (repeat == 0) {
+                                val skip = TvSkipKey.action
+                                if (skip != null) {
+                                    skip()
+                                } else {
+                                    togglePlay()
+                                    bumpControls()
+                                }
+                            }
                             true
                         }
                         Key.DirectionLeft -> {
@@ -4610,6 +4642,11 @@ private fun systemBrightness(context: Context): Float = runCatching {
         android.provider.Settings.System.SCREEN_BRIGHTNESS
     ) / 255f
 }.getOrDefault(0.5f).coerceIn(0.02f, 1f)
+
+private val DPAD_KEYS = setOf(
+    Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
+    Key.DirectionCenter, Key.Enter, Key.NumPadEnter
+)
 
 /** Episodes keep their number, so downloads of one series can be told apart. */
 private fun downloadTitle(title: String, season: Int?, episode: Int?): String = when {
