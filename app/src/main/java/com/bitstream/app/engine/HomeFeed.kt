@@ -390,6 +390,7 @@ suspend fun loadSectionPage(
     if (!nsfwContentAllowed() && isNsfwApiName(provider)) {
         return@withContext emptyList<LiveResult>() to false
     }
+    awaitProvider(provider)
     val api = APIHolder.getApiFromNameNull(provider) ?: return@withContext emptyList<LiveResult>() to false
     val request = api.mainPage.getOrNull(requestIndex)
         ?: return@withContext emptyList<LiveResult>() to false

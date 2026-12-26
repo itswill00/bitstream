@@ -14,6 +14,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -196,7 +197,23 @@ fun searchLiveProgressive(
     onFinished(apis.isNotEmpty() && answered == 0)
 }
 
+private const val PROVIDER_WAIT_MS = 20_000L
+
+/**
+ * Waits for [apiName] to be registered. Extensions load in the background at
+ * launch, so a page opened from a link or restored after a restart asks early.
+ */
+internal suspend fun awaitProvider(apiName: String) {
+    if (APIHolder.getApiFromNameNull(apiName) != null) return
+    withTimeoutOrNull(PROVIDER_WAIT_MS) {
+        Engine.state.first {
+            APIHolder.getApiFromNameNull(apiName) != null || (!it.syncing && it.providers > 0)
+        }
+    }
+}
+
 suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(Dispatchers.IO) {
+    awaitProvider(apiName)
     val api = APIHolder.getApiFromNameNull(apiName) ?: return@withContext null
     if (!nsfwContentAllowed() && api.isNsfwProvider()) return@withContext null
     val response = catchingCancellation { api.load(url) }.getOrNull() ?: return@withContext null
