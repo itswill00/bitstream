@@ -249,6 +249,7 @@ class MainActivity : ComponentActivity() {
 
                     if (onboarding) {
                         OnboardingScreen(
+                            replay = OnboardingPrefs.isDone(context),
                             onFinish = {
                                 OnboardingPrefs.setDone(context, true)
                                 onboarding = false
@@ -536,7 +537,6 @@ class MainActivity : ComponentActivity() {
                                         destinationState = destinationState,
                                         inPip = pipMode.value,
                                         onReplayOnboarding = {
-                                            OnboardingPrefs.setDone(context, false)
                                             onboarding = true
                                         }
                                     )
@@ -634,7 +634,6 @@ class MainActivity : ComponentActivity() {
                                     destinationState = destinationState,
                                     inPip = pipMode.value,
                                     onReplayOnboarding = {
-                                        OnboardingPrefs.setDone(context, false)
                                         onboarding = true
                                     }
                                 )

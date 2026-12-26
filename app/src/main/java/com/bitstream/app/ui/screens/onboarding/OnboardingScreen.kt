@@ -127,15 +127,20 @@ private const val STEP_SOURCES = 1
 private const val STEP_LOOK = 2
 private const val STEP_COUNT = 3
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(onFinish: () -> Unit) {
+fun OnboardingScreen(
+    onFinish: () -> Unit,
+    /** Shown again from About: Back on the first step leaves instead of closing the app. */
+    replay: Boolean = false
+) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
 
     var step by rememberSaveable { mutableIntStateOf(STEP_LANGUAGE) }
     // System back steps through the wizard instead of finishing the activity.
-    BackHandler(enabled = step > 0) { step-- }
+    BackHandler(enabled = step > 0 || replay) { if (step > 0) step-- else onFinish() }
 
     // The sources step shows the full catalog grouped by category, so the user can
     // pick by what a provider actually carries instead of seeing only what is
