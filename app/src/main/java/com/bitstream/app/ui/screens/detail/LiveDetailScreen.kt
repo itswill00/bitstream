@@ -37,6 +37,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -328,8 +329,20 @@ fun LiveDetailScreen(
             .toSortedMap()
             .map { (season, list) -> season to list.sortedBy { it.episode ?: Int.MAX_VALUE } }
     }
-    var selectedSeason by remember(response.url) {
-        mutableIntStateOf(resumeEpisode?.season ?: seasonGroups.firstOrNull()?.first ?: 1)
+    // Watch order, whatever order the provider lists episodes in: the player's
+    // next episode, the default episode and "watched up to" all follow it.
+    val orderedEpisodes = remember(seasonGroups) { seasonGroups.flatMap { it.second } }
+    // Where Watch continues without a resume point: after the last finished
+    // episode, otherwise the first regular one (season 0 holds specials).
+    val lastFinished = remember(orderedEpisodes, episodeProgressByData) {
+        orderedEpisodes.indexOfLast { episodeProgressByData[it.data]?.isFinished == true }
+    }
+    val nextUp = orderedEpisodes.drop(lastFinished + 1)
+        .firstOrNull { lastFinished >= 0 && episodeProgressByData[it.data]?.isFinished != true }
+        ?: orderedEpisodes.firstOrNull { it.season != 0 }
+        ?: orderedEpisodes.firstOrNull()
+    var selectedSeason by rememberSaveable(response.url) {
+        mutableIntStateOf(resumeEpisode?.season ?: nextUp?.season ?: seasonGroups.firstOrNull()?.first ?: 1)
     }
     // Switching Sub/Dub can remove the season that was selected, or a resume can
     // point at a season the active track does not contain. Fall back explicitly so
@@ -354,9 +367,9 @@ fun LiveDetailScreen(
     }
 
     fun playLink(link: ExtractorLink, title: String, subs: List<SubtitleFile>, data: String) {
-        val epIndex = episodes.indexOfFirst { it.data == data }
-        val current = episodes.getOrNull(epIndex)
-        val epList = episodes.map { e ->
+        val epIndex = orderedEpisodes.indexOfFirst { it.data == data }
+        val current = orderedEpisodes.getOrNull(epIndex)
+        val epList = orderedEpisodes.map { e ->
             EpisodeRef(e.name ?: "${s.extra2.episodeTag} ${e.episode ?: 0}", e.data, e.season, e.episode)
         }
         onPlay(
@@ -461,7 +474,7 @@ fun LiveDetailScreen(
     // Warm-start resolution as soon as the detail page opens, so tapping Watch
     // (or an episode) has the first links ready.
     LaunchedEffect(apiName, url) {
-        val data = movieData ?: episodes.firstOrNull()?.data ?: response.url
+        val data = movieData ?: nextUp?.data ?: response.url
         if (!data.isNullOrBlank()) PlaybackResolver.prefetch(apiName, data)
     }
 
@@ -548,6 +561,9 @@ fun LiveDetailScreen(
     val watchLabel = when {
         response.comingSoon -> s.extra2.comingSoon
         resumeEntry != null -> s.extra.resumeBtn
+        // Continuing a series: say which episode Watch starts.
+        lastFinished >= 0 && nextUp?.season != null && nextUp.episode != null ->
+            "${s.btnWatch} · ${s.extra.episodeLabel(nextUp.season!!, nextUp.episode!!)}"
         else -> s.btnWatch
     }
     val displayEpisodes = remember(currentEpisodes, episodeSort) {
@@ -756,7 +772,7 @@ fun LiveDetailScreen(
                                 onPlay(entry.toPlayRequest())
                             } else {
                                 val data = movieData
-                                    ?: episodes.firstOrNull()?.data
+                                    ?: nextUp?.data
                                     ?: response.url
                                 resolve(data, response.name)
                             }
@@ -1243,9 +1259,9 @@ fun LiveDetailScreen(
     // row is hidden for the first episode, where it would just repeat the first.
     episodeAction?.let { episode ->
         val isWatched = episodeProgressByData[episode.data]?.isFinished == true
-        val upToEpisodes = remember(episode, episodes) {
-            val idx = episodes.indexOfFirst { it === episode || it.data == episode.data }
-            if (idx >= 0) episodes.take(idx + 1) else listOf(episode)
+        val upToEpisodes = remember(episode, orderedEpisodes) {
+            val idx = orderedEpisodes.indexOfFirst { it === episode || it.data == episode.data }
+            if (idx >= 0) orderedEpisodes.take(idx + 1) else listOf(episode)
         }
         val upToKeys = remember(upToEpisodes, watchKeyValue) {
             upToEpisodes.mapNotNull { ep ->
