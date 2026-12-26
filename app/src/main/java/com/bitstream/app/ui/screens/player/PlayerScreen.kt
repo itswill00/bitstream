@@ -1560,8 +1560,8 @@ fun PlayerScreen(
 
     /** Move to another resolved source, or open the picker when none is known yet. */
     fun tryAnotherSource() {
-        playbackError = null
-        playbackErrorDetail = null
+        // switchVariant clears the error; the list is opened over it, so closing
+        // the list without a pick still offers Retry.
         val known = nextUntriedSource()
         if (known != null) {
             switchVariant(known)
