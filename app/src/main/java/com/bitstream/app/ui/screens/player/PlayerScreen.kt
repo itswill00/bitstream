@@ -114,12 +114,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -753,7 +751,6 @@ private data class PlayerScreenPrefs(
 private class PlayerSheetState {
     var showSubtitleSheet by mutableStateOf(false)
     var showSourceSheet by mutableStateOf(false)
-    var showQualitySheet by mutableStateOf(false)
     var showSpeedSheet by mutableStateOf(false)
     var showSyncSheet by mutableStateOf(false)
     var showAudioSheet by mutableStateOf(false)
@@ -771,7 +768,7 @@ private class PlayerSheetState {
 private class PlayerSettingsActions(
     val onClose: () -> Unit,
     val onSpeed: () -> Unit,
-    val onQuality: () -> Unit,
+    val onAspect: () -> Unit,
     val onSource: () -> Unit,
     val onVolumeBoost: () -> Unit,
     val onSubtitles: () -> Unit,
@@ -1153,7 +1150,7 @@ fun PlayerScreen(
     var confirmRemoveDownload by remember { mutableStateOf(false) }
     // Any picker/sheet open. While one is open the player gestures are disabled
     // and Back closes the sheet instead of leaving the player.
-    val anySheetOpen = sheets.showSubtitleSheet || sheets.showSourceSheet || sheets.showQualitySheet ||
+    val anySheetOpen = sheets.showSubtitleSheet || sheets.showSourceSheet ||
         sheets.showSpeedSheet || sheets.showSyncSheet || sheets.showAudioSheet ||
         sheets.showSubtitleStyleSheet ||
         sheets.showDownloadSheet || sheets.showImportLinkSheet || sheets.showEpisodeSheet ||
@@ -2442,8 +2439,13 @@ fun PlayerScreen(
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setMaxVideoSize(Int.MAX_VALUE, if (height > 0) height else Int.MAX_VALUE)
             .build()
-        sheets.showQualitySheet = false
+        sheets.showSourceSheet = false
         resumeAfterSheetIfNeeded()
+    }
+
+    fun cycleAspect() {
+        aspectIndex = (aspectIndex + 1) % ASPECT_MODES.size
+        SettingsPrefs.setAspectMode(context, aspectIndex)
     }
 
     // Apply the preferred default quality once per stream, as soon as qualities are
@@ -2543,7 +2545,7 @@ fun PlayerScreen(
         .firstOrNull { it.width > 0 && it.height > 0 }
         ?.let { size ->
             // Show the familiar height label (1080p / 4K) instead of raw
-            // dimensions; the full size is still available in the Video sheet.
+            // dimensions.
             heightLabel(size.height).takeIf { it != "-" } ?: "${size.width}×${size.height}"
         }
 
@@ -2602,7 +2604,6 @@ fun PlayerScreen(
             anySheetOpen -> {
                 sheets.showSubtitleSheet = false
                 sheets.showSourceSheet = false
-                sheets.showQualitySheet = false
                 sheets.showSpeedSheet = false
                 sheets.showSyncSheet = false
                 sheets.showAudioSheet = false
@@ -2872,7 +2873,7 @@ fun PlayerScreen(
             exit = fadeOut(Motion.fade(Motion.Exit)),
             modifier = Modifier.align(Alignment.TopStart)
         ) {
-            PlayerTopBandLayout(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(remember { Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)) })
@@ -2881,84 +2882,50 @@ fun PlayerScreen(
                         horizontal = if (playerWindow.isCompactLandscape) 12.dp else 16.dp,
                         vertical = if (playerWindow.isCompactLandscape) 6.dp else 10.dp
                     ),
-                left = {
-                    CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
-                },
-                title = {
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     if (prefs.showPlayerTitle) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            FitTitle(
-                                text = headerTitle,
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                minFontSize = 12.sp,
-                                textAlign = TextAlign.Center
-                            )
-                            if (headerSource != null) {
-                                Text(
-                                    text = headerSource,
-                                    color = CloudMuted,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
+                        FitTitle(
+                            text = headerTitle,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            minFontSize = 12.sp
+                        )
                     }
-                },
-                right = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (prefs.showPlayerResolution) {
-                            val label = resolutionLabel
-                            when {
-                                label != null -> {
-                                    InfoPill(
-                                        text = label,
-                                        contentDescription = s.extra4.playerVideo
-                                    ) {
-                                        pauseForSheet()
-                                        sheets.showQualitySheet = true
-                                        bumpControls()
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                }
-                                // Only genuinely unknown before the track list arrives;
-                                // after that a missing size must not spin forever.
-                                trackInfo == null && playbackError == null -> {
-                                    InfoPillLoading()
-                                    Spacer(Modifier.width(10.dp))
-                                }
-                            }
-                        }
-                        if (prefs.showPlayerLock) {
-                            CircleButton(
-                                R.drawable.ic_player_lock,
-                                size = 42,
-                                contentDescription = s.extra.lock
-                            ) {
-                                locked = true
-                                controlsVisible = false
-                                lockHintEpoch++
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        // The gear is the single hub for every playback option, so it
-                        // stays available regardless of the other Interface switches.
-                        CircleButton(
-                            R.drawable.ic_player_settings,
-                            size = 42,
-                            contentDescription = s.extra2.playbackSettings
-                        ) {
-                            pauseForSheet()
-                            sheets.showSettingsSheet = true
-                            bumpControls()
-                        }
+                    // Source and resolution are information, not controls, so they
+                    // read as one quiet line under the title.
+                    val details = listOfNotNull(
+                        headerSource.takeIf { prefs.showPlayerTitle },
+                        resolutionLabel.takeIf { prefs.showPlayerResolution }
+                    ).joinToString(" · ")
+                    if (details.isNotEmpty()) {
+                        Text(
+                            text = details,
+                            color = CloudMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
-            )
+                Spacer(Modifier.width(12.dp))
+                // The gear holds what has no button on screen, so it stays
+                // available regardless of the other Interface switches.
+                CircleButton(
+                    R.drawable.ic_player_settings,
+                    size = 42,
+                    contentDescription = s.extra2.playbackSettings
+                ) {
+                    pauseForSheet()
+                    sheets.showSettingsSheet = true
+                    bumpControls()
+                }
+            }
         }
     }
 
@@ -2992,105 +2959,108 @@ fun PlayerScreen(
                         }
                     )
                 }
-                if (prefs.showPlayerChips) {
+                if (prefs.showPlayerLock || prefs.showPlayerChips) {
                     Spacer(Modifier.height(if (playerWindow.isCompactLandscape) 6.dp else 10.dp))
-                    // One centred, scrollable action bar, like ExoPlayer's bottom
-                    // bar and MX Player's option row. The direct buttons are the
-                    // frequent ones; everything else lives in the settings gear.
-                    val chipScroll = rememberScrollState()
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .drawBehind {
-                                    // Soft edge fades hint that the bar scrolls when
-                                    // the chips do not fit in portrait or narrow windows.
-                                    val fade = 28.dp.toPx()
-                                    if (chipScroll.value > 0) {
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color(0xF2000000), Color.Transparent),
-                                                startX = 0f,
-                                                endX = fade
-                                            ),
-                                            size = Size(fade, size.height)
-                                        )
-                                    }
-                                    if (chipScroll.value < chipScroll.maxValue) {
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color.Transparent, Color(0xF2000000)),
-                                                startX = size.width - fade,
-                                                endX = size.width
-                                            ),
-                                            topLeft = Offset(size.width - fade, 0f),
-                                            size = Size(fade, size.height)
-                                        )
-                                    }
-                                }
-                                .horizontalScroll(chipScroll),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Four clear groups: subtitles, audio, video and
-                            // episodes. Everything else lives in the settings gear.
-                            OptionChip(
-                                icon = R.drawable.ic_player_cc,
-                                label = if (prefs.playerIconsOnly) null else s.subtitles,
-                                active = activeSubtitle != null,
-                                contentDescription = s.subtitles
-                            ) {
-                                pauseForSheet()
-                                sheets.showSubtitleSheet = true
-                                bumpControls()
-                            }
-                            if (audioEntries.size > 1) {
+                    PlayerActionBar(
+                        screenActions = {
+                            if (prefs.showPlayerLock) {
                                 OptionChip(
-                                    icon = R.drawable.ic_player_audio,
-                                    label = if (prefs.playerIconsOnly) null else s.audio,
+                                    icon = R.drawable.ic_player_lock,
+                                    label = null,
                                     active = false,
-                                    contentDescription = s.audio
+                                    contentDescription = s.extra.lock
+                                ) {
+                                    locked = true
+                                    controlsVisible = false
+                                    lockHintEpoch++
+                                }
+                            }
+                            if (prefs.showPlayerChips) {
+                                OptionChip(
+                                    icon = R.drawable.ic_player_aspect,
+                                    label = null,
+                                    active = aspectIndex != 0,
+                                    contentDescription = "${s.extra2.aspectLabel}: ${aspectLabels[aspectIndex]}"
+                                ) {
+                                    cycleAspect()
+                                    seekFlash = aspectLabels[aspectIndex]
+                                    bumpControls()
+                                }
+                            }
+                        },
+                        contentActions = {
+                            if (prefs.showPlayerChips) {
+                                OptionChip(
+                                    icon = R.drawable.ic_player_cc,
+                                    label = if (prefs.playerIconsOnly) null else s.subtitles,
+                                    active = activeSubtitle != null,
+                                    contentDescription = s.subtitles
                                 ) {
                                     pauseForSheet()
-                                    sheets.showAudioSheet = true
+                                    sheets.showSubtitleSheet = true
                                     bumpControls()
                                 }
-                            }
-                            OptionChip(
-                                icon = R.drawable.ic_player_quality,
-                                label = if (prefs.playerIconsOnly) null else s.extra4.playerVideo,
-                                active = maxHeight > 0 || aspectIndex != 0,
-                                contentDescription = s.extra4.playerVideo
-                            ) {
-                                pauseForSheet()
-                                sheets.showQualitySheet = true
-                                bumpControls()
-                            }
-                            if (episodeList.isNotEmpty()) {
-                                OptionChip(
-                                    icon = R.drawable.ic_player_episodes,
-                                    label = if (prefs.playerIconsOnly) null else s.episodes,
-                                    active = sheets.showEpisodeSheet,
-                                    contentDescription = s.episodes
-                                ) {
-                                    pauseForSheet()
-                                    sheets.showEpisodeSheet = true
-                                    bumpControls()
+                                if (audioEntries.size > 1) {
+                                    OptionChip(
+                                        icon = R.drawable.ic_player_audio,
+                                        label = if (prefs.playerIconsOnly) null else s.audio,
+                                        active = false,
+                                        contentDescription = s.audio
+                                    ) {
+                                        pauseForSheet()
+                                        sheets.showAudioSheet = true
+                                        bumpControls()
+                                    }
                                 }
-                            }
-                            if (hasNextEpisode) {
-                                OptionChip(
-                                    icon = R.drawable.ic_player_next,
-                                    label = if (prefs.playerIconsOnly) null else s.nextEpisode,
-                                    active = false,
-                                    contentDescription = s.nextEpisode
-                                ) {
-                                    playNextEpisode()
-                                    bumpControls()
+                                // The source sheet also holds the stream's qualities, so
+                                // it is offered for a stream that only has those.
+                                val canPickSource = apiName != null && !currentData.isNullOrBlank()
+                                if (canPickSource || videoHeights.size > 1) {
+                                    val label = if (canPickSource) s.source else s.quality
+                                    OptionChip(
+                                        icon = if (canPickSource) {
+                                            R.drawable.ic_player_sources
+                                        } else {
+                                            R.drawable.ic_player_quality
+                                        },
+                                        label = if (prefs.playerIconsOnly) null else label,
+                                        active = maxHeight > 0,
+                                        contentDescription = label
+                                    ) {
+                                        pauseForSheet()
+                                        if (canPickSource) loadSources(reload = false)
+                                        sheets.showSourceSheet = true
+                                        bumpControls()
+                                    }
+                                }
+                                if (episodeList.isNotEmpty()) {
+                                    OptionChip(
+                                        icon = R.drawable.ic_player_episodes,
+                                        label = if (prefs.playerIconsOnly) null else s.episodes,
+                                        active = sheets.showEpisodeSheet,
+                                        contentDescription = s.episodes
+                                    ) {
+                                        pauseForSheet()
+                                        sheets.showEpisodeSheet = true
+                                        bumpControls()
+                                    }
+                                }
+                                // Always an icon: skip-next is universal, and the
+                                // label would push the row into scrolling.
+                                if (hasNextEpisode) {
+                                    OptionChip(
+                                        icon = R.drawable.ic_player_next,
+                                        label = null,
+                                        active = false,
+                                        contentDescription = s.nextEpisode
+                                    ) {
+                                        playNextEpisode()
+                                        bumpControls()
+                                    }
                                 }
                             }
                         }
-                    }
+                    )
                 }
             }
         }
@@ -3234,7 +3204,7 @@ fun PlayerScreen(
             enter = fadeIn(Motion.fade(Motion.Standard)),
             exit = fadeOut(Motion.fade(Motion.Exit)),
             modifier = Modifier
-                .align(Alignment.TopStart)
+                .align(Alignment.BottomStart)
                 .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(16.dp)
         ) {
@@ -4250,6 +4220,7 @@ fun PlayerScreen(
         }
 
         if (sheets.showSourceSheet) {
+            val canPickSource = apiName != null && !currentData.isNullOrBlank()
             val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
                 ?.let { it.name.ifBlank { it.source } }
                 ?.takeIf { it.isNotBlank() }
@@ -4279,13 +4250,40 @@ fun PlayerScreen(
             }
             PickerOverlayLazy(
                     windowInsets = rememberSymmetricSafeDrawing(),
-                title = s.source,
+                title = if (canPickSource) s.source else s.quality,
                 subtitle = currentSourceName?.let { "${s.extra.sourcesNowPlaying}: $it" },
                 onClose = {
                     sheets.showSourceSheet = false
                     resumeAfterSheetIfNeeded()
                 }
             ) {
+                if (videoHeights.size > 1) {
+                    item(key = "quality") {
+                        if (canPickSource) {
+                            PickerSectionLabel(s.quality)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ChoicePill(label = s.auto, selected = maxHeight == 0) {
+                                applyMaxHeight(0)
+                            }
+                            videoHeights.forEach { height ->
+                                ChoicePill(label = heightLabel(height), selected = maxHeight == height) {
+                                    applyMaxHeight(height)
+                                }
+                            }
+                        }
+                        if (canPickSource) {
+                            Spacer(Modifier.height(18.dp))
+                            PickerSectionLabel(s.source)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
                 if (sourcesLoading) {
                     item {
                         Row(
@@ -4339,7 +4337,7 @@ fun PlayerScreen(
                     ) { if (!isCurrent) switchVariant(link) }
                     Spacer(Modifier.height(8.dp))
                 }
-                if (sourceLinks.isEmpty() && !sourcesLoading) {
+                if (canPickSource && sourceLinks.isEmpty() && !sourcesLoading) {
                     item {
                         Text(
                             text = s.noPlayableLink,
@@ -4348,79 +4346,10 @@ fun PlayerScreen(
                         )
                     }
                 }
-                item {
-                    Spacer(Modifier.height(14.dp))
-                    GhostPill(s.reloadSources) { loadSources(reload = true) }
-                }
-            }
-        }
-
-        if (sheets.showQualitySheet) {
-            val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
-                ?.let { it.name.ifBlank { it.source } }
-                ?.takeIf { it.isNotBlank() }
-            val sourceAvailable = apiName != null && !currentData.isNullOrBlank()
-            PickerDialog(
-                windowInsets = rememberSymmetricSafeDrawing(),
-                title = s.extra4.playerVideo,
-                subtitle = listOfNotNull(
-                    resolutionLabel,
-                    currentSourceName
-                ).joinToString(" · ").ifBlank { null },
-                maxWidth = 460.dp,
-                onClose = {
-                    sheets.showQualitySheet = false
-                    resumeAfterSheetIfNeeded()
-                }
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (videoHeights.size > 1) {
-                        PickerSectionLabel(s.quality)
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ChoicePill(label = s.auto, selected = maxHeight == 0) {
-                                applyMaxHeight(0)
-                            }
-                            videoHeights.forEach { height ->
-                                ChoicePill(
-                                    label = if (height >= 2160) "4K" else "${height}p",
-                                    selected = maxHeight == height
-                                ) {
-                                    applyMaxHeight(height)
-                                }
-                            }
-                        }
-                    }
-                    if (sourceAvailable) {
-                        PlayerSettingsRow(
-                            R.drawable.ic_player_sources,
-                            s.source,
-                            currentSourceName,
-                            onClick = {
-                                sheets.showQualitySheet = false
-                                loadSources(reload = false)
-                                sheets.showSourceSheet = true
-                            }
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    PickerSectionLabel(s.extra2.aspectLabel)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        aspectLabels.forEachIndexed { index, label ->
-                            ChoicePill(label = label, selected = aspectIndex == index) {
-                                aspectIndex = index
-                                SettingsPrefs.setAspectMode(context, index)
-                                sheets.showQualitySheet = false
-                                resumeAfterSheetIfNeeded()
-                            }
-                        }
+                if (canPickSource) {
+                    item {
+                        Spacer(Modifier.height(14.dp))
+                        GhostPill(s.reloadSources) { loadSources(reload = true) }
                     }
                 }
             }
@@ -4489,10 +4418,8 @@ fun PlayerScreen(
         }
 
         if (sheets.showSettingsSheet) {
-            // One hub for everything the player can change, like ExoPlayer's
-            // settings menu and MX Player's options list. The direct buttons on the
-            // action bar are shortcuts into these same sheets, so there is one
-            // implementation per concern.
+            // The hub for everything without a button on screen. Rows and buttons
+            // open the same sheets, so there is one implementation per concern.
             val closeAndResume = {
                 sheets.showSettingsSheet = false
                 resumeAfterSheetIfNeeded()
@@ -4505,13 +4432,10 @@ fun PlayerScreen(
                     into()
                     sheets.showSpeedSheet = true
                 },
-                onQuality = {
-                    into()
-                    sheets.showQualitySheet = true
-                },
+                onAspect = { cycleAspect() },
                 onSource = {
                     into()
-                    loadSources(reload = false)
+                    if (apiName != null && !currentData.isNullOrBlank()) loadSources(reload = false)
                     sheets.showSourceSheet = true
                 },
                 onVolumeBoost = {
@@ -4616,6 +4540,7 @@ fun PlayerScreen(
                 sleepValue = sleepValue,
                 showPip = pipPossible && prefs.pipEnabled && playbackError == null &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
+                actionBarShown = !isTv && prefs.showPlayerChips,
                 actions = settingsActions
             )
         }
@@ -4871,57 +4796,6 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
 }
 
 @Composable
-private fun InfoPill(
-    text: String,
-    contentDescription: String? = null,
-    onClick: (() -> Unit)? = null
-) {
-    val pillModifier = Modifier
-        .glassSurface(RoundedCornerShape(50), tint = Color(0x59000000))
-        .padding(horizontal = 12.dp, vertical = 6.dp)
-    val content: @Composable () -> Unit = {
-        Text(
-            text = text,
-            color = Color.White,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-    if (onClick != null) {
-        Pressable(
-            onClick = onClick,
-            modifier = Modifier.semantics {
-                if (!contentDescription.isNullOrBlank()) {
-                    this.contentDescription = contentDescription
-                }
-            }
-        ) {
-            Box(modifier = pillModifier, content = { content() })
-        }
-    } else {
-        Box(modifier = pillModifier) { content() }
-    }
-}
-
-/** Resolution pill placeholder while the player reports the video size. */
-@Composable
-private fun InfoPillLoading() {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0x59000000))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.material3.CircularProgressIndicator(
-            color = Color.White,
-            strokeWidth = 2.dp,
-            modifier = Modifier.size(12.dp)
-        )
-    }
-}
-
-@Composable
 private fun OptionChip(
     icon: Int,
     label: String?,
@@ -5001,6 +4875,7 @@ private fun PlayerSettingsSheet(
     downloadLabel: String,
     sleepValue: String?,
     showPip: Boolean,
+    actionBarShown: Boolean,
     actions: PlayerSettingsActions
 ) {
     val s = LocalStrings.current
@@ -5019,18 +4894,21 @@ private fun PlayerSettingsSheet(
                 speedValue,
                 onClick = actions.onSpeed
             )
-            PlayerSettingsRow(
-                R.drawable.ic_player_quality,
-                s.extra4.playerVideo,
-                if (hasQuality) "$qualityValue · $aspectValue" else aspectValue,
-                onClick = actions.onQuality
-            )
-            if (sourceAvailable) {
+            if (!actionBarShown) {
                 PlayerSettingsRow(
-                    R.drawable.ic_player_sources,
-                    s.source,
-                    onClick = actions.onSource
+                    R.drawable.ic_player_aspect,
+                    s.extra2.aspectLabel,
+                    aspectValue,
+                    onClick = actions.onAspect
                 )
+                if (sourceAvailable || hasQuality) {
+                    PlayerSettingsRow(
+                        if (sourceAvailable) R.drawable.ic_player_sources else R.drawable.ic_player_quality,
+                        if (sourceAvailable) s.source else s.quality,
+                        qualityValue.takeIf { hasQuality },
+                        onClick = actions.onSource
+                    )
+                }
             }
             PlayerSettingsRow(
                 R.drawable.ic_player_volume,
@@ -5038,38 +4916,46 @@ private fun PlayerSettingsSheet(
                 volumeBoostValue,
                 onClick = actions.onVolumeBoost
             )
-            Spacer(Modifier.height(2.dp))
-            PickerSectionLabel(s.extra2.tracksSection)
             PlayerSettingsRow(
-                R.drawable.ic_player_cc,
-                s.subtitles,
-                activeSubtitle,
-                onClick = actions.onSubtitles
+                R.drawable.ic_player_sleep,
+                s.extra.sleepTimer,
+                sleepValue,
+                onClick = actions.onSleep
             )
-            if (hasAudio) {
+            if (!actionBarShown) {
+                Spacer(Modifier.height(2.dp))
+                PickerSectionLabel(s.extra2.tracksSection)
                 PlayerSettingsRow(
-                    R.drawable.ic_player_audio,
-                    s.audio,
-                    audioValue,
-                    onClick = actions.onAudio
+                    R.drawable.ic_player_cc,
+                    s.subtitles,
+                    activeSubtitle,
+                    onClick = actions.onSubtitles
                 )
-            }
-            PlayerSettingsRow(
-                R.drawable.ic_player_subtitle_style,
-                s.subtitleStyle,
-                onClick = actions.onSubtitleStyle
-            )
-            if (hasSync) {
+                if (hasAudio) {
+                    PlayerSettingsRow(
+                        R.drawable.ic_player_audio,
+                        s.audio,
+                        audioValue,
+                        onClick = actions.onAudio
+                    )
+                }
                 PlayerSettingsRow(
-                    R.drawable.ic_player_sync,
-                    s.subtitleSync,
-                    syncValue,
-                    onClick = actions.onSync
+                    R.drawable.ic_player_subtitle_style,
+                    s.subtitleStyle,
+                    onClick = actions.onSubtitleStyle
                 )
+                if (hasSync) {
+                    PlayerSettingsRow(
+                        R.drawable.ic_player_sync,
+                        s.subtitleSync,
+                        syncValue,
+                        onClick = actions.onSync
+                    )
+                }
             }
             Spacer(Modifier.height(2.dp))
             PickerSectionLabel(s.extra2.toolsSection)
-            if (hasEpisodes) {
+            if (!actionBarShown && hasEpisodes) {
                 PlayerSettingsRow(
                     R.drawable.ic_player_episodes,
                     s.episodes,
@@ -5080,12 +4966,6 @@ private fun PlayerSettingsSheet(
                 R.drawable.ic_player_download,
                 downloadLabel,
                 onClick = actions.onDownload
-            )
-            PlayerSettingsRow(
-                R.drawable.ic_player_sleep,
-                s.extra.sleepTimer,
-                sleepValue,
-                onClick = actions.onSleep
             )
             if (showPip) {
                 PlayerSettingsRow(

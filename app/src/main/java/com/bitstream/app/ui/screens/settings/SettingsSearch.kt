@@ -69,7 +69,7 @@ internal object SettingsSearch {
                 s.osUsername, s.osPassword, s.osApiKey, s.osSignIn, s.osSignOut,
                 s.extra2.subtitleProvidersHint, s.extra2.signOutConfirm,
                 s.extra4.tmdbTitle, s.extra4.tmdbDesc, s.extra4.tmdbApiKey,
-                s.extra4.playerVideo, s.quality, s.source, s.subtitles, s.audio
+                s.extra2.aspectLabel, s.quality, s.source, s.subtitles, s.audio
             ) || (debugBuild && hit(
                 s.extra2.smoothMotion, s.extra2.smoothMotionDesc,
                 s.extra2.smRateCap, s.extra2.smShowStats,
