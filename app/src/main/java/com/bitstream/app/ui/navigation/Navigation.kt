@@ -37,6 +37,9 @@ sealed interface Route {
     data object BugReport : Route
     data class LiveDetail(val apiName: String, val url: String) : Route
 
+    /** A search opened from a title page, so Back returns to that title. */
+    data class SearchPage(val id: Long) : Route
+
     data class Play(
         val title: String,
         val url: String,
@@ -95,6 +98,7 @@ val Route.saveKey: String
         Route.Logs -> "logs"
         Route.BugReport -> "bug-report"
         is Route.LiveDetail -> "live:$apiName:$url"
+        is Route.SearchPage -> "search-page:$id"
         is Route.Category -> "category:$apiName:$requestIndex:$sourceName:$title"
         is Route.Play -> "play:${key ?: url}"
     }
@@ -278,6 +282,7 @@ private fun Route.encodeRoute(): JSONObject = JSONObject().apply {
         Route.About -> put("type", "about")
         Route.Logs -> put("type", "logs")
         Route.BugReport -> put("type", "bug-report")
+        is Route.SearchPage -> put("type", "search-page").put("id", route.id)
         is Route.LiveDetail -> put("type", "live-detail")
             .put("apiName", route.apiName)
             .put("url", route.url)
@@ -333,6 +338,7 @@ private fun JSONObject.decodeRoute(): Route? = when (optString("type")) {
     "logs" -> Route.Logs
     "bug-report" -> Route.BugReport
     "live-detail" -> Route.LiveDetail(optString("apiName"), optString("url"))
+    "search-page" -> Route.SearchPage(optLong("id"))
     "category" -> Route.Category(
         apiName = optString("apiName"),
         requestIndex = optInt("requestIndex"),

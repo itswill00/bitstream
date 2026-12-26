@@ -78,6 +78,7 @@ import com.bitstream.app.engine.ALL_PROVIDERS
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.providerNames
 import com.bitstream.app.engine.searchLiveProgressive
+import com.bitstream.app.ui.components.BackButton
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.MediaActionSheet
@@ -126,7 +127,9 @@ private object SearchMemory {
 
 @Composable
 fun SearchScreen(
-    onOpenLive: (String, String) -> Unit
+    onOpenLive: (String, String) -> Unit,
+    /** Set when this search was opened over another page, which Back returns to. */
+    onBack: (() -> Unit)? = null
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -448,6 +451,10 @@ fun SearchScreen(
             // The provider count shares the title row; it does not need a line of
             // its own above the field the user came for.
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    BackButton(onBack)
+                    Spacer(Modifier.width(12.dp))
+                }
                 Text(
                     text = s.searchTitle,
                     style = MaterialTheme.typography.headlineMedium,
@@ -470,6 +477,10 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (onBack != null) {
+                    BackButton(onBack)
+                    Spacer(Modifier.width(10.dp))
+                }
                 Box(modifier = Modifier.weight(1f)) {
                     SearchBar(
                         query = query,

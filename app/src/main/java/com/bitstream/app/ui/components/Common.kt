@@ -59,6 +59,9 @@ import androidx.compose.ui.unit.sp
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.R
 import com.bitstream.app.ui.glass.glassSurface
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.BitMagenta
@@ -145,6 +148,31 @@ fun GhostButton(
                 text = text,
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
+/** The round back button that starts the header of a pushed page. */
+@Composable
+fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    Pressable(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = s.back }
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(50))
+                .background(InkSurfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_player_back),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
             )
         }
     }

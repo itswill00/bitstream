@@ -887,13 +887,18 @@ private fun RouteDestination(
                 },
                 onSearch = { query ->
                     SearchRequest.request(query)
-                    nav.selectTab(BitTab.Search)
+                    nav.push(Route.SearchPage(System.nanoTime()))
                 },
                 onOpenGenre = { name, isTv ->
                     GenreRequest.browse(name, isTv)
-                    nav.selectTab(BitTab.Search)
+                    nav.push(Route.SearchPage(System.nanoTime()))
                 },
                 onPlay = { request -> nav.push(request.toRoute()) }
+            )
+
+            is Route.SearchPage -> SearchScreen(
+                onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
+                onBack = { nav.back() }
             )
 
             is Route.Category -> CategoryScreen(
