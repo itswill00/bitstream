@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,7 @@ fun PlayerGestureHints(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .glassSurface(SmoothCornerShape(22.dp), tint = Color(0xF20B0D12))
+            .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
         Text(

@@ -3300,17 +3300,6 @@ fun PlayerScreen(
                 volume = { hudVolume },
                 zoom = { hudZoom }
             )
-
-            // Seek preview while dragging (its own scope, so it redraws per drag
-            // frame without recomposing the rest of the overlay).
-            SeekPreviewLayer(
-                previewMs = { seekPreviewMs },
-                player = exo,
-                url = variant.url,
-                headers = previewHeaders,
-                enabled = SettingsPrefs.previewSeekBar(context),
-                controlsVisible = controlsVisible
-            )
         }
 
         // Seek feedback pill (±10s), centered just above the transport so it
@@ -3336,22 +3325,6 @@ fun PlayerScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
-        }
-
-        AnimatedVisibility(
-            visible = showGestureHints,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 24.dp),
-            enter = Motion.popupEnter(),
-            exit = Motion.popupExit()
-        ) {
-            PlayerGestureHints(
-                onDismiss = {
-                    showGestureHints = false
-                    SettingsPrefs.setGestureHintsSeen(context, true)
-                }
-            )
         }
 
         PlayerNotices()
@@ -3398,6 +3371,16 @@ fun PlayerScreen(
 
                 // Bottom bar: seek plus the action chips, all in one row.
                 PlayerBottomBand()
+
+                // Drawn after the transport so the drag preview is never covered.
+                SeekPreviewLayer(
+                    previewMs = { seekPreviewMs },
+                    player = exo,
+                    url = variant.url,
+                    headers = previewHeaders,
+                    enabled = SettingsPrefs.previewSeekBar(context),
+                    controlsVisible = controlsVisible
+                )
             } else {
                 TvPlayerControls(
                     visible = controlsVisible && !locked && !anySheetOpen,
@@ -3492,6 +3475,23 @@ fun PlayerScreen(
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(variant.url)))
                     }
+                }
+            )
+        }
+
+        // Last, so the controls never cover the first-run guide or its button.
+        AnimatedVisibility(
+            visible = showGestureHints,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 24.dp),
+            enter = Motion.popupEnter(),
+            exit = Motion.popupExit()
+        ) {
+            PlayerGestureHints(
+                onDismiss = {
+                    showGestureHints = false
+                    SettingsPrefs.setGestureHintsSeen(context, true)
                 }
             )
         }
