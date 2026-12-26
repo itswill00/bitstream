@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SourcesPrefs
+import com.bitstream.app.engine.SourceTasks
 import com.bitstream.app.engine.AvailableProvider
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.HomeFeedCache
@@ -64,7 +65,6 @@ import com.bitstream.app.engine.ProviderCategories
 import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.isNsfwProvider
 import com.bitstream.app.engine.isNsfwTypeList
-import com.bitstream.app.engine.installProvider
 import com.bitstream.app.engine.loadProviderCatalog
 import com.bitstream.app.engine.sourceLanguageKey
 import com.bitstream.app.engine.withInstalledVersion
@@ -279,11 +279,12 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     // Distinguishes "the repos returned nothing" from "the catalog could not be
     // fetched", which otherwise both look like an empty list.
     var catalogFailed by remember { mutableStateOf(false) }
-    var installing by remember { mutableStateOf<String?>(null) }
-    var updatingAll by remember { mutableStateOf(false) }
+    // Installs, updates and reloads outlive this screen; see SourceTasks.
+    val installing = SourceTasks.installing
+    val updatingAll = SourceTasks.updatingAll
     var showAddRepo by remember { mutableStateOf(false) }
     var showRepos by remember { mutableStateOf(false) }
-    var reloading by remember { mutableStateOf(false) }
+    val reloading = SourceTasks.reloading
     var pendingUninstall by remember { mutableStateOf<List<String>>(emptyList()) }
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -579,17 +580,19 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     }
     val updateCount = remember(catalog) { catalog.count { it.updateAvailable } }
 
+    val taskRevision = SourceTasks.revision
+    var seenTaskRevision by remember { mutableIntStateOf(taskRevision) }
+    LaunchedEffect(taskRevision) {
+        if (taskRevision == seenTaskRevision) return@LaunchedEffect
+        seenTaskRevision = taskRevision
+        version++
+        catalogRevision++
+    }
+
     fun reload() {
-        if (reloading) return
-        reloading = true
         keptStates = emptyMap()
-        scope.launch {
-            runCatching { Engine.resyncAndWait(context) }
-            ProviderPrefs.bumpVersion()
-            version++
-            catalogRevision++
-            reloading = false
-            NoticeBus.show(s.extra.reloadDone)
+        SourceTasks.reload(context) { ok ->
+            NoticeBus.show(if (ok) s.extra.reloadDone else s.extra3.errorNetwork)
         }
     }
 
@@ -625,26 +628,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     }
 
     fun updateAll() {
-        if (updatingAll) return
-        val pending = catalog.filter { it.updateAvailable }
-        if (pending.isEmpty()) return
-        updatingAll = true
-        scope.launch {
-            var failed = 0
-            val updated = mutableMapOf<String, Int>()
-            try {
-                pending.forEach {
-                    val ok = runCatching { installProvider(context, it) }.getOrDefault(false)
-                    if (ok) updated[it.internalName] = it.version else failed++
-                }
-            } finally {
-                updatingAll = false
-                catalog = updated.entries.fold(catalog) { rows, (name, newVersion) ->
-                    rows.withInstalledVersion(name, newVersion)
-                }
-                keptStates = emptyMap()
-                version++
-            }
+        keptStates = emptyMap()
+        SourceTasks.updateAll(context, catalog.filter { it.updateAvailable }) { failed ->
             NoticeBus.show(if (failed == 0) s.done else s.extra2.providerInstallFailed)
         }
     }
@@ -1117,30 +1102,15 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             installedLabel = s.installed,
                             updateLabel = s.extra.providerUpdate,
                             onInstall = {
-                                if (installing == null) {
-                                    val previous = KeptExtensionState(
-                                        installed = provider.installed,
-                                        updateAvailable = provider.updateAvailable
-                                    )
-                                    installing = provider.internalName
-                                    scope.launch {
-                                        val ok = runCatching {
-                                            installProvider(context, provider)
-                                        }.getOrDefault(false)
-                                        installing = null
-                                        if (ok) {
-                                            keptStates = keptStates +
-                                                (provider.internalName to previous)
-                                            // Update just this row. The catalog
-                                            // already knows the version; a full
-                                            // reload here is what made the tab
-                                            // refresh after every install.
-                                            catalog = catalog.withInstalledVersion(
-                                                provider.internalName,
-                                                provider.version
-                                            )
-                                        }
-                                        version++
+                                if (installing == null && !updatingAll) {
+                                    // Keep the row where it is once it changes.
+                                    keptStates = keptStates + (
+                                        provider.internalName to KeptExtensionState(
+                                            installed = provider.installed,
+                                            updateAvailable = provider.updateAvailable
+                                        )
+                                        )
+                                    SourceTasks.install(context, provider) { ok ->
                                         if (!ok) NoticeBus.show(s.extra2.providerInstallFailed)
                                     }
                                 }

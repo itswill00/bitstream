@@ -117,12 +117,13 @@ object Engine {
      * that show a spinner, so the UI can report the real result instead of
      * racing the fire-and-forget [resync].
      */
-    suspend fun resyncAndWait(context: Context) {
+    /** Returns false when the repositories could not be fetched. */
+    suspend fun resyncAndWait(context: Context): Boolean {
         HomeFeedCache.clear(context)
         ProviderCatalogCache.clear()
         PlaybackResolver.clear()
         ProviderSearchCache.clear()
-        sync(context.applicationContext, force = true)
+        return sync(context.applicationContext, force = true)
     }
 
     /** Append a line to the in-app engine log (also used by the player). */
@@ -136,8 +137,8 @@ object Engine {
     }
 
     private val syncMutex = Mutex()
-    private suspend fun sync(context: Context, force: Boolean) {
-        syncMutex.withLock {
+    private suspend fun sync(context: Context, force: Boolean): Boolean {
+        return syncMutex.withLock {
         _state.value = _state.value.copy(syncing = true, message = "Loading plugins…")
         try {
             // Register the virtual Stremio provider from the stored addons before
@@ -187,7 +188,7 @@ object Engine {
                 System.currentTimeMillis() - last > SYNC_INTERVAL_MS
             if (!due) {
                 log("Network sync skipped (cached)")
-                return
+                return@withLock true
             }
 
             _state.value = _state.value.copy(syncing = true, message = "Updating sources…")
@@ -218,6 +219,7 @@ object Engine {
                 providers = providers,
                 message = if (providers > 0) "$providers providers active" else "No providers"
             )
+            fetched
         } catch (t: Throwable) {
             log("ERROR: ${t.message}")
             _state.value = _state.value.copy(
@@ -226,6 +228,7 @@ object Engine {
                 providers = APIHolder.apis.size,
                 message = "Failed: ${t.message}"
             )
+            false
         }
         }
     }
