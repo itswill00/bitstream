@@ -183,6 +183,10 @@ class AppNavigator internal constructor(
     }
 
     fun push(route: Route) {
+        // A second tap while the page slides out, or one share link opened twice,
+        // must not stack a page on itself: Back would then compose it twice under
+        // one saved-state key, which crashes.
+        if (route.saveKey == current.saveKey) return
         direction = 1
         overlay.add(route)
     }

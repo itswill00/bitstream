@@ -22,6 +22,7 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -466,7 +467,16 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .background(Ink)
                         ) {
-                            val predictiveRoute = predictiveTarget
+                            val routeTransition = updateTransition(
+                                targetState = nav.current,
+                                label = "route"
+                            )
+                            // While a page is still sliding it stays composed, and
+                            // a preview of it would reuse its saved-state key and
+                            // crash, so the preview waits for the page to settle.
+                            val predictiveRoute = predictiveTarget?.takeIf {
+                                routeTransition.currentState == routeTransition.targetState
+                            }
                             if (predictiveRoute != null) {
                                 // The destination is composed behind the current
                                 // page only while a back gesture is in flight.
@@ -518,8 +528,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                            AnimatedContent(
-                                targetState = nav.current,
+                            routeTransition.AnimatedContent(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .zIndex(if (nav.hasOverlay) 2f else 1f)
@@ -603,8 +612,7 @@ class MainActivity : ComponentActivity() {
                                         Motion.pageEnter(navDirection >= 0) togetherWith
                                             Motion.pageExit(navDirection >= 0)
                                     }
-                                },
-                                label = "route"
+                                }
                             ) { route ->
                                 RouteDestination(
                                     route = route,
