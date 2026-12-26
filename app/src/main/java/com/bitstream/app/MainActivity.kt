@@ -464,10 +464,13 @@ class MainActivity : ComponentActivity() {
                                 "detail" -> {
                                     val api = uri.getQueryParameter("api")
                                     val url = uri.getQueryParameter("url")
-                                    val validUrl = url != null &&
-                                        (url.startsWith("https://") || url.startsWith("http://"))
+                                    // Stremio titles use stremio:// or JSON ids, so
+                                    // only schemes that reach into the device are refused.
+                                    val validUrl = !url.isNullOrBlank() &&
+                                        listOf("file:", "content:", "javascript:")
+                                            .none { url.startsWith(it, ignoreCase = true) }
                                     if (!api.isNullOrBlank() && validUrl) {
-                                        nav.push(Route.LiveDetail(api, url))
+                                        nav.push(Route.LiveDetail(api, url!!))
                                     }
                                 }
                             }
