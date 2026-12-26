@@ -1542,10 +1542,11 @@ private fun EpisodeRow(
             }
             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
             Column(Modifier.weight(1f)) {
-                FitTitle(
+                Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!description.isNullOrBlank()) {
                     Spacer(Modifier.height(3.dp))
