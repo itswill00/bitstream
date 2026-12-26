@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.displayCutout
@@ -696,6 +697,9 @@ class MainActivity : ComponentActivity() {
                                 NoticeHost(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
+                                        // Pages draw at zIndex 1 or 2 on an opaque
+                                        // background, so this has to sit above them.
+                                        .zIndex(4f)
                                         .navigationBarsPadding()
                                         .padding(
                                             bottom = if (nav.hasOverlay) 28.dp
@@ -703,6 +707,7 @@ class MainActivity : ComponentActivity() {
                                             else if (navCompact) 76.dp
                                             else 96.dp
                                         )
+                                        .widthIn(max = 520.dp)
                                 )
                             }
                         }
