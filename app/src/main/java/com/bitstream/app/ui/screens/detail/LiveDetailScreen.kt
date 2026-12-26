@@ -258,9 +258,9 @@ fun LiveDetailScreen(
     var resolveJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     // Long synopses stay collapsed until the reader asks for the rest.
-    var synopsisExpanded by remember(response.url) { mutableStateOf(false) }
+    var synopsisExpanded by rememberSaveable(response.url) { mutableStateOf(false) }
     var sortOpen by remember(response.url) { mutableStateOf(false) }
-    var episodeSort by remember(response.url) { mutableStateOf(EpisodeSort.Number) }
+    var episodeSort by rememberSaveable(response.url) { mutableStateOf(EpisodeSort.Number) }
 
     // Anime ships one list per dub status. Keeping them apart stops the same
     // episode from showing twice and gives the page a Sub/Dub selector; every
@@ -295,7 +295,7 @@ fun LiveDetailScreen(
             list.any { ep -> entry.matchesEpisode(ep.data, ep.season, ep.episode) }
         }?.key
     }
-    var selectedDub by remember(response.url) { mutableStateOf(resumeTrack) }
+    var selectedDub by rememberSaveable(response.url) { mutableStateOf(resumeTrack) }
     val activeDub = selectedDub
         ?: animeTracks.keys.firstOrNull { it == DubStatus.Subbed }
         ?: animeTracks.keys.firstOrNull()
