@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.engine.AppLog
@@ -224,15 +226,20 @@ fun BugReportScreen(onBack: () -> Unit) {
                 share(context, "Bitstream bug report", buildReport())
             }
             ActionPill(s.openGithub, R.drawable.ic_set_code) {
-                val body = buildReport()
-                val title = description.lineSequence()
+                val title = "[Bug] " + (description.lineSequence()
                     .firstOrNull { it.isNotBlank() }
                     ?.take(80)
-                    ?: "Bug report"
-                val (url, trimmed) = issueUrl(title, body)
+                    .orEmpty())
+                val logs = if (includeLogs) {
+                    listOfNotNull(logText, crash?.let { "--- last crash ---\n" + it.take(6000) })
+                        .joinToString("\n")
+                } else {
+                    ""
+                }
+                val (url, trimmed) = issueUrl(title, description.trim(), logs)
                 if (trimmed) {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("bug report", body))
+                    cm.setPrimaryClip(ClipData.newPlainText("bug report", buildReport()))
                     // A toast, so it shows over the browser that opens next.
                     Toast.makeText(context, s.extra4.bugReportCopied, Toast.LENGTH_LONG).show()
                 }
@@ -250,22 +257,30 @@ fun BugReportScreen(onBack: () -> Unit) {
 private const val MAX_ISSUE_URL = 6000
 
 /**
- * The new-issue URL for [report], keeping the start (description and device) and
- * the newest lines that fit. The second value says whether anything was dropped.
+ * The bug report form, prefilled. Blank issues are turned off, so the fields of
+ * `.github/ISSUE_TEMPLATE/bug_report.yml` are filled instead of a body. Only the
+ * newest log lines that fit are kept; the second value says whether any were cut.
  */
-private fun issueUrl(title: String, report: String): Pair<String, Boolean> {
-    fun url(body: String) = "${AppInfo.GITHUB_REPO_URL}/issues/new" +
-        "?title=${Uri.encode(title)}&body=${Uri.encode(body)}"
-    val full = url(report)
-    if (full.length <= MAX_ISSUE_URL) return full to false
-    val logStart = report.indexOf("\n\n--- app log ---\n").let { if (it < 0) report.length else it }
-    val head = report.substring(0, logStart).take(2000)
-    var tail = report.substring(logStart).lines()
-    var body = report
-    while (url(body).length > MAX_ISSUE_URL && tail.isNotEmpty()) {
-        tail = tail.drop((tail.size / 5).coerceAtLeast(1))
-        body = head + "\n\n--- newest log lines ---\n" + tail.joinToString("\n")
+private fun issueUrl(title: String, what: String, logs: String): Pair<String, Boolean> {
+    val device = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
+    fun url(description: String, log: String) =
+        "${AppInfo.GITHUB_REPO_URL}/issues/new?template=bug_report.yml" +
+            "&title=${Uri.encode(title)}" +
+            "&version=${Uri.encode(BuildConfig.VERSION_NAME)}" +
+            "&device=${Uri.encode(device)}" +
+            "&what=${Uri.encode(description)}" +
+            "&logs=${Uri.encode(log)}"
+    var description = what
+    var lines = logs.lines()
+    var result = url(description, logs)
+    if (result.length <= MAX_ISSUE_URL) return result to false
+    while (result.length > MAX_ISSUE_URL && lines.isNotEmpty()) {
+        lines = lines.drop((lines.size / 5).coerceAtLeast(1))
+        result = url(description, lines.joinToString("\n"))
     }
-    while (url(body).length > MAX_ISSUE_URL) body = body.take(body.length * 3 / 4)
-    return url(body) to true
+    while (result.length > MAX_ISSUE_URL && description.isNotEmpty()) {
+        description = description.take(description.length * 3 / 4)
+        result = url(description, "")
+    }
+    return result to true
 }
