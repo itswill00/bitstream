@@ -42,8 +42,15 @@ internal fun SearchResponse.rating10(): Double? =
  * only implement pagination, so we try that as a secondary fallback.
  */
 private suspend fun searchOne(api: MainAPI, query: String): List<SearchResponse> {
-    catchingCancellation { api.search(query, 1)?.items }.getOrNull()?.let { return it }
-    catchingCancellation { api.search(query) }.getOrNull()?.let { return it }
+    val paged = catchingCancellation { api.search(query, 1)?.items }
+    paged.getOrNull()?.let { return it }
+    val single = catchingCancellation { api.search(query) }
+    single.getOrNull()?.let { return it }
+    // A real failure (offline, broken site) must not pass for "no results": it
+    // would be cached and repeated after the connection is back.
+    listOf(paged, single)
+        .firstNotNullOfOrNull { it.exceptionOrNull()?.takeIf { e -> e !is NotImplementedError } }
+        ?.let { throw it }
     return emptyList()
 }
 
@@ -103,7 +110,8 @@ private const val MAX_CONCURRENT_SEARCHES = 6
 private const val PROVIDER_SEARCH_TIMEOUT_MS = 20_000L
 private val searchGate = Semaphore(MAX_CONCURRENT_SEARCHES)
 
-private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult> {
+/** Results for one provider, or null when the request failed or timed out. */
+private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult>? {
     val nsfwAllowed = nsfwContentAllowed()
     val cacheKey = providerSearchCacheKey(
         apiName = api.name,
@@ -125,11 +133,11 @@ private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult
         } catch (t: Throwable) {
             Engine.note("Search '${api.name}' error: ${t.message}")
             // Do not cache a failed request: the provider may recover on retry.
-            return@withPermit emptyList()
+            return@withPermit null
         }
         if (results == null) {
             Engine.note("Search '${api.name}' timed out")
-            return@withPermit emptyList()
+            return@withPermit null
         }
         val mapped = results.map { r ->
             LiveResult(
@@ -150,7 +158,7 @@ private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult
 suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatchers.IO) {
     val apis = ProviderPrefs.enabledApis()
     coroutineScope {
-        apis.map { api -> async { searchProvider(api, query) } }.awaitAll().flatten()
+        apis.map { api -> async { searchProvider(api, query) } }.awaitAll().filterNotNull().flatten()
             .distinctBy { it.apiName + "|" + it.url }
     }
 }
@@ -159,15 +167,22 @@ suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatcher
  * Emits the merged results after each provider finishes, so a slow provider no
  * longer holds back results that are already ready. The first emission arrives
  * as early as the fastest provider; the flow completes once all providers end.
+ * [onFinished] reports whether every provider failed, so an offline search can
+ * offer a retry instead of claiming there is nothing to find.
  */
-fun searchLiveProgressive(query: String): Flow<List<LiveResult>> = channelFlow {
+fun searchLiveProgressive(
+    query: String,
+    onFinished: (allFailed: Boolean) -> Unit = {}
+): Flow<List<LiveResult>> = channelFlow {
     val apis = ProviderPrefs.enabledApis()
     val merged = LinkedHashMap<String, LiveResult>()
     val lock = Mutex()
+    var answered = 0
     coroutineScope {
         apis.map { api ->
             launch(Dispatchers.IO) {
-                val results = searchProvider(api, query)
+                val results = searchProvider(api, query) ?: return@launch
+                lock.withLock { answered++ }
                 if (results.isEmpty()) return@launch
                 // Build and send under one lock so a slower provider cannot
                 // deliver an older snapshot after a newer one and erase rows.
@@ -178,6 +193,7 @@ fun searchLiveProgressive(query: String): Flow<List<LiveResult>> = channelFlow {
             }
         }.forEach { it.join() }
     }
+    onFinished(apis.isNotEmpty() && answered == 0)
 }
 
 suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(Dispatchers.IO) {

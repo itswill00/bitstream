@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -129,7 +130,8 @@ private object SearchMemory {
 fun SearchScreen(
     onOpenLive: (String, String) -> Unit,
     /** Set when this search was opened over another page, which Back returns to. */
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onOpenSources: () -> Unit = {}
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -141,15 +143,18 @@ fun SearchScreen(
     val providerVersion = ProviderPrefs.version
     val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
     var query by rememberSaveable { mutableStateOf(RecentSearches.lastQuery) }
-    val memoryFresh = remember {
-        SearchMemory.completed &&
-            SearchMemory.liveQuery == query &&
+    val memorySame = remember {
+        SearchMemory.liveQuery == query.trim() &&
             SearchMemory.providerVersion == providerVersion &&
             SearchMemory.nsfwAllowed == nsfwAllowed
     }
+    val memoryFresh = remember { memorySame && SearchMemory.completed }
     var live by remember {
-        mutableStateOf(if (memoryFresh) SearchMemory.live else emptyList())
+        mutableStateOf(if (memorySame) SearchMemory.live else emptyList())
     }
+    // The query whose search has finished; anything else is still pending.
+    var completedQuery by remember { mutableStateOf(if (memoryFresh) query.trim() else "") }
+    var searchFailed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     val savedFilterProvider = remember { SearchPrefs.provider(context) }
@@ -171,7 +176,7 @@ fun SearchScreen(
         }
     }
     val gridState = rememberLazyGridState()
-    var lastGridQuery by rememberSaveable { mutableStateOf(query) }
+    var lastGridQuery by rememberSaveable { mutableStateOf(query.trim()) }
     var recentVersion by remember { mutableIntStateOf(0) }
     var confirmClearRecents by remember { mutableStateOf(false) }
     // The poster whose long-press action sheet is open.
@@ -279,11 +284,11 @@ fun SearchScreen(
     }
     LaunchedEffect(query) {
         RecentSearches.lastQuery = query
-        if (query != lastGridQuery) {
+        if (query.trim() != lastGridQuery) {
             // The result grid is detached while a search is loading, so a
             // suspending reset here could delay the effect. Request it instead.
             gridState.requestScrollToItem(0)
-            lastGridQuery = query
+            lastGridQuery = query.trim()
         }
     }
     LaunchedEffect(live, selectedApi, selectedType, providerVersion, nsfwAllowed) {
@@ -318,7 +323,8 @@ fun SearchScreen(
     }
     val hasProviders = activeProviders > 0
 
-    LaunchedEffect(query, hasProviders, providerVersion, interfaceRevision, searchEpoch) {
+    // Keyed on the trimmed query, so a trailing space does not restart a search.
+    LaunchedEffect(query.trim(), hasProviders, providerVersion, interfaceRevision, searchEpoch) {
         val immediate = searchEpoch != handledSearchEpoch
         handledSearchEpoch = searchEpoch
         if (skipInitialSearch) {
@@ -327,11 +333,19 @@ fun SearchScreen(
         }
         val trimmed = query.trim()
         if (trimmed.isNotEmpty() && hasProviders) {
-            loading = true
+            // Coming back mid-search keeps what is on screen while it finishes.
+            val resuming = !immediate && live.isNotEmpty() && SearchMemory.liveQuery == trimmed &&
+                SearchMemory.providerVersion == providerVersion &&
+                SearchMemory.nsfwAllowed == nsfwAllowed
             searchActive = true
-            live = emptyList()
+            completedQuery = ""
+            searchFailed = false
+            if (!resuming) {
+                loading = true
+                live = emptyList()
+                SearchMemory.live = emptyList()
+            }
             SearchMemory.liveQuery = trimmed
-            SearchMemory.live = emptyList()
             SearchMemory.completed = false
             if (!immediate) delay(350)
             var lastUiAt = 0L
@@ -343,8 +357,9 @@ fun SearchScreen(
                 SearchMemory.live = live
                 if (live.isNotEmpty()) loading = false
             }
-            searchLiveProgressive(trimmed).collect { partial ->
+            searchLiveProgressive(trimmed, onFinished = { searchFailed = it }).collect { partial ->
                 pending = partial
+                if (resuming && partial.size < live.size) return@collect
                 val now = android.os.SystemClock.uptimeMillis()
                 if (live.isEmpty() || now - lastUiAt >= 90L) {
                     applyPartial(partial)
@@ -355,6 +370,7 @@ fun SearchScreen(
             pending?.let { applyPartial(it) }
             loading = false
             searchActive = false
+            completedQuery = trimmed
             SearchMemory.completed = true
             if (live.isNotEmpty()) {
                 // Debounced search runs while the user is still typing. Wait a
@@ -370,9 +386,32 @@ fun SearchScreen(
             SearchMemory.live = emptyList()
             SearchMemory.liveQuery = ""
             SearchMemory.completed = false
+            completedQuery = ""
+            searchFailed = false
             loading = false
             searchActive = false
         }
+    }
+
+    // The keyboard's Search key only restarts a search that is not already
+    // running or on screen, so results do not blink away.
+    val submitSearch: () -> Unit = {
+        focusManager.clearFocus()
+        val trimmed = query.trim()
+        if (trimmed.isNotEmpty()) {
+            RecentSearches.add(context, trimmed)
+            recentVersion++
+            val running = searchActive && SearchMemory.liveQuery == trimmed
+            val shownAlready = completedQuery == trimmed && live.isNotEmpty()
+            if (!running && !shownAlready) searchEpoch++
+        }
+    }
+    // Back clears the search first, then leaves the tab.
+    BackHandler(enabled = onBack == null && (query.isNotBlank() || browsingGenre)) {
+        query = ""
+        browsingGenre = false
+        selectedGenreId = 0
+        focusManager.clearFocus()
     }
 
     Column(
@@ -429,11 +468,7 @@ fun SearchScreen(
                         query = query,
                         placeholder = s.searchPlaceholder,
                         onQueryChange = { query = it },
-                        onSearch = {
-                            focusManager.clearFocus()
-                            val trimmed = query.trim()
-                            if (trimmed.isNotEmpty()) searchEpoch++
-                        }
+                        onSearch = submitSearch
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -486,11 +521,7 @@ fun SearchScreen(
                         query = query,
                         placeholder = s.searchPlaceholder,
                         onQueryChange = { query = it },
-                        onSearch = {
-                            focusManager.clearFocus()
-                            val trimmed = query.trim()
-                            if (trimmed.isNotEmpty()) searchEpoch++
-                        }
+                        onSearch = submitSearch
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -552,12 +583,18 @@ fun SearchScreen(
         } else {
             Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 20.dp))
             when {
-                loading -> SkeletonGrid()
+                !hasProviders && !engineState.syncing -> EmptyState(
+                    s.extra3.emptyNoSources,
+                    action = s.extra2.navExtensions,
+                    onAction = onOpenSources
+                )
+                live.isEmpty() && (loading || searchActive || completedQuery != query.trim()) ->
+                    SkeletonGrid()
                 live.isNotEmpty() -> {
-                    // Short landscape and phone-width portrait fold the result
-                    // count, provider filter and type chips onto one scrollable
-                    // line. Wider portrait/tablet windows keep wrapping rows.
-                    val compactFilters = window.isLandscape || !window.isWide
+                    // Landscape folds the result count, provider filter and type
+                    // chips onto one scrollable line. Portrait wraps them, so no
+                    // chip hides off screen.
+                    val compactFilters = window.isLandscape
                     if (compactFilters) {
                         Row(
                             modifier = Modifier
@@ -673,7 +710,12 @@ fun SearchScreen(
                         ) { actionItem = it }
                     }
                 }
-                else -> EmptyState(s.noResults(query))
+                searchFailed -> EmptyState(
+                    s.extra3.errorNetwork,
+                    action = s.retry,
+                    onAction = { searchEpoch++ }
+                )
+                else -> EmptyState(s.noResults(query.trim()))
             }
         }
     }

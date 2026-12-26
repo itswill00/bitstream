@@ -822,7 +822,8 @@ private fun RouteDestination(
             )
 
             Route.Search -> SearchScreen(
-                onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) }
+                onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
+                onOpenSources = { nav.selectTab(BitTab.Sources) }
             )
 
             Route.Library -> LibraryScreen(
@@ -898,7 +899,8 @@ private fun RouteDestination(
 
             is Route.SearchPage -> SearchScreen(
                 onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
-                onBack = { nav.back() }
+                onBack = { nav.back() },
+                onOpenSources = { nav.selectTab(BitTab.Sources) }
             )
 
             is Route.Category -> CategoryScreen(
