@@ -1332,7 +1332,10 @@ fun PlayerScreen(
 
     fun applyBrightness(delta: Float) {
         val window = activity?.window ?: return
-        val current = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+        // -1 means "follow the system": start from what the system shows instead
+        // of jumping to the middle on the first swipe.
+        val current = window.attributes.screenBrightness.takeIf { it >= 0f }
+            ?: systemBrightness(context)
         val next = (current + delta).coerceIn(0.02f, 1f)
         window.attributes = window.attributes.apply { screenBrightness = next }
         hudBrightness = next
@@ -4598,6 +4601,14 @@ fun PlayerScreen(
 private fun PlayerBackHandler(enabled: Boolean, onBack: () -> Unit) {
     BackHandler(enabled = enabled, onBack = onBack)
 }
+
+/** The system brightness setting as a window brightness fraction. */
+private fun systemBrightness(context: Context): Float = runCatching {
+    android.provider.Settings.System.getInt(
+        context.contentResolver,
+        android.provider.Settings.System.SCREEN_BRIGHTNESS
+    ) / 255f
+}.getOrDefault(0.5f).coerceIn(0.02f, 1f)
 
 /** Episodes keep their number, so downloads of one series can be told apart. */
 private fun downloadTitle(title: String, season: Int?, episode: Int?): String = when {
