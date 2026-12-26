@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -228,8 +229,13 @@ fun BugReportScreen(onBack: () -> Unit) {
                     .firstOrNull { it.isNotBlank() }
                     ?.take(80)
                     ?: "Bug report"
-                val url = "${AppInfo.GITHUB_REPO_URL}/issues/new" +
-                    "?title=${Uri.encode(title)}&body=${Uri.encode(body)}"
+                val (url, trimmed) = issueUrl(title, body)
+                if (trimmed) {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("bug report", body))
+                    // A toast, so it shows over the browser that opens next.
+                    Toast.makeText(context, s.extra4.bugReportCopied, Toast.LENGTH_LONG).show()
+                }
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 }
@@ -238,4 +244,28 @@ fun BugReportScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(window.overlayBottomPadding))
     }
+}
+
+/** GitHub answers an error for long issue URLs, somewhere past 8000 characters. */
+private const val MAX_ISSUE_URL = 6000
+
+/**
+ * The new-issue URL for [report], keeping the start (description and device) and
+ * the newest lines that fit. The second value says whether anything was dropped.
+ */
+private fun issueUrl(title: String, report: String): Pair<String, Boolean> {
+    fun url(body: String) = "${AppInfo.GITHUB_REPO_URL}/issues/new" +
+        "?title=${Uri.encode(title)}&body=${Uri.encode(body)}"
+    val full = url(report)
+    if (full.length <= MAX_ISSUE_URL) return full to false
+    val logStart = report.indexOf("\n\n--- app log ---\n").let { if (it < 0) report.length else it }
+    val head = report.substring(0, logStart).take(2000)
+    var tail = report.substring(logStart).lines()
+    var body = report
+    while (url(body).length > MAX_ISSUE_URL && tail.isNotEmpty()) {
+        tail = tail.drop((tail.size / 5).coerceAtLeast(1))
+        body = head + "\n\n--- newest log lines ---\n" + tail.joinToString("\n")
+    }
+    while (url(body).length > MAX_ISSUE_URL) body = body.take(body.length * 3 / 4)
+    return url(body) to true
 }
