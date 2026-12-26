@@ -610,13 +610,14 @@ fun SearchScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (providerOptions.size > 1) {
+                            if (searchActive) SearchingDot()
+                            if (providerOptions.size > 1 || selectedApi != null) {
                                 ProviderPickerPill(
                                     label = selectedApi ?: s.extra3.allProviders,
                                     onClick = { providerSheet = true }
                                 )
                             }
-                            if (typeBuckets.size > 1) {
+                            if (typeBuckets.size > 1 || selectedType != null) {
                                 FilterChip(s.all, selectedType == null) { selectedType = null }
                                 typeBuckets.forEach { bucket ->
                                     val label = when (bucket) {
@@ -644,7 +645,11 @@ fun SearchScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (providerOptions.size > 1) {
+                            if (searchActive) {
+                                Spacer(Modifier.width(8.dp))
+                                SearchingDot()
+                            }
+                            if (providerOptions.size > 1 || selectedApi != null) {
                                 Spacer(Modifier.width(10.dp))
                                 ProviderPickerPill(
                                     label = selectedApi ?: s.extra3.allProviders,
@@ -652,7 +657,7 @@ fun SearchScreen(
                                 )
                             }
                         }
-                        if (typeBuckets.size > 1) {
+                        if (typeBuckets.size > 1 || selectedType != null) {
                             Spacer(Modifier.height(8.dp))
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -808,6 +813,16 @@ fun SearchScreen(
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/** Small spinner while slower providers are still answering. */
+@Composable
+private fun SearchingDot() {
+    CircularProgressIndicator(
+        color = BitCyan,
+        strokeWidth = 2.dp,
+        modifier = Modifier.size(14.dp)
+    )
+}
+
 @Composable
 private fun BlankState(
     state: LazyGridState,
