@@ -2,6 +2,15 @@ package com.bitstream.app.ui.screens.onboarding
 
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -208,10 +217,11 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxWidth()
                 .widthIn(max = 720.dp)
+                .fillMaxWidth()
                 .fillMaxHeight()
                 .systemBarsPadding()
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                 .imePadding()
                 .padding(horizontal = window.pagePadding.coerceAtLeast(24.dp))
         ) {
@@ -248,11 +258,14 @@ fun OnboardingScreen(
                 }
             }
 
-            SetupFooter(
-                step = step,
-                onBack = { if (step > 0) step-- },
-                onNext = { if (step == STEP_COUNT - 1) onFinish() else step++ }
-            )
+            // The keyboard needs the space more than the buttons do.
+            if (!WindowInsets.isImeVisible) {
+                SetupFooter(
+                    step = step,
+                    onBack = { if (step > 0) step-- },
+                    onNext = { if (step == STEP_COUNT - 1) onFinish() else step++ }
+                )
+            }
         }
     }
 }
@@ -473,41 +486,53 @@ private fun SourcesStep(
     val totalEnabled = installed.count { enabledFor(it) }
     val showSearch = providers.size > 8
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        StepTitle(s.extra.setupSourcesTitle, s.extra.setupSourcesDesc)
+    // A failed install is shown on its row; there is no notice host during setup.
+    var failedInstall by remember { mutableStateOf<String?>(null) }
+
+    // Title, count and search scroll with the list: on small phones, large text or
+    // with the keyboard up, fixed rows left no room for the providers.
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 320.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "source-title") {
+            Column { StepTitle(s.extra.setupSourcesTitle, s.extra.setupSourcesDesc) }
+        }
 
         if (loading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    color = BitCyan,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(28.dp)
-                )
+            item(span = { GridItemSpan(maxLineSpan) }, key = "source-loading") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = BitCyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
-            return@Column
+            return@LazyVerticalGrid
         }
 
         if (providers.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "source-empty") {
                 EmptyState(
                     message = s.extra.setupSourcesNone,
                     action = s.retry,
-                    onAction = onRetry
+                    onAction = onRetry,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-            return@Column
+            return@LazyVerticalGrid
         }
 
-        if (!compact) {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "source-controls") {
             SourcesControlRow(
                 text = s.extra.setupEnabledCount(totalEnabled, installed.size),
                 enableAllLabel = s.extra.enableAll,
@@ -515,100 +540,74 @@ private fun SourcesStep(
                     val names = installed.flatMap { apiNamesFor(it) }.distinct()
                     ProviderPrefs.setEnabledAll(names, true, context)
                     HomeFeedCache.clear(context)
-                },
-                modifier = Modifier.padding(bottom = 8.dp)
+                }
             )
         }
-
         if (showSearch) {
-            GlassSearchField(
-                value = query,
-                placeholder = s.extra2.setupSearchProviders,
-                onChange = { query = it }
-            )
-            Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+            item(span = { GridItemSpan(maxLineSpan) }, key = "source-search") {
+                GlassSearchField(
+                    value = query,
+                    placeholder = s.extra2.setupSearchProviders,
+                    onChange = { query = it }
+                )
+            }
         }
-
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 320.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (compact) {
-                // On a 360dp-tall landscape phone the count/search rows outside
-                // the list left the provider grid with almost zero height. Scroll
-                // them with the list so provider rows always get the viewport.
-                item(span = { GridItemSpan(maxLineSpan) }, key = "source-controls") {
-                    SourcesControlRow(
-                        text = s.extra.setupEnabledCount(totalEnabled, installed.size),
-                        enableAllLabel = s.extra.enableAll,
-                        onEnableAll = {
-                            val names = installed.flatMap { apiNamesFor(it) }.distinct()
-                            ProviderPrefs.setEnabledAll(names, true, context)
-                            HomeFeedCache.clear(context)
-                        }
-                    )
-                }
+        if (grouped.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "source-no-match") {
+                EmptyState(
+                    message = s.extra2.noMatches,
+                    action = s.extra2.clearFilter,
+                    onAction = { query = "" },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            if (grouped.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "source-no-match") {
-                    EmptyState(
-                        message = s.extra2.noMatches,
-                        action = s.extra2.clearFilter,
-                        onAction = { query = "" },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (compact) 96.dp else 140.dp)
-                    )
-                }
+        }
+        grouped.forEach { (cat, list) ->
+            item(span = { GridItemSpan(maxLineSpan) }, key = "cat:$cat") {
+                ProviderCategoryHeader(label = s.extra.setupCategoryName(cat))
             }
-            grouped.forEach { (cat, list) ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "cat:$cat") {
-                    ProviderCategoryHeader(label = s.extra.setupCategoryName(cat))
-                }
-                items(list, key = { "${it.internalName}|${it.repoUrl}" }) { provider ->
-                    val isInstalled = pathOf(provider) in installedPaths
-                    ProviderSetupRow(
-                        provider = provider,
-                        installed = isInstalled,
-                        enabled = enabledFor(provider),
-                        installing = installing == provider.internalName,
-                        onToggle = {
-                            val names = apiNamesFor(provider)
-                            val current = names.all { it !in disabledSet }
-                            ProviderPrefs.setEnabledAll(names, !current, context)
-                            HomeFeedCache.clear(context)
-                        },
-                        onInstall = {
-                            if (installing != null) return@ProviderSetupRow
-                            onInstalling(provider.internalName)
-                            installScope.launch {
-                                val ok = runCatching { installProvider(context, provider) }
-                                    .getOrDefault(false)
-                                onInstalling(null)
-                                if (ok) {
-                                    onInstalled()
-                                    ProviderPrefs.bumpVersion()
-                                    HomeFeedCache.clear(context)
-                                }
+            items(list, key = { "${it.internalName}|${it.repoUrl}" }) { provider ->
+                val isInstalled = pathOf(provider) in installedPaths
+                ProviderSetupRow(
+                    provider = provider,
+                    installed = isInstalled,
+                    enabled = enabledFor(provider),
+                    installing = installing == provider.internalName,
+                    failed = failedInstall == provider.internalName,
+                    onToggle = {
+                        val names = apiNamesFor(provider)
+                        val current = names.all { it !in disabledSet }
+                        ProviderPrefs.setEnabledAll(names, !current, context)
+                        HomeFeedCache.clear(context)
+                    },
+                    onInstall = {
+                        if (installing != null) return@ProviderSetupRow
+                        failedInstall = null
+                        onInstalling(provider.internalName)
+                        installScope.launch {
+                            val ok = runCatching { installProvider(context, provider) }
+                                .getOrDefault(false)
+                            onInstalling(null)
+                            if (ok) {
+                                onInstalled()
+                                ProviderPrefs.bumpVersion()
+                                HomeFeedCache.clear(context)
+                            } else {
+                                failedInstall = provider.internalName
                             }
                         }
-                    )
-                }
+                    }
+                )
             }
-            if (installed.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "some-available") {
-                    Text(
-                        text = s.extra.setupSomeAvailable,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CloudFaint,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+        }
+        if (installed.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "some-available") {
+                Text(
+                    text = s.extra.setupSomeAvailable,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudFaint,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
     }
@@ -663,15 +662,17 @@ private fun ProviderSetupRow(
     installed: Boolean,
     enabled: Boolean,
     installing: Boolean,
+    failed: Boolean,
     onToggle: () -> Unit,
     onInstall: () -> Unit
 ) {
     val s = LocalStrings.current
     val haptics = rememberHaptics()
-    val content = remember(provider) {
-        ProviderCategories.describe(provider.tvTypes).toMutableList().apply {
-            if (isNsfwTypeList(provider.tvTypes)) add(s.extra4.nsfwLabel)
-        }
+    // The 18+ label is added after mapping: run through setupContentName it came
+    // out as cartoons, its fallback.
+    val content = remember(provider, s) {
+        ProviderCategories.describe(provider.tvTypes).map { s.extra.setupContentName(it) } +
+            listOfNotNull(s.extra4.nsfwLabel.takeIf { isNsfwTypeList(provider.tvTypes) })
     }
     val rowContent: @Composable () -> Unit = {
         Row(
@@ -693,7 +694,7 @@ private fun ProviderSetupRow(
                 if (content.isNotEmpty()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = content.joinToString(" · ") { c -> s.extra.setupContentName(c) },
+                        text = content.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = CloudMuted,
                         maxLines = 1,
@@ -709,6 +710,14 @@ private fun ProviderSetupRow(
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = CloudFaint
+                    )
+                }
+                if (failed) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = s.extra2.providerInstallFailed,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -743,25 +752,28 @@ private fun ProviderSetupRow(
             }
         }
     }
-    val baseModifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-    if (installed) {
-        Box(
-            modifier = baseModifier.toggleable(
-                value = enabled,
-                enabled = !installing,
-                role = Role.Switch,
-                onValueChange = {
-                    haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
-                    onToggle()
+    // One node for both states: swapping nodes after an install moved TV focus
+    // to Skip, and the next OK press skipped setup.
+    Pressable(
+        onClick = {
+            if (installed) {
+                haptics.play(if (enabled) Haptic.ToggleOff else Haptic.ToggleOn)
+                onToggle()
+            } else if (!installing) {
+                onInstall()
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .then(
+                if (installed) {
+                    Modifier.semantics { toggleableState = ToggleableState(enabled) }
+                } else {
+                    Modifier
                 }
             )
-        ) { rowContent() }
-    } else {
-        Pressable(
-            onClick = { if (!installing) onInstall() },
-            modifier = baseModifier
-        ) { rowContent() }
-    }
+    ) { rowContent() }
 }
 
 // ---- Step 3: look -----------------------------------------------------------
