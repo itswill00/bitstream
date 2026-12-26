@@ -160,6 +160,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.ViewCompat
+import androidx.media3.common.util.Util
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.Effect
@@ -1391,7 +1392,7 @@ fun PlayerScreen(
                     exo.seekTo(target)
                     seekFlash = "+${secs}s"
                 }
-                else -> if (exo.playWhenReady) exo.pause() else exo.play()
+                else -> Util.handlePlayPauseButtonAction(exo)
             }
         } else {
             lastTapMs.longValue = now
@@ -2759,7 +2760,7 @@ fun PlayerScreen(
     // outlives the screen.
     DisposableEffect(exo, s) {
         PipActions.onPlayPause = {
-            runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
+            runCatching { Util.handlePlayPauseButtonAction(exo) }
         }
         PipActions.onNext = { runCatching { playNextEpisode() } }
         onDispose { PipActions.clear() }
@@ -3268,7 +3269,7 @@ fun PlayerScreen(
                     stepMs = prefs.doubleTapMs.toLong()
                 ) { seekBy(it); controlsEpoch++ }
                 PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
-                    if (exo.playWhenReady) exo.pause() else exo.play()
+                    Util.handlePlayPauseButtonAction(exo)
                     bumpControls()
                 }
                 SeekHoldButton(
@@ -3407,7 +3408,7 @@ fun PlayerScreen(
                     hasNextEpisode = hasNextEpisode,
                     hasSources = apiName != null && !currentData.isNullOrBlank(),
                     onPlayPause = {
-                        runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
+                        runCatching { Util.handlePlayPauseButtonAction(exo) }
                         bumpControls()
                     },
                     onSeekBy = { delta ->
@@ -3683,7 +3684,7 @@ fun PlayerScreen(
                         else -> 60_000L
                     }
                     fun togglePlay() {
-                        runCatching { if (exo.playWhenReady) exo.pause() else exo.play() }
+                        runCatching { Util.handlePlayPauseButtonAction(exo) }
                     }
                     when (event.key) {
                         Key.MediaPlayPause -> {
