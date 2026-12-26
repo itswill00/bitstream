@@ -268,6 +268,31 @@ fun SettingsRow(
     }
 }
 
+/**
+ * [toggleable] for a whole switch row. On TV it also draws the focus ring; a bare
+ * toggleable only showed a faint ripple, which a remote user cannot see.
+ */
+@Composable
+fun Modifier.switchRow(
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit
+): Modifier {
+    if (!LocalIsTv.current) {
+        return toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+    }
+    val interaction = remember { MutableInteractionSource() }
+    return tvFocusEffect(interaction, RoundedCornerShape(14.dp), enabled = enabled)
+        .toggleable(
+            value = checked,
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = onChange
+        )
+}
+
 /** A settings row that ends in an on/off switch, with a leading icon. */
 @Composable
 fun SettingsToggleRow(

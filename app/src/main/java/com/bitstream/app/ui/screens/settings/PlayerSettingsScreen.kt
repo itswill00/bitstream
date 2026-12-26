@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -34,12 +33,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.engine.SkipStamps
+import com.bitstream.app.ui.components.switchRow
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.PickerDialog
@@ -375,11 +374,10 @@ private fun ToggleCard(
             .padding(vertical = 5.dp)
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
-            .toggleable(
-                value = checked,
+            .switchRow(
+                checked = checked,
                 enabled = enabled,
-                role = Role.Switch,
-                onValueChange = onToggle
+                onChange = onToggle
             )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

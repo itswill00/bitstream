@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -48,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +66,7 @@ import com.bitstream.app.engine.Network
 import com.bitstream.app.engine.NetworkDiagnostics
 import com.bitstream.app.engine.NetworkFormat
 import com.bitstream.app.engine.TimedCheck
+import com.bitstream.app.ui.components.switchRow
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.SectionLabel
@@ -288,10 +287,9 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .glassSurface(SmoothCornerShape(18.dp), tint = InkSurface)
-                        .toggleable(
-                            value = proxyEnabled,
-                            role = Role.Switch,
-                            onValueChange = {
+                        .switchRow(
+                            checked = proxyEnabled,
+                            onChange = {
                                 haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
                                 proxyEnabled = it
                                 NetworkPrefs.setProxyEnabled(context, it)

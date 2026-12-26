@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -59,6 +57,7 @@ import com.bitstream.app.engine.SubdlSource
 import com.bitstream.app.engine.SubtitleAuthKind
 import com.bitstream.app.engine.SubtitleSource
 import com.bitstream.app.engine.SubtitleSources
+import com.bitstream.app.ui.components.switchRow
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.ConfirmDialog
@@ -139,10 +138,9 @@ private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .toggleable(
-                    value = enabled,
-                    role = Role.Switch,
-                    onValueChange = {
+                .switchRow(
+                    checked = enabled,
+                    onChange = {
                         haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
                         enabled = it
                         SubtitleProviderPrefs.setEnabled(context, provider.id, it)

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +50,7 @@ import com.bitstream.app.data.AppInfo
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.DeviceInfo
+import com.bitstream.app.ui.components.switchRow
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.Haptic
@@ -161,10 +160,9 @@ fun BugReportScreen(onBack: () -> Unit) {
                 .fillMaxWidth()
                 .clip(SmoothCornerShape(16.dp))
                 .background(InkSurface)
-                .toggleable(
-                    value = includeLogs,
-                    role = Role.Switch,
-                    onValueChange = {
+                .switchRow(
+                    checked = includeLogs,
+                    onChange = {
                         haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
                         includeLogs = it
                     }

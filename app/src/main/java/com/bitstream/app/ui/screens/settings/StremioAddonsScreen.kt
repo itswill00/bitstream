@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
@@ -39,6 +37,7 @@ import com.bitstream.app.engine.StremioAddons
 import com.bitstream.app.engine.StremioInstallError
 import com.bitstream.app.engine.StremioInstallResult
 import com.bitstream.app.engine.parseStremioManifest
+import com.bitstream.app.ui.components.switchRow
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
 import com.bitstream.app.ui.components.EmptyState
@@ -233,10 +232,9 @@ private fun StremioAddonRow(
             .fillMaxWidth()
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
-            .toggleable(
-                value = addon.enabled,
-                role = Role.Switch,
-                onValueChange = {
+            .switchRow(
+                checked = addon.enabled,
+                onChange = {
                     haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
                     onToggle(it)
                 }
