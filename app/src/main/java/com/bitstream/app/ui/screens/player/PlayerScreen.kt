@@ -715,7 +715,8 @@ private fun BoxScope.SkipOverlay(
         OptionChip(
             icon = R.drawable.ic_player_skip_intro,
             label = lastLabel.ifBlank { baseLabel.orEmpty() },
-            active = true
+            active = false,
+            solid = true
         ) { skipNow() }
     }
 }
@@ -4816,12 +4817,15 @@ private fun OptionChip(
     label: String?,
     active: Boolean,
     contentDescription: String? = null,
+    /** Opaque, for a button that floats over the video without a scrim. */
+    solid: Boolean = false,
     onClick: () -> Unit
 ) {
     val iconOnly = label == null
     val haptics = rememberHaptics()
     val bg by animateColorAsState(
         targetValue = when {
+            solid -> Color(0xE6000000)
             active -> BitCyan.copy(alpha = if (iconOnly) 0.34f else 0.22f)
             iconOnly -> Color(0x73000000)
             else -> Color(0x40000000)
