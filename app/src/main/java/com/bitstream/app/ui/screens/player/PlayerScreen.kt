@@ -1552,9 +1552,10 @@ fun PlayerScreen(
         playbackErrorDetail = null
         buffering = true
         runCatching {
+            val live = exo.isCurrentMediaItemLive
             val at = exo.currentPosition
             exo.prepare()
-            if (at > 0) exo.seekTo(at)
+            if (live) exo.seekToDefaultPosition() else if (at > 0) exo.seekTo(at)
         }
     }
 
@@ -2638,7 +2639,8 @@ fun PlayerScreen(
             }
             locked -> locked = false
             isTv -> if (controlsVisible) controlsVisible = false else onBack()
-            !controlsVisible -> bumpControls()
+            // The error card has no controls to reveal, so Back leaves at once.
+            !controlsVisible && playbackError == null -> bumpControls()
             else -> onBack()
         }
     }
@@ -3461,6 +3463,7 @@ fun PlayerScreen(
                 message = message,
                 url = variant.url,
                 canNextSource = apiName != null && !currentData.isNullOrBlank(),
+                onBack = onBack,
                 onRetry = { retryPlayback() },
                 onNextSource = { tryAnotherSource() },
                 onCopy = {
@@ -5097,6 +5100,7 @@ private fun PlayerError(
     message: String,
     url: String,
     canNextSource: Boolean,
+    onBack: () -> Unit,
     onRetry: () -> Unit,
     onNextSource: () -> Unit,
     onCopy: () -> Unit,
@@ -5110,10 +5114,18 @@ private fun PlayerError(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xE6000000))
+            // Taps must not reach the video gestures behind the card.
+            .pointerInput(Unit) { detectTapGestures { } }
             .windowInsetsPadding(rememberSymmetricSafeDrawing())
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                // Landscape with large text does not fit the card on screen.
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, top = 64.dp, bottom = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 520.dp)
@@ -5168,6 +5180,10 @@ private fun PlayerError(
                 ErrorButton(s.extra4.copyErrorDetails) { onCopyDetails() }
                 ErrorButton(s.openInBrowser) { onOpen() }
             }
+        }
+        }
+        Box(modifier = Modifier.padding(12.dp)) {
+            CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
         }
     }
 }
