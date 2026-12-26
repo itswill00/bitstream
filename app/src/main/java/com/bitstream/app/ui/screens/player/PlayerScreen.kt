@@ -1585,10 +1585,13 @@ fun PlayerScreen(
         val token = ++episodeSwitchToken
         playbackError = null
         playbackErrorDetail = null
+        // The lookup can take a while; show that the pick registered.
+        buffering = true
         episodeSwitchJob = scope.launch {
             val link = PlaybackResolver.firstLink(api, next.data)
             if (token != episodeSwitchToken) return@launch
             if (link == null) {
+                buffering = exo.playbackState == Player.STATE_BUFFERING
                 // Keep the current episode untouched and just report the failed
                 // switch; showing an error overlay over the still-playing stream
                 // made Retry act on the wrong episode.
