@@ -156,13 +156,13 @@ fun LogsScreen(onBack: () -> Unit) {
                     copyText(appReport())
                 }
                 ActionPill(s.btnShare, R.drawable.ic_set_share) {
-                    share(context, "$s.settingsLogs (Bitstream)", appReport())
+                    share(context, "${s.settingsLogs} (BitStream)", appReport())
                 }
                 ActionPill(s.clear, R.drawable.ic_set_trash) { confirmClear = true }
             } else {
                 ActionPill(s.copy, R.drawable.ic_set_copy) { copyText(systemLines.joinToString("\n")) }
                 ActionPill(s.btnShare, R.drawable.ic_set_share) {
-                    share(context, "$s.settingsLogs (Bitstream)", systemLines.joinToString("\n"))
+                    share(context, "${s.settingsLogs} (BitStream)", systemLines.joinToString("\n"))
                 }
                 ActionPill(s.refresh, R.drawable.ic_set_refresh) { reload++ }
                 ActionPill(s.clear, R.drawable.ic_set_trash) { confirmClear = true }
