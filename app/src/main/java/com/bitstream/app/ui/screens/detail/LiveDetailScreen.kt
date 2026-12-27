@@ -361,6 +361,18 @@ fun LiveDetailScreen(
     // Switching Sub/Dub can remove the season that was selected, or a resume can
     // point at a season the active track does not contain. Fall back explicitly so
     // the chip never highlights a season that is not on screen.
+    // Coming back from the player, the season follows where Watch now points.
+    // Marking episodes on this page must not move it.
+    val watchAnchor = (resumeEpisode ?: nextUp)?.data.orEmpty()
+    var seenAnchor by rememberSaveable(response.url) { mutableStateOf(watchAnchor) }
+    var justBuilt by remember { mutableStateOf(true) }
+    LaunchedEffect(watchAnchor) {
+        if (justBuilt && watchAnchor != seenAnchor) {
+            (resumeEpisode ?: nextUp)?.let { selectedSeason = it.season ?: 1 }
+        }
+        justBuilt = false
+        seenAnchor = watchAnchor
+    }
     LaunchedEffect(seasonGroups) {
         if (seasonGroups.isNotEmpty() && seasonGroups.none { it.first == selectedSeason }) {
             selectedSeason = resumeEpisode?.season
