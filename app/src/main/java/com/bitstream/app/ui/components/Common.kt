@@ -306,9 +306,11 @@ fun FadingText(
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(Color.Transparent, Color.Black),
-                                startX = (size.width - fadePx).coerceAtLeast(0f),
-                                endX = size.width
+                                startX = from,
+                                endX = if (rtl) 0f else size.width
                             ),
+                            topLeft = Offset(if (rtl) 0f else from, top),
+                            size = Size(fadePx, size.height - top),
                             blendMode = BlendMode.DstOut
                         )
                         canvas.restore()
@@ -432,7 +434,7 @@ fun ResumePosterCard(
             if (!posterUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = posterUrl,
-                    contentDescription = title,
+                    contentDescription = title.takeIf { !showTitle },
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -555,7 +557,7 @@ fun RemotePosterCard(
             if (!posterUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = posterUrl,
-                    contentDescription = title,
+                    contentDescription = title.takeIf { !showTitle },
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
