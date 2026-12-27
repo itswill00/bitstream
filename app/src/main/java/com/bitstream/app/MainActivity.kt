@@ -16,6 +16,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.AnimatedVisibility
@@ -339,6 +340,9 @@ class MainActivity : ComponentActivity() {
                             nav.current !is Route.Play &&
                             nav.backTarget != null
                         var exitArmedAt by remember { mutableLongStateOf(0L) }
+                        // Back on TV returns to the rail before leaving the app.
+                        val railFocus = remember { FocusRequester() }
+                        var railFocused by remember { mutableStateOf(false) }
                         PredictiveBackHandler(enabled = predictiveEnabled) { progressFlow ->
                             val target = nav.backTarget ?: return@PredictiveBackHandler
                             val generation = ++predictiveGeneration
@@ -441,6 +445,11 @@ class MainActivity : ComponentActivity() {
                         // back above.
                         BackHandler(enabled = !predictiveEnabled) {
                             if (!nav.back()) {
+                                if (isTv && !railFocused &&
+                                    runCatching { railFocus.requestFocus() }.isSuccess
+                                ) {
+                                    return@BackHandler
+                                }
                                 val now = SystemClock.uptimeMillis()
                                 if (exitArmedAt > 0L &&
                                     now - exitArmedAt <= BACK_EXIT_WINDOW_MS
@@ -684,7 +693,9 @@ class MainActivity : ComponentActivity() {
                                     onSelect = { nav.selectTab(it) },
                                     modifier = Modifier
                                         .zIndex(3f)
-                                        .align(Alignment.CenterStart)
+                                        .align(Alignment.CenterStart),
+                                    current = railFocus,
+                                    onFocusChange = { railFocused = it }
                                 )
                             }
 

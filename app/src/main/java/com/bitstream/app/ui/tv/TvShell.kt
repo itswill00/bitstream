@@ -1,5 +1,9 @@
 package com.bitstream.app.ui.tv
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +41,7 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 
 /** Width reserved for the TV navigation rail, including its right edge. */
-val TvRailWidth = 116.dp
+val TvRailWidth = 124.dp
 
 /**
  * Persistent left rail for the TV shell. It replaces the phone's glass bottom
@@ -52,7 +56,10 @@ fun TvNavigationRail(
     sourcesLabel: String,
     settingsLabel: String,
     onSelect: (BitTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Attached to the current tab, so Back and Left return to it. */
+    current: FocusRequester = remember { FocusRequester() },
+    onFocusChange: (Boolean) -> Unit = {}
 ) {
     val items = listOf(
         Triple(BitTab.Home, homeLabel, R.drawable.ic_nav_home),
@@ -74,7 +81,12 @@ fun TvNavigationRail(
                     strokeWidth = 1f
                 )
             }
-            .padding(horizontal = 10.dp, vertical = TvDimens.OverscanVertical),
+            .padding(horizontal = 10.dp, vertical = TvDimens.OverscanVertical)
+            .onFocusChanged { onFocusChange(it.hasFocus) }
+            // Moving left from the page lands on the current tab, not the
+            // one that happens to be level with it.
+            .focusProperties { onEnter = { current.requestFocus() } }
+            .focusGroup(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
@@ -88,6 +100,7 @@ fun TvNavigationRail(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp)
+                    .then(if (selected) Modifier.focusRequester(current) else Modifier)
                     .tvInitialFocus(requester, enabled = selected),
                 shape = TvDimens.ButtonShape,
                 focusedScale = 1.03f
@@ -113,7 +126,6 @@ fun TvNavigationRail(
                             color = if (selected) CloudWhite else CloudMuted,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
