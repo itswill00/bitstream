@@ -257,6 +257,7 @@ fun GlassDialogField(
             onValueChange = onChange,
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                showKeyboardOnFocus = !LocalIsTv.current,
                 keyboardType = if (url) KeyboardType.Uri else KeyboardType.Text,
                 autoCorrectEnabled = !url,
                 imeAction = if (onSubmit != null) ImeAction.Done else ImeAction.Next

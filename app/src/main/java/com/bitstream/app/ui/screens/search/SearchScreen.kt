@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
@@ -68,6 +69,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.tvInitialFocus
+import com.bitstream.app.ui.tv.leaveField
 import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
@@ -152,7 +155,9 @@ fun SearchScreen(
     val window = LocalBitWindow.current
     val lang = remember { AppLanguage.current(context) }
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val isTv = LocalIsTv.current
+    val pageBackFocus = remember { FocusRequester() }
     val engineState by Engine.state.collectAsState()
     val interfaceRevision = InterfacePrefs.revision
     val providerVersion = ProviderPrefs.version
@@ -245,7 +250,7 @@ fun SearchScreen(
             if (pendingGenreName == null) selectedGenreId = 0
             // A restored search query must not keep covering the genre results.
             query = ""
-            focusManager.clearFocus()
+            if (!isTv) focusManager.clearFocus()
         }
     }
 
@@ -431,7 +436,7 @@ fun SearchScreen(
     // The keyboard's Search key only restarts a search that is not already
     // running or on screen, so results do not blink away.
     val submitSearch: () -> Unit = {
-        focusManager.clearFocus()
+        focusManager.leaveField(isTv, keyboard)
         val trimmed = query.trim()
         if (trimmed.isNotEmpty()) {
             RecentSearches.add(context, trimmed)
@@ -446,7 +451,7 @@ fun SearchScreen(
         query = ""
         browsingGenre = false
         selectedGenreId = 0
-        focusManager.clearFocus()
+        if (!isTv) focusManager.clearFocus()
     }
 
     Column(
@@ -513,7 +518,7 @@ fun SearchScreen(
                     browsing = browsingGenre && !searching,
                     selectedName = selectedName,
                     onOpenPicker = {
-                        focusManager.clearFocus()
+                        if (!isTv) focusManager.clearFocus()
                         pickerOpen = true
                     },
                     onClear = {
@@ -569,7 +574,7 @@ fun SearchScreen(
                     browsing = browsingGenre && !searching,
                     selectedName = selectedName,
                     onOpenPicker = {
-                        focusManager.clearFocus()
+                        if (!isTv) focusManager.clearFocus()
                         pickerOpen = true
                     },
                     onClear = {
@@ -814,7 +819,8 @@ fun SearchScreen(
                 // Picking a genre is a browse intent, so a leftover query must
                 // not keep covering the genre results.
                 query = ""
-                focusManager.clearFocus()
+                // A remote returns to the genre button the dialog came from.
+                if (!isTv) focusManager.clearFocus()
             },
             sort = sort,
             onSelectSort = {
@@ -1226,7 +1232,10 @@ private fun SearchBar(
                     fontWeight = FontWeight.Medium
                 ),
                 cursorBrush = SolidColor(BitCyan),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Search,
+                    showKeyboardOnFocus = !isTv
+                ),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.fillMaxWidth()
                     .focusRequester(focusRequester)

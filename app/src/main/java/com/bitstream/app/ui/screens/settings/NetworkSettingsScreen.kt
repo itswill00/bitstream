@@ -3,6 +3,7 @@ package com.bitstream.app.ui.screens.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.leaveField
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.R
 import com.bitstream.app.data.NetworkPrefs
 import com.bitstream.app.engine.ConnectionTransport
@@ -440,6 +443,8 @@ private fun LabeledField(
     onValueChange: (String) -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val isTv = LocalIsTv.current
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = CloudMuted)
         Spacer(Modifier.height(6.dp))
@@ -457,10 +462,13 @@ private fun LabeledField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
+                    showKeyboardOnFocus = !isTv,
                     keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Uri,
                     imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                keyboardActions = KeyboardActions(
+                    onDone = { focusManager.leaveField(isTv, keyboard) }
+                ),
                 textStyle = TextStyle(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize

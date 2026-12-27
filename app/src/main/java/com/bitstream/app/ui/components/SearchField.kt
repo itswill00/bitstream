@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.components
 
 import com.bitstream.app.ui.i18n.LocalStrings
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.layout.heightIn
@@ -45,6 +46,7 @@ import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.ui.tv.TvFocusColor
+import com.bitstream.app.ui.tv.leaveField
 
 /**
  * A compact glass search field: magnifier, hint, text and a clear button. Shared
@@ -65,6 +67,7 @@ fun GlassSearchField(
     val isTv = LocalIsTv.current
     var focused by remember { mutableStateOf(false) }
     val input = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val shape = SmoothCornerShape(18.dp)
     Row(
         modifier = modifier
@@ -104,22 +107,24 @@ fun GlassSearchField(
                     fontWeight = FontWeight.Medium
                 ),
                 cursorBrush = SolidColor(BitCyan),
+                // A remote passing over the field must not open the keyboard.
                 keyboardOptions = if (url) {
                     KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
                         autoCorrectEnabled = false,
-                        imeAction = ImeAction.Done
+                        imeAction = ImeAction.Done,
+                        showKeyboardOnFocus = !isTv
                     )
                 } else {
-                    KeyboardOptions(imeAction = ImeAction.Search)
+                    KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = !isTv)
                 },
                 keyboardActions = KeyboardActions(
                     onSearch = {
-                        focusManager.clearFocus()
+                        focusManager.leaveField(isTv, keyboard)
                         onSearch?.invoke()
                     },
                     onDone = {
-                        focusManager.clearFocus()
+                        focusManager.leaveField(isTv, keyboard)
                         onSearch?.invoke()
                     }
                 ),

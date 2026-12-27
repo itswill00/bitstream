@@ -5855,6 +5855,7 @@ private fun DownloadField(
             onValueChange = onChange,
             singleLine = true,
             keyboardOptions = KeyboardOptions(
+                showKeyboardOnFocus = !LocalIsTv.current,
                 imeAction = if (onSubmit != null) ImeAction.Search else ImeAction.Default
             ),
             keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),

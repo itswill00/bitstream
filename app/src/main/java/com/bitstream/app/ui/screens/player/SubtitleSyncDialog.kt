@@ -376,6 +376,7 @@ private fun OffsetField(
             singleLine = true,
             // A number pad with a minus sign instead of a full keyboard.
             keyboardOptions = KeyboardOptions(
+                showKeyboardOnFocus = !LocalIsTv.current,
                 keyboardType = KeyboardType.Phone,
                 imeAction = ImeAction.Done
             ),

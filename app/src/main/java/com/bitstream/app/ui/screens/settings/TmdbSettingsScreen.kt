@@ -2,6 +2,7 @@ package com.bitstream.app.ui.screens.settings
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.leaveField
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.R
 import com.bitstream.app.data.TmdbPrefs
 import com.bitstream.app.engine.TmdbGenres
@@ -172,6 +175,8 @@ private fun TmdbKeyField(
     onValueChange: (String) -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val isTv = LocalIsTv.current
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = CloudMuted)
         Spacer(Modifier.height(6.dp))
@@ -189,11 +194,14 @@ private fun TmdbKeyField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
+                    showKeyboardOnFocus = !isTv,
                     keyboardType = KeyboardType.Ascii,
                     autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                keyboardActions = KeyboardActions(
+                    onDone = { focusManager.leaveField(isTv, keyboard) }
+                ),
                 textStyle = TextStyle(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize
