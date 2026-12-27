@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.library
 
 import androidx.annotation.DrawableRes
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -191,6 +192,10 @@ fun LibraryScreen(
     val listGridState = rememberLazyGridState()
     val downloadsGridState = rememberLazyGridState()
     LaunchedEffect(tab) {
+        selecting = false
+        selectedKeys = emptySet()
+    }
+    BackHandler(enabled = selecting) {
         selecting = false
         selectedKeys = emptySet()
     }
