@@ -587,6 +587,7 @@ private fun BoxScope.SkipOverlay(
     prefs: PlayerScreenPrefs,
     s: BitStrings,
     interactionEpoch: Int,
+    controlsShown: Boolean,
     onNextEpisode: () -> Unit,
     onInteract: () -> Unit
 ) {
@@ -720,7 +721,9 @@ private fun BoxScope.SkipOverlay(
     }
 
     val skipBottom = (LocalBitWindow.current.height * 0.33f).coerceIn(104.dp, 132.dp)
-    val skipShown = label != null && !locked && (stamp == null || hiddenFor != stamp)
+    // After it hides on its own, showing the controls brings it back.
+    val skipShown = label != null && !locked &&
+        (stamp == null || hiddenFor != stamp || controlsShown)
     // While it shows, OK on a TV remote skips instead of pausing.
     val currentSkip by rememberUpdatedState { skipNow() }
     DisposableEffect(skipShown) {
@@ -789,6 +792,8 @@ private class PlayerSheetState {
     var showSleepSheet by mutableStateOf(false)
     var showSettingsSheet by mutableStateOf(false)
     var showSmoothSheet by mutableStateOf(false)
+    /** Minutes picked in the sleep sheet, to keep the choice highlighted. */
+    var sleepPreset by mutableIntStateOf(0)
 }
 
 private class PlayerSettingsActions(
@@ -1985,9 +1990,14 @@ fun PlayerScreen(
 
     // Countdown to the next episode for the last stretch of the current one. The
     // actual advance still happens on STATE_ENDED; this only drives the card.
-    LaunchedEffect(exo, episodeIdx, currentData, prefs.autoNextEpisode, autoNextCancelled) {
+    LaunchedEffect(
+        exo, episodeIdx, currentData, prefs.autoNextEpisode, autoNextCancelled, sleepEndOfEpisode
+    ) {
         nextCountdown = null
-        if (!prefs.autoNextEpisode || !hasNextEpisode || autoNextCancelled) return@LaunchedEffect
+        // The sleep timer stops at the end, so no next episode is promised.
+        if (!prefs.autoNextEpisode || !hasNextEpisode || autoNextCancelled || sleepEndOfEpisode) {
+            return@LaunchedEffect
+        }
         while (true) {
             val duration = exo.duration
             val position = exo.currentPosition
@@ -3224,6 +3234,8 @@ fun PlayerScreen(
                     Pressable(onClick = {
                         autoNextCancelled = true
                         nextCountdown = null
+                        // Also stops a pending auto-skip of the credits.
+                        bumpControls()
                     }) {
                         Box(
                             modifier = Modifier
@@ -3378,6 +3390,7 @@ fun PlayerScreen(
                 prefs = prefs,
                 s = s,
                 interactionEpoch = controlsEpoch,
+                controlsShown = controlsVisible,
                 onNextEpisode = { playNextEpisode() },
                 onInteract = { bumpControls() }
             )
@@ -4495,9 +4508,10 @@ fun PlayerScreen(
                     listOf(15, 30, 45, 60).forEach { minutes ->
                         ChoicePill(
                             label = s.extra.sleepTimerMin(minutes),
-                            selected = !sleepEndOfEpisode &&
-                                sleepRemainingMs in minutes * 60_000L until (minutes + 1) * 60_000L
+                            selected = !sleepEndOfEpisode && sleepRemainingMs > 0 &&
+                                sheets.sleepPreset == minutes
                         ) {
+                            sheets.sleepPreset = minutes
                             sleepRemainingMs = minutes * 60_000L
                             sleepEndOfEpisode = false
                             sleepEpoch++
@@ -4505,7 +4519,8 @@ fun PlayerScreen(
                             resumeAfterSheetIfNeeded()
                         }
                     }
-                    ChoicePill(
+                    // A film ends by itself, so this only means something in a series.
+                    if (episodeList.isNotEmpty()) ChoicePill(
                         label = s.extra.sleepTimerEnd,
                         selected = sleepEndOfEpisode
                     ) {
