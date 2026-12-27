@@ -255,6 +255,8 @@ fun LiveDetailScreen(
 
     var status by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
+    // Links can keep arriving after the first one; the source list says so.
+    var searching by remember { mutableStateOf(false) }
     var sheetLinks by remember { mutableStateOf<List<ExtractorLink>>(emptyList()) }
     var sheetSubs by remember { mutableStateOf<List<SubtitleFile>>(emptyList()) }
     var sheetTitle by remember { mutableStateOf("") }
@@ -427,6 +429,7 @@ fun LiveDetailScreen(
     fun resolve(data: String, title: String) {
         resolveJob?.cancel()
         resolving = true
+        searching = true
         status = s.findingLink
         sheetLinks = emptyList()
         sheetSubs = emptyList()
@@ -483,6 +486,7 @@ fun LiveDetailScreen(
                 }
             flowDone = true
             resolving = false
+            searching = false
             status = if (collected.isEmpty()) {
                 if (apiName == StremioAddons.PROVIDER_NAME &&
                     !StremioAddons.hasEnabledStreamAddon()
@@ -1240,7 +1244,7 @@ fun LiveDetailScreen(
             subtitle = sheetTitle.takeIf { it.isNotBlank() },
             onClose = { showSheet = false }
         ) {
-            if (resolving) {
+            if (searching) {
                 item(key = "status") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1302,10 +1306,11 @@ fun LiveDetailScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            if (sheetLinks.isEmpty() && !resolving) {
+            if (sheetLinks.isEmpty() && !searching) {
                 item {
                     Text(
-                        s.noPlayableLink,
+                        // Stremio may need a stream addon rather than another try.
+                        status.ifBlank { s.noPlayableLink },
                         color = CloudMuted,
                         style = MaterialTheme.typography.bodyMedium
                     )
