@@ -233,6 +233,7 @@ fun SectionHeader(
             modifier = Modifier.weight(1f, fill = false)
         )
         if (action != null) {
+            Spacer(Modifier.width(12.dp))
             if (onAction != null) {
                 Pressable(onClick = onAction) {
                     Text(
@@ -244,7 +245,7 @@ fun SectionHeader(
             } else {
                 Text(
                     text = action,
-                    color = BitCyan,
+                    color = CloudMuted,
                     style = MaterialTheme.typography.labelLarge
                 )
             }
