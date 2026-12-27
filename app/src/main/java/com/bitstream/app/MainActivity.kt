@@ -469,6 +469,11 @@ class MainActivity : ComponentActivity() {
                                     LibraryTabRequest.request(0)
                                     nav.selectTab(BitTab.Library)
                                 }
+                                // The download notification.
+                                "downloads" -> {
+                                    LibraryTabRequest.request(2)
+                                    nav.selectTab(BitTab.Library)
+                                }
                                 "detail" -> {
                                     val api = uri.getQueryParameter("api")
                                     val url = uri.getQueryParameter("url")

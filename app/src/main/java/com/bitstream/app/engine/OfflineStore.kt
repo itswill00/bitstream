@@ -310,6 +310,11 @@ object OfflineStore {
         if (!started) runCatching { manager(context).removeDownload(cacheKey(url)) }
     }
 
+    /** The name a notification may show; NSFW downloads stay generic. */
+    fun notificationTitle(context: Context, download: Download): String? =
+        download.request.data.toString(Charsets.UTF_8)
+            .takeIf { it.isNotBlank() && download.request.id !in nsfwIds(context) }
+
     private fun nsfwIds(context: Context): Set<String> =
         headerPrefs(context).getStringSet(KEY_NSFW_IDS, emptySet()).orEmpty()
 

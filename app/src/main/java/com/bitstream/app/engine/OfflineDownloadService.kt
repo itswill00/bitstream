@@ -2,8 +2,11 @@ package com.bitstream.app.engine
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.util.NotificationUtil
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
@@ -36,7 +39,9 @@ class OfflineDownloadService : DownloadService(
         notificationHelper = DownloadNotificationHelper(this, "bitstream_downloads")
     }
 
-    override fun getDownloadManager(): DownloadManager = OfflineStore.manager(this)
+    override fun getDownloadManager(): DownloadManager = OfflineStore.manager(this).also {
+        watchCompletions(applicationContext, it)
+    }
 
     override fun getScheduler(): Scheduler = PlatformScheduler(this, 0)
 
@@ -44,19 +49,53 @@ class OfflineDownloadService : DownloadService(
         downloads: MutableList<Download>,
         notMetRequirements: Int
     ): Notification {
-        val pending = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        val current = downloads.firstOrNull { it.state == Download.STATE_DOWNLOADING }
         return notificationHelper!!.buildProgressNotification(
             this,
             R.drawable.ic_notification,
-            pending,
-            getString(R.string.download_channel_name),
+            openDownloads(this),
+            current?.let { OfflineStore.notificationTitle(this, it) }
+                ?: getString(R.string.download_channel_name),
             downloads,
             notMetRequirements
         )
     }
 }
+
+private var watching = false
+
+/** Posts a notification when a download finishes or fails, once per process. */
+@OptIn(UnstableApi::class)
+private fun watchCompletions(context: Context, manager: DownloadManager) {
+    if (watching) return
+    watching = true
+    val helper = DownloadNotificationHelper(context, "bitstream_downloads")
+    manager.addListener(object : DownloadManager.Listener {
+        override fun onDownloadChanged(
+            downloadManager: DownloadManager,
+            download: Download,
+            finalException: Exception?
+        ) {
+            val name = OfflineStore.notificationTitle(context, download)
+                ?: context.getString(R.string.download_channel_name)
+            val notification = when (download.state) {
+                Download.STATE_COMPLETED -> helper.buildDownloadCompletedNotification(
+                    context, R.drawable.ic_notification, openDownloads(context), name
+                )
+                Download.STATE_FAILED -> helper.buildDownloadFailedNotification(
+                    context, R.drawable.ic_notification, openDownloads(context), name
+                )
+                else -> return
+            }
+            NotificationUtil.setNotification(context, download.request.id.hashCode(), notification)
+        }
+    })
+}
+
+private fun openDownloads(context: Context): PendingIntent = PendingIntent.getActivity(
+    context,
+    0,
+    Intent(Intent.ACTION_VIEW, Uri.parse("bitstream://downloads"), context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+)
