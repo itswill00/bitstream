@@ -10,6 +10,12 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.core.app.NotificationManagerCompat
+import com.bitstream.app.ui.tv.LocalIsTv
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -120,6 +126,15 @@ fun SettingsScreen(
     // Episode checks run through WorkManager; some OEM skins delay that unless the
     // app is exempt from battery optimization. The row only shows while it is not.
     var batteryExempt by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
+    // Alerts read as on while Android drops them, so re-check on every return.
+    var notificationsBlocked by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            notificationsBlocked = !NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
+    }
+    val isTv = LocalIsTv.current
     val batteryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { batteryExempt = isIgnoringBatteryOptimizations(context) }
@@ -280,7 +295,8 @@ fun SettingsScreen(
             }
         }
 
-        if (alertsVisible) {
+        // TV shows no notifications, so there is nothing to set up there.
+        if (alertsVisible && !isTv) {
             SettingsGroup(s.extra2.sectionAlerts, R.drawable.ic_set_bell) {
                 SettingsToggleRow(
                     icon = R.drawable.ic_set_bell,
@@ -300,6 +316,13 @@ fun SettingsScreen(
                         }
                     }
                 )
+                if (episodeNotif && notificationsBlocked) {
+                    RowDivider()
+                    SettingsRow(
+                        R.drawable.ic_set_bell,
+                        s.extra.notifHelpTitle, s.extra.notifHelpDesc
+                    ) { openNotificationSettings(context) }
+                }
                 if (!batteryExempt) {
                     RowDivider()
                     SettingsRow(
