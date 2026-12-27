@@ -151,6 +151,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import android.os.SystemClock
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.border
@@ -194,11 +195,17 @@ fun LiveDetailScreen(
         initialValue = cachedDetail?.let { DetailState.Ready(it) } ?: DetailState.Loading,
         apiName, url, reload
     ) {
-        if (reload == 0 && cachedDetail != null) return@produceState
-        value = DetailState.Loading
+        val showCached = reload == 0 && cachedDetail != null
+        if (showCached && DetailMemory.isFresh(detailKey)) return@produceState
+        if (!showCached) value = DetailState.Loading
         val loaded = loadLive(apiName, url)
         if (loaded != null) DetailMemory.put(detailKey, loaded)
-        value = if (loaded == null) DetailState.Error else DetailState.Ready(loaded)
+        // A failed refresh keeps the cached page.
+        if (loaded != null) {
+            value = DetailState.Ready(loaded)
+        } else if (!showCached) {
+            value = DetailState.Error
+        }
     }
 
     if (state is DetailState.Loading) {
@@ -1389,15 +1396,22 @@ private sealed interface DetailState {
 /** Keeps a loaded detail page alive while the player opens on top of it. */
 private object DetailMemory {
     private const val MAX = 20
-    private val map = object : LinkedHashMap<String, LoadResponse>(MAX, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LoadResponse>?) =
+    private const val FRESH_MS = 10 * 60_000L
+
+    private class Entry(val response: LoadResponse, val loadedAt: Long)
+
+    private val map = object : LinkedHashMap<String, Entry>(MAX, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?) =
             size > MAX
     }
 
-    @Synchronized fun get(key: String): LoadResponse? = map[key]
+    @Synchronized fun get(key: String): LoadResponse? = map[key]?.response
+
+    @Synchronized fun isFresh(key: String): Boolean =
+        map[key]?.let { SystemClock.elapsedRealtime() - it.loadedAt < FRESH_MS } == true
 
     @Synchronized fun put(key: String, value: LoadResponse) {
-        map[key] = value
+        map[key] = Entry(value, SystemClock.elapsedRealtime())
     }
 }
 
