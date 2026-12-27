@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.zIndex
+import com.bitstream.app.ui.tv.TvFocusMemory
 import com.bitstream.app.ui.tv.TvMinimalScroll
 import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.data.AppInfo
@@ -470,6 +471,12 @@ class MainActivity : ComponentActivity() {
                             exitArmedAt = 0L
                             if (suppressNextTransition == nav.current) {
                                 suppressNextTransition = null
+                            }
+                            // Only the items composed with the returning page may
+                            // take focus back; a later scroll must not.
+                            if (TvFocusMemory.returning) {
+                                delay(1_500)
+                                TvFocusMemory.returning = false
                             }
                         }
 
