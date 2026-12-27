@@ -3,6 +3,100 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2026.12.27-1047](https://github.com/itswill00/bitstream/releases/tag/v2026.12.27-1047)
+
+> **Release focus:** a redesigned player and a complete UI/UX audit across phone and TV, with
+> subtitle, download, search and library improvements and fixes for every screen.
+>
+> **Full diff:** [v2026.12.22-1639...v2026.12.27-1047](https://github.com/itswill00/bitstream/compare/v2026.12.22-1639...v2026.12.27-1047)
+
+### Added
+
+- **Player controls**: the bottom bar is split into screen controls on the left and content
+  controls on the right, and the settings gear is always visible with one sheet for everything
+  that has no button. Smooth Motion is debug only.
+  Commits: [`4df34c0`](https://github.com/itswill00/bitstream/commit/4df34c0),
+  [`c9d59d7`](https://github.com/itswill00/bitstream/commit/c9d59d7)
+- **Skip intro and credits**: aligned with CloudStream, with an IntroDb fallback for missing
+  stamps, auto-skip that survives buffering, and the skip chip back whenever controls show.
+  Commits: [`b792c52`](https://github.com/itswill00/bitstream/commit/b792c52),
+  [`3bcb814`](https://github.com/itswill00/bitstream/commit/3bcb814)
+- **Media notification**: shows artwork, the title and a seek bar, and a download notification
+  names the title, opens Downloads, reports completion or failure and can be translated.
+  Commits: [`2948528`](https://github.com/itswill00/bitstream/commit/2948528),
+  [`a211781`](https://github.com/itswill00/bitstream/commit/a211781)
+- **TV shell**: the current tab is remembered for Back and Left, focus returns to the poster or
+  episode you left, sheets open on their first option, lists keep their scroll position, text
+  fields wait for OK before opening the keyboard, and pages keep an overscan margin.
+
+### Changed
+
+- **Player**: simpler groups for controls and gestures, live badge and active marks on the TV
+  overlay, captions and Skip kept clear of the TV controls, system bars stay hidden behind
+  dialogs, PiP button and window stay in sync, and the chosen subtitle language carries to the
+  next episode.
+  Commits: [`03092fc`](https://github.com/itswill00/bitstream/commit/03092fc),
+  [`40eddfe`](https://github.com/itswill00/bitstream/commit/40eddfe),
+  [`9435e0d`](https://github.com/itswill00/bitstream/commit/9435e0d)
+- **Downloads and Library**: finished downloads play like the title they came from with poster,
+  episode info and watch history, a downloaded episode keeps its place in Continue watching, and
+  removing a Continue watching title removes every saved copy.
+  Commits: [`0da39a8`](https://github.com/itswill00/bitstream/commit/0da39a8),
+  [`058df8c`](https://github.com/itswill00/bitstream/commit/058df8c),
+  [`2dcefea`](https://github.com/itswill00/bitstream/commit/2dcefea)
+- **Detail**: episodes play in watch order and continue after the last one, sort, synopsis and
+  dub choice survive navigation, the season follows the episode just played, related titles gain
+  long-press actions, and synopsis and genres use the app language.
+  Commits: [`11d5ef5`](https://github.com/itswill00/bitstream/commit/11d5ef5),
+  [`af19e61`](https://github.com/itswill00/bitstream/commit/af19e61),
+  [`b0cf9c5`](https://github.com/itswill00/bitstream/commit/b0cf9c5)
+- **Search**: results appear as each source answers, the genre picker puts sort first and keeps
+  the genre across Movies and Series, a search from a title stays apart from the tab, and saved
+  filters, failed sources and offline Stremio searches are handled honestly.
+  Commits: [`80a9ede`](https://github.com/itswill00/bitstream/commit/80a9ede),
+  [`8485461`](https://github.com/itswill00/bitstream/commit/8485461),
+  [`bd00713`](https://github.com/itswill00/bitstream/commit/bd00713)
+- **Sources**: a removed repository stays removed, an extension that fails to load is dropped,
+  installs keep running after leaving the screen, installing updates only the affected rows, and
+  a newly added repository shows its extensions at once.
+  Commits: [`314ca26`](https://github.com/itswill00/bitstream/commit/314ca26),
+  [`df9cfc0`](https://github.com/itswill00/bitstream/commit/df9cfc0),
+  [`8b4ea72`](https://github.com/itswill00/bitstream/commit/8b4ea72)
+- **Settings**: TV keeps the update options, search finds subtitle style, backup and About,
+  logs open on the newest line, the GitHub bug report keeps the crash trace, and long values
+  survive rotation and large text.
+  Commits: [`6280409`](https://github.com/itswill00/bitstream/commit/6280409),
+  [`1dcab87`](https://github.com/itswill00/bitstream/commit/1dcab87),
+  [`40ea297`](https://github.com/itswill00/bitstream/commit/40ea297)
+- **Indonesian and translations**: rewrote awkward Indonesian wording, fixed English plurals,
+  localized durations, air dates and ratings, and corrected the app name and the Chinese label.
+  Commit: [`4c4b2d7`](https://github.com/itswill00/bitstream/commit/4c4b2d7)
+- **Performance**: lazy rows for cast and similar titles, cached TMDB matches, brushes reused per
+  surface, background polling paused, and search keys folded once per list.
+
+### Fixed
+
+- **App**: popped pages start fresh again with no stale scroll, the saved state no longer grows
+  past the system limit, a second Back is not lost, a new deep link works after the activity is
+  restored, side navigation bars no longer cover content, and the TV focus ring fits every
+  control.
+  Commits: [`bf79db0`](https://github.com/itswill00/bitstream/commit/bf79db0),
+  [`a333251`](https://github.com/itswill00/bitstream/commit/a333251),
+  [`675d5b6`](https://github.com/itswill00/bitstream/commit/675d5b6)
+- **Subtitles**: imported subtitles are named instead of numbered, the delay field accepts a
+  minus, outlined captions are announced once, and playback resumes when no file picker exists.
+  Commits: [`e5f2653`](https://github.com/itswill00/bitstream/commit/e5f2653),
+  [`edd47f4`](https://github.com/itswill00/bitstream/commit/edd47f4),
+  [`a2c2ac3`](https://github.com/itswill00/bitstream/commit/a2c2ac3)
+- **Home**: the hero stays stable, tapping its artwork opens the title, offline and startup feed
+  states are clear, wide artwork stays wide in See all, and a refresh can no longer page forever.
+- **Accessibility and right-to-left**: posters and episodes are read once, headings and selected
+  states are exposed, slider focus and focus return work with a remote, the swipe to remove and
+  the folding rail follow right-to-left layouts, and the error colour is red.
+  Commits: [`4c03ee0`](https://github.com/itswill00/bitstream/commit/4c03ee0),
+  [`500f2b5`](https://github.com/itswill00/bitstream/commit/500f2b5),
+  [`b6d8220`](https://github.com/itswill00/bitstream/commit/b6d8220)
+
 ## [2026.12.22-1639](https://github.com/itswill00/bitstream/releases/tag/v2026.12.22-1639)
 
 > **Release focus:** a full audit pass across the player, security, storage,
