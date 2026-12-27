@@ -437,6 +437,10 @@ object GenreRequest {
 object LibraryTabRequest {
     private var requested = 0
 
+    /** Bumped on every request, so a Library already on screen switches too. */
+    var revision by mutableIntStateOf(0)
+        private set
+
     // The tab the user actually looked at last. The Library composable is
     // recreated on every tab switch, so without this a plain bottom-nav tap kept
     // landing back on Continue watching and threw away the List/Downloads choice.
@@ -445,6 +449,7 @@ object LibraryTabRequest {
     fun request(tab: Int) {
         requested = tab
         last = tab
+        revision++
     }
 
     fun consume(): Int {

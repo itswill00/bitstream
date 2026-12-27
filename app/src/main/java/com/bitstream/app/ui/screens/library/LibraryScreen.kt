@@ -119,6 +119,8 @@ fun LibraryScreen(
     val context = LocalContext.current
     val window = LocalBitWindow.current
     var tab by remember { mutableIntStateOf(LibraryTabRequest.consume()) }
+    // A shortcut or notification can ask for another tab while this one is shown.
+    LaunchedEffect(LibraryTabRequest.revision) { tab = LibraryTabRequest.consume() }
     // Persist the chosen sub-tab, so returning to Library (which recreates this
     // screen) restores it instead of always resetting to Continue watching.
     LaunchedEffect(tab) { LibraryTabRequest.remember(tab) }
