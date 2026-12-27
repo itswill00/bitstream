@@ -540,7 +540,8 @@ private fun LabeledField(
                 cursorBrush = SolidColor(BitCyan),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = label }
+                    // The label only while empty, or it hides the typed text from TalkBack.
+                    .then(if (value.isEmpty()) Modifier.semantics { contentDescription = label } else Modifier)
             )
         }
         if (!hint.isNullOrBlank()) {

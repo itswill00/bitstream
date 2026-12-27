@@ -1164,7 +1164,8 @@ private fun SearchBar(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.fillMaxWidth()
-                    .semantics { contentDescription = placeholder }
+                    // The label only while empty, or it hides the typed text from TalkBack.
+                    .then(if (query.isEmpty()) Modifier.semantics { contentDescription = placeholder } else Modifier)
             )
         }
         if (query.isNotEmpty()) {
