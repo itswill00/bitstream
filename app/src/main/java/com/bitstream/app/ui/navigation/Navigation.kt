@@ -388,6 +388,18 @@ fun rememberAppNavigator(initialTab: BitTab = BitTab.Home): AppNavigator {
  */
 object SearchRequest {
     private var pending: String? = null
+    private var focusField = false
+
+    /** A search button was pressed, so the field should be ready for typing. */
+    fun requestFocus() {
+        focusField = true
+    }
+
+    fun consumeFocus(): Boolean {
+        val focus = focusField
+        focusField = false
+        return focus
+    }
 
     fun request(query: String) {
         pending = query.takeIf { it.isNotBlank() }

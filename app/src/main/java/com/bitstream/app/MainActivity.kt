@@ -829,7 +829,10 @@ private fun RouteDestination(
             when (route) {
             Route.Home -> HomeScreen(
                 onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
-                onOpenSearch = { nav.selectTab(BitTab.Search) },
+                onOpenSearch = {
+                    SearchRequest.requestFocus()
+                    nav.selectTab(BitTab.Search)
+                },
                 onOpenGenres = {
                     GenreRequest.openPicker()
                     nav.selectTab(BitTab.Search)

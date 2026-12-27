@@ -1,6 +1,8 @@
 package com.bitstream.app.ui.screens.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -48,6 +50,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -139,6 +143,7 @@ fun SearchScreen(
     val window = LocalBitWindow.current
     val lang = remember { AppLanguage.current(context) }
     val focusManager = LocalFocusManager.current
+    val isTv = LocalIsTv.current
     val engineState by Engine.state.collectAsState()
     val interfaceRevision = InterfacePrefs.revision
     val providerVersion = ProviderPrefs.version
@@ -169,6 +174,14 @@ fun SearchScreen(
     var skipInitialSearch by remember { mutableStateOf(memoryFresh) }
     var searchEpoch by remember { mutableIntStateOf(0) }
     var handledSearchEpoch by remember { mutableIntStateOf(0) }
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (SearchRequest.consumeFocus()) {
+            // Wait for the field to be placed before asking for the keyboard.
+            withFrameNanos { }
+            runCatching { searchFocus.requestFocus() }
+        }
+    }
     LaunchedEffect(Unit) {
         SearchRequest.consume()?.let { requested ->
             // A request from another screen is a new search, never a restored one.
@@ -177,6 +190,13 @@ fun SearchScreen(
         }
     }
     val gridState = rememberLazyGridState()
+    // Scrolling the results puts the keyboard away. A remote scrolls by moving
+    // focus, which must stay.
+    LaunchedEffect(gridState, isTv) {
+        if (isTv) return@LaunchedEffect
+        snapshotFlow { gridState.isScrollInProgress }
+            .collect { scrolling -> if (scrolling) focusManager.clearFocus() }
+    }
     var lastGridQuery by rememberSaveable { mutableStateOf(query.trim()) }
     var recentVersion by remember { mutableIntStateOf(0) }
     var confirmClearRecents by remember { mutableStateOf(false) }
@@ -469,6 +489,7 @@ fun SearchScreen(
                     SearchBar(
                         query = query,
                         placeholder = s.searchPlaceholder,
+                        focusRequester = searchFocus,
                         onQueryChange = { query = it },
                         onSearch = submitSearch
                     )
@@ -524,6 +545,7 @@ fun SearchScreen(
                     SearchBar(
                         query = query,
                         placeholder = s.searchPlaceholder,
+                        focusRequester = searchFocus,
                         onQueryChange = { query = it },
                         onSearch = submitSearch
                     )
@@ -1132,6 +1154,7 @@ private fun SkeletonGrid() {
 private fun SearchBar(
     query: String,
     placeholder: String,
+    focusRequester: FocusRequester,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit
 ) {
@@ -1182,6 +1205,7 @@ private fun SearchBar(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.fillMaxWidth()
+                    .focusRequester(focusRequester)
                     // The label only while empty, or it hides the typed text from TalkBack.
                     .then(if (query.isEmpty()) Modifier.semantics { contentDescription = placeholder } else Modifier)
             )
