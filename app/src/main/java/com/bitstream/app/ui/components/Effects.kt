@@ -1,5 +1,12 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -52,6 +59,20 @@ import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.ui.tv.TvFocusColor
 
 /** Wraps content with a subtle press-scale micro-interaction. */
+/** Fully rounded on small controls such as pills and round buttons, else 14dp. */
+private val FocusRingShape = object : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val radius = with(density) {
+            if (size.height <= 52.dp.toPx()) size.height / 2f else 14.dp.toPx()
+        }
+        return Outline.Rounded(RoundRect(size.toRect(), CornerRadius(radius)))
+    }
+}
+
 @Composable
 fun Pressable(
     onClick: () -> Unit,
@@ -85,8 +106,15 @@ fun Pressable(
         modifier = modifier
             .semantics { role = Role.Button }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                // A full-width row must not grow past its parent, which cuts
+                // the sides of the TV focus ring.
+                val grown = if (scale > 1f && size.width > 0f) {
+                    minOf(scale, 1f + 12.dp.toPx() / size.width)
+                } else {
+                    scale
+                }
+                scaleX = grown
+                scaleY = grown
                 alpha = pressAlpha
             }
             // Existing screens become usable with a remote before they get a
@@ -97,7 +125,7 @@ fun Pressable(
                     Modifier.border(
                         width = if (focused) 3.dp else 0.dp,
                         color = if (focused) TvFocusColor else Color.Transparent,
-                        shape = RoundedCornerShape(14.dp)
+                        shape = FocusRingShape
                     )
                 } else {
                     Modifier
