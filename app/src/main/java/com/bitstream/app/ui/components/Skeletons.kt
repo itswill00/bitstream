@@ -2,6 +2,7 @@ package com.bitstream.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -34,18 +36,19 @@ import com.bitstream.app.ui.theme.rememberPosterMinWidth
  */
 
 @Composable
-fun ShimmerPosterRow(count: Int = 3) {
+fun ShimmerPosterRow(count: Int = 8) {
     val width = rememberPosterCardWidth()
     val window = LocalBitWindow.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = window.pagePadding),
+    // A lazy row clips the last card like the real one instead of squeezing it.
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = window.pagePadding),
         horizontalArrangement = Arrangement.spacedBy(
             if (window.isCompactLandscape) 10.dp else 14.dp
-        )
+        ),
+        userScrollEnabled = false
     ) {
-        repeat(count) {
+        items(count) {
             ShimmerPosterCard(modifier = Modifier.width(width))
         }
     }
@@ -95,7 +98,7 @@ fun ShimmerHomeFeed() {
             item(key = "section-$index") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ShimmerSectionHeader()
-                    ShimmerPosterRow(count = 3)
+                    ShimmerPosterRow()
                 }
             }
         }
@@ -120,46 +123,51 @@ fun ShimmerGrid(count: Int = 12, bottomPadding: Dp = 120.dp) {
     }
 }
 
-/** Mirrors the live detail page. */
+/** Mirrors the live detail page: banner, poster beside the title, actions, synopsis. */
 @Composable
 fun ShimmerDetail() {
     val window = LocalBitWindow.current
-    Column(modifier = Modifier.fillMaxSize()) {
-        ShimmerBox(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(
-                    when {
-                        window.isCompactLandscape -> 140.dp
-                        window.isLandscape -> 200.dp
-                        else -> (window.height * 0.36f).coerceIn(200.dp, 300.dp)
-                    }
-                ),
-            corner = 0.dp
-        )
+    val compact = window.isCompactLandscape
+    val heroHeight = when {
+        compact -> 140.dp
+        window.isLandscape -> 200.dp
+        else -> (window.height * 0.36f).coerceIn(200.dp, 300.dp)
+    }
+    val posterHeight = when {
+        compact -> 96.dp
+        window.isLandscape -> 144.dp
+        else -> 168.dp
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        ShimmerBox(modifier = Modifier.fillMaxWidth().height(heroHeight), corner = 0.dp)
         Column(
-            modifier = Modifier.padding(horizontal = window.contentPadding, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .padding(horizontal = window.contentPadding)
+                .padding(top = heroHeight - if (compact) 40.dp else 60.dp)
         ) {
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.72f).height(30.dp), corner = 9.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                repeat(3) {
-                    ShimmerBox(modifier = Modifier.width(66.dp).height(26.dp), corner = 13.dp)
+            Row {
+                ShimmerBox(
+                    modifier = Modifier.width(posterHeight * (2f / 3f)).height(posterHeight),
+                    corner = 14.dp
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.8f).height(26.dp), corner = 9.dp)
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.55f).height(14.dp), corner = 6.dp)
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.4f).height(14.dp), corner = 6.dp)
                 }
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(if (compact) 10.dp else 18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShimmerBox(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    corner = 25.dp
-                )
-                ShimmerBox(modifier = Modifier.size(50.dp), corner = 25.dp)
+                ShimmerBox(modifier = Modifier.weight(1f).height(52.dp), corner = 26.dp)
+                repeat(2) { ShimmerBox(modifier = Modifier.size(52.dp), corner = 26.dp) }
             }
-            Spacer(Modifier.height(6.dp))
-            repeat(4) {
-                ShimmerBox(modifier = Modifier.fillMaxWidth().height(14.dp), corner = 6.dp)
+            Spacer(Modifier.height(if (compact) 14.dp else 22.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ShimmerBox(modifier = Modifier.width(96.dp).height(20.dp), corner = 7.dp)
+                repeat(3) {
+                    ShimmerBox(modifier = Modifier.fillMaxWidth().height(14.dp), corner = 6.dp)
+                }
             }
         }
     }
