@@ -5614,6 +5614,8 @@ private fun SubtitleDownloadSheet(
         )
     }
     var busy by remember { mutableStateOf(false) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
+    var searchId by remember { mutableIntStateOf(0) }
     var downloadingId by remember { mutableStateOf<String?>(null) }
     var hits by remember { mutableStateOf<List<SubtitleHit>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -5642,30 +5644,37 @@ private fun SubtitleDownloadSheet(
     // Search what is playing, so the sheet opens with results instead of asking
     // for a tap. The button below still re-runs it after the query is edited.
     fun runSearch() {
-        if (busy) return
+        // A new chip or query replaces the search in flight instead of being ignored.
+        searchJob?.cancel()
+        val id = ++searchId
         busy = true
         error = null
         hits = emptyList()
-        scope.launch {
-            val imdb = catchingCancellation {
-                TmdbMeta.imdbId(query.trim(), year, isTv)
-            }.getOrNull()
-            val imdbId = imdb?.removePrefix("tt")?.toIntOrNull()
-            hits = SubtitleSources.searchAll(
-                context,
-                SubtitleRequest(
-                    query = query.trim(),
-                    language = language.trim().ifBlank { null },
-                    imdbId = imdbId,
-                    year = if (isTv) null else year,
-                    season = season?.takeIf { it > 0 },
-                    episode = episode?.takeIf { it > 0 },
-                    isTv = isTv
-                )
-            ).sortedWith(compareByDescending<SubtitleHit> { it.downloads }.thenBy { it.providerName })
-            busy = false
-            if (hits.isEmpty()) {
-                error = s.noResults(query.trim())
+        searchJob = scope.launch {
+            try {
+                val imdb = catchingCancellation {
+                    TmdbMeta.imdbId(query.trim(), year, isTv)
+                }.getOrNull()
+                val imdbId = imdb?.removePrefix("tt")?.toIntOrNull()
+                hits = SubtitleSources.searchAll(
+                    context,
+                    SubtitleRequest(
+                        query = query.trim(),
+                        language = language.trim().ifBlank { null },
+                        imdbId = imdbId,
+                        year = if (isTv) null else year,
+                        season = season?.takeIf { it > 0 },
+                        episode = episode?.takeIf { it > 0 },
+                        isTv = isTv
+                    )
+                ).sortedWith(compareByDescending<SubtitleHit> { it.downloads }.thenBy { it.providerName })
+                if (id != searchId) return@launch
+                busy = false
+                if (hits.isEmpty()) {
+                    error = s.noResults(query.trim())
+                }
+            } finally {
+                if (id == searchId) busy = false
             }
         }
     }
