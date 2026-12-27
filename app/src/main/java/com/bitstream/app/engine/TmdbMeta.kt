@@ -284,7 +284,7 @@ object TmdbMeta {
         val root = getJson("${if (tv) "tv" else "movie"}/$id", mapOf("language" to lang))
         return Details(
             cast = emptyList(),
-            overview = root.optString("overview").takeIf { it.isNotBlank() },
+            overview = root.text("overview"),
             genres = genreNames(root),
             suggestions = emptyList()
         )
@@ -292,10 +292,12 @@ object TmdbMeta {
 
     private fun genreNames(root: JSONObject): List<String> =
         root.optJSONArray("genres")?.let { array ->
-            (0 until array.length()).mapNotNull {
-                array.optJSONObject(it)?.optString("name")?.takeIf { name -> name.isNotBlank() }
-            }
+            (0 until array.length()).mapNotNull { array.optJSONObject(it)?.text("name") }
         }.orEmpty()
+
+    /** Android's optString returns the word "null" for a JSON null. */
+    private fun JSONObject.text(name: String): String? =
+        if (isNull(name)) null else optString(name).takeIf { it.isNotBlank() }
 
     private suspend fun fetchDetails(id: Int, tv: Boolean): Details {
         val kind = if (tv) "tv" else "movie"
