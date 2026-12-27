@@ -993,6 +993,8 @@ data class BitStringsExtra4(
     val pickerAdjust: String = "Adjust",
     val sourceFilter: String = "Filter by resolution",
     val subtitleAdded: String = "Subtitle added",
+    val updateTitle: String = "Update",
+    val updateDownloadFailed: String = "Couldn't download the update.",
 )
 
 val EnglishStrings = BitStrings(

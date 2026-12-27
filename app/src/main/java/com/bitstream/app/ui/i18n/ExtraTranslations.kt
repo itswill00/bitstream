@@ -347,6 +347,8 @@ private val EXTRA4_ID = BitStringsExtra4(
     pickerAdjust = "Sesuaikan",
     sourceFilter = "Saring resolusi",
     subtitleAdded = "Subtitle ditambahkan",
+    updateTitle = "Pembaruan",
+    updateDownloadFailed = "Gagal mengunduh pembaruan.",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

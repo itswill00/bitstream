@@ -25,6 +25,7 @@ import com.bitstream.app.data.UpdatePrefs
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.engine.Updater
 import com.bitstream.app.ui.components.GlassDialog
+import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
@@ -40,6 +41,10 @@ import kotlinx.coroutines.launch
  * Dismissing the popup does not pin the version, so the next open shows it again.
  * A manual trigger is exposed through [UpdateBus] (Settings → Check for updates).
  */
+/** Version dismissed with "Later" and the manual checks already run, per process. */
+private var postponedVersion: String? = null
+private var handledForceRequest = 0
+
 @Composable
 fun UpdateHost() {
     val context = LocalContext.current
@@ -56,6 +61,8 @@ fun UpdateHost() {
     var pendingForceCheck by remember { mutableStateOf(false) }
 
     fun check(force: Boolean) {
+        // Say something right away; the request can take a while.
+        if (force) NoticeBus.show(s.extra.checkingUpdates)
         if (checking) {
             // A manual tap during an automatic check must not be swallowed.
             if (force) pendingForceCheck = true
@@ -70,7 +77,8 @@ fun UpdateHost() {
             when {
                 info == null -> if (force) error = s.updateFailed
                 Updater.isNewer(info.version, BuildConfig.VERSION_NAME) -> {
-                    if (!force && UpdatePrefs.skippedVersion(context) == info.version) {
+                    val postponed = !force && info.version == postponedVersion
+                    if (postponed || (!force && UpdatePrefs.skippedVersion(context) == info.version)) {
                         // fall through to a pending manual check below
                     } else {
                         permissionNeeded = false
@@ -89,12 +97,15 @@ fun UpdateHost() {
     fun startUpdate(info: Updater.UpdateInfo) {
         if (!Updater.canInstall(context)) {
             permissionNeeded = true
+            // Go straight to the permission screen; a hint alone needed a second tap.
+            Updater.openInstallPermission(context)
             return
         }
         error = null
         progress = 0f
         downloadJob = scope.launch {
-            val file = Updater.downloadVerified(context, info) { p -> progress = p }
+            // A read finishing after Cancel must not bring the progress bar back.
+            val file = Updater.downloadVerified(context, info) { p -> if (isActive) progress = p }
             // Cancel already reset the dialog; do not report a cancellation as a
             // failed download.
             if (!isActive) return@launch
@@ -104,7 +115,7 @@ fun UpdateHost() {
                 // Clear the update dialog so the error notice is not stacked on
                 // top of it, then revealed again when the notice is closed.
                 available = null
-                error = s.updateFailed
+                error = s.extra4.updateDownloadFailed
             } else {
                 available = null
                 Updater.install(context, file)
@@ -121,7 +132,11 @@ fun UpdateHost() {
     // Manual trigger from Settings.
     val forceRequest by UpdateBus.force.collectAsState()
     LaunchedEffect(forceRequest) {
-        if (forceRequest > 0) check(force = true)
+        // The count survives recreation, so a language change must not replay it.
+        if (forceRequest > handledForceRequest) {
+            handledForceRequest = forceRequest
+            check(force = true)
+        }
     }
 
     available?.let { info ->
@@ -149,6 +164,9 @@ fun UpdateHost() {
             },
             // Dismissed without skipping: it can surface again on a later launch.
             onLater = {
+                // Not again this session, or it came back after every share sheet
+                // and file picker.
+                postponedVersion = info.version
                 permissionNeeded = false
                 available = null
             }
@@ -166,7 +184,7 @@ fun UpdateHost() {
 
     error?.let { message ->
         UpdateNoticeDialog(
-            title = s.updateFailed,
+            title = s.extra4.updateTitle,
             message = message,
             action = s.close,
             onDismiss = { error = null }
