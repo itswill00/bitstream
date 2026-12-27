@@ -2,6 +2,13 @@ package com.bitstream.app.ui.screens.library
 
 import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -758,31 +765,57 @@ private fun LibraryToolbar(
     doneLabel: String
 ) {
     val window = LocalBitWindow.current
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = window.pagePadding)) {
+    // The options scroll; Select and Done stay pinned so they are never off screen.
+    val options = @Composable { rowModifier: Modifier ->
+        Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (selecting) {
+                    SortChip(extra.selectAll, allSelected) { onToggleSelectAll() }
+                    SortChip(extra.removeSelected(selectedCount), selectedCount > 0) {
+                        if (selectedCount > 0) onRemoveSelected()
+                    }
+                } else {
+                    SortChip(extra.librarySortRecent, sort == 0) { onSortChange(0) }
+                    SortChip(extra.librarySortTitle, sort == 1) { onSortChange(1) }
+                    SortChip(extra.librarySortWatched, sort == 2) { onSortChange(2) }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            if (selecting) {
+                SortChip(doneLabel, false) { onDone() }
+            } else {
+                SortChip(extra.selectItems, false) { onSelect() }
+            }
+        }
+    }
+    val search = @Composable { fieldModifier: Modifier ->
         GlassSearchField(
             value = query,
             placeholder = extra.librarySearchHint,
-            onChange = onQueryChange
+            onChange = onQueryChange,
+            modifier = fieldModifier
         )
-        Spacer(Modifier.height(10.dp))
+    }
+    if (window.isCompactLandscape) {
+        // Stacked rows left less than one poster row of a short screen.
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = window.pagePadding),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (selecting) {
-                SortChip(extra.selectAll, allSelected) { onToggleSelectAll() }
-                SortChip(extra.removeSelected(selectedCount), selectedCount > 0) {
-                    if (selectedCount > 0) onRemoveSelected()
-                }
-                SortChip(doneLabel, false) { onDone() }
-            } else {
-                SortChip(extra.librarySortRecent, sort == 0) { onSortChange(0) }
-                SortChip(extra.librarySortTitle, sort == 1) { onSortChange(1) }
-                SortChip(extra.librarySortWatched, sort == 2) { onSortChange(2) }
-                SortChip(extra.selectItems, false) { onSelect() }
-            }
+            search(Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            options(Modifier.weight(1.4f))
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = window.pagePadding)) {
+            search(Modifier)
+            Spacer(Modifier.height(10.dp))
+            options(Modifier.fillMaxWidth())
         }
     }
 }
