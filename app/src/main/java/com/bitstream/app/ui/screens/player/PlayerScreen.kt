@@ -2677,7 +2677,7 @@ fun PlayerScreen(
                 sheets.showSmoothSheet = false
                 resumeAfterSheetIfNeeded()
             }
-            locked -> locked = false
+            locked -> lockHintEpoch++
             isTv -> if (controlsVisible) controlsVisible = false else onBack()
             // The error card has no controls to reveal, so Back leaves at once.
             !controlsVisible && playbackError == null -> bumpControls()
@@ -3255,7 +3255,10 @@ fun PlayerScreen(
                 .windowInsetsPadding(rememberSymmetricSafeDrawing())
                 .padding(16.dp)
         ) {
-            Pressable(onClick = { locked = false }) {
+            Pressable(onClick = {
+                locked = false
+                bumpControls()
+            }) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -3615,16 +3618,16 @@ fun PlayerScreen(
                         try {
                         while (true) {
                             val event = withTimeoutOrNull(45L) { awaitPointerEvent() }
-                            if (event == null) {
-                                if (!longPress && !pinching && mode == 0 && !inSystemGestureEdge &&
-                                    exo.isPlaying && prefs.longPressEnabled &&
-                                    System.currentTimeMillis() - startTime >= 450L
-                                ) {
-                                    longPress = true
-                                    startSpeedBoost()
-                                }
-                                continue
+                            // Checked on every pass: a slightly unsteady finger sends
+                            // events often enough to never leave a quiet gap.
+                            if (!longPress && !pinching && !moved && mode == 0 &&
+                                !inSystemGestureEdge && exo.isPlaying && prefs.longPressEnabled &&
+                                System.currentTimeMillis() - startTime >= 450L
+                            ) {
+                                longPress = true
+                                startSpeedBoost()
                             }
+                            if (event == null) continue
                             // Two or more fingers: pinch to zoom. It takes over from
                             // seek, volume, brightness and the long-press boost.
                             if (event.changes.count { it.pressed } >= 2) {
