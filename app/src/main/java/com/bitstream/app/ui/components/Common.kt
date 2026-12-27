@@ -106,7 +106,9 @@ fun GlassButton(
 ) {
     Pressable(
         onClick = { if (!busy) onClick() },
-        modifier = modifier.glassSurface(RoundedCornerShape(50), tint = tint)
+        modifier = modifier.glassSurface(RoundedCornerShape(50), tint = tint),
+        // Full-width buttons centre their label instead of hugging the start.
+        contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
@@ -138,7 +140,8 @@ fun GhostButton(
 ) {
     Pressable(
         onClick = onClick,
-        modifier = modifier.glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
+        modifier = modifier.glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant),
+        contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),

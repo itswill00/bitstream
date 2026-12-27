@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -57,6 +58,7 @@ fun Pressable(
     modifier: Modifier = Modifier,
     pressedScale: Float = 0.96f,
     onLongClick: (() -> Unit)? = null,
+    contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -118,7 +120,8 @@ fun Pressable(
                         onClick = onClick
                     )
                 }
-            )
+            ),
+        contentAlignment = contentAlignment
     ) {
         content()
     }
