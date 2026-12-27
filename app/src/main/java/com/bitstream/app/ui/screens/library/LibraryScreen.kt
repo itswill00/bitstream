@@ -1165,7 +1165,7 @@ private fun ListCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp)
+                    .padding(start = 6.dp, top = 6.dp, end = 44.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color(0x99000000))
                     .padding(horizontal = 8.dp, vertical = 4.dp)
