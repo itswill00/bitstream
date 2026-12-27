@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.settings
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -206,14 +207,16 @@ private fun SubtitleLangRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted
                 )
+                // Under the text: beside it, a long language name squeezed the
+                // description into a narrow column.
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BitCyan,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelLarge,
-                color = BitCyan,
-                fontWeight = FontWeight.Bold
-            )
         }
     }
 }
@@ -241,10 +244,12 @@ private fun SubtitlePreview(style: SubtitleStyle, height: Dp = 168.dp) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(height)
+            .heightIn(min = height)
             .clip(SmoothCornerShape(16.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF232A40), Color(0xFF0B0D12)))),
-        contentAlignment = Alignment.Center
+            .background(Brush.verticalGradient(listOf(Color(0xFF232A40), Color(0xFF0B0D12))))
+            // Raised like on video, so the Position slider visibly moves it.
+            .padding(top = 8.dp, bottom = 8.dp + (style.elevationDp / 2).dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
         Text(
             text = shown,

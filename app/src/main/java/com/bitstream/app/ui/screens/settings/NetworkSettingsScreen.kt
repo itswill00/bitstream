@@ -3,6 +3,7 @@ package com.bitstream.app.ui.screens.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -591,8 +592,11 @@ private fun InfoLine(label: String, value: String) {
             color = CloudMuted,
             modifier = Modifier.weight(1f)
         )
+        // A weight of its own, so a long value wraps instead of squeezing the label.
         Text(
             text = value,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface
         )
