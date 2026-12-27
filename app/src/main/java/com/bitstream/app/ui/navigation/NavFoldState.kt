@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.navigation
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +12,16 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/** Brings a folded bar back for pages that cannot be scrolled to unfold it. */
+object NavUnfold {
+    var requests by mutableIntStateOf(0)
+        private set
+
+    fun request() {
+        requests++
+    }
+}
 
 /**
  * Tracks whether the glass nav should fold out of the way.

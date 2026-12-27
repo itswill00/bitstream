@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.navigation.NavUnfold
 import com.bitstream.app.ui.theme.CloudMuted
 
 /**
@@ -36,6 +38,8 @@ fun EmptyState(
     action: String? = null,
     onAction: (() -> Unit)? = null
 ) {
+    // Nothing here scrolls, so a folded nav bar could not be swiped back.
+    LaunchedEffect(Unit) { NavUnfold.request() }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

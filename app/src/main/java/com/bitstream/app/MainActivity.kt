@@ -16,6 +16,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.animation.AnimatedContent
@@ -94,6 +95,7 @@ import com.bitstream.app.ui.navigation.Route
 import com.bitstream.app.ui.navigation.SearchRequest
 import com.bitstream.app.ui.navigation.isTabRoot
 import com.bitstream.app.ui.navigation.rememberAppNavigator
+import com.bitstream.app.ui.navigation.NavUnfold
 import com.bitstream.app.ui.navigation.rememberNavFoldState
 import com.bitstream.app.ui.navigation.saveKey
 import com.bitstream.app.ui.screens.player.PipActions
@@ -297,6 +299,9 @@ class MainActivity : ComponentActivity() {
                         // A folded bar always comes back on a tab change, so the
                         // new page never starts with the nav out of reach.
                         LaunchedEffect(nav.tab, navAutoHide, nav.hasOverlay) { navFold.reset() }
+                        LaunchedEffect(navFold) {
+                            snapshotFlow { NavUnfold.requests }.collect { navFold.reset() }
+                        }
                         val foldFraction by animateFloatAsState(
                             targetValue = if (navAutoHide && navFold.isFolded) 1f else 0f,
                             animationSpec = Motion.settle(),
