@@ -78,6 +78,7 @@ import coil3.compose.AsyncImage
 import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
+import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.EpisodeRef
@@ -330,7 +331,8 @@ fun LiveDetailScreen(
             year = response.year,
             isTv = sourceEpisodes.isNotEmpty(),
             seasons = sourceEpisodes.mapNotNull { it.season }.distinct().sorted(),
-            includeStills = sourceEpisodes.any { it.posterUrl.isNullOrBlank() }
+            includeStills = sourceEpisodes.any { it.posterUrl.isNullOrBlank() },
+            appLang = AppLanguage.current(context)
         )
         enriched = true
     }

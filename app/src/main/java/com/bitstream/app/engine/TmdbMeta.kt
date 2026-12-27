@@ -175,8 +175,11 @@ object TmdbMeta {
         year: Int?,
         isTv: Boolean,
         seasons: List<Int>,
-        includeStills: Boolean = true
+        includeStills: Boolean = true,
+        /** App language code; the synopsis and genres are shown in it. */
+        appLang: String = "en"
     ): Enrichment = withContext(Dispatchers.IO) {
+        val lang = TmdbGenres.tmdbLanguage(appLang)
         val clean = title.trim()
         if (clean.isBlank()) return@withContext Enrichment()
         // Stills are fetched per season, so a title opened once with fewer
@@ -186,14 +189,20 @@ object TmdbMeta {
         } else {
             ""
         }
-        val cacheKey = "$clean|$year|$isTv|$includeStills|$seasonKey"
+        val cacheKey = "$clean|$year|$isTv|$includeStills|$seasonKey|$lang"
         cache[cacheKey]?.let { return@withContext it }
 
         val match = catchingCancellation { findBestMatch(clean, isTv, year) }.getOrNull()
             ?: return@withContext Enrichment()
         val (id, tv) = match
 
+        // Cast and related titles stay English: sources are searched by them.
         val details = catchingCancellation { fetchDetails(id, tv) }.getOrNull()
+        val local = if (lang == "en-US" || details == null) {
+            null
+        } else {
+            catchingCancellation { fetchLocalized(id, tv, lang) }.getOrNull()
+        }
         val stills = if (tv && includeStills) {
             catchingCancellation {
                 fetchStills(id, seasons.ifEmpty { listOf(1) })
@@ -205,8 +214,8 @@ object TmdbMeta {
         val enrichment = Enrichment(
             stills = stills,
             actors = details?.cast.orEmpty(),
-            overview = details?.overview,
-            genres = details?.genres.orEmpty(),
+            overview = local?.overview ?: details?.overview,
+            genres = local?.genres?.takeIf { it.isNotEmpty() } ?: details?.genres.orEmpty(),
             suggestions = details?.suggestions.orEmpty()
         )
         // A failed details request is transient; caching an empty result would
@@ -271,6 +280,23 @@ object TmdbMeta {
         return match
     }
 
+    private suspend fun fetchLocalized(id: Int, tv: Boolean, lang: String): Details {
+        val root = getJson("${if (tv) "tv" else "movie"}/$id", mapOf("language" to lang))
+        return Details(
+            cast = emptyList(),
+            overview = root.optString("overview").takeIf { it.isNotBlank() },
+            genres = genreNames(root),
+            suggestions = emptyList()
+        )
+    }
+
+    private fun genreNames(root: JSONObject): List<String> =
+        root.optJSONArray("genres")?.let { array ->
+            (0 until array.length()).mapNotNull {
+                array.optJSONObject(it)?.optString("name")?.takeIf { name -> name.isNotBlank() }
+            }
+        }.orEmpty()
+
     private suspend fun fetchDetails(id: Int, tv: Boolean): Details {
         val kind = if (tv) "tv" else "movie"
         val root = getJson(
@@ -299,11 +325,7 @@ object TmdbMeta {
             }
         }
 
-        val genres = root.optJSONArray("genres")?.let { array ->
-            (0 until array.length()).mapNotNull {
-                array.optJSONObject(it)?.optString("name")?.takeIf { name -> name.isNotBlank() }
-            }
-        }.orEmpty()
+        val genres = genreNames(root)
 
         val suggestions = root.optJSONObject("recommendations")?.optJSONArray("results")?.let { array ->
             (0 until array.length()).mapNotNull { i ->
