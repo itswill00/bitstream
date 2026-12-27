@@ -426,7 +426,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
 
     // Order and filtering use the state from the last list request, so a toggle
     // does not move or remove the row under the finger.
-    val orderedEnabled = remember(apis, providerSort, providerFilter, query) { enabledSet }
+    var bulkChanges by remember { mutableIntStateOf(0) }
+    val orderedEnabled =
+        remember(apis, providerSort, providerFilter, query, bulkChanges) { enabledSet }
     val providerItems = remember(
         apis, orderedEnabled, pluginNames, providerSort, providerFilter, query, builtInLabel,
         filters.providerLanguages, filters.providerTypes, typeGroups, providerSearchIndex
@@ -642,6 +644,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         if (names.isEmpty()) return
         ProviderPrefs.setEnabledAll(names, enabled, context)
         HomeFeedCache.clear(context)
+        bulkChanges++
         clearSelection()
     }
 
