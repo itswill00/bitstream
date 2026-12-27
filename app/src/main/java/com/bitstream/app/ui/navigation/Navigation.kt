@@ -201,6 +201,8 @@ class AppNavigator internal constructor(
         // must not stack a page on itself: Back would then compose it twice under
         // one saved-state key, which crashes.
         if (route.saveKey == current.saveKey) return
+        // Search pages get a new id every time, so a double tap needs its own check.
+        if (route is Route.SearchPage && current is Route.SearchPage) return
         direction = 1
         overlay.add(route)
     }
