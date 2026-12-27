@@ -346,6 +346,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     pickerAddSubtitles = "Tambah subtitle",
     pickerAdjust = "Sesuaikan",
     sourceFilter = "Saring resolusi",
+    subtitleAdded = "Subtitle ditambahkan",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

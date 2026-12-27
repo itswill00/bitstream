@@ -2200,12 +2200,10 @@ fun PlayerScreen(
         }
     }
 
-    fun importSubtitleLink(raw: String) {
+    /** False when [raw] is not a link, so the dialog keeps it for editing. */
+    fun importSubtitleLink(raw: String): Boolean {
         val link = raw.trim()
-        if (link.isBlank()) {
-            resumeAfterSheetIfNeeded()
-            return
-        }
+        if (link.isBlank()) return false
         // Only an actual URL can be fetched later; anything else would become a
         // selected track that renders nothing, so reject it up front.
         val looksLikeUrl = link.startsWith("http://") || link.startsWith("https://") ||
@@ -2218,6 +2216,7 @@ fun PlayerScreen(
         downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, link)
         chooseSubtitle(link, s.extra.subtitleImported, null)
         resumeAfterSheetIfNeeded()
+        return true
     }
 
     // Re-assert the choice whenever the tracks are rebuilt (sync/uppercase
@@ -4114,7 +4113,7 @@ fun PlayerScreen(
                     // The downloaded track's media id is its URL; select it by key.
                     chooseSubtitle(url, lang.ifBlank { s.subtitles }, lang.ifBlank { null })
                     sheets.showDownloadSheet = false
-                    Toast.makeText(context, s.done, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, s.extra4.subtitleAdded, Toast.LENGTH_SHORT).show()
                     resumeAfterSheetIfNeeded()
                 }
             )
@@ -4130,12 +4129,14 @@ fun PlayerScreen(
                     resumeAfterSheetIfNeeded()
                 }
             ) {
-                DownloadField(sheets.importLink, s.extra.subtitleImportLinkHint) { sheets.importLink = it }
-                Spacer(Modifier.height(12.dp))
-                GhostPill(s.add) {
-                    importSubtitleLink(sheets.importLink)
-                    sheets.showImportLinkSheet = false
+                val submit: () -> Unit = {
+                    if (importSubtitleLink(sheets.importLink)) sheets.showImportLinkSheet = false
                 }
+                DownloadField(sheets.importLink, s.extra.subtitleImportLinkHint, onSubmit = submit) {
+                    sheets.importLink = it
+                }
+                Spacer(Modifier.height(12.dp))
+                GhostPill(s.add, submit)
             }
         }
 
@@ -5553,6 +5554,8 @@ private fun SubtitleDownloadSheet(
         val preferred = SettingsPrefs.preferredSubtitleLang(context)
         listOfNotNull(preferred, Locale.getDefault().language, "en", "es", "fr", "de", "ar", "id")
             .filter { it.isNotBlank() }
+            // Android may report Indonesian as "in"; keep one chip per language.
+            .map { SubtitleLanguages.normalize(it) ?: it }
             .distinct()
             .take(7)
     }
@@ -5564,6 +5567,7 @@ private fun SubtitleDownloadSheet(
         if (busy) return
         busy = true
         error = null
+        hits = emptyList()
         scope.launch {
             val imdb = catchingCancellation {
                 TmdbMeta.imdbId(query.trim(), year, isTv)
@@ -5599,9 +5603,9 @@ private fun SubtitleDownloadSheet(
         panel = {
             item { PickerSectionLabel(s.search) }
             item { Spacer(Modifier.height(8.dp)) }
-            item { DownloadField(query, s.search) { query = it } }
+            item { DownloadField(query, s.search, onSubmit = ::runSearch) { query = it } }
             item { Spacer(Modifier.height(8.dp)) }
-            item { DownloadField(language, languageHint) { language = it } }
+            item { DownloadField(language, languageHint, onSubmit = ::runSearch) { language = it } }
             item { Spacer(Modifier.height(6.dp)) }
             item {
                 Row(
@@ -5610,7 +5614,10 @@ private fun SubtitleDownloadSheet(
                 ) {
                     (listOf("") + languageChips).forEach { code ->
                         val label = if (code.isEmpty()) s.all else flagForLanguage(code) ?: code.uppercase()
-                        LangChip(label = label, selected = language.trim() == code) { language = code }
+                        LangChip(label = label, selected = language.trim() == code) {
+                            language = code
+                            runSearch()
+                        }
                     }
                 }
             }
@@ -5691,7 +5698,7 @@ private fun SubtitleDownloadSheet(
                                         )
                                         error = if (hit.providerId == OpenSubtitlesSource.id) {
                                             // Most common cause: not signed in.
-                                            s.osHint
+                                            "${s.extra.subtitleDownloadFailed} ${s.osHint}"
                                         } else {
                                             s.extra.subtitleDownloadFailed
                                         }
@@ -5783,7 +5790,12 @@ private fun SubtitleResultRow(
 }
 
 @Composable
-private fun DownloadField(value: String, placeholder: String, onChange: (String) -> Unit) {
+private fun DownloadField(
+    value: String,
+    placeholder: String,
+    onSubmit: (() -> Unit)? = null,
+    onChange: (String) -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -5798,6 +5810,10 @@ private fun DownloadField(value: String, placeholder: String, onChange: (String)
             value = value,
             onValueChange = onChange,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                imeAction = if (onSubmit != null) ImeAction.Search else ImeAction.Default
+            ),
+            keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),
             textStyle = TextStyle(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize

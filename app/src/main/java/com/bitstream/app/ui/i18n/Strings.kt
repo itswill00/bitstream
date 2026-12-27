@@ -992,6 +992,7 @@ data class BitStringsExtra4(
     val pickerAddSubtitles: String = "Add subtitles",
     val pickerAdjust: String = "Adjust",
     val sourceFilter: String = "Filter by resolution",
+    val subtitleAdded: String = "Subtitle added",
 )
 
 val EnglishStrings = BitStrings(
