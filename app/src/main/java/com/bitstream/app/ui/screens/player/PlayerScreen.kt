@@ -4101,6 +4101,7 @@ fun PlayerScreen(
                         )
                     }.onFailure {
                         Toast.makeText(context, s.extra4.noFilePicker, Toast.LENGTH_LONG).show()
+                        resumeAfterSheetIfNeeded()
                     }
                 },
                 onDownload = {
