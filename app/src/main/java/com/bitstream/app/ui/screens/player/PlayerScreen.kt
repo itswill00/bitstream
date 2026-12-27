@@ -2197,6 +2197,7 @@ fun PlayerScreen(
             }.getOrElse { Uri.fromFile(copied).toString() }
             downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, url)
             chooseSubtitle(url, s.extra.subtitleImported, null)
+            Toast.makeText(context, s.extra4.subtitleAdded, Toast.LENGTH_SHORT).show()
             resumeAfterSheetIfNeeded()
         }
     }
@@ -2215,6 +2216,7 @@ fun PlayerScreen(
         }
         downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, link)
         chooseSubtitle(link, s.extra.subtitleImported, null)
+        Toast.makeText(context, s.extra4.subtitleAdded, Toast.LENGTH_SHORT).show()
         resumeAfterSheetIfNeeded()
         return true
     }
