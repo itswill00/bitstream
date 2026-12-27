@@ -1245,6 +1245,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             onAdded = {
                 showAddRepo = false
                 version++
+                // The cached catalog does not know the new repository yet.
+                ProviderCatalogCache.clear()
                 catalogRevision++
                 HomeFeedCache.clear(context)
                 Engine.resync(context)
@@ -1263,6 +1265,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             },
             onChanged = {
                 version++
+                ProviderCatalogCache.clear()
                 catalogRevision++
                 HomeFeedCache.clear(context)
                 Engine.resync(context)
