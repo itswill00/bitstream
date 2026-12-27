@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
@@ -145,6 +146,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.Motion
@@ -302,12 +304,6 @@ class MainActivity : ComponentActivity() {
                         // A popped page starts fresh next time instead of
                         // restoring the scroll position of its last visit.
                         var openKeys by remember { mutableStateOf(nav.overlayKeys) }
-                        LaunchedEffect(nav.overlayKeys) {
-                            val now = nav.overlayKeys
-                            openKeys.filterNot { it in now }
-                                .forEach(destinationState::removeState)
-                            openKeys = now
-                        }
                         // Effects can be turned off in Settings; the revision read
                         // makes the nav and the backdrop react without a restart.
                         val interfaceRevision = InterfacePrefs.revision
@@ -552,6 +548,24 @@ class MainActivity : ComponentActivity() {
                                 targetState = nav.current,
                                 label = "route"
                             )
+                            // A popped page starts fresh next time instead of
+                            // restoring where it was. Its state can only be dropped
+                            // once it has left the composition, after the transition.
+                            LaunchedEffect(nav.overlayKeys) {
+                                val now = nav.overlayKeys
+                                val popped = openKeys.filterNot { it in now }
+                                if (popped.isEmpty()) {
+                                    openKeys = now
+                                    return@LaunchedEffect
+                                }
+                                snapshotFlow {
+                                    routeTransition.currentState == routeTransition.targetState &&
+                                        routeTransition.currentState == nav.current
+                                }.first { it }
+                                repeat(2) { withFrameNanos { } }
+                                popped.forEach(destinationState::removeState)
+                                openKeys = now
+                            }
                             // While a page is still sliding it stays composed, and
                             // a preview of it would reuse its saved-state key and
                             // crash, so the preview waits for the page to settle.
