@@ -17,3 +17,10 @@ fun foldForSearch(value: String): String =
         .replace(NonWord, " ")
         .trim()
         .lowercase()
+
+/**
+ * Whether folded text contains the folded [query], also across word breaks, so
+ * "spiderman" finds "Spider-Man".
+ */
+fun String.matchesFolded(query: String): Boolean =
+    contains(query) || replace(" ", "").contains(query.replace(" ", ""))

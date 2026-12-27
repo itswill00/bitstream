@@ -85,6 +85,7 @@ import com.bitstream.app.ui.components.ProgressTrack
 import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.SwipeToRemove
 import com.bitstream.app.ui.components.foldForSearch
+import com.bitstream.app.ui.components.matchesFolded
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.watchlistActions
 import com.bitstream.app.ui.components.typeLabel
@@ -172,7 +173,7 @@ fun LibraryScreen(
         } else {
             listEntries.filter { entry ->
                 val fields = listSearchIndex[entry.key] ?: return@filter false
-                fields.first.contains(q) || fields.second.contains(q)
+                fields.first.matchesFolded(q) || fields.second.matchesFolded(q)
             }
         }
         when (listSort) {

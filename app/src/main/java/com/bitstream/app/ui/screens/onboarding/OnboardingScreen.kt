@@ -98,6 +98,7 @@ import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.rememberHaptics
 import com.bitstream.app.ui.components.findActivity
 import com.bitstream.app.ui.components.foldForSearch
+import com.bitstream.app.ui.components.matchesFolded
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
@@ -472,7 +473,7 @@ private fun SourcesStep(
             providers.filter { provider ->
                 providerSearchIndex["${provider.internalName}|${provider.repoUrl}"]
                     .orEmpty()
-                    .any { it.contains(foldedQuery) }
+                    .any { it.matchesFolded(foldedQuery) }
             }
         }
     }

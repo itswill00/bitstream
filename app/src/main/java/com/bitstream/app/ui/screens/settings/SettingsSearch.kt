@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
 import com.bitstream.app.ui.components.foldForSearch
+import com.bitstream.app.ui.components.matchesFolded
 import com.bitstream.app.ui.i18n.BitStrings
 
 internal enum class SettingsSection {
@@ -27,7 +28,7 @@ internal object SettingsSearch {
         return listOf(
             s.appName, "about", "version", "telegram",
             s.extra2.telegramTitle, s.extra2.telegramChannel, s.extra2.telegramSupport
-        ).any { foldForSearch(it).contains(folded) }
+        ).any { foldForSearch(it).matchesFolded(folded) }
     }
 
     fun visible(
@@ -39,7 +40,7 @@ internal object SettingsSearch {
         if (query.isBlank()) return true
         val folded = foldForSearch(query)
         fun hit(vararg texts: String) =
-            texts.any { foldForSearch(it).contains(folded) }
+            texts.any { foldForSearch(it).matchesFolded(folded) }
 
         return when (section) {
             SettingsSection.PLAYBACK -> hit(

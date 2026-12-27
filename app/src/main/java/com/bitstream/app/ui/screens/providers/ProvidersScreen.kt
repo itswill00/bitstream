@@ -85,6 +85,7 @@ import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.ShimmerProviderRows
 import com.bitstream.app.ui.components.foldForSearch
+import com.bitstream.app.ui.components.matchesFolded
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.LocalStrings
@@ -442,7 +443,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 typeGroups
             )
             val matchesQuery = q.isBlank() ||
-                providerSearchIndex[api.name].orEmpty().any { it.contains(q) }
+                providerSearchIndex[api.name].orEmpty().any { it.matchesFolded(q) }
             matchesFilter && matchesLanguage && matchesType && matchesQuery
         }
         val sorted = when (providerSort) {
@@ -520,7 +521,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         val filtered = installedPlugins.filter { plugin ->
             val meta = catalogByInternal[plugin.internalName]
             val matchesQuery = q.isBlank() ||
-                installedSearchIndex[plugin.path]?.contains(q) == true
+                installedSearchIndex[plugin.path]?.matchesFolded(q) == true
             val matchesLanguage = filters.extensionLanguages.isEmpty() ||
                 sourceLanguageKey(meta?.language) in filters.extensionLanguages
             val matchesType = matchesSourceTypeFilter(
@@ -584,7 +585,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 typeGroups
             )
             val matchesQuery = q.isBlank() ||
-                catalogSearchIndex[provider.internalName].orEmpty().any { it.contains(q) }
+                catalogSearchIndex[provider.internalName].orEmpty().any { it.matchesFolded(q) }
             matchesFilter && matchesLanguage && matchesType && matchesQuery
         }
         when (extensionSort) {
