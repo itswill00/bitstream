@@ -1,6 +1,8 @@
 package com.bitstream.app.ui.screens.providers
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -327,7 +329,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
 
     // Each tab is its own list; start it at the top instead of keeping the
     // previous tab's scroll offset.
+    // Saved, so coming back to Sources keeps the scroll position.
+    var shownTab by rememberSaveable { mutableIntStateOf(tab) }
     LaunchedEffect(tab) {
+        if (tab == shownTab) return@LaunchedEffect
+        shownTab = tab
         keptStates = emptyMap()
         listState.requestScrollToItem(0)
     }
