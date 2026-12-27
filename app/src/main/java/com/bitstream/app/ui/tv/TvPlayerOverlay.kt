@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.tv
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -128,10 +130,12 @@ fun TvPlayerControls(
     ) {
         var position by remember { mutableLongStateOf(0L) }
         var duration by remember { mutableLongStateOf(0L) }
+        var live by remember { mutableStateOf(false) }
         LaunchedEffect(exo) {
             while (true) {
                 position = exo.currentPosition.coerceAtLeast(0L)
                 duration = exo.duration.coerceAtLeast(0L)
+                live = exo.isCurrentMediaItemLive
                 delay(250)
             }
         }
@@ -234,7 +238,19 @@ fun TvPlayerControls(
                     .fillMaxWidth()
                     .padding(horizontal = TvDimens.OverscanHorizontal, vertical = 26.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (live) {
+                    // A live stream has no length to show or scrub.
+                    Text(
+                        text = s.extra3.liveBadge,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xCCB3261E))
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                    )
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = formatTvTime(position),
                         style = MaterialTheme.typography.labelLarge,
@@ -257,7 +273,9 @@ fun TvPlayerControls(
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -359,16 +377,17 @@ private fun TvActionButton(
 ) {
     TvFocusable(
         onClick = onClick,
-        modifier = Modifier.width(124.dp),
+        modifier = Modifier.width(124.dp).fillMaxHeight(),
         shape = RoundedCornerShape(14.dp),
         focusedScale = 1.05f
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .background(if (active) Color(0xE61A1D26) else Color(0xCC12141A))
                 .padding(horizontal = 8.dp, vertical = 9.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 painter = painterResource(iconRes),
@@ -383,8 +402,17 @@ private fun TvActionButton(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 fontSize = 15.sp,
-                maxLines = 1,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 overflow = TextOverflow.Ellipsis
+            )
+            // A mark that shows when the option is in use, such as subtitles.
+            Spacer(Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(width = 18.dp, height = 3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (active) CloudWhite else Color.Transparent)
             )
         }
     }
