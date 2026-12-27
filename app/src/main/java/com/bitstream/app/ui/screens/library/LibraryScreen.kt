@@ -1076,14 +1076,15 @@ private fun ContinueRow(
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2
                 )
+                // The episode first: a long source name must not cut it off.
                 val meta = listOfNotNull(
-                    entry.apiName?.takeIf { it.isNotBlank() },
                     if (entry.season != null && entry.episode != null) {
                         extra.episodeLabel(entry.season, entry.episode)
                     } else {
                         null
                     },
-                    timeAgo(extra, entry.updatedAt)
+                    timeAgo(extra, entry.updatedAt),
+                    entry.apiName?.takeIf { it.isNotBlank() }
                 ).joinToString(" · ")
                 Spacer(Modifier.height(3.dp))
                 Text(
