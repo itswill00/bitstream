@@ -1,6 +1,9 @@
 package com.bitstream.app.ui.components
 
 import com.bitstream.app.ui.i18n.LocalStrings
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +64,7 @@ fun GlassSearchField(
     val s = LocalStrings.current
     val isTv = LocalIsTv.current
     var focused by remember { mutableStateOf(false) }
+    val input = remember { FocusRequester() }
     val shape = SmoothCornerShape(18.dp)
     Row(
         modifier = modifier
@@ -75,6 +79,8 @@ fun GlassSearchField(
             )
             .clip(shape)
             .background(InkSurfaceVariant)
+            // Same height with and without the clear button.
+            .heightIn(min = 44.dp)
             .padding(start = 16.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -119,6 +125,7 @@ fun GlassSearchField(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(input)
                     // The label only while empty, or it hides the typed text from TalkBack.
                     .then(if (value.isEmpty()) Modifier.semantics { contentDescription = placeholder } else Modifier)
             )
@@ -128,7 +135,9 @@ fun GlassSearchField(
             Pressable(
                 onClick = {
                     onChange("")
-                    focusManager.clearFocus()
+                    // The keyboard stays as it was, ready for a new query. A
+                    // remote needs somewhere to go once this button is gone.
+                    if (isTv) input.requestFocus()
                 },
                 modifier = Modifier.semantics { contentDescription = s.clear }
             ) {
