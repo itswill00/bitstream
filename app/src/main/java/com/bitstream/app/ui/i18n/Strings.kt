@@ -1010,6 +1010,9 @@ data class BitStringsExtra4(
     val genreNotFound: (String) -> String = { n -> "No genre called $n, showing all" },
     val downloadStarted: String = "Download started. Find it in Library.",
     val noFilePicker: String = "No app on this device can pick files",
+    val durationDays: (Int) -> String = { n -> "${n}d" },
+    val durationHours: (Int) -> String = { n -> "${n}h" },
+    val durationMinutes: (Int) -> String = { n -> "${n}m" },
 )
 
 val EnglishStrings = BitStrings(

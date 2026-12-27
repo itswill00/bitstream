@@ -584,7 +584,7 @@ fun RemotePosterCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = String.format(Locale.US, "%.1f", rating),
+                        text = String.format(Locale.getDefault(), "%.1f", rating),
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold

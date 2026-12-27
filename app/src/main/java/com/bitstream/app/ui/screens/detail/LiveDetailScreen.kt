@@ -127,6 +127,7 @@ import com.bitstream.app.ui.components.ShimmerDetail
 import com.bitstream.app.ui.components.shareTitle
 import com.bitstream.app.ui.components.typeLabel
 import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.i18n.BitStrings
 import com.bitstream.app.ui.i18n.BitStringsExtra2
 import com.bitstream.app.ui.i18n.LocalStrings
 import com.bitstream.app.ui.theme.BitBlue
@@ -172,7 +173,7 @@ import coil3.request.ImageRequest
 import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.EpisodeResponse
 import com.lagradost.cloudstream3.ShowStatus
-import java.text.SimpleDateFormat
+import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -517,7 +518,7 @@ fun LiveDetailScreen(
             .map { it.trim() }
             .firstOrNull { it.isNotBlank() && !it.equals(response.name, ignoreCase = true) }
     }
-    val runtimeText = response.duration?.takeIf { it > 0 }?.let { formatRuntime(it) }
+    val runtimeText = response.duration?.takeIf { it > 0 }?.let { formatRuntime(it, s) }
     val statusText = (response as? EpisodeResponse)?.showStatus?.let { showStatus ->
         when (showStatus) {
             ShowStatus.Ongoing -> s.extra2.statusOngoing
@@ -525,7 +526,7 @@ fun LiveDetailScreen(
         }
     }
     val ratingValue = response.score?.toDouble(10)?.takeIf { it >= 0.1 }
-    val ratingText = ratingValue?.let { String.format(Locale.US, "%.1f", it) }
+    val ratingText = ratingValue?.let { String.format(Locale.getDefault(), "%.1f", it) }
     val genres = remember(response, enrichment) {
         val fromProvider = response.tags.orEmpty().filter { it.isNotBlank() }
         (if (fromProvider.isNotEmpty()) fromProvider else enrichment.genres)
@@ -573,7 +574,7 @@ fun LiveDetailScreen(
     val trailerUrl = response.trailers.firstOrNull { it.extractorUrl.isNotBlank() }?.extractorUrl
     val nextAiringText = (response as? EpisodeResponse)?.nextAiring?.let { airing ->
         val waitMs = airing.unixTime * 1000L - System.currentTimeMillis()
-        if (waitMs <= 0) null else s.extra2.nextEpisodeIn(formatAiring(waitMs))
+        if (waitMs <= 0) null else s.extra2.nextEpisodeIn(formatAiring(waitMs, s))
     }
     val watchLabel = when {
         response.comingSoon -> s.extra2.comingSoon
@@ -1095,7 +1096,7 @@ fun LiveDetailScreen(
                     name = episode.name
                         ?: "${s.extra2.episodeTag} ${episode.episode ?: fallbackNumber}",
                     busy = resolving && sheetData == episode.data,
-                    duration = formatRuntime(episode.runTime),
+                    duration = formatRuntime(episode.runTime, s),
                     airDate = formatAirDate(episode.date),
                     rating = episode.score?.toDouble(10)?.takeIf { it >= 0.1 },
                     posterUrl = episode.posterUrl?.takeIf { it.isNotBlank() }
@@ -1489,14 +1490,15 @@ private fun stripHtml(text: String): String =
         .trim()
 
 /** Episode runtime: providers give minutes (CloudStream multiplies by 60). */
-private fun formatRuntime(minutes: Int?): String {
+private fun formatRuntime(minutes: Int?, s: BitStrings): String {
     if (minutes == null || minutes <= 0) return ""
     val h = minutes / 60
     val m = minutes % 60
+    val units = s.extra4
     return when {
-        h > 0 && m > 0 -> "${h}h ${m}m"
-        h > 0 -> "${h}h"
-        else -> "${minutes}m"
+        h > 0 && m > 0 -> "${units.durationHours(h)} ${units.durationMinutes(m)}"
+        h > 0 -> units.durationHours(h)
+        else -> units.durationMinutes(minutes)
     }
 }
 
@@ -1657,7 +1659,7 @@ private fun EpisodeRow(
                             )
                             Spacer(Modifier.width(3.dp))
                             Text(
-                                text = String.format(Locale.US, "%.1f", rating),
+                                text = String.format(Locale.getDefault(), "%.1f", rating),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = CloudMuted,
                                 fontWeight = FontWeight.SemiBold
@@ -1996,10 +1998,10 @@ private data class SimilarItem(
     val live: LiveResult? = null
 )
 
-private val airDateFormat = object : ThreadLocal<Pair<Locale, SimpleDateFormat>>() {
-    override fun initialValue(): Pair<Locale, SimpleDateFormat> {
+private val airDateFormat = object : ThreadLocal<Pair<Locale, DateFormat>>() {
+    override fun initialValue(): Pair<Locale, DateFormat> {
         val locale = Locale.getDefault()
-        return locale to SimpleDateFormat("d MMM yyyy", locale)
+        return locale to DateFormat.getDateInstance(DateFormat.MEDIUM, locale)
     }
 }
 
@@ -2013,7 +2015,7 @@ private fun formatAirDate(date: Long?): String {
         val format = if (cached.first == locale) {
             cached.second
         } else {
-            SimpleDateFormat("d MMM yyyy", locale).also {
+            DateFormat.getDateInstance(DateFormat.MEDIUM, locale).also {
                 airDateFormat.set(locale to it)
             }
         }
@@ -2022,15 +2024,16 @@ private fun formatAirDate(date: Long?): String {
 }
 
 /** "3d 4h", "5h 10m" or "42m" until the next episode airs. */
-private fun formatAiring(waitMs: Long): String {
+private fun formatAiring(waitMs: Long, s: BitStrings): String {
     val totalMinutes = (waitMs + 59_999L) / 60_000L
     val days = totalMinutes / (60L * 24L)
     val hours = (totalMinutes % (60L * 24L)) / 60L
     val minutes = totalMinutes % 60L
+    val units = s.extra4
     return when {
-        days > 0 -> "${days}d ${hours}h"
-        hours > 0 -> "${hours}h ${minutes}m"
-        else -> "${minutes}m"
+        days > 0 -> "${units.durationDays(days.toInt())} ${units.durationHours(hours.toInt())}"
+        hours > 0 -> "${units.durationHours(hours.toInt())} ${units.durationMinutes(minutes.toInt())}"
+        else -> units.durationMinutes(minutes.toInt())
     }
 }
 

@@ -91,7 +91,7 @@ fun TvPosterCard(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = String.format(java.util.Locale.US, "%.1f", rating),
+                            text = String.format(java.util.Locale.getDefault(), "%.1f", rating),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold
