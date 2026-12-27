@@ -72,6 +72,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.zIndex
+import com.bitstream.app.ui.tv.TvMinimalScroll
+import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
@@ -951,7 +953,7 @@ private fun RouteDestination(
             Route.Logs -> LogsScreen(onBack = { nav.back() })
             Route.BugReport -> BugReportScreen(onBack = { nav.back() })
 
-            is Route.LiveDetail -> LiveDetailScreen(
+            is Route.LiveDetail -> TvMinimalScroll { LiveDetailScreen(
                 apiName = route.apiName,
                 url = route.url,
                 onBack = { nav.back() },
@@ -967,7 +969,7 @@ private fun RouteDestination(
                     nav.push(Route.SearchPage(System.nanoTime()))
                 },
                 onPlay = { request -> nav.push(request.toRoute()) }
-            )
+            ) }
 
             is Route.SearchPage -> SearchScreen(
                 onOpenLive = { api, url -> nav.push(Route.LiveDetail(api, url)) },
