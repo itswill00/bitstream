@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.Canvas
@@ -230,7 +231,9 @@ fun SectionHeader(
             color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleLarge,
             maxLines = 1,
-            modifier = Modifier.weight(1f, fill = false)
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .semantics { heading() }
         )
         if (action != null) {
             Spacer(Modifier.width(12.dp))

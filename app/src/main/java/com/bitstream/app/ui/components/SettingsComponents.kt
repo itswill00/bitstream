@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -386,7 +387,8 @@ fun SettingsPageHeader(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
             )
             if (!desc.isNullOrBlank()) {
                 Text(
