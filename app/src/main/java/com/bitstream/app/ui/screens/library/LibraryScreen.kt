@@ -375,9 +375,9 @@ fun LibraryScreen(
                 ) {
                     gridItemsIndexed(continueEntries, key = { _, e -> e.key }) { _, entry ->
                         val remove = {
-                            WatchStore.remove(context, entry.key)
+                            val removed = WatchStore.removeTitle(context, entry.title)
                             NoticeBus.show(extra.removedFromContinue, extra.undo) {
-                                WatchStore.save(context, entry)
+                                removed.forEach { WatchStore.save(context, it) }
                             }
                         }
                         SwipeToRemove(onRemove = remove) {

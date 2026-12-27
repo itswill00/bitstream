@@ -131,7 +131,22 @@ object WatchStore {
                 it.positionMs >= MIN_PROGRESS_MS && !it.isFinished &&
                     com.bitstream.app.engine.nsfwContentVisible(it.apiName, it.type, it.isNsfw)
             }
-            .distinctBy { it.title.trim().lowercase() }
+            .distinctBy { titleKey(it.title) }
+
+    private fun titleKey(title: String) = title.trim().lowercase()
+
+    /**
+     * Removes every saved entry for this title, so another source's older copy does
+     * not take its place in Continue watching. Returns them for Undo.
+     */
+    fun removeTitle(ctx: Context, title: String): List<WatchEntry> = runCatching {
+        synchronized(lock) {
+            val key = titleKey(title)
+            val (removed, kept) = all(ctx).partition { titleKey(it.title) == key }
+            if (removed.isNotEmpty()) persist(ctx, kept)
+            removed
+        }
+    }.getOrDefault(emptyList())
 
     fun get(ctx: Context, key: String): WatchEntry? = all(ctx).firstOrNull { it.key == key }
 

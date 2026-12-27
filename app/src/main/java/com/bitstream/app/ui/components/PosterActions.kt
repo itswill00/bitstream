@@ -70,9 +70,9 @@ fun continueWatchingActions(entry: WatchEntry): List<MediaAction> {
     val context = LocalContext.current
     return listOfNotNull(
         MediaAction(label = s.extra4.removeFromContinue, icon = R.drawable.ic_remove) {
-            WatchStore.remove(context, entry.key)
+            val removed = WatchStore.removeTitle(context, entry.title)
             NoticeBus.show(s.extra.removedFromContinue, s.extra.undo) {
-                WatchStore.save(context, entry)
+                removed.forEach { WatchStore.save(context, it) }
             }
         },
         // The entry's own url is the stream, which is signed and useless to
