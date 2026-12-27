@@ -341,6 +341,11 @@ private val EXTRA4_ID = BitStringsExtra4(
     errorDetailsCopied = "Detail error disalin",
     removeFromContinue = "Hapus dari Lanjutkan menonton",
     bugReportCopied = "Laporan lengkap disalin. Tempel di isian issue.",
+    rewindSeconds = { "Mundur $it detik" },
+    forwardSeconds = { "Maju $it detik" },
+    pickerAddSubtitles = "Tambah subtitle",
+    pickerAdjust = "Sesuaikan",
+    sourceFilter = "Saring resolusi",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

@@ -62,7 +62,8 @@ fun PlayerSeekBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(26.dp)
+            // Tall enough to hit; a near miss fell through to the swipe gestures.
+            .height(36.dp)
             .semantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)

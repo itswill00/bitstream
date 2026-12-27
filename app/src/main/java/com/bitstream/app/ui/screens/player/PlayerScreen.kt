@@ -1,5 +1,10 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
@@ -2968,17 +2973,19 @@ fun PlayerScreen(
                     )
             ) {
                 if (prefs.showPlayerProgress) {
-                    PlayerProgressRow(
-                        exo = exo,
-                        onScrub = { seekPreviewMs = it },
-                        onSeek = {
-                            exo.seekTo(it)
-                            controlsEpoch++
-                        }
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        PlayerProgressRow(
+                            exo = exo,
+                            onScrub = { seekPreviewMs = it },
+                            onSeek = {
+                                exo.seekTo(it)
+                                controlsEpoch++
+                            }
+                        )
+                    }
                 }
                 if (prefs.showPlayerLock || prefs.showPlayerChips) {
-                    Spacer(Modifier.height(if (playerWindow.isCompactLandscape) 6.dp else 10.dp))
+                    Spacer(Modifier.height(if (playerWindow.isCompactLandscape) 2.dp else 6.dp))
                     PlayerActionBar(
                         screenActions = {
                             if (prefs.showPlayerLock) {
@@ -3260,26 +3267,30 @@ fun PlayerScreen(
             exit = fadeOut(Motion.fade(Motion.Exit)),
             modifier = Modifier.align(Alignment.Center)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SeekHoldButton(
-                    icon = R.drawable.ic_player_replay,
-                    contentDescription = s.extra.rewind,
-                    direction = -1,
-                    stepMs = prefs.doubleTapMs.toLong()
-                ) { seekBy(it); controlsEpoch++ }
-                PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
-                    Util.handlePlayPauseButtonAction(exo)
-                    bumpControls()
+            // Rewind stays left and forward right in right-to-left layouts, like
+            // the timeline below.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SeekHoldButton(
+                        icon = R.drawable.ic_player_replay,
+                        contentDescription = s.extra4.rewindSeconds(prefs.doubleTapMs / 1000),
+                        direction = -1,
+                        stepMs = prefs.doubleTapMs.toLong()
+                    ) { seekBy(it); controlsEpoch++ }
+                    PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
+                        Util.handlePlayPauseButtonAction(exo)
+                        bumpControls()
+                    }
+                    SeekHoldButton(
+                        icon = R.drawable.ic_player_forward,
+                        contentDescription = s.extra4.forwardSeconds(prefs.doubleTapMs / 1000),
+                        direction = 1,
+                        stepMs = prefs.doubleTapMs.toLong()
+                    ) { seekBy(it); controlsEpoch++ }
                 }
-                SeekHoldButton(
-                    icon = R.drawable.ic_player_forward,
-                    contentDescription = s.extra.forward,
-                    direction = 1,
-                    stepMs = prefs.doubleTapMs.toLong()
-                ) { seekBy(it); controlsEpoch++ }
             }
         }
     }
@@ -4790,6 +4801,13 @@ private fun SeekHoldButton(
             .scale(scale)
             .glassSurface(RoundedCornerShape(50), tint = Color(0x73000000))
             .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(50))
+            .semantics {
+                role = Role.Button
+                onClick {
+                    onSeek(direction * stepMs)
+                    true
+                }
+            }
             .pointerInput(direction, stepMs) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -5768,7 +5786,11 @@ private fun PlayerProgressRow(
         enabled = seekable,
         contentDescription = s.extra.playbackSeek,
         onScrub = onScrub,
-        onSeek = onSeek
+        onSeek = {
+            // Show the target at once instead of snapping back until the next poll.
+            position = it
+            onSeek(it)
+        }
     )
     Row(
         modifier = Modifier

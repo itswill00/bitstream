@@ -987,6 +987,11 @@ data class BitStringsExtra4(
     val errorDetailsCopied: String = "Error details copied",
     val removeFromContinue: String = "Remove from Continue watching",
     val bugReportCopied: String = "Full report copied. Paste it into the issue.",
+    val rewindSeconds: (Int) -> String = { "Rewind $it seconds" },
+    val forwardSeconds: (Int) -> String = { "Forward $it seconds" },
+    val pickerAddSubtitles: String = "Add subtitles",
+    val pickerAdjust: String = "Adjust",
+    val sourceFilter: String = "Filter by resolution",
 )
 
 val EnglishStrings = BitStrings(
