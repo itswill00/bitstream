@@ -154,6 +154,9 @@ class MainActivity : ComponentActivity() {
     /** Set from a `bitstream://` link and consumed once the navigator exists. */
     private val deepLink = mutableStateOf<Uri?>(null)
 
+    /** The link already followed, so a recreated activity does not follow it again. */
+    private var handledLink: String? = null
+
     /** True while the activity is shown as a picture in picture window. */
     private val pipMode = mutableStateOf(false)
 
@@ -223,11 +226,17 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         windowState.value = windowFromConfig(resources.configuration)
-        // A recreated activity (language change) or one reopened from Recents
-        // still holds the link it already followed.
-        val replayed = savedInstanceState != null ||
+        // A recreated activity still holds the intent it was opened with; follow
+        // that link only if it differs from the one already handled. A task
+        // reopened from Recents is not a fresh link either.
+        handledLink = savedInstanceState?.getString(KEY_HANDLED_LINK)
+        val incoming = intent?.data?.takeIf { it.scheme == DEEP_LINK_SCHEME }
+        val fromHistory =
             (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        deepLink.value = intent?.data?.takeIf { it.scheme == DEEP_LINK_SCHEME && !replayed }
+        if (incoming != null && !fromHistory && incoming.toString() != handledLink) {
+            handledLink = incoming.toString()
+            deepLink.value = incoming
+        }
         // Downloads cut off by a restart only continue once the service runs.
         if (savedInstanceState == null) OfflineStore.resumeInterrupted(this)
         // The app is always dark regardless of the system theme, so pin dark
@@ -829,7 +838,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        deepLink.value = intent.data?.takeIf { it.scheme == DEEP_LINK_SCHEME }
+        val uri = intent.data?.takeIf { it.scheme == DEEP_LINK_SCHEME } ?: return
+        handledLink = uri.toString()
+        deepLink.value = uri
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_HANDLED_LINK, handledLink)
     }
 
     override fun onDestroy() {
@@ -839,6 +855,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val DEEP_LINK_SCHEME = "bitstream"
+private const val KEY_HANDLED_LINK = "handled_deep_link"
 
 /** Predictive back geometry, all scaled by gesture progress. */
 private const val PREDICTIVE_BACK_TRAVEL = 0.32f
