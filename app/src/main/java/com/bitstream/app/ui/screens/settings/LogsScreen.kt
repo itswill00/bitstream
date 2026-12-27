@@ -319,7 +319,8 @@ private fun SystemLogList(lines: List<String>, loading: Boolean) {
         return
     }
     val listState = rememberLazyListState()
-    LaunchedEffect(Unit) { listState.scrollToItem(lines.lastIndex.coerceAtLeast(0)) }
+    // Each load, including the first that arrives after this list, opens on the newest line.
+    LaunchedEffect(lines) { if (lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex) }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().remoteScroll(listState),
