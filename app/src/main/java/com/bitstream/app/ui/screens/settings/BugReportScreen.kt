@@ -102,7 +102,8 @@ fun BugReportScreen(onBack: () -> Unit) {
             append(deviceSummary)
             if (includeLogs) {
                 append("\n\n--- app log (preview) ---\n")
-                append(logText.lineSequence().take(40).joinToString("\n").ifBlank { "(empty)" })
+                // The newest lines: those show what just went wrong.
+                append(logText.lines().takeLast(40).joinToString("\n").ifBlank { "(empty)" })
                 if (crash != null) {
                     append("\n\n--- last crash ---\n")
                     append(crash.take(1200))

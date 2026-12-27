@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +67,9 @@ import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import kotlinx.coroutines.launch
 
+/** Longest text handed to the clipboard or a share target. */
+private const val MAX_EXPORT_CHARS = 100_000
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LogsScreen(onBack: () -> Unit) {
@@ -106,8 +111,12 @@ fun LogsScreen(onBack: () -> Unit) {
 
     fun copyText(text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("log", text))
-        toast(s.extra2.copied)
+        // A full system log is too large for the clipboard; keep the newest part.
+        runCatching {
+            cm.setPrimaryClip(ClipData.newPlainText("log", text.takeLast(MAX_EXPORT_CHARS)))
+        }
+        // Android 13 and later show their own confirmation.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) toast(s.extra2.copied)
     }
 
     Column(
@@ -225,7 +234,13 @@ fun LogsScreen(onBack: () -> Unit) {
 private fun AppLogList(lines: List<AppLog.Line>, crash: String?) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
+    // Open on the newest entries.
+    val listState = rememberLazyListState()
+    LaunchedEffect(lines.isNotEmpty()) {
+        if (lines.isNotEmpty()) listState.scrollToItem(lines.size)
+    }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = window.contentPadding,
@@ -301,7 +316,10 @@ private fun SystemLogList(lines: List<String>, loading: Boolean) {
         }
         return
     }
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) { listState.scrollToItem(lines.lastIndex.coerceAtLeast(0)) }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = window.contentPadding,
@@ -384,7 +402,7 @@ internal fun share(context: Context, subject: String, text: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, subject)
-        putExtra(Intent.EXTRA_TEXT, text)
+        putExtra(Intent.EXTRA_TEXT, text.takeLast(MAX_EXPORT_CHARS))
     }
     runCatching { context.startActivity(Intent.createChooser(intent, subject)) }
 }
