@@ -313,7 +313,8 @@ fun LibraryScreen(
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -342,7 +343,9 @@ fun LibraryScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = window.pagePadding, end = window.pagePadding, top = 18.dp)
+                modifier = Modifier
+                    .padding(start = window.pagePadding, end = window.pagePadding, top = 18.dp)
+                    .semantics { heading() }
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -1110,7 +1113,7 @@ private fun ContinueRow(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            RemoveButton(onRemove, extra.remove)
+            RemoveButton(onRemove, "${extra.remove} ${entry.title}")
         }
     }
 }
@@ -1131,7 +1134,10 @@ private fun ListCard(
             onClick = onOpen,
             onLongClick = onLongPress,
             modifier = if (selecting) {
-                Modifier.semantics { this.selected = selected }
+                Modifier.semantics {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(selected)
+                }
             } else {
                 Modifier
             }
@@ -1191,7 +1197,11 @@ private fun ListCard(
                 }
             }
         } else {
-            RemoveButton(onRemove, extra.remove, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+            RemoveButton(
+                onRemove,
+                "${extra.remove} ${entry.title}",
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+            )
         }
     }
 }
