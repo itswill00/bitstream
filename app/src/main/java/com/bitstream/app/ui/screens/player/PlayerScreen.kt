@@ -2868,27 +2868,6 @@ fun PlayerScreen(
         }
     }
 
-    // Edges that belong to the system, so a drag that starts there must not become
-    // a volume, brightness or seek gesture. The player is immersive, so the bars
-    // are hidden and these areas are invisible on screen: the top reveals the
-    // status bar, the bottom is the home gesture, the sides are back. The
-    // transient bar swipe is not reported as an inset, so fall back to the status
-    // bar height and the display cutout.
-    val systemGestureInsets = WindowInsets.systemGestures
-    val mandatoryGestureInsets = WindowInsets.mandatorySystemGestures
-    val cutoutInsets = WindowInsets.displayCutout
-    val localDensity = LocalDensity.current
-    val statusBarHeightPx = remember {
-        val res = context.resources
-        val id = res.getIdentifier("status_bar_height", "dimen", "android")
-        if (id > 0) runCatching { res.getDimensionPixelSize(id) }.getOrDefault(0) else 0
-    }
-    val topEdgeGuardPx = remember(localDensity, statusBarHeightPx) {
-        maxOf(statusBarHeightPx, with(localDensity) { 32.dp.roundToPx() })
-    }
-    val sideEdgeGuardPx = remember(localDensity) { with(localDensity) { 16.dp.roundToPx() } }
-    val bottomEdgeGuardPx = remember(localDensity) { with(localDensity) { 24.dp.roundToPx() } }
-
     // TV remote focus lives in two places: the root player node while the
     // controls are hidden, and the play/pause button while the overlay is up.
     val tvRootFocus = remember { FocusRequester() }
@@ -3519,6 +3498,27 @@ fun PlayerScreen(
     // it keeps the gesture tree and its temporary registers out of PlayerScreen.
     @Composable
     fun PlayerGestureLayer() {
+        // Edges that belong to the system, so a drag that starts there must not become
+        // a volume, brightness or seek gesture. The player is immersive, so the bars
+        // are hidden and these areas are invisible on screen: the top reveals the
+        // status bar, the bottom is the home gesture, the sides are back. The
+        // transient bar swipe is not reported as an inset, so fall back to the status
+        // bar height and the display cutout.
+        val systemGestureInsets = WindowInsets.systemGestures
+        val mandatoryGestureInsets = WindowInsets.mandatorySystemGestures
+        val cutoutInsets = WindowInsets.displayCutout
+        val localDensity = LocalDensity.current
+        val statusBarHeightPx = remember {
+            val res = context.resources
+            val id = res.getIdentifier("status_bar_height", "dimen", "android")
+            if (id > 0) runCatching { res.getDimensionPixelSize(id) }.getOrDefault(0) else 0
+        }
+        val topEdgeGuardPx = remember(localDensity, statusBarHeightPx) {
+            maxOf(statusBarHeightPx, with(localDensity) { 32.dp.roundToPx() })
+        }
+        val sideEdgeGuardPx = remember(localDensity) { with(localDensity) { 16.dp.roundToPx() } }
+        val bottomEdgeGuardPx = remember(localDensity) { with(localDensity) { 24.dp.roundToPx() } }
+
         // Gesture layer: tap / double-tap / swipe-seek / swipe volume-brightness /
         // long-press speed boost, mirroring CloudStream's player gestures.
         Box(
