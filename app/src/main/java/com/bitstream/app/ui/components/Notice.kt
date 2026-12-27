@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.InkSurface
@@ -85,9 +88,20 @@ fun NoticeHost(modifier: Modifier = Modifier) {
     // player) must not strand a live notice or its action lambda.
     DisposableEffect(Unit) { onDispose { NoticeBus.dismiss() } }
 
+    // A remote cannot easily travel down to the pill, so it takes focus when
+    // there is something to undo, and stays a little longer.
+    val isTv = LocalIsTv.current
+    val actionFocus = remember { FocusRequester() }
+    LaunchedEffect(notice?.id) {
+        if (!isTv || notice?.onAction == null) return@LaunchedEffect
+        // After the menu that started this has closed.
+        delay(250)
+        runCatching { actionFocus.requestFocus() }
+    }
+
     LaunchedEffect(notice?.id) {
         val id = notice?.id ?: return@LaunchedEffect
-        delay(4_000)
+        delay(if (isTv && notice?.onAction != null) 8_000 else 4_000)
         if (NoticeBus.current.value?.id == id) NoticeBus.dismiss()
     }
 
@@ -128,10 +142,13 @@ fun NoticeHost(modifier: Modifier = Modifier) {
             val action = current.onAction
             if (current.actionLabel != null && action != null) {
                 Spacer(Modifier.width(10.dp))
-                Pressable(onClick = {
-                    action.invoke()
-                    NoticeBus.dismiss()
-                }) {
+                Pressable(
+                    onClick = {
+                        action.invoke()
+                        NoticeBus.dismiss()
+                    },
+                    modifier = Modifier.focusRequester(actionFocus)
+                ) {
                     Text(
                         text = current.actionLabel,
                         color = BitCyan,
