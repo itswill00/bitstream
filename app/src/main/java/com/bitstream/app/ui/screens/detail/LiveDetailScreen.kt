@@ -1001,8 +1001,17 @@ fun LiveDetailScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                SortChip(label = sortLabel(s.extra2, episodeSort)) { sortOpen = true }
+                                // Nothing to offer when the provider sends neither
+                                // dates nor ratings.
+                                if (episodeSort != EpisodeSort.Number ||
+                                    episodes.any { it.date != null || it.score != null }
+                                ) {
+                                    Spacer(Modifier.width(10.dp))
+                                    // The arrow shows it opens a choice, unlike a tag.
+                                    SortChip(label = sortLabel(s.extra2, episodeSort) + " ▾") {
+                                        sortOpen = true
+                                    }
+                                }
                             }
                         }
                     }
@@ -1375,24 +1384,19 @@ fun LiveDetailScreen(
         MediaActionSheet(
             title = s.extra2.sortEpisodes,
             subtitle = null,
-            actions = listOf(
-                MediaAction(s.extra2.sortNumber) {
-                    episodeSort = EpisodeSort.Number
-                    sortOpen = false
-                },
-                MediaAction(s.extra2.sortNewest) {
-                    episodeSort = EpisodeSort.Newest
-                    sortOpen = false
-                },
-                MediaAction(s.extra2.sortOldest) {
-                    episodeSort = EpisodeSort.Oldest
-                    sortOpen = false
-                },
-                MediaAction(s.extra2.sortRating) {
-                    episodeSort = EpisodeSort.Rating
+            actions = EpisodeSort.entries.filter { sort ->
+                when (sort) {
+                    EpisodeSort.Number -> true
+                    EpisodeSort.Newest, EpisodeSort.Oldest -> episodes.any { it.date != null }
+                    EpisodeSort.Rating -> episodes.any { it.score != null }
+                }
+            }.map { sort ->
+                val mark = if (sort == episodeSort) "✓ " else ""
+                MediaAction(mark + sortLabel(s.extra2, sort)) {
+                    episodeSort = sort
                     sortOpen = false
                 }
-            ),
+            },
             onDismiss = { sortOpen = false }
         )
     }
