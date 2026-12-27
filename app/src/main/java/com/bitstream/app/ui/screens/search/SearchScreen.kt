@@ -121,7 +121,7 @@ import com.bitstream.app.ui.tv.TvFocusColor
 import kotlinx.coroutines.delay
 
 /** Keeps the last search result set alive across detail pushes and tab switches. */
-private object SearchMemory {
+private class SearchMemory {
     var liveQuery: String = ""
     var live: List<LiveResult> = emptyList()
     /** True only after every provider finished for [liveQuery]. */
@@ -130,6 +130,13 @@ private object SearchMemory {
     var selectedType: String? = null
     var providerVersion: Int = -1
     var nsfwAllowed: Boolean = false
+
+    companion object {
+        val tab = SearchMemory()
+
+        // Searches opened from a title stay apart, so the tab keeps its own.
+        val page = SearchMemory()
+    }
 }
 
 @Composable
@@ -149,28 +156,31 @@ fun SearchScreen(
     val interfaceRevision = InterfacePrefs.revision
     val providerVersion = ProviderPrefs.version
     val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
-    var query by rememberSaveable { mutableStateOf(RecentSearches.lastQuery) }
+    val isTab = onBack == null
+    val memory = if (isTab) SearchMemory.tab else SearchMemory.page
+    var query by rememberSaveable { mutableStateOf(if (isTab) RecentSearches.lastQuery else "") }
     val memorySame = remember {
-        SearchMemory.liveQuery == query.trim() &&
-            SearchMemory.providerVersion == providerVersion &&
-            SearchMemory.nsfwAllowed == nsfwAllowed
+        memory.liveQuery == query.trim() &&
+            memory.providerVersion == providerVersion &&
+            memory.nsfwAllowed == nsfwAllowed
     }
-    val memoryFresh = remember { memorySame && SearchMemory.completed }
+    val memoryFresh = remember { memorySame && memory.completed }
     var live by remember {
-        mutableStateOf(if (memorySame) SearchMemory.live else emptyList())
+        mutableStateOf(if (memorySame) memory.live else emptyList())
     }
     // The query whose search has finished; anything else is still pending.
     var completedQuery by remember { mutableStateOf(if (memoryFresh) query.trim() else "") }
     var searchFailed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
-    val savedFilterProvider = remember { SearchPrefs.provider(context) }
-    val savedFilterType = remember { SearchPrefs.type(context) }
+    // Saved filters belong to the tab; a search from a title looks everywhere.
+    val savedFilterProvider = remember { if (isTab) SearchPrefs.provider(context) else null }
+    val savedFilterType = remember { if (isTab) SearchPrefs.type(context) else null }
     var selectedApi by remember {
-        mutableStateOf(if (memoryFresh) SearchMemory.selectedApi else savedFilterProvider)
+        mutableStateOf(if (memoryFresh) memory.selectedApi else savedFilterProvider)
     }
     var selectedType by remember {
-        mutableStateOf(if (memoryFresh) SearchMemory.selectedType else savedFilterType)
+        mutableStateOf(if (memoryFresh) memory.selectedType else savedFilterType)
     }
     var skipInitialSearch by remember { mutableStateOf(memoryFresh) }
     var searchEpoch by remember { mutableIntStateOf(0) }
@@ -306,7 +316,7 @@ fun SearchScreen(
         shown.filter { matchesSearchType(it.type, selectedType) }
     }
     LaunchedEffect(query) {
-        RecentSearches.lastQuery = query
+        if (isTab) RecentSearches.lastQuery = query
         if (query.trim() != lastGridQuery) {
             // The result grid is detached while a search is loading, so a
             // suspending reset here could delay the effect. Request it instead.
@@ -315,13 +325,14 @@ fun SearchScreen(
         }
     }
     LaunchedEffect(live, selectedApi, selectedType, providerVersion, nsfwAllowed) {
-        SearchMemory.live = live
-        SearchMemory.selectedApi = selectedApi
-        SearchMemory.selectedType = selectedType
-        SearchMemory.providerVersion = providerVersion
-        SearchMemory.nsfwAllowed = nsfwAllowed
+        memory.live = live
+        memory.selectedApi = selectedApi
+        memory.selectedType = selectedType
+        memory.providerVersion = providerVersion
+        memory.nsfwAllowed = nsfwAllowed
     }
     LaunchedEffect(selectedApi, selectedType) {
+        if (!isTab) return@LaunchedEffect
         SearchPrefs.setProvider(context, selectedApi)
         SearchPrefs.setType(context, selectedType)
     }
@@ -357,19 +368,19 @@ fun SearchScreen(
         val trimmed = query.trim()
         if (trimmed.isNotEmpty() && hasProviders) {
             // Coming back mid-search keeps what is on screen while it finishes.
-            val resuming = !immediate && live.isNotEmpty() && SearchMemory.liveQuery == trimmed &&
-                SearchMemory.providerVersion == providerVersion &&
-                SearchMemory.nsfwAllowed == nsfwAllowed
+            val resuming = !immediate && live.isNotEmpty() && memory.liveQuery == trimmed &&
+                memory.providerVersion == providerVersion &&
+                memory.nsfwAllowed == nsfwAllowed
             searchActive = true
             completedQuery = ""
             searchFailed = false
             if (!resuming) {
                 loading = true
                 live = emptyList()
-                SearchMemory.live = emptyList()
+                memory.live = emptyList()
             }
-            SearchMemory.liveQuery = trimmed
-            SearchMemory.completed = false
+            memory.liveQuery = trimmed
+            memory.completed = false
             if (!immediate) delay(350)
             var lastUiAt = 0L
             var pending: List<LiveResult>? = null
@@ -377,7 +388,7 @@ fun SearchScreen(
                 live = partial.filter {
                     nsfwAllowed || !com.bitstream.app.engine.isNsfwContent(it.apiName, it.type)
                 }
-                SearchMemory.live = live
+                memory.live = live
                 if (live.isNotEmpty()) loading = false
             }
             searchLiveProgressive(trimmed, onFinished = { searchFailed = it }).collect { partial ->
@@ -394,7 +405,7 @@ fun SearchScreen(
             loading = false
             searchActive = false
             completedQuery = trimmed
-            SearchMemory.completed = true
+            memory.completed = true
             if (live.isNotEmpty()) {
                 // Debounced search runs while the user is still typing. Wait a
                 // moment before recording the query, otherwise every prefix that
@@ -406,9 +417,9 @@ fun SearchScreen(
             }
         } else {
             live = emptyList()
-            SearchMemory.live = emptyList()
-            SearchMemory.liveQuery = ""
-            SearchMemory.completed = false
+            memory.live = emptyList()
+            memory.liveQuery = ""
+            memory.completed = false
             completedQuery = ""
             searchFailed = false
             loading = false
@@ -424,7 +435,7 @@ fun SearchScreen(
         if (trimmed.isNotEmpty()) {
             RecentSearches.add(context, trimmed)
             recentVersion++
-            val running = searchActive && SearchMemory.liveQuery == trimmed
+            val running = searchActive && memory.liveQuery == trimmed
             val shownAlready = completedQuery == trimmed && live.isNotEmpty()
             if (!running && !shownAlready) searchEpoch++
         }
