@@ -416,9 +416,15 @@ fun LibraryScreen(
             } else {
                 LibraryToolbar(
                     query = listQuery,
-                    onQueryChange = { listQuery = it },
+                    onQueryChange = {
+                        listQuery = it
+                        listGridState.requestScrollToItem(0)
+                    },
                     sort = listSort,
-                    onSortChange = { listSort = it },
+                    onSortChange = {
+                        listSort = it
+                        listGridState.requestScrollToItem(0)
+                    },
                     extra = extra,
                     selecting = selecting,
                     selectedCount = selectedKeys.size,
