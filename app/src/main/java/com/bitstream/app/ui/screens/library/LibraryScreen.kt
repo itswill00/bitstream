@@ -177,7 +177,11 @@ fun LibraryScreen(
             }
         }
         when (listSort) {
-            1 -> filtered.sortedBy { it.title.lowercase() }
+            1 -> {
+                // Accents and case sort the way the language expects.
+                val collator = java.text.Collator.getInstance()
+                filtered.sortedWith { a, b -> collator.compare(a.title, b.title) }
+            }
             2 -> filtered.sortedByDescending {
                 watchUpdatedAt[watchKey(it.apiName, it.title)] ?: 0L
             }
