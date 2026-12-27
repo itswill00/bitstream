@@ -322,6 +322,7 @@ fun LiveDetailScreen(
     // Enrich with TMDB (stills, cast, synopsis, genres, related titles) when the
     // provider omits them, like CloudStream does with its bundled meta provider.
     var enrichment by remember(response.url) { mutableStateOf(TmdbMeta.Enrichment()) }
+    var enriched by remember(response.url) { mutableStateOf(false) }
     LaunchedEffect(response.url) {
         // Always ask: TMDB also fills a missing synopsis and the related titles a
         // provider often does not send. Stills are only fetched when the provider
@@ -333,6 +334,7 @@ fun LiveDetailScreen(
             seasons = sourceEpisodes.mapNotNull { it.season }.distinct().sorted(),
             includeStills = sourceEpisodes.any { it.posterUrl.isNullOrBlank() }
         )
+        enriched = true
     }
 
     // Group episodes per season (sorted) so multi-season shows stay organised.
@@ -872,13 +874,13 @@ fun LiveDetailScreen(
                     Spacer(Modifier.height(sectionGap))
                     SectionHeader(title = s.synopsis)
                     Spacer(Modifier.height(8.dp))
-                    if (plotText == null) {
+                    if (plotText == null && enriched) {
                         Text(
                             text = s.extra2.noSynopsis,
                             style = MaterialTheme.typography.bodyLarge,
                             color = CloudMuted
                         )
-                    } else {
+                    } else if (plotText != null) {
                         // Only offer the toggle when the collapsed text actually
                         // overflows, so it never promises more and shows nothing.
                         var synopsisOverflows by remember(plotText) { mutableStateOf(false) }
