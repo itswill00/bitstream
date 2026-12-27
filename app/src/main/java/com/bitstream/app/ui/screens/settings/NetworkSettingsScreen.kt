@@ -111,6 +111,10 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
         if (h.trim().isBlank() || number !in 1..65535) return
         NetworkPrefs.setProxy(context, t, h.trim(), number)
     }
+    // A cleared host stays cleared after leaving the page.
+    LaunchedEffect(host) {
+        if (host.isBlank()) NetworkPrefs.setProxy(context, proxyType, "", parsedPort ?: 8080)
+    }
     val latestProxy = rememberUpdatedState(Triple(host, port, proxyType))
     LaunchedEffect(host, port, proxyType) {
         if (host.trim().isNotBlank() && parsedPort != null && parsedPort in 1..65535) {
@@ -348,7 +352,10 @@ fun NetworkSettingsScreen(onBack: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    LabeledField(s.extra.proxyHost, host, "127.0.0.1") { host = it }
+                    LabeledField(s.extra.proxyHost, host, "127.0.0.1") {
+                        // "http://1.2.3.4/" pasted as a host broke every request.
+                        host = it.substringAfter("://").substringBefore('/').filterNot(Char::isWhitespace)
+                    }
                     Spacer(Modifier.height(10.dp))
                     LabeledField(s.extra.proxyPort, port, "8080", numeric = true) {
                         port = it.filter { c -> c.isDigit() }.take(5)
@@ -460,7 +467,8 @@ private fun LabeledField(
                 cursorBrush = SolidColor(BitCyan),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = label }
+                    // The label only while empty, or it hides the typed text from TalkBack.
+                    .then(if (value.isEmpty()) Modifier.semantics { contentDescription = label } else Modifier)
             )
         }
     }

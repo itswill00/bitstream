@@ -41,6 +41,7 @@ import com.bitstream.app.R
 import com.bitstream.app.data.TmdbPrefs
 import com.bitstream.app.engine.TmdbGenres
 import com.bitstream.app.engine.TmdbMeta
+import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.Pressable
@@ -63,6 +64,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun TmdbSettingsScreen(onBack: () -> Unit) {
+    var confirmClear by remember { mutableStateOf(false) }
     val s = LocalStrings.current
     val context = LocalContext.current
     val window = LocalBitWindow.current
@@ -139,12 +141,25 @@ fun TmdbSettingsScreen(onBack: () -> Unit) {
             if (apiKey.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
                 GhostButton(text = s.extra4.tmdbClear, modifier = Modifier.fillMaxWidth()) {
-                    apiKey = ""
-                    persist("")
+                    confirmClear = true
                 }
             }
         }
         Spacer(Modifier.height(window.overlayBottomPadding))
+    }
+    if (confirmClear) {
+        ConfirmDialog(
+            title = s.extra4.tmdbClear,
+            message = s.extra4.tmdbClearConfirm,
+            confirmLabel = s.extra4.tmdbClear,
+            cancelLabel = s.cancel,
+            onConfirm = {
+                confirmClear = false
+                apiKey = ""
+                persist("")
+            },
+            onCancel = { confirmClear = false }
+        )
     }
 }
 
@@ -174,7 +189,8 @@ private fun TmdbKeyField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text,
+                    keyboardType = KeyboardType.Ascii,
+                    autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -185,7 +201,8 @@ private fun TmdbKeyField(
                 cursorBrush = SolidColor(BitCyan),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = label }
+                    // The label only while empty, or it hides the typed text from TalkBack.
+                    .then(if (value.isEmpty()) Modifier.semantics { contentDescription = label } else Modifier)
             )
         }
         if (hint.isNotBlank()) {
