@@ -621,7 +621,8 @@ fun LibraryScreen(
                                             title = row.title,
                                             url = row.url,
                                             key = "download:${row.url}",
-                                            type = row.type
+                                            type = row.type,
+                                            isNsfw = row.nsfw
                                         )
                                     )
                                 }

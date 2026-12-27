@@ -391,7 +391,9 @@ object OfflineStore {
         val totalBytes: Long,
         val startTimeMs: Long,
         /** "M3U8", "DASH" or null, for playing the finished file. */
-        val type: String?
+        val type: String?,
+        /** Playing it must not put it in history while NSFW is off. */
+        val nsfw: Boolean = false
     )
 
     /** Running downloads with live progress; call on the main thread. */
@@ -402,7 +404,8 @@ object OfflineStore {
     fun listDownloads(context: Context, live: List<Download> = emptyList()): List<DownloadRow> = runCatching {
         val index = manager(context).getDownloadIndex()
         val liveById = live.associateBy { it.request.id }
-        val hidden = if (InterfacePrefs.nsfwEnabled(context)) emptySet() else nsfwIds(context)
+        val adult = nsfwIds(context)
+        val hidden = if (InterfacePrefs.nsfwEnabled(context)) emptySet() else adult
         val out = mutableListOf<DownloadRow>()
         index.getDownloads().use { cursor ->
             while (cursor.moveToNext()) {
@@ -426,7 +429,8 @@ object OfflineStore {
                             MimeTypes.APPLICATION_M3U8 -> "M3U8"
                             MimeTypes.APPLICATION_MPD -> "DASH"
                             else -> null
-                        }
+                        },
+                        nsfw = d.request.id in adult
                     )
                 )
             }
