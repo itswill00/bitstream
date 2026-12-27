@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.home
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +77,7 @@ import com.bitstream.app.ui.tv.TvPosterCard
 import com.bitstream.app.ui.tv.TvSectionHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 private const val PAGE = "home"
 
@@ -381,6 +383,8 @@ private fun TvFeedContent(
             onDismiss = { actionWatch = null }
         )
     }
+    // Saved, so Back returns to the same featured title.
+    val shuffleSeed = rememberSaveable { Random.nextInt() }
     val featured = remember(sections) {
         sections.flatMap { it.items }
             .distinctBy { it.apiName + "|" + it.url }
