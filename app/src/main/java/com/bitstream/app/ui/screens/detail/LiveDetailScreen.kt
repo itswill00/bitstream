@@ -786,6 +786,7 @@ fun LiveDetailScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .tvInitialFocus(watchFocus, enabled = isTv)
+                                .tvRemembersFocus(detailKey, "watch")
                         ) {
                             val entry = resumeEntry
                             if (entry != null) {
