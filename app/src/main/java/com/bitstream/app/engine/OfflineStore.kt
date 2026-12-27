@@ -400,12 +400,17 @@ object OfflineStore {
     fun currentDownloads(context: Context): List<Download> =
         runCatching { manager(context).currentDownloads.toList() }.getOrDefault(emptyList())
 
-    /** Every download, newest first. */
-    fun listDownloads(context: Context, live: List<Download> = emptyList()): List<DownloadRow> = runCatching {
+    /** Every download, newest first. [includeHidden] keeps adult ones for totals. */
+    fun listDownloads(
+        context: Context,
+        live: List<Download> = emptyList(),
+        includeHidden: Boolean = false
+    ): List<DownloadRow> = runCatching {
         val index = manager(context).getDownloadIndex()
         val liveById = live.associateBy { it.request.id }
         val adult = nsfwIds(context)
-        val hidden = if (InterfacePrefs.nsfwEnabled(context)) emptySet() else adult
+        val hidden =
+            if (includeHidden || InterfacePrefs.nsfwEnabled(context)) emptySet() else adult
         val out = mutableListOf<DownloadRow>()
         index.getDownloads().use { cursor ->
             while (cursor.moveToNext()) {

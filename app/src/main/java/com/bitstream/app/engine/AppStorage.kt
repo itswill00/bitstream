@@ -50,7 +50,8 @@ object AppCaches {
     }
 
     suspend fun snapshot(context: Context): StorageSnapshot = withContext(Dispatchers.IO) {
-        val downloads = OfflineStore.listDownloads(context)
+        // Files on disk count toward storage even when adult titles are hidden.
+        val downloads = OfflineStore.listDownloads(context, includeHidden = true)
         val downloadBytes = downloads.sumOf { row ->
             if (row.totalBytes > 0) row.totalBytes else row.bytesDownloaded
         }
