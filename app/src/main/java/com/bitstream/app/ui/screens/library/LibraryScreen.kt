@@ -803,10 +803,9 @@ private fun LibraryToolbar(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            if (selecting) {
-                SortChip(doneLabel, false) { onDone() }
-            } else {
-                SortChip(extra.selectItems, false) { onSelect() }
+            // One chip that changes its label, so a remote keeps its place.
+            SortChip(if (selecting) doneLabel else extra.selectItems, false) {
+                if (selecting) onDone() else onSelect()
             }
         }
     }
