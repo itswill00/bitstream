@@ -481,7 +481,7 @@ fun SearchScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBack != null) {
-                    BackButton(onBack)
+                    BackButton(onBack, Modifier.tvInitialFocus(pageBackFocus, enabled = isTv))
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
@@ -534,7 +534,7 @@ fun SearchScreen(
             // its own above the field the user came for.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
-                    BackButton(onBack)
+                    BackButton(onBack, Modifier.tvInitialFocus(pageBackFocus, enabled = isTv))
                     Spacer(Modifier.width(12.dp))
                 }
                 Text(
