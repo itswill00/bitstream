@@ -147,14 +147,14 @@ fun ShimmerBox(
     // The animated value is read inside drawBehind, so the box redraws instead of
     // recomposing on every frame. With dozens of placeholder boxes on screen that
     // is the difference between a smooth and a stuttering first paint.
-    val x = transition.animateFloat(
-        initialValue = -400f,
-        targetValue = 1200f,
+    val progress = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "shimmerX"
+        label = "shimmerProgress"
     )
     val bandBrush = remember {
         Brush.linearGradient(
@@ -170,7 +170,8 @@ fun ShimmerBox(
                 // Keep one gradient brush and slide it instead of building a
                 // new shader for every skeleton box on every frame.
                 drawRect(color = InkSurface)
-                translate(left = x.value - 400f) {
+                // Sweep the whole width, however wide the box is.
+                translate(left = progress.value * (size.width + 400f) - 400f) {
                     drawRect(brush = bandBrush, size = Size(400f, size.height))
                 }
             }
