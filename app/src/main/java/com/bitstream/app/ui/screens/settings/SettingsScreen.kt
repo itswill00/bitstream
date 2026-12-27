@@ -299,55 +299,57 @@ fun SettingsScreen(
             }
         }
 
-        // TV shows no notifications, so there is nothing to set up there.
-        if (alertsVisible && !isTv) {
+        if (alertsVisible) {
             SettingsGroup(s.extra2.sectionAlerts, R.drawable.ic_set_bell) {
-                SettingsToggleRow(
-                    icon = R.drawable.ic_set_bell,
-                    title = s.extra.episodeNotifications,
-                    desc = s.extra.episodeNotificationsDesc,
-                    checked = episodeNotif,
-                    onChange = {
-                        episodeNotif = it
-                        SettingsPrefs.setEpisodeNotifications(context, it)
-                        if (it) {
-                            EpisodeCheckScheduler.schedule(context)
-                            if (needsNotificationPermission(context)) {
-                                notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        } else {
-                            EpisodeCheckScheduler.cancel(context)
-                        }
-                    }
-                )
-                if (episodeNotif && notificationsBlocked) {
-                    RowDivider()
-                    SettingsRow(
-                        R.drawable.ic_set_bell,
-                        s.extra.notifHelpTitle, s.extra.notifHelpDesc
-                    ) { openNotificationSettings(context) }
-                }
-                if (!batteryExempt) {
-                    RowDivider()
-                    SettingsRow(
-                        R.drawable.ic_set_battery,
-                        s.extra.batteryTitle, s.extra.batteryDesc
-                    ) {
-                        // Some TV/OEM builds do not expose the direct request screen.
-                        // Fall back to the battery optimization list instead of crashing.
-                        val ok = runCatching {
-                            batteryLauncher.launch(batteryOptimizationIntent(context))
-                        }.isSuccess
-                        if (!ok) {
-                            runCatching {
-                                batteryLauncher.launch(
-                                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                )
+                // TV shows no notifications, but it still updates.
+                if (!isTv) {
+                    SettingsToggleRow(
+                        icon = R.drawable.ic_set_bell,
+                        title = s.extra.episodeNotifications,
+                        desc = s.extra.episodeNotificationsDesc,
+                        checked = episodeNotif,
+                        onChange = {
+                            episodeNotif = it
+                            SettingsPrefs.setEpisodeNotifications(context, it)
+                            if (it) {
+                                EpisodeCheckScheduler.schedule(context)
+                                if (needsNotificationPermission(context)) {
+                                    notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            } else {
+                                EpisodeCheckScheduler.cancel(context)
                             }
                         }
+                    )
+                    if (episodeNotif && notificationsBlocked) {
+                        RowDivider()
+                        SettingsRow(
+                            R.drawable.ic_set_bell,
+                            s.extra.notifHelpTitle, s.extra.notifHelpDesc
+                        ) { openNotificationSettings(context) }
                     }
+                    if (!batteryExempt) {
+                        RowDivider()
+                        SettingsRow(
+                            R.drawable.ic_set_battery,
+                            s.extra.batteryTitle, s.extra.batteryDesc
+                        ) {
+                            // Some TV/OEM builds do not expose the direct request screen.
+                            // Fall back to the battery optimization list instead of crashing.
+                            val ok = runCatching {
+                                batteryLauncher.launch(batteryOptimizationIntent(context))
+                            }.isSuccess
+                            if (!ok) {
+                                runCatching {
+                                    batteryLauncher.launch(
+                                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    RowDivider()
                 }
-                RowDivider()
                 SettingsToggleRow(
                     icon = R.drawable.ic_set_download,
                     title = s.extra2.updateAutoCheck,
