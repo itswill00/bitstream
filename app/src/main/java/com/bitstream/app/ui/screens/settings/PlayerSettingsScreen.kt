@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -131,6 +133,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         SegmentedCard(
             icon = R.drawable.ic_set_quality,
             title = s.defaultQuality,
+            kind = SegmentKind.Quality,
             desc = s.defaultQualityDesc,
             options = SettingsPrefs.QUALITY_OPTIONS,
             selected = quality
@@ -155,6 +158,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         SegmentedCard(
             icon = R.drawable.ic_set_tap,
             title = s.doubleTapSeek,
+            kind = SegmentKind.DoubleTap,
             desc = s.doubleTapSeekDesc,
             options = SettingsPrefs.SEEK_OPTIONS_MS,
             selected = seekMs
@@ -165,6 +169,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         SegmentedCard(
             icon = R.drawable.ic_set_timer,
             title = s.controlsTimeout,
+            kind = SegmentKind.Timeout,
             desc = s.controlsTimeoutDesc,
             options = SettingsPrefs.TIMEOUT_OPTIONS_S,
             selected = timeout
@@ -175,6 +180,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         SegmentedCard(
             icon = R.drawable.ic_set_rotate,
             title = s.extra.orientation,
+            kind = SegmentKind.Orientation,
             desc = s.extra.orientationDesc,
             options = SettingsPrefs.ORIENTATION_OPTIONS,
             selected = orientation
@@ -206,17 +212,21 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             skipStampsEnabled = it
             SettingsPrefs.setSkipStamps(context, it)
         }
-        ToggleCard(R.drawable.ic_set_bolt, s.extra2.autoSkipTitle, s.extra2.autoSkipDesc, autoSkip) {
+        ToggleCard(
+            R.drawable.ic_set_bolt, s.extra2.autoSkipTitle, s.extra2.autoSkipDesc, autoSkip,
+            enabled = skipStampsEnabled
+        ) {
             autoSkip = it
             SettingsPrefs.setAutoSkip(context, it)
         }
         SegmentedCard(
             icon = R.drawable.ic_set_hourglass,
             title = s.extra2.autoSkipCountdownTitle,
+            kind = SegmentKind.SkipCountdown,
             desc = s.extra3.autoSkipCountdownDesc,
             options = SettingsPrefs.AUTO_SKIP_OPTIONS_S,
             selected = autoSkipCountdown,
-            enabled = autoSkip
+            enabled = autoSkip && skipStampsEnabled
         ) {
             autoSkipCountdown = it
             SettingsPrefs.setAutoSkipCountdown(context, it)
@@ -232,7 +242,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             } else {
                 selectedSkipTypes.joinToString(", ")
             },
-            enabled = autoSkip
+            enabled = autoSkip && skipStampsEnabled
         ) {
             showAutoSkipTypes = true
         }
@@ -255,6 +265,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         SegmentedCard(
             icon = R.drawable.ic_set_gauge,
             title = s.extra.bufferTitle,
+            kind = SegmentKind.Buffer,
             desc = s.extra.bufferDesc,
             options = SettingsPrefs.BUFFER_PROFILES.indices.toList(),
             selected = bufferProfile
@@ -441,6 +452,7 @@ private fun ActionCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SegmentedCard(
     @DrawableRes icon: Int,
@@ -448,6 +460,7 @@ private fun SegmentedCard(
     desc: String?,
     options: List<Int>,
     selected: Int,
+    kind: SegmentKind,
     enabled: Boolean = true,
     onChange: (Int) -> Unit
 ) {
@@ -476,13 +489,14 @@ private fun SegmentedCard(
             }
         }
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 4.dp else 12.dp))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Wrapped, so a picked value is never scrolled out of sight.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             options.forEach { option ->
                 Segment(
-                    label = segmentLabel(s, title, option),
+                    label = segmentLabel(s, kind, option),
                     selected = option == selected
                 ) { if (enabled) onChange(option) }
             }
@@ -490,38 +504,39 @@ private fun SegmentedCard(
     }
 }
 
-/** Renders a value the way its group expects (quality "Auto", timeout "Never"…). */
+/** How a group's values read. Chosen by kind, not by comparing translated titles. */
+private enum class SegmentKind { Quality, Timeout, Buffer, DoubleTap, SkipCountdown, Orientation }
+
 private fun segmentLabel(
     s: com.bitstream.app.ui.i18n.BitStrings,
-    group: String,
+    kind: SegmentKind,
     value: Int
-): String = when (group) {
-    s.defaultQuality -> when {
+): String = when (kind) {
+    SegmentKind.Quality -> when {
         value <= 0 -> s.auto
         value >= 2160 -> "4K"
         else -> "${value}p"
     }
-    s.controlsTimeout -> if (value <= 0) s.never else s.secondsShort(value)
-    s.extra.bufferTitle -> when (value) {
+    SegmentKind.Timeout -> if (value <= 0) s.never else s.secondsShort(value)
+    SegmentKind.Buffer -> when (value) {
         0 -> s.extra.bufferLow
         1 -> s.extra.bufferBalanced
         2 -> s.extra.bufferSmooth
         else -> s.extra.bufferMax
     }
-    s.doubleTapSeek -> s.secondsShort(value / 1000)
-    s.extra2.autoSkipCountdownTitle ->
+    SegmentKind.DoubleTap -> s.secondsShort(value / 1000)
+    SegmentKind.SkipCountdown ->
         if (value <= 0) s.extra4.autoSkipInstant else s.secondsShort(value)
-    s.extra.orientation -> when (value) {
+    SegmentKind.Orientation -> when (value) {
         0 -> s.auto
         1 -> s.extra.orientationLandscape
         else -> s.extra.orientationPortrait
     }
-    else -> value.toString()
 }
 
 @Composable
 private fun Segment(label: String, selected: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick) {
+    Pressable(onClick = onClick, modifier = Modifier.semantics { this.selected = selected }) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
