@@ -2723,20 +2723,12 @@ fun PlayerScreen(
             Rational(16, 9)
         }
         val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
-        // The window grows out of the video rectangle instead of the whole
-        // activity, which is what the system uses for the transition.
+        // The window grows out of the picture itself, without the black bars.
         playerView?.let { view ->
-            if (view.width > 0 && view.height > 0) {
-                val location = IntArray(2)
-                view.getLocationOnScreen(location)
-                builder.setSourceRectHint(
-                    Rect(
-                        location[0],
-                        location[1],
-                        location[0] + view.width,
-                        location[1] + view.height
-                    )
-                )
+            val picture = view.videoSurfaceView ?: view
+            val bounds = Rect()
+            if (picture.width > 0 && picture.getGlobalVisibleRect(bounds)) {
+                builder.setSourceRectHint(bounds)
             }
         }
         // Auto-enter is Android 12+, where a swipe home becomes a PiP gesture.
@@ -2800,7 +2792,8 @@ fun PlayerScreen(
     // enters PiP automatically (Android 12+) instead of leaving the app.
     LaunchedEffect(isPlaying, buffering, videoSize, trackVideoSize, playbackError, anySheetOpen) {
         if (isTv) return@LaunchedEffect
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
+        // Android 8 and later: the window's play/pause icon follows playback.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
         runCatching {
             act.setPictureInPictureParams(
