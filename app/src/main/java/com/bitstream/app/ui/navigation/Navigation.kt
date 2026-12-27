@@ -140,6 +140,13 @@ class AppNavigator internal constructor(
 
     val hasOverlay: Boolean get() = overlay.isNotEmpty()
 
+    /**
+     * Whether [route] shows as a tab page, beside the rail. Sources is also
+     * pushed from Settings, where it is a page over the tab instead.
+     */
+    fun isTabPage(route: Route): Boolean =
+        route.isTabRoot && (route != Route.Providers || tab == BitTab.Sources)
+
     /** Saved-state keys of the pushed pages, bottom first. */
     val overlayKeys: List<String> get() = overlay.map { it.saveKey }
 

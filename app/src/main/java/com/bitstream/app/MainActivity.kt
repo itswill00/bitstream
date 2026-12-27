@@ -534,8 +534,7 @@ class MainActivity : ComponentActivity() {
                                         .fillMaxSize()
                                         .then(
                                             if (window.isLandscape &&
-                                                predictiveRoute.isTabRoot &&
-                                                predictiveRoute !is Route.Play
+                                                nav.isTabPage(predictiveRoute)
                                             ) {
                                                 Modifier.padding(
                                                     start = window.navRailWidth + 12.dp
@@ -580,21 +579,6 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .zIndex(if (nav.hasOverlay) 2f else 1f)
-                                    // Landscape reserves the left edge for the
-                                    // vertical nav rail. The player is exempt: it
-                                    // owns the full frame in every orientation.
-                                    .then(
-                                        when {
-                                            isTv && !nav.hasOverlay &&
-                                                nav.current !is Route.Play ->
-                                                Modifier.padding(start = TvRailWidth)
-                                            !isTv && window.isLandscape &&
-                                                !nav.hasOverlay &&
-                                                nav.current !is Route.Play ->
-                                                Modifier.padding(start = window.navRailWidth + 12.dp)
-                                            else -> Modifier
-                                        }
-                                    )
                                     .graphicsLayer {
                                         if (predictiveTarget != null) {
                                             val p = predictiveProgress.coerceIn(0f, 1f)
@@ -662,15 +646,26 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             ) { route ->
-                                RouteDestination(
-                                    route = route,
-                                    nav = nav,
-                                    destinationState = destinationState,
-                                    inPip = pipMode.value,
-                                    onReplayOnboarding = {
-                                        onboarding = true
-                                    }
-                                )
+                                // Landscape and TV keep tab pages clear of the
+                                // rail. Per page, so a leaving page does not jump
+                                // when the next one covers the rail.
+                                val inset = when {
+                                    !nav.isTabPage(route) -> 0.dp
+                                    isTv -> TvRailWidth
+                                    window.isLandscape -> window.navRailWidth + 12.dp
+                                    else -> 0.dp
+                                }
+                                Box(Modifier.fillMaxSize().padding(start = inset)) {
+                                    RouteDestination(
+                                        route = route,
+                                        nav = nav,
+                                        destinationState = destinationState,
+                                        inPip = pipMode.value,
+                                        onReplayOnboarding = {
+                                            onboarding = true
+                                        }
+                                    )
+                                }
                             }
 
                             if (isTv && !nav.hasOverlay && nav.current !is Route.Play) {
