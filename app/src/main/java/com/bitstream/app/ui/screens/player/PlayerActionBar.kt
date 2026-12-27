@@ -1,5 +1,9 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.drop
 
 /**
  * The button row under the seek bar, split by what a button acts on: the screen
@@ -31,9 +36,15 @@ import androidx.compose.ui.unit.dp
 internal fun PlayerActionBar(
     screenActions: @Composable RowScope.() -> Unit,
     contentActions: @Composable RowScope.() -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The row was scrolled: keep the controls up. */
+    onScroll: () -> Unit = {}
 ) {
     val scroll = rememberScrollState()
+    val touched by rememberUpdatedState(onScroll)
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.isScrollInProgress }.drop(1).collect { touched() }
+    }
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val available = maxWidth
         Row(

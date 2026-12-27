@@ -3024,6 +3024,7 @@ fun PlayerScreen(
                 if (prefs.showPlayerLock || prefs.showPlayerChips) {
                     Spacer(Modifier.height(if (playerWindow.isCompactLandscape) 2.dp else 6.dp))
                     PlayerActionBar(
+                        onScroll = { bumpControls() },
                         screenActions = {
                             if (prefs.showPlayerLock) {
                                 OptionChip(
