@@ -229,13 +229,13 @@ fun BugReportScreen(onBack: () -> Unit) {
                     .firstOrNull { it.isNotBlank() }
                     ?.take(80)
                     .orEmpty())
-                val logs = if (includeLogs) {
-                    listOfNotNull(logText, crash?.let { "--- last crash ---\n" + it.take(6000) })
-                        .joinToString("\n")
-                } else {
-                    ""
-                }
-                val (url, trimmed) = issueUrl(title, description.trim(), logs)
+                // The crash file ends with its own copy of the log; the stack
+                // trace above it is what must survive.
+                val trace = crash?.takeIf { includeLogs }?.let {
+                    "--- last crash ---\n" + it.substringBefore("\n\n--- app log ---").take(6000)
+                }.orEmpty()
+                val (url, trimmed) =
+                    issueUrl(title, description.trim(), if (includeLogs) logText else "", trace)
                 if (trimmed) {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("bug report", buildReport()))
@@ -258,9 +258,15 @@ private const val MAX_ISSUE_URL = 6000
 /**
  * The bug report form, prefilled. Blank issues are turned off, so the fields of
  * `.github/ISSUE_TEMPLATE/bug_report.yml` are filled instead of a body. Only the
- * newest log lines that fit are kept; the second value says whether any were cut.
+ * newest log lines that fit beside the crash trace are kept; the second value says
+ * whether anything was cut.
  */
-private fun issueUrl(title: String, what: String, logs: String): Pair<String, Boolean> {
+private fun issueUrl(
+    title: String,
+    what: String,
+    logs: String,
+    trace: String
+): Pair<String, Boolean> {
     val device = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
     fun url(description: String, log: String) =
         "${AppInfo.GITHUB_REPO_URL}/issues/new?template=bug_report.yml" +
@@ -269,17 +275,25 @@ private fun issueUrl(title: String, what: String, logs: String): Pair<String, Bo
             "&device=${Uri.encode(device)}" +
             "&what=${Uri.encode(description)}" +
             "&logs=${Uri.encode(log)}"
+    fun body(lines: List<String>, crash: String) =
+        listOf(lines.joinToString("\n"), crash).filter { it.isNotBlank() }.joinToString("\n\n")
     var description = what
+    var crash = trace
     var lines = logs.lines()
-    var result = url(description, logs)
+    var result = url(description, body(lines, crash))
     if (result.length <= MAX_ISSUE_URL) return result to false
     while (result.length > MAX_ISSUE_URL && lines.isNotEmpty()) {
         lines = lines.drop((lines.size / 5).coerceAtLeast(1))
-        result = url(description, lines.joinToString("\n"))
+        result = url(description, body(lines, crash))
+    }
+    // The top of a stack trace names the failure, so cut from its end.
+    while (result.length > MAX_ISSUE_URL && crash.length > 300) {
+        crash = crash.take(crash.length * 3 / 4)
+        result = url(description, body(lines, crash))
     }
     while (result.length > MAX_ISSUE_URL && description.isNotEmpty()) {
         description = description.take(description.length * 3 / 4)
-        result = url(description, "")
+        result = url(description, body(lines, crash))
     }
     return result to true
 }
