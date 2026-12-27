@@ -322,8 +322,8 @@ fun PickerHeader(title: String, subtitle: String?, onClose: () -> Unit) {
         // waiting a moment for lists that are still loading.
         LaunchedEffect(Unit) {
             repeat(3) { withFrameNanos { } }
-            var tries = 0
-            while (backFocused && tries++ < 20 && !focusManager.moveFocus(FocusDirection.Down)) {
+            // Slow lists can take a while; stop as soon as focus leaves Back.
+            while (backFocused && !focusManager.moveFocus(FocusDirection.Down)) {
                 delay(150)
             }
         }
