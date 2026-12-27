@@ -388,6 +388,9 @@ private fun applySubtitleStyle(view: PlayerView, style: SubtitleStyle, inPip: Bo
 /** Lift (dp) applied to captions while the controls are on screen. */
 private const val SUBTITLE_RAISED_LIFT = 94
 
+/** The TV controls stack a seek bar over a row of large buttons. */
+private const val SUBTITLE_RAISED_LIFT_TV = 160
+
 /** Watch time that makes leaving the player count as a real support-prompt session. */
 private const val SUPPORT_SESSION_MIN_MS = 60_000L
 
@@ -399,6 +402,7 @@ private const val SUPPORT_SESSION_MIN_MS = 60_000L
 private class SubtitleLayout {
     var elevationDp: Int = 20
     var raised: Boolean = false
+    var raisedLiftDp: Int = SUBTITLE_RAISED_LIFT
 }
 
 /**
@@ -413,7 +417,7 @@ private fun applySubtitleLayout(view: PlayerView, layout: SubtitleLayout) {
     val bars = insets?.getInsets(WindowInsetsCompat.Type.systemBars())
     val density = view.resources.displayMetrics.density
     val lift = layout.elevationDp * density +
-        (if (layout.raised) SUBTITLE_RAISED_LIFT * density else 0f) +
+        (if (layout.raised) layout.raisedLiftDp * density else 0f) +
         (bars?.bottom ?: 0)
     val target = -lift
     if (subtitleView.translationY != target) {
@@ -720,7 +724,9 @@ private fun BoxScope.SkipOverlay(
         if (countdown == null) hiddenFor = stamp
     }
 
-    val skipBottom = (LocalBitWindow.current.height * 0.33f).coerceIn(104.dp, 132.dp)
+    // The TV controls are taller, with the seek bar above a row of buttons.
+    val skipBottom = if (LocalIsTv.current) 190.dp
+    else (LocalBitWindow.current.height * 0.33f).coerceIn(104.dp, 132.dp)
     // After it hides on its own, showing the controls brings it back.
     val skipShown = label != null && !locked &&
         (stamp == null || hiddenFor != stamp || controlsShown)
@@ -2649,6 +2655,7 @@ fun PlayerScreen(
     LaunchedEffect(subStyle, playerView, inPip) {
         // The full-size lift would push captions across the whole PiP window.
         subtitleLayout.elevationDp = if (inPip) 4 else subStyle.elevationDp
+        subtitleLayout.raisedLiftDp = if (isTv) SUBTITLE_RAISED_LIFT_TV else SUBTITLE_RAISED_LIFT
         playerView?.let { applySubtitleLayout(it, subtitleLayout) }
     }
     // Watch the controls through snapshotFlow rather than reading the flag in
@@ -5978,7 +5985,11 @@ private fun PlayerSubtitleOverlay(
             targetValue = if (inPip) {
                 4.dp
             } else {
-                style.elevationDp.dp + if (controlsVisible) SUBTITLE_RAISED_LIFT.dp else 0.dp
+                style.elevationDp.dp + when {
+                    !controlsVisible -> 0.dp
+                    LocalIsTv.current -> SUBTITLE_RAISED_LIFT_TV.dp
+                    else -> SUBTITLE_RAISED_LIFT.dp
+                }
             },
             label = "subtitleBottomPad"
         )
