@@ -186,9 +186,11 @@ fun HomeScreen(
     val providers = remember(providerVersion, engineState.providers) { homeProviders() }
     // Drop a remembered provider that is no longer installed or enabled, but stay
     // put while the list is still empty during startup.
-    LaunchedEffect(providers) {
+    LaunchedEffect(providers, engineState.syncing) {
         val selected = selectedProvider
-        if (providers.isNotEmpty() && selected != null && selected !in providers) {
+        if (!engineState.syncing && providers.isNotEmpty() && selected != null &&
+            selected !in providers
+        ) {
             selectedProvider = null
             InterfacePrefs.setHomeProvider(context, null)
         }
@@ -276,8 +278,11 @@ fun HomeScreen(
                 FeedState.Empty -> if (continueEntries.isEmpty() || !showContinue) {
                     EmptyFeed(
                         hasSources = providers.isNotEmpty(),
+                        // Nothing installed at all, as on a first run offline.
+                        noneInstalled = engineState.providers == 0,
                         onOpenSources = onOpenSources,
                         onRetry = {
+                            if (engineState.providers == 0) Engine.resync(context)
                             forceRefresh = true
                             reload++
                         }
@@ -291,7 +296,12 @@ fun HomeScreen(
                         onOpenCategory,
                         onSeeAllContinue,
                         onSeeAllList,
-                        onLongPress = { actionTarget = it }
+                        onLongPress = { actionTarget = it },
+                        // The feed failed: say so below Continue watching.
+                        onRetryFeed = {
+                            forceRefresh = true
+                            reload++
+                        }
                     )
                 }
                 is FeedState.Ready -> FeedContent(
@@ -463,7 +473,8 @@ private fun FeedContent(
     onOpenCategory: (apiName: String, requestIndex: Int, sourceName: String, title: String) -> Unit,
     onSeeAllContinue: () -> Unit,
     onSeeAllList: () -> Unit,
-    onLongPress: (HomePoster) -> Unit
+    onLongPress: (HomePoster) -> Unit,
+    onRetryFeed: (() -> Unit)? = null
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -670,6 +681,31 @@ private fun FeedContent(
                 }
             }
         }
+        if (sections.isEmpty() && onRetryFeed != null) {
+            item(key = "feed-failed") {
+                EmptyState(
+                    message = s.emptyHome,
+                    action = s.retry,
+                    onAction = onRetryFeed,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Banner details already loaded this session, so art does not flicker back. */
+private object HeroDetails {
+    private val entries = object : LinkedHashMap<String, LoadResponse>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LoadResponse>) = size > 24
+    }
+
+    @Synchronized
+    fun get(key: String): LoadResponse? = entries[key]
+
+    @Synchronized
+    fun put(key: String, value: LoadResponse) {
+        entries[key] = value
     }
 }
 
@@ -1055,13 +1091,25 @@ private fun GlassChip(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EmptyFeed(hasSources: Boolean, onOpenSources: () -> Unit, onRetry: () -> Unit) {
+private fun EmptyFeed(
+    hasSources: Boolean,
+    noneInstalled: Boolean,
+    onOpenSources: () -> Unit,
+    onRetry: () -> Unit
+) {
     val s = LocalStrings.current
     // A LazyColumn keeps the empty state scrollable so pull-to-refresh receives
     // nested scroll events instead of being stuck on a static Box.
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            if (hasSources) {
+            if (noneInstalled) {
+                EmptyState(
+                    message = s.extra4.noProvidersYet,
+                    action = s.retry,
+                    onAction = onRetry,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
+                )
+            } else if (hasSources) {
                 // Sources exist but nothing loaded: a failed refresh, so offer a retry.
                 EmptyState(
                     message = s.emptyHome,

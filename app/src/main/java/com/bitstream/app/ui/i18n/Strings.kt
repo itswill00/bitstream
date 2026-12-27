@@ -1001,6 +1001,7 @@ data class BitStringsExtra4(
     val providerKeySaved: String = "Key saved",
     val glassNeedsAndroid12: String = "Needs Android 12 or newer.",
     val subdlNoKey: String = "Sign-in worked, but SubDL sent no API key. Paste one from your SubDL account instead.",
+    val noProvidersYet: String = "No sources are installed yet. Check your connection and retry.",
 )
 
 val EnglishStrings = BitStrings(
