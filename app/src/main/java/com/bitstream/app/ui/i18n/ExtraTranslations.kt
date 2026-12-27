@@ -358,6 +358,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     noProvidersYet = "Belum ada sumber yang terpasang. Cek koneksi lalu coba lagi.",
     timeHoursMinutesLeft = { h, m -> "Sisa ${h}j ${m}m" },
     dubOriginal = "Asli",
+    watchedState = "Sudah ditonton",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

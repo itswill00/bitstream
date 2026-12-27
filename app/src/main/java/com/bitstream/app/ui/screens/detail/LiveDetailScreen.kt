@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -1547,10 +1548,19 @@ private fun EpisodeRow(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ) {
+    val s = LocalStrings.current
+    val state = when {
+        busy -> s.findingLink
+        watched -> s.extra4.watchedState
+        else -> null
+    }
     Pressable(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 5.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = if (compact) 3.dp else 5.dp)
+            .semantics { state?.let { stateDescription = it } }
     ) {
         Row(
             modifier = Modifier
@@ -1573,7 +1583,8 @@ private fun EpisodeRow(
                     ArtworkImage(
                         url = thumb,
                         headers = headers,
-                        contentDescription = name,
+                        // The row already reads the name.
+                        contentDescription = null,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -1897,9 +1908,11 @@ private fun WatchButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val finding = LocalStrings.current.findingLink
     Pressable(
         onClick = { if (enabled && !busy) onClick() },
         modifier = modifier
+            .semantics { if (busy) stateDescription = finding }
             .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
             .glassSurface(RoundedCornerShape(50), tint = Color.White.copy(alpha = 0.92f))
     ) {

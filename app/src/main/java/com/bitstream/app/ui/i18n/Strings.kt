@@ -1004,6 +1004,7 @@ data class BitStringsExtra4(
     val noProvidersYet: String = "No sources are installed yet. Check your connection and retry.",
     val timeHoursMinutesLeft: (Int, Int) -> String = { h, m -> "${h}h ${m}m left" },
     val dubOriginal: String = "Original",
+    val watchedState: String = "Watched",
 )
 
 val EnglishStrings = BitStrings(
