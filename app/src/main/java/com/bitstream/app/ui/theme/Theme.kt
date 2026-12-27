@@ -53,9 +53,10 @@ private val BitDarkColors = darkColorScheme(
     outline = InkOutline,
     outlineVariant = InkOutline,
     scrim = Color.Black,
-    error = BitMagenta,
+    // Errors must not read like ordinary text on the dark surfaces.
+    error = Color(0xFFFF8A80),
     onError = Ink,
-    errorContainer = Color(0xFF3A3A3A),
+    errorContainer = Color(0xFF3D2222),
     onErrorContainer = Color(0xFFF2F2F2)
 )
 
