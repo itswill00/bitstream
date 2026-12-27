@@ -141,6 +141,7 @@ private suspend fun searchProvider(api: MainAPI, query: String): List<LiveResult
             return@withPermit null
         }
         val mapped = results.map { r ->
+            PosterHeaders.remember(r.posterUrl, r.posterHeaders)
             LiveResult(
                 name = r.name,
                 url = r.url,
@@ -218,6 +219,9 @@ suspend fun loadLive(apiName: String, url: String): LoadResponse? = withContext(
     if (!nsfwContentAllowed() && api.isNsfwProvider()) return@withContext null
     val response = catchingCancellation { api.load(url) }.getOrNull() ?: return@withContext null
     if (!nsfwContentAllowed() && isNsfwType(response.type.name)) return@withContext null
+    PosterHeaders.remember(response.posterUrl, response.posterHeaders)
+    PosterHeaders.remember(response.backgroundPosterUrl, response.posterHeaders)
+    response.recommendations?.forEach { PosterHeaders.remember(it.posterUrl, it.posterHeaders) }
     response
 }
 

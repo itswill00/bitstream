@@ -14,10 +14,12 @@ import com.bitstream.app.engine.CrashLog
 import com.bitstream.app.engine.Engine
 import com.bitstream.app.engine.EpisodeCheckScheduler
 import com.bitstream.app.engine.Network
+import com.bitstream.app.engine.PosterHeaders
 import com.bitstream.app.security.TamperGuard
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.LoadResponse
+import okhttp3.Call
 import okio.Path.Companion.toPath
 
 class BitstreamApp : Application(), SingletonImageLoader.Factory {
@@ -35,8 +37,13 @@ class BitstreamApp : Application(), SingletonImageLoader.Factory {
         ImageLoader.Builder(context)
             .components {
                 // Posters must follow the user's DoH/proxy settings too, so read
-                // the shared client lazily instead of Coil's default client.
-                add(OkHttpNetworkFetcherFactory(callFactory = { app.baseClient }))
+                // the shared client lazily instead of Coil's default client, and
+                // send the headers a source asks for with its artwork.
+                add(
+                    OkHttpNetworkFetcherFactory(callFactory = {
+                        Call.Factory { request -> app.baseClient.newCall(PosterHeaders.apply(request)) }
+                    })
+                )
             }
             .memoryCache {
                 MemoryCache.Builder()

@@ -238,6 +238,7 @@ private fun homeApis(): List<MainAPI> =
 
 private fun toLive(r: SearchResponse): LiveResult? {
     if (r.name.isBlank() || r.url.isBlank()) return null
+    PosterHeaders.remember(r.posterUrl, r.posterHeaders)
     return LiveResult(
         name = r.name,
         url = r.url,
