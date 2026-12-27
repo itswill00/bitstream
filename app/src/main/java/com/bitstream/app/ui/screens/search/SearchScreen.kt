@@ -1215,7 +1215,9 @@ private fun SearchBar(
             Pressable(
                 onClick = {
                     onQueryChange("")
-                    focusManager.clearFocus()
+                    // The keyboard stays for the next query; a remote needs
+                    // somewhere to go once this button is gone.
+                    if (isTv) focusRequester.requestFocus()
                 },
                 modifier = Modifier.semantics { contentDescription = s.clear }
             ) {
