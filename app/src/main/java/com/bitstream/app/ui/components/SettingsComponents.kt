@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -263,6 +265,21 @@ fun SettingsRow(
     }
 }
 
+/** The same small press as [Pressable], so every row answers a touch alike. */
+@Composable
+private fun Modifier.pressLift(interaction: MutableInteractionSource): Modifier {
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = Motion.press(),
+        label = "rowPress"
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
 /**
  * [toggleable] for a whole switch row. On TV it also draws the focus ring; a bare
  * toggleable only showed a faint ripple, which a remote user cannot see.
@@ -273,10 +290,17 @@ fun Modifier.switchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit
 ): Modifier {
-    if (!LocalIsTv.current) {
-        return toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-    }
     val interaction = remember { MutableInteractionSource() }
+    if (!LocalIsTv.current) {
+        return pressLift(interaction).toggleable(
+            value = checked,
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = onChange
+        )
+    }
     return tvFocusEffect(interaction, RoundedCornerShape(14.dp), enabled = enabled)
         .toggleable(
             value = checked,
@@ -315,26 +339,17 @@ fun SettingsToggleRow(
                     enabled = enabled
                 )
             } else {
-                Modifier
+                Modifier.pressLift(interaction)
             }
         )
-    val toggleModifier = if (isTv) {
-        base.toggleable(
-            value = checked,
-            interactionSource = interaction,
-            indication = null,
-            enabled = enabled,
-            role = Role.Switch,
-            onValueChange = onToggle
-        )
-    } else {
-        base.toggleable(
-            value = checked,
-            enabled = enabled,
-            role = Role.Switch,
-            onValueChange = onToggle
-        )
-    }
+    val toggleModifier = base.toggleable(
+        value = checked,
+        interactionSource = interaction,
+        indication = null,
+        enabled = enabled,
+        role = Role.Switch,
+        onValueChange = onToggle
+    )
     Row(
         modifier = toggleModifier.padding(
             horizontal = 14.dp,
