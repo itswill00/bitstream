@@ -131,9 +131,12 @@ fun TvHomeScreen(
 
     val providerVersion = ProviderPrefs.version
     val providers = remember(providerVersion, engineState.providers) { homeProviders() }
-    LaunchedEffect(providers) {
+    LaunchedEffect(providers, engineState.syncing) {
         val selected = selectedProvider
-        if (providers.isNotEmpty() && selected != null && selected !in providers) {
+        // A partly loaded list during startup must not reset the choice.
+        if (!engineState.syncing && providers.isNotEmpty() && selected != null &&
+            selected !in providers
+        ) {
             selectedProvider = null
             InterfacePrefs.setHomeProvider(context, null)
         }
@@ -388,7 +391,7 @@ private fun TvFeedContent(
     val featured = remember(sections) {
         sections.flatMap { it.items }
             .distinctBy { it.apiName + "|" + it.url }
-            .shuffled()
+            .shuffled(Random(shuffleSeed))
             .take(8)
     }
     LazyColumn(
@@ -479,7 +482,7 @@ private fun TvFeedContent(
         }
 
         sections.forEachIndexed { sectionIndex, section ->
-            item(key = "section-header:$sectionIndex") {
+            item(key = "section-header:${section.provider}:${section.name}:$sectionIndex") {
                 val canExpand = section.requestIndex >= 0 && section.provider.isNotBlank()
                 TvSectionHeader(
                     title = section.name,
@@ -496,7 +499,7 @@ private fun TvFeedContent(
                     } else null
                 )
             }
-            item(key = "section-row:$sectionIndex") {
+            item(key = "section-row:${section.provider}:${section.name}:$sectionIndex") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(18.dp)
