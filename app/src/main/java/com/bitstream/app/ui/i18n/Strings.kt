@@ -492,7 +492,7 @@ data class BitStringsExtra2(
     val installedExtensions: String = "Installed extensions",
     val sectionEffects: String = "Effects",
     val glassEffects: String = "Liquid glass effects",
-    val glassEffectsDesc: String = "Blur and refraction on the nav bar, dialogs and cards. Turn it off to save battery on slower phones.",
+    val glassEffectsDesc: String = "Blur and refraction on the navigation bar. Turn it off to save battery on slower phones.",
     val setupSearchProviders: String = "Search providers",
     val subtitleProvidersHint: String = "Every enabled provider is searched at once. The keyless ones work out of the box; the others need a key or an account.",
     val providerSearchThis: String = "Search this provider",
@@ -998,6 +998,9 @@ data class BitStringsExtra4(
     val stremioRemoveConfirm: String = "Remove this addon? Its saved link is deleted too.",
     val tmdbClearConfirm: String = "Remove your TMDB key and use the built-in one?",
     val repoAdded: String = "Repository added",
+    val providerKeySaved: String = "Key saved",
+    val glassNeedsAndroid12: String = "Needs Android 12 or newer.",
+    val subdlNoKey: String = "Sign-in worked, but SubDL sent no API key. Paste one from your SubDL account instead.",
 )
 
 val EnglishStrings = BitStrings(

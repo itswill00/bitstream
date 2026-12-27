@@ -117,7 +117,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             SettingsToggleRow(
                 R.drawable.ic_set_sparkles,
                 s.extra2.glassEffects,
-                s.extra2.glassEffectsDesc,
+                if (renderEffectsSupported) s.extra2.glassEffectsDesc else s.extra4.glassNeedsAndroid12,
                 checked = glassEffects,
                 enabled = renderEffectsSupported
             ) { on ->

@@ -163,7 +163,12 @@ private fun ProviderCard(provider: SubtitleSource, version: Int, onChange: () ->
                         SubtitleAuthKind.API_KEY -> s.extra2.providerNeedsKey
                         SubtitleAuthKind.ACCOUNT -> s.extra2.providerNeedsAccount
                     } + if (configured && provider.authKind != SubtitleAuthKind.FREE) {
-                        " · ${s.extra2.providerConnected}"
+                        // A saved key is not a sign-in; only OpenSubtitles stores a token.
+                        if (provider.id == OpenSubtitlesSource.id && SubtitleAccountPrefs.token(context) != null) {
+                            " · ${s.extra2.providerConnected}"
+                        } else {
+                            " · ${s.extra4.providerKeySaved}"
+                        }
                     } else {
                         ""
                     },
@@ -352,7 +357,11 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 8.dp else 14.dp))
         StatusCard(
             signedIn = true,
-            signedInLabel = s.extra2.providerConnected,
+            signedInLabel = if (email.isNotBlank() && password.isNotBlank()) {
+                s.extra2.providerConnected
+            } else {
+                s.extra4.providerKeySaved
+            },
             signedOutLabel = s.extra2.providerNotConnected,
             account = email.trim().takeIf { it.isNotBlank() },
             accountLabel = s.extra.osSignedInAs
@@ -431,7 +440,8 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
 private fun loginErrorText(s: BitStrings, raw: String?): String = when (raw) {
     OpenSubtitles.ERR_MISSING_KEY, Subdl.ERR_MISSING_CREDENTIALS -> s.extra3.loginMissing
     OpenSubtitles.ERR_NETWORK, Subdl.ERR_NETWORK -> s.extra3.loginNetwork
-    null, "" -> s.osLoginFailed
+    null, "", Subdl.ERR_FAILED -> s.osLoginFailed
+    Subdl.ERR_NO_KEY -> s.extra4.subdlNoKey
     else -> raw
 }
 
