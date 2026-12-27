@@ -486,7 +486,8 @@ fun SearchScreen(
                 )
             }
         } else {
-            Spacer(Modifier.height(8.dp))
+            // Level with the Library title, so switching tabs does not jump.
+            Spacer(Modifier.height(if (onBack == null) 18.dp else 8.dp))
             // The provider count shares the title row; it does not need a line of
             // its own above the field the user came for.
             Row(verticalAlignment = Alignment.CenterVertically) {
