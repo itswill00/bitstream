@@ -911,12 +911,13 @@ fun LiveDetailScreen(
 
         @Composable
         fun DetailCastSection() {
-                    Column(modifier = Modifier.padding(horizontal = hPad)) {
+                    Column {
                         Spacer(Modifier.height(sectionGap))
-                        SectionHeader(title = s.cast)
+                        SectionHeader(title = s.cast, modifier = Modifier.padding(horizontal = hPad))
                         Spacer(Modifier.height(12.dp))
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = hPad),
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             itemsIndexed(
@@ -1014,12 +1015,13 @@ fun LiveDetailScreen(
 
         @Composable
         fun DetailSimilarSection() {
-                    Column(modifier = Modifier.padding(horizontal = hPad)) {
+                    Column {
                         Spacer(Modifier.height(sectionGap))
-                        SectionHeader(title = s.similar)
+                        SectionHeader(title = s.similar, modifier = Modifier.padding(horizontal = hPad))
                         Spacer(Modifier.height(12.dp))
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = hPad),
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             itemsIndexed(
