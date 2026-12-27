@@ -6066,21 +6066,24 @@ private fun PlayerSubtitleOverlay(
                         if (style.background) Color.Black.copy(alpha = 0.55f) else Color.Transparent
                     )
                     .padding(
-                        horizontal = if (style.background) (if (inPip) 5.dp else 12.dp) else 0.dp,
-                        vertical = if (style.background) (if (inPip) 2.dp else 5.dp) else 0.dp
+                        horizontal = if (style.background) (if (inPip) 5.dp else 12.dp)
+                        else if (style.outline) 4.dp else 0.dp,
+                        vertical = if (style.background) (if (inPip) 2.dp else 5.dp)
+                        else if (style.outline) 2.dp else 0.dp
                     )
             ) {
                 val shown = if (style.uppercase) line.uppercase() else line
                 val weight = if (style.bold) FontWeight.Bold else FontWeight.Normal
                 if (style.outline) {
                     // A black stroke under the fill; a soft shadow alone vanished
-                    // on bright scenes.
+                    // on bright scenes. Decorative, so a subtitle is not read twice.
                     Text(
                         text = shown,
                         color = Color.Black,
                         fontSize = fontSize,
                         fontWeight = weight,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.clearAndSetSemantics { },
                         style = TextStyle(
                             drawStyle = Stroke(
                                 width = with(LocalDensity.current) { fontSize.toPx() * 0.16f },
