@@ -104,7 +104,7 @@ internal fun GenrePill(
         modifier = Modifier
             // Same height and corner as the search field, and a fixed width so
             // browsing never resizes it.
-            .width(120.dp)
+            .width(if (LocalIsTv.current) 170.dp else 120.dp)
             .height(38.dp)
             .clip(RoundedCornerShape(50))
             .background(if (browsing) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant),

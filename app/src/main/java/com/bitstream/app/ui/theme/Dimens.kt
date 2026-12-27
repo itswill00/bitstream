@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.data.InterfacePrefs
 
 /**
@@ -18,8 +19,13 @@ import com.bitstream.app.data.InterfacePrefs
 fun rememberPosterMinWidth(): Dp {
     val context = LocalContext.current
     val revision = InterfacePrefs.revision
-    return remember(revision) { InterfacePrefs.posterMinWidthDp(context).dp }
+    val scale = posterScale()
+    return remember(revision, scale) { InterfacePrefs.posterMinWidthDp(context).dp * scale }
 }
+
+/** TV text is larger and seen from across the room, so posters are too. */
+@Composable
+private fun posterScale(): Float = if (LocalIsTv.current) 1.3f else 1f
 
 /**
  * Poster width for the horizontal rows (Home, Continue watching, My list), which
@@ -30,11 +36,12 @@ fun rememberPosterMinWidth(): Dp {
 fun rememberPosterCardWidth(): Dp {
     val context = LocalContext.current
     val revision = InterfacePrefs.revision
-    return remember(revision) {
+    val scale = posterScale()
+    return remember(revision, scale) {
         when (InterfacePrefs.posterSize(context)) {
             0 -> 112.dp
             2 -> 160.dp
             else -> 132.dp
-        }
+        } * scale
     }
 }
