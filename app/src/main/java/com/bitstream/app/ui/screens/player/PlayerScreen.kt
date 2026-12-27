@@ -1424,7 +1424,7 @@ fun PlayerScreen(
                 fraction < 0.35f -> {
                     val target = (exo.currentPosition - prefs.doubleTapMs).coerceAtLeast(0)
                     exo.seekTo(target)
-                    seekFlash = "−${secs}s"
+                    seekFlash = seekLabel(seekFlash, -prefs.doubleTapMs.toLong())
                 }
                 fraction > 0.65f -> {
                     val raw = exo.currentPosition + prefs.doubleTapMs
@@ -1432,7 +1432,7 @@ fun PlayerScreen(
                     // negative. Clamping to it used to send the seek to 0.
                     val target = if (exo.duration > 0) raw.coerceAtMost(exo.duration) else raw
                     exo.seekTo(target)
-                    seekFlash = "+${secs}s"
+                    seekFlash = seekLabel(seekFlash, prefs.doubleTapMs.toLong())
                 }
                 else -> Util.handlePlayPauseButtonAction(exo)
             }
@@ -2210,8 +2210,7 @@ fun PlayerScreen(
             link.startsWith("content://") || link.startsWith("file://")
         if (!looksLikeUrl) {
             Toast.makeText(context, s.extra.subtitleImportFailed, Toast.LENGTH_SHORT).show()
-            resumeAfterSheetIfNeeded()
-            return
+            return false
         }
         downloadedSubs = downloadedSubs + subtitleFile(s.extra.subtitleImported, link)
         chooseSubtitle(link, s.extra.subtitleImported, null)
@@ -2551,7 +2550,7 @@ fun PlayerScreen(
             !sheets.showSyncSheet && !sheets.showEpisodeSheet && !sheets.showSettingsSheet &&
             !sheets.showSmoothSheet
         ) {
-            delay(prefs.controlsTimeoutSec * 1000L)
+            delay(accessibleTimeout(context, prefs.controlsTimeoutSec * 1000L))
             controlsVisible = false
         }
     }
@@ -2568,8 +2567,7 @@ fun PlayerScreen(
         // Same trap as the double tap: TIME_UNSET must not bound the target.
         val target = if (exo.duration > 0) raw.coerceIn(0, exo.duration) else raw.coerceAtLeast(0)
         exo.seekTo(target)
-        val secs = (abs(deltaMs) / 1000).coerceAtLeast(1)
-        seekFlash = if (deltaMs < 0) "−${secs}s" else "+${secs}s"
+        seekFlash = seekLabel(seekFlash, deltaMs)
     }
 
     LaunchedEffect(exo) {
@@ -2943,7 +2941,17 @@ fun PlayerScreen(
                 CircleButton(R.drawable.ic_player_back, contentDescription = s.back) { onBack() }
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    if (prefs.showPlayerTitle) {
+                    if (prefs.showPlayerTitle && !playerWindow.isLandscape) {
+                        // Two lines in portrait, or the episode number fades out.
+                        Text(
+                            text = headerTitle,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (prefs.showPlayerTitle) {
                         FitTitle(
                             text = headerTitle,
                             color = Color.White,
@@ -2957,6 +2965,8 @@ fun PlayerScreen(
                     // read as one quiet line under the title.
                     val details = listOfNotNull(
                         headerSource.takeIf { prefs.showPlayerTitle },
+                        // A saved speed carries over to later videos.
+                        speedLabel(SPEEDS[speedIndex]).takeIf { speedIndex != SPEEDS.indexOf(1.0f) },
                         resolutionLabel.takeIf { prefs.showPlayerResolution }
                     ).joinToString(" · ")
                     if (details.isNotEmpty()) {
@@ -2975,7 +2985,7 @@ fun PlayerScreen(
                 CircleButton(
                     R.drawable.ic_player_settings,
                     size = 42,
-                    contentDescription = s.extra2.playbackSettings
+                    contentDescription = s.extra4.playerSettings
                 ) {
                     pauseForSheet()
                     sheets.showSettingsSheet = true
@@ -3354,6 +3364,9 @@ fun PlayerScreen(
 
         // Seek feedback pill (±10s), centered just above the transport so it
         // shares the transient slot with the gesture HUD and the scrub preview.
+        // Held while the pill fades out, so it does not empty first.
+        var lastFlash by remember { mutableStateOf("") }
+        seekFlash?.let { flash -> SideEffect { lastFlash = flash } }
         AnimatedVisibility(
             visible = seekFlash != null,
             enter = fadeIn(Motion.fade(Motion.Standard)),
@@ -3369,7 +3382,7 @@ fun PlayerScreen(
                     .padding(horizontal = 24.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = seekFlash ?: "",
+                    text = seekFlash ?: lastFlash,
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
@@ -3852,7 +3865,7 @@ fun PlayerScreen(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         useController = false
-                        keepScreenOn = prefs.keepScreenOnPref
+                        keepScreenOn = false
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                         // Keep the caption view out of the aspect-ratio frame. In Zoom
                         // mode that frame grows past the screen, which pushed the
@@ -3890,7 +3903,10 @@ fun PlayerScreen(
                     if (view.player !== exo) {
                         view.player = exo
                     }
-                    if (view.keepScreenOn != prefs.keepScreenOnPref) view.keepScreenOn = prefs.keepScreenOnPref
+                    // Only while playing: a paused or finished video must not
+                    // keep the screen lit until the battery is gone.
+                    val keepOn = prefs.keepScreenOnPref && (isPlaying || buffering)
+                    if (view.keepScreenOn != keepOn) view.keepScreenOn = keepOn
                     if (view.resizeMode != ASPECT_MODES[aspectIndex]) {
                         view.resizeMode = ASPECT_MODES[aspectIndex]
                     }
@@ -4717,6 +4733,25 @@ private val DPAD_KEYS = setOf(
     Key.DirectionCenter, Key.Enter, Key.NumPadEnter
 )
 
+/** Repeated seeks in one direction add up in the on-screen pill. */
+private fun seekLabel(previous: String?, deltaMs: Long): String {
+    val sign = if (deltaMs < 0) "−" else "+"
+    val before = previous?.takeIf { it.startsWith(sign) && it.endsWith("s") }
+        ?.removePrefix(sign)?.removeSuffix("s")?.toLongOrNull() ?: 0L
+    return "$sign${before + (abs(deltaMs) / 1000).coerceAtLeast(1)}s"
+}
+
+/** The controls' timeout, extended when the accessibility settings ask for it. */
+private fun accessibleTimeout(context: Context, timeoutMs: Long): Long {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return timeoutMs
+    val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
+        as? android.view.accessibility.AccessibilityManager ?: return timeoutMs
+    return manager.getRecommendedTimeoutMillis(
+        timeoutMs.toInt(),
+        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS
+    ).toLong()
+}
+
 /** Episodes keep their number, so downloads of one series can be told apart. */
 private fun downloadTitle(title: String, season: Int?, episode: Int?): String = when {
     episode == null -> title
@@ -4919,6 +4954,9 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
         onClick = { haptics.play(Haptic.Tap); onClick() },
         modifier = Modifier
             .size(74.dp)
+            .semantics {
+                contentDescription = if (isPlaying) s.extra.playerPause else s.extra.playerPlay
+            }
             .glassSurface(RoundedCornerShape(50), tint = GlassTint)
             .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(50))
     ) {
@@ -4980,7 +5018,8 @@ private fun OptionChip(
         onClick = { haptics.play(Haptic.Tap); onClick() },
         modifier = Modifier
             .glassSurface(RoundedCornerShape(50), tint = bg)
-            .semantics { this.selected = active }
+            // Only an active state is worth announcing on a plain button.
+            .then(if (active) Modifier.semantics { this.selected = true } else Modifier)
     ) {
         Row(
             modifier = Modifier
