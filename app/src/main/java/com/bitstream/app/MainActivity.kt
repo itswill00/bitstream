@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
             widthDp = heightDp
             heightDp = swap
         }
-        return BitWindow.from(widthDp, heightDp)
+        return BitWindow.from(widthDp, heightDp, TvMode.isTv(this))
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

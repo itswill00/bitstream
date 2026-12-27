@@ -53,4 +53,11 @@ class BitWindowTest {
         assertFalse(BitWindow.from(1000, 400).isTwoPane)
         assertFalse(BitWindow.from(700, 900).isTwoPane)
     }
+
+    @Test
+    fun televisionKeepsOverscanMargin() {
+        val window = BitWindow.from(960, 540, tv = true)
+        assertEquals(48.dp, window.pagePadding)
+        assertTrue(window.contentPadding >= window.pagePadding)
+    }
 }

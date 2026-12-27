@@ -43,11 +43,12 @@ data class BitWindow(
     val overlayBottomPadding: Dp
 ) {
     companion object {
-        fun from(widthDp: Int, heightDp: Int): BitWindow {
+        fun from(widthDp: Int, heightDp: Int, tv: Boolean = false): BitWindow {
             val width = widthDp.coerceAtLeast(1)
             val height = heightDp.coerceAtLeast(1)
             val landscape = width > height
-            val basePadding = when {
+            // TVs can crop the picture edges, so pages keep a safe margin there.
+            val basePadding = if (tv) 48.dp else when {
                 width >= 1200 -> 40.dp
                 width >= 840 -> 32.dp
                 width >= 600 -> 24.dp
