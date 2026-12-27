@@ -3873,13 +3873,18 @@ fun PlayerScreen(
                     if (view.resizeMode != ASPECT_MODES[aspectIndex]) {
                         view.resizeMode = ASPECT_MODES[aspectIndex]
                     }
+                    // Scale the video frame alone: scaling the whole view pushed
+                    // embedded captions off screen and kept the crop in PiP.
+                    val zoom = if (inPip) 1f else videoZoom
+                    view.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)?.let {
+                        if (it.scaleX != zoom) {
+                            it.scaleX = zoom
+                            it.scaleY = zoom
+                        }
+                    }
                 },
                 onRelease = { view -> view.releaseKnownAspectRatio() },
-                // Pinch to zoom scales the video surface; side-loaded captions are a
-                // separate Compose overlay, so they stay crisp and in place.
-                modifier = Modifier
-                    .fillMaxSize()
-                    .scale(videoZoom)
+                modifier = Modifier.fillMaxSize()
             )
 
             // Side-loaded subtitles are drawn here so the delay applies live and the
