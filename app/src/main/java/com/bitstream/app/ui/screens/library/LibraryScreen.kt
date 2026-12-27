@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import coil3.compose.AsyncImage
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
 import com.bitstream.app.data.PlayRequest
@@ -919,17 +920,8 @@ private fun DownloadRow(
         append(speedText)
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(SmoothCornerShape(18.dp))
-            .background(InkSurface)
-            // A finished download plays on tap.
-            .then(if (onPlay != null) Modifier.clickable(onClick = onPlay) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
+    val info: @Composable (Modifier) -> Unit = { infoModifier ->
+        Column(infoModifier) {
             Text(
                 text = row.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -956,6 +948,27 @@ private fun DownloadRow(
                 Spacer(Modifier.height(9.dp))
                 ProgressTrack(progress = row.percent / 100f)
             }
+        }
+    }
+    // A remote cannot reach the buttons inside a clickable row, so on TV only
+    // the details are clickable and they get their own focus ring.
+    val isTv = LocalIsTv.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SmoothCornerShape(18.dp))
+            .background(InkSurface)
+            // A finished download plays on tap.
+            .then(if (onPlay != null && !isTv) Modifier.clickable(onClick = onPlay) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isTv && onPlay != null) {
+            Pressable(onClick = onPlay, modifier = Modifier.weight(1f)) {
+                info(Modifier.fillMaxWidth())
+            }
+        } else {
+            info(Modifier.weight(1f))
         }
         Spacer(Modifier.width(12.dp))
         val actionIcon = when (row.state) {
@@ -1125,8 +1138,11 @@ private fun ContinueRow(
                     }
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            RemoveButton(onRemove, "${extra.remove} ${entry.title}")
+            // A remote cannot reach it; long press offers Remove instead.
+            if (!LocalIsTv.current) {
+                Spacer(Modifier.width(12.dp))
+                RemoveButton(onRemove, "${extra.remove} ${entry.title}")
+            }
         }
     }
 }
