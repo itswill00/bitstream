@@ -1,5 +1,6 @@
 package com.bitstream.app.engine
 
+import com.bitstream.app.data.DownloadMeta
 import com.bitstream.app.data.InterfacePrefs
 import android.content.Context
 import android.net.Uri
@@ -44,6 +45,7 @@ object OfflineStore {
     private const val PREFS = "bitstream_offline_headers"
     private const val KEY_HEADERS = "by_url"
     private const val KEY_NSFW_IDS = "nsfw_ids"
+    private const val KEY_PLAY_META = "play_meta"
 
     @Volatile private var cacheInstance: SimpleCache? = null
     @Volatile private var managerInstance: DownloadManager? = null
@@ -275,9 +277,11 @@ object OfflineStore {
         mimeType: String?,
         title: String? = null,
         headers: Map<String, String> = emptyMap(),
-        nsfw: Boolean = false
+        nsfw: Boolean = false,
+        meta: String? = null
     ) {
         rememberHeaders(context, url, headers)
+        rememberMeta(context, url, meta)
         setNsfw(context, cacheKey(url), nsfw)
         val request = DownloadRequest.Builder(cacheKey(url), Uri.parse(url))
             .apply {
@@ -309,7 +313,38 @@ object OfflineStore {
             )
         }.isSuccess
         if (!started) runCatching { manager(context).removeDownload(cacheKey(url)) }
+        forgetMeta(context, url)
     }
+
+    private fun rememberMeta(context: Context, url: String, meta: String?) {
+        if (meta.isNullOrBlank()) return
+        val root = runCatching {
+            JSONObject(headerPrefs(context).getString(KEY_PLAY_META, null) ?: "{}")
+        }.getOrDefault(JSONObject())
+        root.put(url, meta)
+        if (root.length() > 64) {
+            val kept = root.keys().asSequence().toList().takeLast(64)
+            val trimmed = JSONObject()
+            kept.forEach { key -> runCatching { trimmed.put(key, root.get(key)) } }
+            headerPrefs(context).edit().putString(KEY_PLAY_META, trimmed.toString()).apply()
+            return
+        }
+        headerPrefs(context).edit().putString(KEY_PLAY_META, root.toString()).apply()
+    }
+
+    private fun forgetMeta(context: Context, url: String) {
+        val root = runCatching {
+            JSONObject(headerPrefs(context).getString(KEY_PLAY_META, null) ?: "{}")
+        }.getOrDefault(JSONObject())
+        if (!root.has(url)) return
+        root.remove(url)
+        headerPrefs(context).edit().putString(KEY_PLAY_META, root.toString()).apply()
+    }
+
+    private fun metaFor(context: Context, url: String): DownloadMeta? = runCatching {
+        val root = JSONObject(headerPrefs(context).getString(KEY_PLAY_META, null) ?: "{}")
+        DownloadMeta.fromJson(root.optString(url))
+    }.getOrNull()
 
     /** The name a notification may show; NSFW downloads stay generic. */
     fun notificationTitle(context: Context, download: Download): String? =
@@ -393,7 +428,9 @@ object OfflineStore {
         /** "M3U8", "DASH" or null, for playing the finished file. */
         val type: String?,
         /** Playing it must not put it in history while NSFW is off. */
-        val nsfw: Boolean = false
+        val nsfw: Boolean = false,
+        /** The title it was downloaded from, to play it like the original. */
+        val meta: DownloadMeta? = null
     )
 
     /** Running downloads with live progress; call on the main thread. */
@@ -435,7 +472,8 @@ object OfflineStore {
                             MimeTypes.APPLICATION_MPD -> "DASH"
                             else -> null
                         },
-                        nsfw = d.request.id in adult
+                        nsfw = d.request.id in adult,
+                        meta = metaFor(context, d.request.id)
                     )
                 )
             }

@@ -618,14 +618,16 @@ fun LibraryScreen(
                                 null
                             } else {
                                 {
+                                    // Downloads made before this was saved still play.
                                     onResumePlay(
-                                        PlayRequest(
-                                            title = row.title,
-                                            url = row.url,
-                                            key = "download:${row.url}",
-                                            type = row.type,
-                                            isNsfw = row.nsfw
-                                        )
+                                        row.meta?.toPlayRequest(row.url, row.nsfw)
+                                            ?: PlayRequest(
+                                                title = row.title,
+                                                url = row.url,
+                                                key = "download:${row.url}",
+                                                type = row.type,
+                                                isNsfw = row.nsfw
+                                            )
                                     )
                                 }
                             },
@@ -648,6 +650,8 @@ fun LibraryScreen(
             cancelLabel = s.cancel,
             onConfirm = {
                 OfflineStore.remove(context, row.url)
+                // Older download entries kept their own history key.
+                WatchStore.remove(context, "download:${row.url}")
                 downloads = downloads.filterNot { it.url == row.url }
                 confirmRemoveDownload = null
             },

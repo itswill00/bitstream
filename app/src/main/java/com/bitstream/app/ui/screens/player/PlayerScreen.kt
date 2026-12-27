@@ -202,6 +202,7 @@ import io.github.ivorisnoob.smoothmotion.ui.releaseKnownAspectRatio
 import com.bitstream.app.ui.tv.tvFocusOutline
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
+import com.bitstream.app.data.DownloadMeta
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.data.SupportPromptPrefs
 import com.bitstream.app.data.WatchEntry
@@ -4636,13 +4637,32 @@ fun PlayerScreen(
                             confirmRemoveDownload = true
                         }
                         else -> {
+                            val requestHeaders = playerRequestHeaders(variant)
                             OfflineStore.enqueue(
                                 context,
                                 variant.url,
                                 OfflineStore.mimeForType(variant.type),
                                 downloadTitle(title, currentSubSeason, currentSubEpisode),
-                                playerRequestHeaders(variant),
-                                nsfw = isNsfw
+                                requestHeaders,
+                                nsfw = isNsfw,
+                                meta = DownloadMeta(
+                                    title = title,
+                                    posterUrl = posterUrl,
+                                    apiName = apiName,
+                                    source = variant.source ?: source,
+                                    type = variant.type,
+                                    key = watchKeyValue,
+                                    resolveData = currentData,
+                                    detailUrl = detailUrl,
+                                    episodes = episodes,
+                                    episodeIndex = episodeIdx,
+                                    season = currentSubSeason,
+                                    episode = currentSubEpisode,
+                                    year = year,
+                                    malId = malId,
+                                    headers = encodeHeaders(requestHeaders),
+                                    referer = variant.referer
+                                ).toJson()
                             )
                             downloadState = Download.STATE_QUEUED
                             Toast.makeText(context, s.extra4.downloadStarted, Toast.LENGTH_SHORT).show()
