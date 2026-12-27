@@ -48,6 +48,7 @@
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Bitstream.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
