@@ -244,7 +244,7 @@ fun BugReportScreen(onBack: () -> Unit) {
                 }
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                }
+                }.onFailure { NoticeBus.show(AppInfo.GITHUB_REPO_URL + "/issues") }
             }
         }
 

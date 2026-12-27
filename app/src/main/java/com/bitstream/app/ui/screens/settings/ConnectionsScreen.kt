@@ -3,8 +3,6 @@ package com.bitstream.app.ui.screens.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.R
 import com.bitstream.app.data.TraktPrefs
 import com.bitstream.app.engine.Trakt
@@ -85,7 +84,7 @@ fun ConnectionsScreen(onBack: () -> Unit) {
     var confirmDisconnect by remember { mutableStateOf(false) }
 
     fun openUrl(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        openLink(context, url)
     }
 
     fun connect() {

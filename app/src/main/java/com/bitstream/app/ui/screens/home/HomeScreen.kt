@@ -1,7 +1,5 @@
 package com.bitstream.app.ui.screens.home
 
-import android.content.Intent
-import android.net.Uri
 import kotlin.random.Random
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -66,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.LoadResponse
+import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.AppInfo
@@ -496,7 +495,7 @@ private fun FeedContent(
     var showTelegram by remember { mutableStateOf(!SettingsPrefs.telegramPromptSeen(context)) }
 
     fun openCommunity(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        openLink(context, url)
         SettingsPrefs.setTelegramPromptSeen(context, true)
         showTelegram = false
     }

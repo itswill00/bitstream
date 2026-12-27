@@ -1,7 +1,5 @@
 package com.bitstream.app.ui.screens.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.ui.tv.leaveField
 import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.R
@@ -92,11 +91,7 @@ fun TmdbSettingsScreen(onBack: () -> Unit) {
     }
 
     fun openKeyPage() {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.themoviedb.org/settings/api"))
-            )
-        }
+        openLink(context, "https://www.themoviedb.org/settings/api")
     }
 
     Column(

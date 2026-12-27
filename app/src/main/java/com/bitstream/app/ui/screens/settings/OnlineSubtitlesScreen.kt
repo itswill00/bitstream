@@ -1,7 +1,5 @@
 package com.bitstream.app.ui.screens.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.ui.tv.leaveField
 import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.R
@@ -212,11 +211,7 @@ private fun OpenSubtitlesBody(version: Int, onChange: () -> Unit) {
     var confirmSignOut by remember { mutableStateOf(false) }
 
     fun openKeyPage() {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(OpenSubtitlesSource.signupUrl))
-            )
-        }
+        openLink(context, OpenSubtitlesSource.signupUrl)
     }
 
     fun signIn() {
@@ -330,9 +325,7 @@ private fun SubdlBody(version: Int, onChange: () -> Unit) {
     var confirmSignOut by remember { mutableStateOf(false) }
 
     fun openKeyPage() {
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SubdlSource.signupUrl)))
-        }
+        openLink(context, SubdlSource.signupUrl)
     }
 
     fun signIn() {

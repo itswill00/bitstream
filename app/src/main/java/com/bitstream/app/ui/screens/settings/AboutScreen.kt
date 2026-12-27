@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
 import coil3.compose.AsyncImage
+import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.AppInfo
@@ -67,7 +68,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
     val window = LocalBitWindow.current
 
     fun openUrl(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        openLink(context, url)
     }
 
     Column(

@@ -1059,11 +1059,7 @@ private fun SupportPromptHost(nav: AppNavigator) {
             onSupport = {
                 SupportPromptPrefs.markSupportOpened(context)
                 visible = false
-                runCatching {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(AppInfo.DONATION_URL))
-                    )
-                }
+                openLink(context, AppInfo.DONATION_URL)
             },
             onLater = { visible = false },
             onNever = {

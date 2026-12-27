@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
 import com.bitstream.app.data.EpisodeProgressStore
@@ -156,8 +157,6 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import android.os.SystemClock
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -834,9 +833,7 @@ fun LiveDetailScreen(
                                 icon = R.drawable.ic_set_trailer,
                                 contentDescription = s.extra2.trailer
                             ) {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                                }
+                                openLink(context, link)
                             }
                         }
                     }
