@@ -356,6 +356,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     glassNeedsAndroid12 = "Butuh Android 12 ke atas.",
     subdlNoKey = "Berhasil masuk, tapi SubDL tidak memberi API key. Tempel key dari akun SubDL kamu.",
     noProvidersYet = "Belum ada sumber yang terpasang. Cek koneksi lalu coba lagi.",
+    timeHoursMinutesLeft = { h, m -> "Sisa ${h}j ${m}m" },
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

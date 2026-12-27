@@ -1048,7 +1048,7 @@ private fun ContinueRow(
                         color = BitCyan,
                         fontWeight = FontWeight.Bold
                     )
-                    remainingLabel(extra, entry.remainingMs)?.let { left ->
+                    remainingLabel(LocalStrings.current, entry.remainingMs)?.let { left ->
                         Text(
                             text = "  ·  $left",
                             style = MaterialTheme.typography.labelSmall,
