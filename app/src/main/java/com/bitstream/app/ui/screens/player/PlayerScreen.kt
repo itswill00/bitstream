@@ -1654,7 +1654,12 @@ fun PlayerScreen(
                 null
             }
             episodeIdx = index
-            playingTitle = next.title
+            // Keep the series name in the notification and sheet headers.
+            playingTitle = if (next.title.contains(title, ignoreCase = true)) {
+                next.title
+            } else {
+                "$title - ${next.title}"
+            }
             currentData = next.data
             currentSubtitles = null
             extraSubtitles = null
@@ -1672,7 +1677,8 @@ fun PlayerScreen(
             sourceLinks = emptyList()
             sourcesLoading = false
             sourceJob?.cancel()
-            resumeCardPosition = null
+            // A part-watched episode resumes mid-way, so offer to start over.
+            resumeCardPosition = savedPosition?.takeIf { it > 30_000 }
             trackInfo = null
             trackVideoSize = null
             videoSize = null
