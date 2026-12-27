@@ -319,7 +319,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 catalog = cached
                 loading = false
             } else {
-                loading = true
+                // Keep the rows while refetching; placeholders only for a first load.
+                catalog = catalog.filter { nsfwAllowed || !isNsfwTypeList(it.tvTypes) }
+                loading = catalog.isEmpty()
             }
             catalogFailed = false
             val result = runCatching { loadProviderCatalog(context) }
@@ -615,6 +617,17 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         if (taskRevision == seenTaskRevision) return@LaunchedEffect
         seenTaskRevision = taskRevision
         version++
+        // Only the installed marks changed. Refetching here replaced the list with
+        // placeholders after every install whenever one repository was down.
+        val before = catalog
+        val after = ProviderCatalogCache.withCurrentInstalls(context, before)
+        if (catalog === before) catalog = after
+    }
+    val reloads = SourceTasks.reloads
+    var seenReloads by remember { mutableIntStateOf(reloads) }
+    LaunchedEffect(reloads) {
+        if (reloads == seenReloads) return@LaunchedEffect
+        seenReloads = reloads
         catalogRevision++
     }
 

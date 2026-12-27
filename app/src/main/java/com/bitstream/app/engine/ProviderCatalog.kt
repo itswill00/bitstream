@@ -66,6 +66,18 @@ object ProviderCatalogCache {
         entry = null
     }
 
+    /** Updates the installed marks of the cached rows without fetching anything. */
+    suspend fun refreshCached(context: Context) {
+        val cached = entry ?: return
+        entry = withCurrentInstalls(context, cached.first) to cached.second
+    }
+
+    /** [rows] with their installed marks read from disk again. */
+    suspend fun withCurrentInstalls(
+        context: Context,
+        rows: List<AvailableProvider>
+    ): List<AvailableProvider> = withContext(Dispatchers.IO) { refreshInstalled(context, rows) }
+
     suspend fun load(context: Context, force: Boolean = false): List<AvailableProvider> {
         val now = System.currentTimeMillis()
         if (!force) {

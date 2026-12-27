@@ -30,6 +30,10 @@ object SourceTasks {
     var revision by mutableIntStateOf(0)
         private set
 
+    /** Bumped when a reload finishes: only then is the catalog fetched again. */
+    var reloads by mutableIntStateOf(0)
+        private set
+
     fun install(context: Context, provider: AvailableProvider, onResult: (Boolean) -> Unit) {
         if (installing != null || updatingAll) return
         installing = provider.internalName
@@ -74,6 +78,7 @@ object SourceTasks {
             ProviderPrefs.bumpVersion()
             reloading = false
             revision++
+            reloads++
             onResult(ok)
         }
     }
@@ -81,8 +86,6 @@ object SourceTasks {
     // Keep the cached rows' installed flags current, so a reopened screen does
     // not offer to install what was just installed.
     private suspend fun refreshCatalog(context: Context) {
-        if (ProviderCatalogCache.peek() != null) {
-            catchingCancellation { ProviderCatalogCache.load(context) }
-        }
+        catchingCancellation { ProviderCatalogCache.refreshCached(context) }
     }
 }
