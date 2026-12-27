@@ -218,23 +218,31 @@ class AppNavigator internal constructor(
     }
 
     internal fun encodeState(): String {
-        fun build(includeOverlay: Boolean): String {
+        fun build(pages: List<Route>?): String {
             val root = JSONObject()
                 .put("tab", tab.name)
                 .put("back", JSONArray(tabBackStack.map { it.name }))
-            if (includeOverlay) {
-                root.put("overlay", JSONArray(overlay.map { it.encodeRoute() }))
+            if (pages != null) {
+                root.put("overlay", JSONArray(pages.map { it.encodeRoute() }))
             }
             return root.toString()
         }
-        val full = build(includeOverlay = true)
-        // Keep the saved transaction comfortably below Android's Binder limit;
-        // if a heavy player route is open, restore just the tab/back stack.
-        return if (full.length <= 400_000) full else build(includeOverlay = false)
+        // Keep the saved transaction well below Android's Binder limit. A long
+        // series' episode list is dropped first; the player can find sources again
+        // without it. Failing that, restore just the tab and back stack.
+        val full = build(overlay)
+        if (full.length <= MAX_STATE_CHARS) return full
+        val lite = build(
+            overlay.map {
+                if (it is Route.Play) it.copy(episodes = null, subtitles = null) else it
+            }
+        )
+        return if (lite.length <= MAX_STATE_CHARS) lite else build(null)
     }
 
     companion object {
         private const val MAX_TAB_HISTORY = 10
+        private const val MAX_STATE_CHARS = 100_000
 
         fun restoreState(raw: String?, fallbackTab: BitTab): AppNavigator {
             val empty = AppNavigator(fallbackTab, emptyList())
