@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.TvFocusMemory
 import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.theme.BitCyan
@@ -92,11 +94,21 @@ fun NoticeHost(modifier: Modifier = Modifier) {
     // there is something to undo, and stays a little longer.
     val isTv = LocalIsTv.current
     val actionFocus = remember { FocusRequester() }
+    var tookFocus by remember { mutableStateOf(false) }
     LaunchedEffect(notice?.id) {
         if (!isTv || notice?.onAction == null) return@LaunchedEffect
         // After the menu that started this has closed.
         delay(250)
-        runCatching { actionFocus.requestFocus() }
+        if (runCatching { actionFocus.requestFocus() }.isSuccess) tookFocus = true
+    }
+    // When the pill goes, the remote gets its place back instead of nothing.
+    LaunchedEffect(notice) {
+        if (notice == null && tookFocus) {
+            tookFocus = false
+            withFrameNanos { }
+            withFrameNanos { }
+            TvFocusMemory.restoreLast()
+        }
     }
 
     LaunchedEffect(notice?.id) {

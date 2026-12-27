@@ -16,10 +16,22 @@ object TvFocusMemory {
     /** True while a page is shown again because the one above it closed. */
     var returning = false
 
+    /** The item that had focus last, so an overlay can hand it back. */
+    private var lastFocused: FocusRequester? = null
+
+    /** Gives focus back to that item, if it is still on screen. */
+    fun restoreLast() {
+        lastFocused?.let { runCatching { it.requestFocus() } }
+    }
+
     fun last(page: String): String? = lastByPage[page]
 
     fun remember(page: String, id: String) {
         lastByPage[page] = id
+    }
+
+    fun rememberFocused(requester: FocusRequester) {
+        lastFocused = requester
     }
 }
 
@@ -45,5 +57,10 @@ fun Modifier.tvRemembersFocus(page: String, id: String): Modifier {
     }
     return this
         .focusRequester(requester)
-        .onFocusChanged { if (it.isFocused || it.hasFocus) TvFocusMemory.remember(page, id) }
+        .onFocusChanged {
+            if (it.isFocused || it.hasFocus) {
+                TvFocusMemory.remember(page, id)
+                TvFocusMemory.rememberFocused(requester)
+            }
+        }
 }
