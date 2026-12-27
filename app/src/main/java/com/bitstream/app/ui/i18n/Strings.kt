@@ -1005,6 +1005,7 @@ data class BitStringsExtra4(
     val timeHoursMinutesLeft: (Int, Int) -> String = { h, m -> "${h}h ${m}m left" },
     val dubOriginal: String = "Original",
     val watchedState: String = "Watched",
+    val genreNotFound: (String) -> String = { n -> "No genre called $n, showing all" },
 )
 
 val EnglishStrings = BitStrings(

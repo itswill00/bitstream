@@ -83,6 +83,7 @@ import com.bitstream.app.ui.components.BackButton
 import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.MediaActionSheet
+import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.ProviderPickerPill
 import com.bitstream.app.ui.components.ProviderPickerSheet
@@ -255,6 +256,7 @@ fun SearchScreen(
                 val id = english.firstOrNull { it.name.lowercase() == target }?.id
                 if (id != null) match = genreList.firstOrNull { it.id == id }
             }
+            if (match == null) NoticeBus.show(s.extra4.genreNotFound(pendingGenreName.orEmpty()))
             selectedGenreId = match?.id ?: 0
             pendingGenreName = null
         } else if (genreFailed) {
@@ -473,7 +475,8 @@ fun SearchScreen(
                 }
                 Spacer(Modifier.width(8.dp))
                 GenrePill(
-                    browsing = browsingGenre,
+                    // The genre does not apply while a search is shown.
+                    browsing = browsingGenre && !searching,
                     selectedName = selectedName,
                     onOpenPicker = {
                         focusManager.clearFocus()
@@ -527,7 +530,8 @@ fun SearchScreen(
                 }
                 Spacer(Modifier.width(8.dp))
                 GenrePill(
-                    browsing = browsingGenre,
+                    // The genre does not apply while a search is shown.
+                    browsing = browsingGenre && !searching,
                     selectedName = selectedName,
                     onOpenPicker = {
                         focusManager.clearFocus()
@@ -755,11 +759,12 @@ fun SearchScreen(
             isTv = genreIsTv,
             onSelectType = { selected ->
                 if (selected != genreIsTv) {
+                    // Genre ids differ between movies and series, so find the
+                    // same genre by name in the new list.
+                    pendingGenreName = genreList.firstOrNull { it.id == selectedGenreId }?.name
+                    genreList = emptyList()
                     genreIsTv = selected
-                    // Genre ids differ between movies and series, so the sheet
-                    // falls back to All on the new list.
-                    selectedGenreId = 0
-                    pendingGenreName = null
+                    if (selectedGenreId != TmdbGenres.NSFW_GENRE_ID) selectedGenreId = 0
                 }
             },
             genres = genreList,
@@ -777,7 +782,12 @@ fun SearchScreen(
                 focusManager.clearFocus()
             },
             sort = sort,
-            onSelectSort = { sortOrdinal = it.ordinal },
+            onSelectSort = {
+                sortOrdinal = it.ordinal
+                // Sorting is browsing: show it behind the sheet.
+                browsingGenre = true
+                query = ""
+            },
             onDismiss = { pickerOpen = false }
         )
     }

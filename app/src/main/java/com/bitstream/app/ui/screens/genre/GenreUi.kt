@@ -104,7 +104,7 @@ internal fun GenrePill(
         modifier = Modifier
             // Same height and corner as the search field, and a fixed width so
             // browsing never resizes it.
-            .width(132.dp)
+            .width(120.dp)
             .height(38.dp)
             .clip(RoundedCornerShape(50))
             .background(if (browsing) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant),
@@ -152,7 +152,7 @@ internal fun GenrePill(
         if (browsing) {
             Pressable(onClick = onClear, modifier = Modifier.semantics { contentDescription = s.clear }) {
                 Box(
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.width(34.dp).fillMaxHeight(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -488,6 +488,32 @@ internal fun GenrePickerSheet(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp)
                 ) {
+                    Text(
+                        text = s.extra3.genreSort,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = CloudMuted,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PickerChoiceChip(
+                            label = s.extra3.genreSortPopular,
+                            selected = sort == TmdbGenres.Sort.Popular
+                        ) { onSelectSort(TmdbGenres.Sort.Popular) }
+                        PickerChoiceChip(
+                            label = s.extra3.genreSortTopRated,
+                            selected = sort == TmdbGenres.Sort.TopRated
+                        ) { onSelectSort(TmdbGenres.Sort.TopRated) }
+                        PickerChoiceChip(
+                            label = s.extra3.genreSortNewest,
+                            selected = sort == TmdbGenres.Sort.Newest
+                        ) { onSelectSort(TmdbGenres.Sort.Newest) }
+                    }
+                    Spacer(Modifier.height(14.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -514,32 +540,6 @@ internal fun GenrePickerSheet(
                                 selected = selectedGenreId == genre.id
                             ) { onSelectGenre(genre.id) }
                         }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = s.extra3.genreSort,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = CloudMuted,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PickerChoiceChip(
-                            label = s.extra3.genreSortPopular,
-                            selected = sort == TmdbGenres.Sort.Popular
-                        ) { onSelectSort(TmdbGenres.Sort.Popular) }
-                        PickerChoiceChip(
-                            label = s.extra3.genreSortTopRated,
-                            selected = sort == TmdbGenres.Sort.TopRated
-                        ) { onSelectSort(TmdbGenres.Sort.TopRated) }
-                        PickerChoiceChip(
-                            label = s.extra3.genreSortNewest,
-                            selected = sort == TmdbGenres.Sort.Newest
-                        ) { onSelectSort(TmdbGenres.Sort.Newest) }
                     }
                     when {
                         loading && genres.isEmpty() -> {
@@ -681,8 +681,8 @@ internal fun ProviderMatchSheet(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        action = s.extra3.genreMatchSearch,
-                        onAction = onOpenSearch
+                        action = if (failed) s.retry else s.extra3.genreMatchSearch,
+                        onAction = { if (failed) attempt++ else onOpenSearch() }
                     )
 
                     else -> {

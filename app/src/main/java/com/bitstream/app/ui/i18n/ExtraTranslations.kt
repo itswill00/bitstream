@@ -359,6 +359,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     timeHoursMinutesLeft = { h, m -> "Sisa ${h}j ${m}m" },
     dubOriginal = "Asli",
     watchedState = "Sudah ditonton",
+    genreNotFound = { n -> "Tidak ada genre $n, menampilkan semua" },
 )
 
 private val EXTRA4_ES = BitStringsExtra4(
