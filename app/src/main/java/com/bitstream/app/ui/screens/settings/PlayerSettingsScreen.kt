@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.settings
 
+import android.os.Build
+import android.content.pm.PackageManager
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -61,6 +63,7 @@ import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.tv.LocalIsTv
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -93,6 +96,10 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
     var autoSubtitle by remember { mutableStateOf(SettingsPrefs.autoSubtitle(context)) }
     var orientation by remember { mutableIntStateOf(SettingsPrefs.orientation(context)) }
+    // TVs and Android 7 have no picture in picture.
+    val pipSupported = !LocalIsTv.current &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     // Two balanced columns when the landscape window can fit them; every
     // section keeps its own rail of cards so the labels still span the page.
     val settingsColumns = if (window.isLandscape && window.width >= 720.dp) 2 else 1
@@ -188,19 +195,24 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             orientation = it
             SettingsPrefs.setOrientation(context, it)
         }
-        ToggleCard(R.drawable.ic_set_pip, s.extra.pictureInPicture, s.extra2.pipDesc, pip) {
-            pip = it
-            SettingsPrefs.setPipEnabled(context, it)
+        if (pipSupported) {
+            ToggleCard(R.drawable.ic_set_pip, s.extra.pictureInPicture, s.extra2.pipDesc, pip) {
+                pip = it
+                SettingsPrefs.setPipEnabled(context, it)
+            }
         }
-        ToggleCard(
-            icon = R.drawable.ic_set_pip_auto,
-            title = s.extra2.autoPipTitle,
-            desc = s.extra2.autoPipDesc,
-            checked = autoPip,
-            enabled = pip
-        ) {
-            autoPip = it
-            SettingsPrefs.setAutoPip(context, it)
+        // Entering by itself on a swipe home needs Android 12.
+        if (pipSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ToggleCard(
+                icon = R.drawable.ic_set_pip_auto,
+                title = s.extra2.autoPipTitle,
+                desc = s.extra2.autoPipDesc,
+                checked = autoPip,
+                enabled = pip
+            ) {
+                autoPip = it
+                SettingsPrefs.setAutoPip(context, it)
+            }
         }
 
         }
