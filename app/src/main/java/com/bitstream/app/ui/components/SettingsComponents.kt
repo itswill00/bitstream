@@ -252,7 +252,7 @@ fun SettingsRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted,
-                    maxLines = if (LocalBitWindow.current.isCompactLandscape) 1 else 2,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -354,7 +354,7 @@ fun SettingsToggleRow(
                     text = desc,
                     style = MaterialTheme.typography.bodySmall,
                     color = CloudMuted,
-                    maxLines = if (LocalBitWindow.current.isCompactLandscape) 1 else 2,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }
