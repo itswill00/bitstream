@@ -717,22 +717,27 @@ private fun SegmentTab(label: String, count: Int, selected: Boolean, onClick: ()
         animationSpec = tween(Motion.Standard),
         label = "segFg"
     )
+    val intoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected) intoView.bringIntoView() }
     Pressable(
         onClick = onClick,
-        modifier = Modifier.semantics { this.selected = selected }
+        modifier = Modifier
+            .bringIntoViewRequester(intoView)
+            .semantics { this.selected = selected }
     ) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(bg)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
                 color = fg,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                // One weight, so picking a tab does not shift the others.
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
             if (count > 0) {
@@ -840,7 +845,7 @@ private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
             text = label,
             color = fg,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
