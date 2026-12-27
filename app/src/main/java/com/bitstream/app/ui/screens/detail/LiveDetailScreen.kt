@@ -1229,8 +1229,8 @@ fun LiveDetailScreen(
             subtitle = sheetTitle.takeIf { it.isNotBlank() },
             onClose = { showSheet = false }
         ) {
-            if (sheetLinks.isEmpty() && resolving) {
-                item {
+            if (resolving) {
+                item(key = "status") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
