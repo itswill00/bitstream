@@ -3135,7 +3135,9 @@ fun PlayerScreen(
                         text = s.extra.resumeFrom(formatTime(resumeCardPosition ?: 0L)),
                         color = Color.White,
                         style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(Modifier.width(10.dp))
                     Pressable(onClick = {
@@ -3177,7 +3179,9 @@ fun PlayerScreen(
                         text = s.extra.nextIn(nextCountdown ?: 0),
                         color = Color.White,
                         style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(Modifier.width(10.dp))
                     Pressable(onClick = {
@@ -3335,7 +3339,7 @@ fun PlayerScreen(
             }
         }
 
-        PlayerNotices()
+        if (!locked) PlayerNotices()
 
         // An error is its own layer. The normal chrome is hidden while one is up,
         // so the Retry and Try-another-source buttons can neither be covered nor
@@ -4238,12 +4242,13 @@ fun PlayerScreen(
                     )
                 )
                 Spacer(Modifier.height(18.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(0, 6, 12, 18, 24, 30).forEach { db ->
-                        GhostPill(s.extra.volumeBoostDb(db)) {
+                        ChoicePill(label = s.extra.volumeBoostDb(db), selected = volumeBoostDb == db) {
                             volumeBoostDb = db
                             SettingsPrefs.setVolumeBoostDb(context, db)
                             VolumeBoost.setGainDb(db.toFloat())
@@ -4365,6 +4370,8 @@ fun PlayerScreen(
                 }
                 if (resolutionChoices.size > 1) {
                     item {
+                        PickerSectionLabel(s.extra4.sourceFilter)
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -4398,7 +4405,14 @@ fun PlayerScreen(
                         selected = isCurrent,
                         leading = { PickerBadge(quality ?: health?.resolution, accent = isCurrent) },
                         trailing = { SourceHealthBadge(health) }
-                    ) { if (!isCurrent) switchVariant(link) }
+                    ) {
+                        if (!isCurrent) {
+                            switchVariant(link)
+                        } else {
+                            sheets.showSourceSheet = false
+                            resumeAfterSheetIfNeeded()
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 if (canPickSource && sourceLinks.isEmpty() && !sourcesLoading) {

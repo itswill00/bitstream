@@ -96,7 +96,7 @@ fun SubtitlePickerOverlay(
         onClose = onClose,
         contentState = listState,
         panel = {
-            item { PickerSectionLabel(s.extra.pickerOnline) }
+            item { PickerSectionLabel(s.extra4.pickerAddSubtitles) }
             item { Spacer(Modifier.height(8.dp)) }
             item { PickerRow(title = s.extra.subtitleImportLink, showChevron = true, onClick = onImportLink) }
             item { Spacer(Modifier.height(8.dp)) }
@@ -104,6 +104,8 @@ fun SubtitlePickerOverlay(
             item { Spacer(Modifier.height(8.dp)) }
             item { PickerRow(title = s.downloadSubtitles, showChevron = true, onClick = onDownload) }
             item { Spacer(Modifier.height(18.dp)) }
+            item { PickerSectionLabel(s.extra4.pickerAdjust) }
+            item { Spacer(Modifier.height(8.dp)) }
             item { PickerRow(title = s.subtitleStyle, showChevron = true, onClick = onStyle) }
             if (canSync) {
                 item { Spacer(Modifier.height(8.dp)) }
