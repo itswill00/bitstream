@@ -375,7 +375,7 @@ data class BitStringsExtra(
     val download: String = "Download",
     val downloaded: String = "Downloaded",
     val downloadsTitle: String = "Downloads",
-    val downloadsEmpty: String = "No downloads yet. Use the download chip in the player.",
+    val downloadsEmpty: String = "No downloads yet. Choose Download from the gear in the player.",
     val downloadsRemove: String = "Remove",
     val downloading: (Int) -> String = { pct -> "Downloading $pct%" },
     val pictureInPicture: String = "Picture in picture",
