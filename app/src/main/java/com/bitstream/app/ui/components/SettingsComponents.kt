@@ -80,15 +80,8 @@ fun SettingsMasonry(
     columnGap: Dp = gap,
     content: @Composable () -> Unit
 ) {
-    if (columns <= 1) {
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(gap)
-        ) {
-            content()
-        }
-        return
-    }
+    // One layout for any column count: switching layouts on rotation rebuilt the
+    // children and lost typed input.
     Layout(content = content, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
         val rowGapPx = gap.roundToPx()
         val columnGapPx = columnGap.roundToPx()
@@ -106,7 +99,8 @@ fun SettingsMasonry(
         layout(constraints.maxWidth, contentHeight) {
             placeables.forEachIndexed { index, placeable ->
                 val (x, y) = positions[index]
-                placeable.place(x, y)
+                // Mirrored in right-to-left layouts.
+                placeable.placeRelative(x, y)
             }
         }
     }
