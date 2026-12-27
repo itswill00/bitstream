@@ -85,6 +85,7 @@ import com.bitstream.app.data.matchesEpisode
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.data.encodeEpisodes
+import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
 import com.bitstream.app.engine.Performance
@@ -102,6 +103,7 @@ import com.bitstream.app.engine.loadLive
 import com.bitstream.app.engine.playbackTypeFor
 import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
+import com.bitstream.app.ui.components.liveResultActions
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.PickerBadge
@@ -272,6 +274,7 @@ fun LiveDetailScreen(
     // Long synopses stay collapsed until the reader asks for the rest.
     var synopsisExpanded by rememberSaveable(response.url) { mutableStateOf(false) }
     var sortOpen by remember(response.url) { mutableStateOf(false) }
+    var similarAction by remember(response.url) { mutableStateOf<LiveResult?>(null) }
     var episodeSort by rememberSaveable(response.url) { mutableStateOf(EpisodeSort.Number) }
 
     // Anime ships one list per dub status. Keeping them apart stops the same
@@ -613,7 +616,15 @@ fun LiveDetailScreen(
                     subtitle = item.apiName,
                     posterUrl = item.posterUrl,
                     rating = item.rating10(),
-                    open = { onOpenDetail(item.apiName, item.url) }
+                    open = { onOpenDetail(item.apiName, item.url) },
+                    live = LiveResult(
+                        name = item.name,
+                        url = item.url,
+                        apiName = item.apiName,
+                        posterUrl = item.posterUrl,
+                        type = item.type?.name,
+                        rating = item.rating10()
+                    )
                 )
             }
         if (fromProvider.isNotEmpty()) return@remember fromProvider
@@ -1044,7 +1055,10 @@ fun LiveDetailScreen(
                                 similarItems,
                                 key = { index, item -> "$index|${item.name}" }
                             ) { i, item ->
-                                Pressable(onClick = item.open) {
+                                Pressable(
+                                    onClick = item.open,
+                                    onLongClick = item.live?.let { live -> { similarAction = live } }
+                                ) {
                                     RemotePosterCard(
                                         title = item.name,
                                         subtitle = item.subtitle,
@@ -1380,6 +1394,14 @@ fun LiveDetailScreen(
         )
     }
 
+    similarAction?.let { item ->
+        MediaActionSheet(
+            title = item.name,
+            subtitle = item.apiName,
+            actions = liveResultActions(item),
+            onDismiss = { similarAction = null }
+        )
+    }
     if (sortOpen) {
         MediaActionSheet(
             title = s.extra2.sortEpisodes,
@@ -1950,7 +1972,9 @@ private data class SimilarItem(
     val subtitle: String,
     val posterUrl: String?,
     val rating: Double?,
-    val open: () -> Unit
+    val open: () -> Unit,
+    /** Set for titles from a source; suggestions only open a search. */
+    val live: LiveResult? = null
 )
 
 private val airDateFormat = object : ThreadLocal<Pair<Locale, SimpleDateFormat>>() {
