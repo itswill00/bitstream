@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +84,8 @@ fun ProviderPickerPill(
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 150.dp)
+                // Shrinks first, so a long name keeps the arrow on screen.
+                modifier = Modifier.weight(1f, fill = false).widthIn(max = 150.dp)
             )
             Spacer(Modifier.width(2.dp))
             Icon(
@@ -156,7 +158,12 @@ fun ProviderPickerSheet(
                     modifier = Modifier.padding(horizontal = 20.dp)
                 )
                 Spacer(Modifier.height(12.dp))
+                // Open on the current provider, not at the top of a long list.
                 LazyColumn(
+                    state = rememberLazyListState(
+                        initialFirstVisibleItemIndex = if (selected == null) 0
+                        else providers.indexOf(selected).coerceAtLeast(0)
+                    ),
                     modifier = Modifier
                         .heightIn(max = sheetScrollMax)
                         .fillMaxWidth()
