@@ -256,10 +256,15 @@ fun Modifier.tvInitialFocus(
     requester: FocusRequester,
     enabled: Boolean = true
 ): Modifier {
-    // Once per item: a list row scrolled back into view must not take focus again.
-    var taken by rememberSaveable { mutableStateOf(false) }
+    // Once per showing: a list row scrolled back into view must not take focus
+    // again, but a tab or page shown again must.
+    var taken by remember { mutableStateOf(false) }
     LaunchedEffect(enabled, requester) {
-        if (!enabled || taken) return@LaunchedEffect
+        if (!enabled) {
+            taken = false
+            return@LaunchedEffect
+        }
+        if (taken) return@LaunchedEffect
         withFrameNanos { }
         runCatching { requester.requestFocus() }
         taken = true
