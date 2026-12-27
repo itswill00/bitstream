@@ -1170,6 +1170,8 @@ fun PlayerScreen(
 
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
+    // While buffering isPlaying is false, but the button still pauses if play is wanted.
+    var wantsPlay by remember { mutableStateOf(true) }
     var playerDurationMs by remember { mutableLongStateOf(0L) }
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
@@ -1845,6 +1847,10 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                wantsPlay = playWhenReady
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -3340,7 +3346,11 @@ fun PlayerScreen(
                         direction = -1,
                         stepMs = prefs.doubleTapMs.toLong()
                     ) { seekBy(it); controlsEpoch++ }
-                    PlayPauseButton(isPlaying = isPlaying, buffering = buffering) {
+                    PlayPauseButton(
+                        isPlaying = isPlaying,
+                        buffering = buffering,
+                        willPause = if (buffering) wantsPlay else isPlaying
+                    ) {
                         Util.handlePlayPauseButtonAction(exo)
                         bumpControls()
                     }
@@ -4986,7 +4996,12 @@ private fun SeekHoldButton(
 }
 
 @Composable
-private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () -> Unit) {
+private fun PlayPauseButton(
+    isPlaying: Boolean,
+    buffering: Boolean,
+    willPause: Boolean,
+    onClick: () -> Unit
+) {
     val s = LocalStrings.current
     val haptics = rememberHaptics()
     Pressable(
@@ -4994,7 +5009,8 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
         modifier = Modifier
             .size(74.dp)
             .semantics {
-                contentDescription = if (isPlaying) s.extra.playerPause else s.extra.playerPlay
+                // Says what the next tap does, which differs from isPlaying while buffering.
+                contentDescription = if (willPause) s.extra.playerPause else s.extra.playerPlay
             }
             .glassSurface(RoundedCornerShape(50), tint = GlassTint)
             .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(50))
@@ -5015,7 +5031,8 @@ private fun PlayPauseButton(isPlaying: Boolean, buffering: Boolean, onClick: () 
                             painter = painterResource(
                                 if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play
                             ),
-                            contentDescription = if (playing) s.extra.playerPause else s.extra.playerPlay,
+                            // The button already carries the label.
+                            contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(34.dp)
                         )
