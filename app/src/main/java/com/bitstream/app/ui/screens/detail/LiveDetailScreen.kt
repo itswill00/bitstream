@@ -1123,7 +1123,7 @@ fun LiveDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .navigationBarsPadding()
-                    .padding(horizontal = window.contentPadding),
+                    .padding(horizontal = window.pagePadding),
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 LazyColumn(
@@ -1884,6 +1884,7 @@ private fun WatchButton(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 52.dp)
                 .padding(vertical = 15.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
