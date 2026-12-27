@@ -2,6 +2,11 @@ package com.bitstream.app.ui.screens.home
 
 import android.content.Intent
 import android.net.Uri
+import kotlin.random.Random
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -505,12 +510,14 @@ private fun FeedContent(
             }
             .take(20)
     }
+    // Saved, so returning from a title does not reshuffle the carousel.
+    val shuffleSeed = rememberSaveable { Random.nextInt() }
     val featured = remember(sections) {
         sections.flatMap { it.items }
             .distinctBy { it.apiName + "|" + it.url }
             // Shuffle so the carousel is not always the same handful of posters,
             // and keep a larger pool to page through (CloudStream shuffles too).
-            .shuffled()
+            .shuffled(Random(shuffleSeed))
             .take(12)
     }
 
@@ -740,6 +747,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
         else -> (window.height * 0.60f).coerceIn(360.dp, 500.dp)
     }
     val compact = window.isCompactLandscape
+    val heroMirror = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val heroRevision = InterfacePrefs.revision
     val lowEnd = remember { Performance.isLowEndDevice(context) }
     val autoRotate = remember(heroRevision, lowEnd) {
@@ -749,7 +757,14 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
     // The banner looks best with the detail art: search results only carry a
     // poster, which a wide banner would crop badly. Loading the detail (like
     // CloudStream's banner) also brings the logo and the tags.
-    var details by remember(items) { mutableStateOf<Map<String, LoadResponse>>(emptyMap()) }
+    var details by remember(items) {
+        mutableStateOf(
+            items.mapNotNull { item ->
+                val key = "${item.apiName}|${item.url}"
+                HeroDetails.get(key)?.let { key to it }
+            }.toMap()
+        )
+    }
     // Load the visible slide and its neighbours, then more as the user swipes,
     // instead of firing a detail request for every slide up front.
     LaunchedEffect(items, pagerState.currentPage) {
@@ -769,7 +784,10 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
                     val key = "${item.apiName}|${item.url}"
                     if (details.containsKey(key)) return@async
                     val res = runCatching { loadLive(item.apiName, item.url) }.getOrNull()
-                    if (res != null) details = details + (key to res)
+                    if (res != null) {
+                        HeroDetails.put(key, res)
+                        details = details + (key to res)
+                    }
                 }
             }.awaitAll()
         }
@@ -828,6 +846,7 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
                 details = details["${item.apiName}|${item.url}"],
                 compact = compact,
                 pageOffset = pageOffset,
+                onOpen = { onOpenLive(item.apiName, item.url) },
                 modifier = Modifier.graphicsLayer {
                     val signedOffset = pageOffset().coerceIn(-1f, 1f)
                     val depth = 1f - signedOffset.absoluteValue
@@ -838,7 +857,8 @@ private fun HomeHero(items: List<LiveResult>, onOpenLive: (String, String) -> Un
                     val scale = lerp(0.86f, 1f, depth)
                     scaleX = scale
                     scaleY = scale
-                    rotationY = signedOffset * 22f
+                    // Mirrored with the pager in right-to-left layouts.
+                    rotationY = signedOffset * 22f * heroMirror
                     cameraDistance = 16f * pixelDensity
                     alpha = lerp(0.58f, 1f, depth)
                 }
@@ -921,6 +941,7 @@ private fun HeroSlide(
     details: LoadResponse?,
     compact: Boolean,
     pageOffset: () -> Float,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val banner = details?.backgroundPosterUrl?.takeIf { it.isNotBlank() } ?: item.posterUrl
@@ -934,12 +955,14 @@ private fun HeroSlide(
         Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))
     }
 
+    val mirror = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
         modifier = modifier
             .fillMaxSize()
             .clip(SmoothCornerShape(26.dp))
             .background(Ink)
             .border(1.dp, Color.White.copy(alpha = 0.10f), SmoothCornerShape(26.dp))
+            .clickable(onClickLabel = LocalStrings.current.extra.sectionDetails, onClick = onOpen)
     ) {
         if (!banner.isNullOrBlank()) {
             AsyncImage(
@@ -1005,13 +1028,13 @@ private fun HeroSlide(
                     val fgScale = 0.97f + 0.03f * depth
                     scaleX = fgScale
                     scaleY = fgScale
-                    rotationY = signed * 11f
+                    rotationY = signed * 11f * mirror
                     cameraDistance = 14f * pixelDensity
                 }
                 .padding(
                     start = 20.dp,
                     end = 20.dp,
-                    bottom = if (compact) 54.dp else 86.dp
+                    bottom = if (compact) 66.dp else 86.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
