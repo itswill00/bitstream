@@ -198,7 +198,7 @@ fun SettingsScreen(
             // The About card above is outside the masonry, so the first group
             // needs its own gap before the group label.
             Spacer(Modifier.height(if (window.isCompactLandscape) 14.dp else 18.dp))
-        } else if (searching) {
+        } else if (searching && !SettingsSearch.about(s, query)) {
             EmptyState(
                 message = s.extra2.noMatches,
                 action = s.extra2.clearFilter,
