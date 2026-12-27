@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BitStream</string>
+    <string name="app_name" translatable="false">BitStream</string>
     <string name="download_channel_name">BitStream downloads</string>
     <string name="download_channel_desc">Progress of your saved downloads</string>
     <string name="shortcut_continue">Continue watching</string>
