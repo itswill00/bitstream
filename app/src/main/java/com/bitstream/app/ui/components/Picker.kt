@@ -580,10 +580,11 @@ fun PickerBadge(text: String?, accent: Boolean) {
     )
     Box(
         modifier = Modifier
-            .width(52.dp)
+            // Grows with large text instead of cutting it off.
+            .widthIn(min = 52.dp)
             .clip(SmoothCornerShape(11.dp))
             .background(bg)
-            .padding(vertical = 9.dp),
+            .padding(horizontal = 6.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
