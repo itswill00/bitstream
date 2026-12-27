@@ -4301,7 +4301,9 @@ fun PlayerScreen(
                 )
                 Spacer(Modifier.height(14.dp))
                 Slider(
-                    modifier = Modifier.tvFocusOutline(),
+                    modifier = Modifier
+                        .tvFocusOutline()
+                        .semantics { contentDescription = s.extra.volumeBoost },
                     value = volumeBoostDb.toFloat(),
                     onValueChange = {
                         val v = it.roundToInt().coerceIn(0, VolumeBoost.MAX_DB.toInt())
@@ -4810,7 +4812,7 @@ private fun LangChip(label: String, selected: Boolean, onClick: () -> Unit) {
         animationSpec = tween(Motion.Standard),
         label = "langChipFg"
     )
-    Pressable(onClick = onClick) {
+    Pressable(onClick = onClick, modifier = Modifier.semantics { this.selected = selected }) {
         Box(
             modifier = Modifier
                 .glassSurface(RoundedCornerShape(50), tint = bg)
