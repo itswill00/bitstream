@@ -108,6 +108,7 @@ fun TvHomeScreen(
     // One-shot force flag, so only an explicit refresh skips the cache TTL and
     // later recompositions or provider switches still use the cached feed.
     var forceRefresh by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
     var selectedProvider by remember { mutableStateOf(InterfacePrefs.homeProvider(context)) }
     var providerDialog by remember { mutableStateOf(false) }
 
@@ -153,6 +154,7 @@ fun TvHomeScreen(
         selectedProvider
     ) {
         if (engineState.providers <= 0) {
+            refreshing = false
             value = if (engineState.syncing) TvFeedState.Loading else TvFeedState.Empty
             return@produceState
         }
@@ -168,6 +170,7 @@ fun TvHomeScreen(
         val sections = runCatching {
             loadHomeFeed(context, provider = selectedProvider, force = force)
         }.getOrDefault(emptyList())
+        refreshing = false
         value = when {
             sections.isNotEmpty() -> TvFeedState.Ready(sections)
             cached.isNotEmpty() -> TvFeedState.Ready(cached)
@@ -189,8 +192,10 @@ fun TvHomeScreen(
                     selectedProvider ?: s.all
                 } else null,
                 onOpenProviders = { providerDialog = true },
+                refreshing = refreshing,
                 onRefresh = {
                     forceRefresh = true
+                    refreshing = true
                     reload++
                 },
                 randomEnabled = (feed as? TvFeedState.Ready)?.sections?.any { it.items.isNotEmpty() } == true,
@@ -255,6 +260,7 @@ fun TvHomeScreen(
 private fun TvHomeHeader(
     providerLabel: String?,
     onOpenProviders: () -> Unit,
+    refreshing: Boolean,
     onRefresh: () -> Unit,
     randomEnabled: Boolean,
     onRandom: () -> Unit,
@@ -315,11 +321,21 @@ private fun TvHomeHeader(
                 }
             }
         }
-        TvIconButton(
-            iconRes = R.drawable.ic_set_refresh,
-            contentDescription = s.refresh,
-            onClick = onRefresh
-        )
+        Box(contentAlignment = Alignment.Center) {
+            TvIconButton(
+                iconRes = R.drawable.ic_set_refresh,
+                contentDescription = s.refresh,
+                onClick = onRefresh
+            )
+            // The feed stays on screen while it reloads, so say something is happening.
+            if (refreshing) {
+                CircularProgressIndicator(
+                    color = CloudWhite,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+        }
         if (randomEnabled) {
             TvIconButton(
                 iconRes = R.drawable.ic_shuffle,
