@@ -105,6 +105,7 @@ fun GlassDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        KeepImmersion()
         Box(
             modifier = Modifier
                 .fillMaxSize()

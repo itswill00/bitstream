@@ -111,6 +111,7 @@ private fun PickerFrame(
             decorFitsSystemWindows = false
         )
     ) {
+        KeepImmersion()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -215,6 +216,7 @@ fun PickerDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        KeepImmersion()
         Box(
             modifier = Modifier
                 .fillMaxSize()
