@@ -16,6 +16,9 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
@@ -314,6 +317,8 @@ class MainActivity : ComponentActivity() {
                             animationSpec = Motion.settle(),
                             label = "navFold"
                         )
+                        val railSide =
+                            if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
                         val foldDistancePx = with(LocalDensity.current) {
                             (if (navCompact) 120.dp else 150.dp).toPx()
                         }
@@ -683,62 +688,72 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            if (!isTv && (!nav.hasOverlay ||
-                                predictiveRoute?.isTabRoot == true)
-                            ) {
-                                BitGlassNavigationBar(
-                                    backdrop = appBackdrop,
-                                    active = nav.tab,
-                                    homeLabel = s.navHome,
-                                    searchLabel = s.navSearch,
-                                    libraryLabel = s.navLibrary,
-                                    sourcesLabel = s.extra2.navExtensions,
-                                    settingsLabel = s.navSettings,
-                                    compact = navCompact,
-                                    vertical = window.isLandscape,
+                            if (!isTv) {
+                                // Fades back after a page closes instead of
+                                // popping in over it.
+                                AnimatedVisibility(
+                                    visible = !nav.hasOverlay ||
+                                        predictiveRoute?.let { nav.isTabPage(it) } == true,
+                                    enter = fadeIn(tween(Motion.Standard)),
+                                    exit = ExitTransition.None,
                                     modifier = Modifier
                                         .zIndex(if (nav.hasOverlay) 1f else 3f)
                                         .align(
                                             if (window.isLandscape) Alignment.CenterStart
                                             else Alignment.BottomCenter
                                         )
-                                        .graphicsLayer {
-                                            if (window.isLandscape) {
-                                                translationX = -foldFraction * foldDistancePx
-                                            } else {
-                                                translationY = foldFraction * foldDistancePx
+                                ) {
+                                    BitGlassNavigationBar(
+                                        backdrop = appBackdrop,
+                                        active = nav.tab,
+                                        homeLabel = s.navHome,
+                                        searchLabel = s.navSearch,
+                                        libraryLabel = s.navLibrary,
+                                        sourcesLabel = s.extra2.navExtensions,
+                                        settingsLabel = s.navSettings,
+                                        compact = navCompact,
+                                        vertical = window.isLandscape,
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                if (window.isLandscape) {
+                                                    // The rail is on the right in
+                                                    // right-to-left layouts.
+                                                    translationX = -foldFraction * foldDistancePx * railSide
+                                                } else {
+                                                    translationY = foldFraction * foldDistancePx
+                                                }
+                                                alpha = 1f - foldFraction
                                             }
-                                            alpha = 1f - foldFraction
-                                        }
-                                        // Keep the rail clear of a landscape
-                                        // camera cutout on the left edge.
-                                        .windowInsetsPadding(
-                                            WindowInsets.displayCutout.union(WindowInsets.navigationBars)
-                                                .only(WindowInsetsSides.Horizontal)
-                                        )
-                                        // The vertical rail is centred and
-                                        // clear of the gesture bar, so a bottom
-                                        // inset would only push it off centre.
-                                        .then(
-                                            if (window.isLandscape) Modifier
-                                            else Modifier.navigationBarsPadding()
-                                        )
-                                        .padding(
-                                            start = if (window.isLandscape) 10.dp
-                                            else if (navCompact) 16.dp
-                                            else 20.dp,
-                                            end = if (window.isLandscape) 0.dp
-                                            else if (navCompact) 16.dp
-                                            else 20.dp,
-                                            top = if (window.isLandscape) 0.dp
-                                            else if (navCompact) 8.dp
-                                            else 14.dp,
-                                            bottom = if (window.isLandscape) 0.dp
-                                            else if (navCompact) 8.dp
-                                            else 14.dp
-                                        ),
-                                    onSelect = { nav.selectTab(it) }
-                                )
+                                            // Keep the rail clear of a landscape
+                                            // camera cutout on the left edge.
+                                            .windowInsetsPadding(
+                                                WindowInsets.displayCutout.union(WindowInsets.navigationBars)
+                                                    .only(WindowInsetsSides.Horizontal)
+                                            )
+                                            // The vertical rail is centred and
+                                            // clear of the gesture bar, so a bottom
+                                            // inset would only push it off centre.
+                                            .then(
+                                                if (window.isLandscape) Modifier
+                                                else Modifier.navigationBarsPadding()
+                                            )
+                                            .padding(
+                                                start = if (window.isLandscape) 10.dp
+                                                else if (navCompact) 16.dp
+                                                else 20.dp,
+                                                end = if (window.isLandscape) 0.dp
+                                                else if (navCompact) 16.dp
+                                                else 20.dp,
+                                                top = if (window.isLandscape) 0.dp
+                                                else if (navCompact) 8.dp
+                                                else 14.dp,
+                                                bottom = if (window.isLandscape) 0.dp
+                                                else if (navCompact) 8.dp
+                                                else 14.dp
+                                            ),
+                                        onSelect = { nav.selectTab(it) }
+                                    )
+                                }
                             }
                             // Transient feedback, the one place it is drawn for every
                             // screen. Kept off the player, which owns the whole screen.
