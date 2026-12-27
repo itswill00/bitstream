@@ -349,6 +349,8 @@ private val EXTRA4_ID = BitStringsExtra4(
     subtitleAdded = "Subtitle ditambahkan",
     updateTitle = "Pembaruan",
     updateDownloadFailed = "Gagal mengunduh pembaruan.",
+    stremioRemoveConfirm = "Hapus addon ini? Tautannya juga ikut terhapus.",
+    tmdbClearConfirm = "Hapus key TMDB kamu dan pakai key bawaan?",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

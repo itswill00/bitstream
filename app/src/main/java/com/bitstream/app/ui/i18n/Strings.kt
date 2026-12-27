@@ -995,6 +995,8 @@ data class BitStringsExtra4(
     val subtitleAdded: String = "Subtitle added",
     val updateTitle: String = "Update",
     val updateDownloadFailed: String = "Couldn't download the update.",
+    val stremioRemoveConfirm: String = "Remove this addon? Its saved link is deleted too.",
+    val tmdbClearConfirm: String = "Remove your TMDB key and use the built-in one?",
 )
 
 val EnglishStrings = BitStrings(

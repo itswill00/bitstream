@@ -37,6 +37,7 @@ import com.bitstream.app.engine.StremioAddons
 import com.bitstream.app.engine.StremioInstallError
 import com.bitstream.app.engine.StremioInstallResult
 import com.bitstream.app.engine.parseStremioManifest
+import com.bitstream.app.ui.components.ConfirmDialog
 import com.bitstream.app.ui.components.switchRow
 import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.BitToggle
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun StremioAddonsScreen(onBack: () -> Unit) {
+    var pendingRemove by remember { mutableStateOf<StremioAddon?>(null) }
     val s = LocalStrings.current
     val extra = s.extra4
     val context = LocalContext.current
@@ -118,7 +120,8 @@ fun StremioAddonsScreen(onBack: () -> Unit) {
                 error = null
             },
             modifier = Modifier.fillMaxWidth(),
-            onSearch = { addAddon() }
+            onSearch = { addAddon() },
+            url = true
         )
         Spacer(Modifier.height(10.dp))
         GlassButton(
@@ -191,15 +194,26 @@ fun StremioAddonsScreen(onBack: () -> Unit) {
                         onToggle = { enabled ->
                             StremioAddons.setAddonEnabled(context, addon.id, enabled)
                         },
-                        onRemove = {
-                            StremioAddons.removeAddon(context, addon.id)
-                            NoticeBus.show(extra.stremioRemoved)
-                        }
+                        onRemove = { pendingRemove = addon }
                     )
                 }
             }
         }
         Spacer(Modifier.height(window.overlayBottomPadding))
+    }
+    pendingRemove?.let { addon ->
+        ConfirmDialog(
+            title = addon.name,
+            message = extra.stremioRemoveConfirm,
+            confirmLabel = s.libraryRemove,
+            cancelLabel = s.cancel,
+            onConfirm = {
+                pendingRemove = null
+                StremioAddons.removeAddon(context, addon.id)
+                NoticeBus.show(extra.stremioRemoved)
+            },
+            onCancel = { pendingRemove = null }
+        )
     }
 }
 
@@ -227,11 +241,17 @@ private fun StremioAddonRow(
         addon.version?.let { "v$it" },
         resourceLabels.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     ).joinToString(" · ")
-    Row(
+    // Remove is a sibling of the switch area, not inside it, so a remote can
+    // reach it and a near miss cannot delete the addon.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(SmoothCornerShape(18.dp))
             .background(InkSurface)
+    ) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .switchRow(
                 checked = addon.enabled,
                 onChange = {
@@ -263,25 +283,28 @@ private fun StremioAddonRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Pressable(onClick = onRemove) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = removeLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = CloudMuted
-                )
-            }
-        }
-        Spacer(Modifier.width(12.dp))
         BitToggle(
             checked = addon.enabled,
             onCheckedChange = {},
             visualOnly = true
         )
+    }
+    Pressable(
+        onClick = onRemove,
+        modifier = Modifier.padding(start = 16.dp, bottom = 12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = removeLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = CloudMuted
+            )
+        }
+    }
     }
 }
