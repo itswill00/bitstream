@@ -555,7 +555,11 @@ fun LiveDetailScreen(
                 withLink(
                     LinkAnnotation.Clickable(
                         tag = name,
-                        styles = TextLinkStyles(style = SpanStyle(color = BitCyan)),
+                        styles = TextLinkStyles(
+                            style = SpanStyle(color = BitCyan),
+                            // The remote's focus is otherwise invisible on text.
+                            focusedStyle = SpanStyle(color = Ink, background = BitCyan)
+                        ),
                         linkInteractionListener = { openGenre(name, isEpisodeBased) }
                     )
                 ) { append(name) }
