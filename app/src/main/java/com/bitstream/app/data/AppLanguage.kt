@@ -36,7 +36,7 @@ object AppLanguage {
         Choice("ru", "Русский"),
         Choice("ar", "العربية"),
         Choice("hi", "हिन्दी"),
-        Choice("zh", "中文"),
+        Choice("zh", "简体中文"),
         Choice("ja", "日本語"),
         Choice("ko", "한국어"),
         Choice("tr", "Türkçe"),
