@@ -351,6 +351,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     updateDownloadFailed = "Gagal mengunduh pembaruan.",
     stremioRemoveConfirm = "Hapus addon ini? Tautannya juga ikut terhapus.",
     tmdbClearConfirm = "Hapus key TMDB kamu dan pakai key bawaan?",
+    repoAdded = "Repositori ditambahkan",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

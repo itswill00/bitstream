@@ -420,15 +420,18 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         }
     }
 
+    // Order and filtering use the state from the last list request, so a toggle
+    // does not move or remove the row under the finger.
+    val orderedEnabled = remember(apis, providerSort, providerFilter, query) { enabledSet }
     val providerItems = remember(
-        apis, enabledSet, pluginNames, providerSort, providerFilter, query, builtInLabel,
+        apis, orderedEnabled, pluginNames, providerSort, providerFilter, query, builtInLabel,
         filters.providerLanguages, filters.providerTypes, typeGroups, providerSearchIndex
     ) {
         val q = foldForSearch(query)
         val filtered = apis.filter { api ->
             val matchesFilter = when (providerFilter) {
-                PROVIDER_FILTER_ENABLED -> api.name in enabledSet
-                PROVIDER_FILTER_DISABLED -> api.name !in enabledSet
+                PROVIDER_FILTER_ENABLED -> api.name in orderedEnabled
+                PROVIDER_FILTER_DISABLED -> api.name !in orderedEnabled
                 else -> true
             }
             val matchesLanguage = filters.providerLanguages.isEmpty() ||
@@ -445,11 +448,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         val sorted = when (providerSort) {
             PROVIDER_SORT_NAME_DESC -> filtered.sortedByDescending { it.name.lowercase() }
             PROVIDER_SORT_ENABLED_FIRST -> filtered.sortedWith(
-                compareByDescending<MainAPI> { it.name in enabledSet }
+                compareByDescending<MainAPI> { it.name in orderedEnabled }
                     .thenBy { it.name.lowercase() }
             )
             PROVIDER_SORT_DISABLED_FIRST -> filtered.sortedWith(
-                compareBy<MainAPI> { it.name in enabledSet }
+                compareBy<MainAPI> { it.name in orderedEnabled }
                     .thenBy { it.name.lowercase() }
             )
             PROVIDER_SORT_EXTENSION -> filtered.sortedWith(
@@ -955,6 +958,18 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 }
             }
 
+            if (!selecting && extensionFilter == EXTENSION_FILTER_UPDATES && updateCount > 0) {
+                item(key = "update-all") {
+                    SectionHeader(
+                        title = "",
+                        actionLabel = s.extra2.updateAll(updateCount),
+                        actionBusy = updatingAll,
+                        onAction = { updateAll() }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
             if (!selecting && extensionFilter == EXTENSION_FILTER_ALL) {
                 item(key = "installed-header") {
                     SectionHeader(
@@ -971,7 +986,17 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 }
                 if (installedSorted.isEmpty()) {
                     item(key = "installed-empty") {
-                        EmptyAction(text = s.extra2.noInstalledExtensions)
+                        if (installedPlugins.isEmpty()) {
+                            EmptyAction(text = s.extra2.noInstalledExtensions)
+                        } else {
+                            EmptyAction(
+                                text = s.extra2.noMatches,
+                                actionLabel = s.extra2.clearFilter
+                            ) {
+                                query = ""
+                                filters.clearExtensions(context)
+                            }
+                        }
                     }
                 } else {
                     items(installedSorted, key = { "i:${it.path}" }) { plugin ->
@@ -1208,6 +1233,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 catalogRevision++
                 HomeFeedCache.clear(context)
                 Engine.resync(context)
+                NoticeBus.show(s.extra4.repoAdded)
+                tab = TAB_EXTENSIONS
             }
         )
     }
