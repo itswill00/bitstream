@@ -1,7 +1,6 @@
 package com.bitstream.app.ui.components
 
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,6 +73,7 @@ import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import android.text.TextDirectionHeuristics
 
 // Neutral placeholder gradients for posters that have not loaded yet. They used
 // to carry the brand colours, which made a slow or failed poster stand out as a
@@ -282,6 +282,10 @@ fun FadingText(
     var overflow by remember { mutableStateOf(false) }
     // Only the last line fades; earlier lines of a long title stay solid.
     var lastLineTop by remember { mutableFloatStateOf(0f) }
+    // Fade where the words run out, which follows the text, not the layout.
+    val rtlText = remember(text) {
+        TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, 0, text.length)
+    }
     val fadePx = with(LocalDensity.current) { fadeWidth.toPx() }
     val layerPaint = remember { Paint() }
     Text(
@@ -302,17 +306,16 @@ fun FadingText(
                             layerPaint
                         )
                         this@drawWithContent.drawContent()
-                        val rtl = layoutDirection == LayoutDirection.Rtl
-                        val from = if (rtl) fadePx else (size.width - fadePx).coerceAtLeast(0f)
+                        val from = if (rtlText) fadePx else (size.width - fadePx).coerceAtLeast(0f)
                         // A last line cut off by the height fades the whole box.
                         val top = if (lastLineTop < size.height) lastLineTop else 0f
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(Color.Transparent, Color.Black),
                                 startX = from,
-                                endX = if (rtl) 0f else size.width
+                                endX = if (rtlText) 0f else size.width
                             ),
-                            topLeft = Offset(if (rtl) 0f else from, top),
+                            topLeft = Offset(if (rtlText) 0f else from, top),
                             size = Size(fadePx, size.height - top),
                             blendMode = BlendMode.DstOut
                         )
@@ -330,8 +333,9 @@ fun FadingText(
         textAlign = textAlign,
         overflow = TextOverflow.Clip,
         // Without wrapping, one line clips mid-word under the fade instead of
-        // silently dropping the last words.
-        softWrap = maxLines > 1,
+        // silently dropping the last words. Right-to-left text would lose its
+        // beginning that way, so it still wraps.
+        softWrap = maxLines > 1 || rtlText,
         autoSize = autoSize,
         onTextLayout = {
             overflow = it.hasVisualOverflow
