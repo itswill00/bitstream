@@ -64,6 +64,7 @@ fun Pressable(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val isTv = LocalIsTv.current
+    val haptics = rememberHaptics()
     val focused by interaction.collectIsFocusedAsState()
     val scale by animateFloatAsState(
         targetValue = when {
@@ -111,7 +112,12 @@ fun Pressable(
                         // the touch starts.
                         indication = null,
                         onClick = onClick,
-                        onLongClick = onLongClick
+                        // The app's own buzz, so the Haptics setting applies.
+                        hapticFeedbackEnabled = false,
+                        onLongClick = {
+                            haptics.play(Haptic.Select)
+                            onLongClick()
+                        }
                     )
                 } else {
                     Modifier.clickable(
