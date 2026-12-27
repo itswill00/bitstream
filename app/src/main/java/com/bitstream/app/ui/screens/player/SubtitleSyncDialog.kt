@@ -1,5 +1,9 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
@@ -156,7 +160,8 @@ private fun CueList(
     // Re-centre on the active line only when the delay changes (or on open), like
     // CloudStream. Following the live position instead would fight a manual drag.
     LaunchedEffect(scrollKey, cues.size) {
-        if (activeIndex in cues.indices) listState.scrollToItem(activeIndex)
+        // Keep a couple of earlier lines in view above the current one.
+        if (activeIndex in cues.indices) listState.scrollToItem((activeIndex - 2).coerceAtLeast(0))
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -278,7 +283,8 @@ private fun DelayPanel(
             )
 
             // Positive offset adds to the playback position, which shows a cue
-            // earlier. "Earlier" therefore increases the offset and "Later" lowers it.
+            // earlier. Buttons follow the number: minus lowers it (later), plus
+            // raises it (earlier).
             Spacer(Modifier.height(18.dp))
             if (compactControls) {
                 Column(
@@ -292,10 +298,10 @@ private fun DelayPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
-                        SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
-                        SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
-                        SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
+                        SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
+                        SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
+                        SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
+                        SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
                     }
                 }
             } else {
@@ -304,11 +310,11 @@ private fun DelayPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
-                    SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
+                    SyncIconButton(R.drawable.ic_sync_left, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
+                    SyncIconButton(R.drawable.ic_sync_minus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
                     OffsetField(offsetMs, onOffsetChange, Modifier.weight(1f))
-                    SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetLater(100)) { onOffsetChange(offsetMs - 100) }
-                    SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetLater(1000)) { onOffsetChange(offsetMs - 1000) }
+                    SyncIconButton(R.drawable.ic_sync_plus, s.extra2.offsetEarlier(100)) { onOffsetChange(offsetMs + 100) }
+                    SyncIconButton(R.drawable.ic_sync_right, s.extra2.offsetEarlier(1000)) { onOffsetChange(offsetMs + 1000) }
                 }
             }
 
@@ -342,8 +348,11 @@ private fun OffsetField(
     val s = LocalStrings.current
     var text by remember { mutableStateOf(offsetMs.toString()) }
     var focused by remember { mutableStateOf(false) }
+    // Nudges and cue taps change the delay while the field is focused too.
     LaunchedEffect(offsetMs) {
-        if (!focused) text = offsetMs.toString()
+        if (!focused || (text.toLongOrNull() != null && text.toLongOrNull() != offsetMs)) {
+            text = offsetMs.toString()
+        }
     }
     Box(
         modifier = modifier
@@ -365,6 +374,11 @@ private fun OffsetField(
                 }
             },
             singleLine = true,
+            // A number pad with a minus sign instead of a full keyboard.
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Phone,
+                imeAction = ImeAction.Done
+            ),
             textStyle = TextStyle(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize,
@@ -407,7 +421,7 @@ private fun PrimaryButton(label: String, modifier: Modifier = Modifier, onClick:
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .heightIn(min = 44.dp)
                 .clip(SmoothCornerShape(12.dp))
                 .background(BitCyan),
             contentAlignment = Alignment.Center
@@ -417,7 +431,8 @@ private fun PrimaryButton(label: String, modifier: Modifier = Modifier, onClick:
                 color = Ink,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1
+                maxLines = 2,
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -429,7 +444,7 @@ private fun GhostButton(label: String, modifier: Modifier = Modifier, onClick: (
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .heightIn(min = 44.dp)
                 .clip(SmoothCornerShape(12.dp))
                 .background(InkSurfaceVariant),
             contentAlignment = Alignment.Center
@@ -438,7 +453,8 @@ private fun GhostButton(label: String, modifier: Modifier = Modifier, onClick: (
                 text = label,
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
-                maxLines = 1
+                maxLines = 2,
+                textAlign = TextAlign.Center
             )
         }
     }

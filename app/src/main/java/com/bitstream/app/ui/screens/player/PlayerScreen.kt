@@ -3921,12 +3921,8 @@ fun PlayerScreen(
                     sheets.showSyncSheet = false
                     resumeAfterSheetIfNeeded()
                 },
-                onReset = {
-                    syncEditMs = 0L
-                    updateOffset(0L)
-                    sheets.showSyncSheet = false
-                    resumeAfterSheetIfNeeded()
-                },
+                // Previewed on the video; Apply saves it and Cancel reverts.
+                onReset = { syncEditMs = 0L },
                 onCancel = {
                     sheets.showSyncSheet = false
                     resumeAfterSheetIfNeeded()
