@@ -374,10 +374,11 @@ private fun OffsetField(
                 }
             },
             singleLine = true,
-            // A number pad with a minus sign instead of a full keyboard.
+            // Text rather than a phone pad, which has no minus key.
             keyboardOptions = KeyboardOptions(
                 showKeyboardOnFocus = !LocalIsTv.current,
-                keyboardType = KeyboardType.Phone,
+                keyboardType = KeyboardType.Text,
+                autoCorrectEnabled = false,
                 imeAction = ImeAction.Done
             ),
             textStyle = TextStyle(
