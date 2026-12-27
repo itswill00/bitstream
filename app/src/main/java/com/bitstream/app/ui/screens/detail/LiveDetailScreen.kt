@@ -960,7 +960,11 @@ fun LiveDetailScreen(
                             ) {
                                 animeTracks.keys.forEach { dub ->
                                     SeasonChip(
-                                        label = if (dub == DubStatus.Dubbed) s.extra3.dubbed else s.extra2.subbed,
+                                        label = when (dub) {
+                                            DubStatus.Dubbed -> s.extra3.dubbed
+                                            DubStatus.Subbed -> s.extra2.subbed
+                                            else -> s.extra4.dubOriginal
+                                        },
                                         selected = dub == activeDub
                                     ) { selectedDub = dub }
                                 }
@@ -968,13 +972,16 @@ fun LiveDetailScreen(
                         }
                         if (seasonGroups.size > 1) {
                             Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                            LazyRow(
+                                state = rememberLazyListState(
+                                    initialFirstVisibleItemIndex = seasonGroups
+                                        .indexOfFirst { it.first == selectedSeason }
+                                        .coerceAtLeast(0)
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                seasonGroups.forEach { (season, list) ->
+                                items(seasonGroups, key = { it.first }) { (season, list) ->
                                     SeasonChip(
                                         label = "${s.season(season)} · ${list.size}",
                                         selected = season == selectedSeason

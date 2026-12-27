@@ -1003,6 +1003,7 @@ data class BitStringsExtra4(
     val subdlNoKey: String = "Sign-in worked, but SubDL sent no API key. Paste one from your SubDL account instead.",
     val noProvidersYet: String = "No sources are installed yet. Check your connection and retry.",
     val timeHoursMinutesLeft: (Int, Int) -> String = { h, m -> "${h}h ${m}m left" },
+    val dubOriginal: String = "Original",
 )
 
 val EnglishStrings = BitStrings(
