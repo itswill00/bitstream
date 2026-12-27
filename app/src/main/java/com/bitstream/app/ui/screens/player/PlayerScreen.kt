@@ -1112,7 +1112,8 @@ fun PlayerScreen(
     // Lock-screen / notification controls. The platform session is claimed here
     // so the media template and headset buttons drive this player.
     val playbackNotification = remember(exo) {
-        PlaybackNotification(context, exo) { playingTitle }
+        // Adult artwork stays off the lock screen.
+        PlaybackNotification(context, exo, posterUrl.takeUnless { isNsfw }) { playingTitle }
     }
     DisposableEffect(playbackNotification) {
         onDispose { playbackNotification.release() }

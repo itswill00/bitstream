@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.screens.player
 
+import android.media.MediaMetadata
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -8,9 +9,14 @@ import android.graphics.Bitmap
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerNotificationManager
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.bitstream.app.MainActivity
 import com.bitstream.app.R
 
@@ -30,10 +36,15 @@ private const val NOTIFICATION_ID = 0x8B17
 class PlaybackNotification(
     private val context: Context,
     private val player: Player,
+    /** Artwork for the lock screen and the shade, or null for none. */
+    posterUrl: String?,
     private val title: () -> CharSequence
 ) {
     @Volatile
     private var released = false
+
+    private var art: Bitmap? = null
+    private var published = ""
 
     private val session = MediaSession(context, CHANNEL_ID).apply {
         setCallback(object : MediaSession.Callback() {
@@ -54,7 +65,7 @@ class PlaybackNotification(
             override fun getCurrentLargeIcon(
                 player: Player,
                 callback: PlayerNotificationManager.BitmapCallback
-            ): Bitmap? = null
+            ): Bitmap? = art
         })
         .setNotificationListener(object : PlayerNotificationManager.NotificationListener {
             override fun onNotificationPosted(
@@ -93,10 +104,44 @@ class PlaybackNotification(
         manager.setUseNextAction(false)
         manager.setUsePreviousAction(false)
         manager.setPlayer(player)
+        if (!posterUrl.isNullOrBlank()) loadArt(posterUrl)
+    }
+
+    private fun loadArt(url: String) {
+        SingletonImageLoader.get(context).enqueue(
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(512)
+                // The notification cannot draw a hardware bitmap.
+                .allowHardware(false)
+                .target(onSuccess = { image ->
+                    if (!released) {
+                        art = image.toBitmap()
+                        publishMetadata()
+                        manager.invalidate()
+                    }
+                })
+                .build()
+        )
+    }
+
+    /** Title, length and artwork; the length gives the lock screen its seek bar. */
+    private fun publishMetadata() {
+        val name = title().toString()
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: -1L
+        val key = "$name|$duration|${art != null}"
+        if (key == published) return
+        published = key
+        val metadata = MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, name)
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
+        art?.let { metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) }
+        session.setMetadata(metadata.build())
     }
 
     /** Mirror live playback into the session so the lock screen shows it. */
     fun sync(playing: Boolean, positionMs: Long) {
+        publishMetadata()
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(
