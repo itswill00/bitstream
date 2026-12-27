@@ -2249,7 +2249,7 @@ private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
                         error = s.invalidRepo
                     } else {
                         val (normalized, repo) = resolved
-                        RepositoryManager.addRepository(
+                        RepositoryManager.addRepositoryByUser(
                             RepositoryData(
                                 iconUrl = repo.iconUrl,
                                 name = name.ifBlank { repo.name.ifBlank { normalized } },

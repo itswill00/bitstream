@@ -21,6 +21,7 @@ object RepositoryManager {
 
     private const val PREFS = "bitstream_repo_store"
     private const val KEY_REPOS = "repositories"
+    private const val KEY_REMOVED = "removed_repositories"
 
     private val GH_REGEX =
         Regex("^https?://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/(.+)$")
@@ -238,14 +239,27 @@ object RepositoryManager {
             next.size != current.size
         }
         if (removed) {
+            // The bundled megarepo adds every verified repository that is missing,
+            // so remember the removal or it would come back on the next launch.
+            prefs().edit().putStringSet(KEY_REMOVED, removedUrls() + url).apply()
             // Plugins from a removed repository must not stay loaded: they would
             // keep registering providers even though their source is gone from UI.
             context?.let { PluginManager.uninstallRepository(it, url) }
         }
     }
 
+    private fun removedUrls(): Set<String> =
+        prefs().getStringSet(KEY_REMOVED, emptySet()).orEmpty()
+
+    /** An add chosen by the user, which also lifts an earlier removal. */
+    suspend fun addRepositoryByUser(data: RepositoryData) {
+        prefs().edit().putStringSet(KEY_REMOVED, removedUrls() - data.url).apply()
+        addRepository(data)
+    }
+
+    /** Also used by extensions, which must not restore what the user removed. */
     suspend fun addRepository(data: RepositoryData) {
-        if (data.url.isBlank()) return
+        if (data.url.isBlank() || data.url in removedUrls()) return
         synchronized(storeLock) {
             val current = readStored().toMutableList()
             val index = current.indexOfFirst { it.url == data.url }
