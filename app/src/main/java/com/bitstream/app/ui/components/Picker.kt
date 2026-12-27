@@ -1,5 +1,9 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -69,6 +73,7 @@ import com.bitstream.app.ui.theme.Motion
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.ui.tv.tvInitialFocus
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -310,10 +315,24 @@ fun PickerHeader(title: String, subtitle: String?, onClose: () -> Unit) {
     val s = LocalStrings.current
     val isTv = LocalIsTv.current
     val requester = remember { FocusRequester() }
+    var backFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    if (isTv) {
+        // With no chosen row to take focus, move from Back to the first option,
+        // waiting a moment for lists that are still loading.
+        LaunchedEffect(Unit) {
+            repeat(3) { withFrameNanos { } }
+            var tries = 0
+            while (backFocused && tries++ < 20 && !focusManager.moveFocus(FocusDirection.Down)) {
+                delay(150)
+            }
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Pressable(
             onClick = onClose,
             modifier = Modifier
+                .onFocusChanged { backFocused = it.hasFocus }
                 .semantics { contentDescription = s.back }
                 .tvInitialFocus(requester, enabled = isTv)
         ) {
