@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.LoadResponse
+import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
@@ -303,6 +304,7 @@ fun HomeScreen(
                         onLongPress = { actionTarget = it },
                         // The feed failed: say so below Continue watching.
                         onRetryFeed = {
+                            if (engineState.providers == 0) Engine.resync(context)
                             forceRefresh = true
                             reload++
                         }
@@ -1126,12 +1128,20 @@ private fun EmptyFeed(
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
             if (noneInstalled) {
-                EmptyState(
-                    message = s.extra4.noProvidersYet,
-                    action = s.retry,
-                    onAction = onRetry,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    EmptyState(
+                        message = s.extra4.noProvidersYet,
+                        action = s.retry,
+                        onAction = onRetry,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    // Extensions removed by hand stay removed, so Sources is the way back.
+                    GhostButton(text = s.extra2.navExtensions, onClick = onOpenSources)
+                }
             } else if (hasSources) {
                 // Sources exist but nothing loaded: a failed refresh, so offer a retry.
                 EmptyState(
