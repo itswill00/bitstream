@@ -146,7 +146,12 @@ object PluginManager {
         if (!target.exists()) {
             val ok = download(plugin.url, target)
             if (!ok) return false
-            return loadPlugin(context, target, plugin.internalName, plugin.url)
+            if (loadPlugin(context, target, plugin.internalName, plugin.url)) return true
+            // A file that cannot load showed as installed under Available, with
+            // nothing under Installed to remove or retry it.
+            unregisterPluginProviders(target.absolutePath)
+            runCatching { target.delete() }
+            return false
         }
         if (loadPlugin(context, target, plugin.internalName, plugin.url)) return true
         // A file left by an interrupted/HTML download can never load. Replace it
