@@ -725,6 +725,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                     if (it != tab) {
                         tab = it
                         query = ""
+                        shownQuery = ""
                         clearSelection()
                     }
                 }
@@ -823,6 +824,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                     ) {
                         tab = TAB_EXTENSIONS
                         query = ""
+                        shownQuery = ""
                     }
                 }
                 providerItems.isEmpty() -> item(key = "providers-no-match") {
