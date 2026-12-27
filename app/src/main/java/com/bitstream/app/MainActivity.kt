@@ -539,7 +539,7 @@ class MainActivity : ComponentActivity() {
                                         .fillMaxSize()
                                         .then(
                                             if (window.isLandscape &&
-                                                nav.isTabPage(predictiveRoute)
+                                                predictiveRoute.isTabRoot
                                             ) {
                                                 Modifier.padding(
                                                     start = window.navRailWidth + 12.dp
@@ -655,7 +655,7 @@ class MainActivity : ComponentActivity() {
                                 // rail. Per page, so a leaving page does not jump
                                 // when the next one covers the rail.
                                 val inset = when {
-                                    !nav.isTabPage(route) -> 0.dp
+                                    !route.isTabRoot -> 0.dp
                                     isTv -> TvRailWidth
                                     window.isLandscape -> window.navRailWidth + 12.dp
                                     else -> 0.dp
@@ -693,7 +693,7 @@ class MainActivity : ComponentActivity() {
                                 // popping in over it.
                                 AnimatedVisibility(
                                     visible = !nav.hasOverlay ||
-                                        predictiveRoute?.let { nav.isTabPage(it) } == true,
+                                        predictiveRoute?.isTabRoot == true,
                                     enter = fadeIn(tween(Motion.Standard)),
                                     exit = ExitTransition.None,
                                     modifier = Modifier
@@ -895,7 +895,7 @@ private fun RouteDestination(
             )
 
             Route.Settings -> SettingsScreen(
-                onOpenProviders = { nav.push(Route.Providers) },
+                onOpenProviders = { nav.push(Route.SourcesPage) },
                 onOpenStremioAddons = { nav.push(Route.StremioAddons) },
                 onOpenPlayerSettings = { nav.push(Route.PlayerSettings) },
                 onOpenSmoothMotion = { nav.push(Route.SmoothMotion) },
@@ -913,10 +913,8 @@ private fun RouteDestination(
                 onOpenBugReport = { nav.push(Route.BugReport) }
             )
 
-            Route.Providers -> ProvidersScreen(
-                onBack = { nav.back() },
-                showBack = nav.hasOverlay
-            )
+            Route.Providers -> ProvidersScreen(onBack = { nav.back() }, showBack = false)
+            Route.SourcesPage -> ProvidersScreen(onBack = { nav.back() })
             Route.StremioAddons -> StremioAddonsScreen(onBack = { nav.back() })
             Route.PlayerSettings -> PlayerSettingsScreen(onBack = { nav.back() })
             Route.SmoothMotion -> SmoothMotionSettingsScreen(onBack = { nav.back() })

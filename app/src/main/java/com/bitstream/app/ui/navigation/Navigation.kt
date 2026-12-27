@@ -20,6 +20,8 @@ sealed interface Route {
     data object Library : Route
     data object Settings : Route
     data object Providers : Route
+    /** Sources opened from Settings: a page over it, not the Sources tab. */
+    data object SourcesPage : Route
     data object StremioAddons : Route
     data object PlayerSettings : Route
     data object SmoothMotion : Route
@@ -82,6 +84,7 @@ val Route.saveKey: String
         Route.Library -> "library"
         Route.Settings -> "settings"
         Route.Providers -> "providers"
+        Route.SourcesPage -> "sources-page"
         Route.StremioAddons -> "stremio-addons"
         Route.PlayerSettings -> "player-settings"
         Route.SmoothMotion -> "smooth-motion"
@@ -139,13 +142,6 @@ class AppNavigator internal constructor(
     private val tabBackStack = mutableStateListOf<BitTab>().apply { addAll(initialTabBackStack) }
 
     val hasOverlay: Boolean get() = overlay.isNotEmpty()
-
-    /**
-     * Whether [route] shows as a tab page, beside the rail. Sources is also
-     * pushed from Settings, where it is a page over the tab instead.
-     */
-    fun isTabPage(route: Route): Boolean =
-        route.isTabRoot && (route != Route.Providers || tab == BitTab.Sources)
 
     /** Saved-state keys of the pushed pages, bottom first. */
     val overlayKeys: List<String> get() = overlay.map { it.saveKey }
@@ -284,6 +280,7 @@ private fun Route.encodeRoute(): JSONObject = JSONObject().apply {
         Route.Library -> put("type", "library")
         Route.Settings -> put("type", "settings")
         Route.Providers -> put("type", "providers")
+        Route.SourcesPage -> put("type", "sources-page")
         Route.StremioAddons -> put("type", "stremio-addons")
         Route.PlayerSettings -> put("type", "player-settings")
         Route.SmoothMotion -> put("type", "smooth-motion")
@@ -339,6 +336,7 @@ private fun JSONObject.decodeRoute(): Route? = when (optString("type")) {
     "library" -> Route.Library
     "settings" -> Route.Settings
     "providers" -> Route.Providers
+    "sources-page" -> Route.SourcesPage
     "stremio-addons" -> Route.StremioAddons
     "player-settings" -> Route.PlayerSettings
     "smooth-motion" -> Route.SmoothMotion
