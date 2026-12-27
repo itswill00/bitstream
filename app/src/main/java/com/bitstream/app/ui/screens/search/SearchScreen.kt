@@ -163,6 +163,7 @@ fun SearchScreen(
     val providerVersion = ProviderPrefs.version
     val nsfwAllowed = remember(interfaceRevision) { InterfacePrefs.nsfwEnabled(context) }
     val isTab = onBack == null
+    val focusPage = if (isTab) "search" else "search-page"
     val memory = if (isTab) SearchMemory.tab else SearchMemory.page
     var query by rememberSaveable { mutableStateOf(if (isTab) RecentSearches.lastQuery else "") }
     val memorySame = remember {
@@ -618,6 +619,7 @@ fun SearchScreen(
                 )
                 else -> BlankState(
                     state = gridState,
+                    focusPage = focusPage,
                     recentVersion = recentVersion,
                     hasProviders = hasProviders,
                     providerVersion = providerVersion,
@@ -758,6 +760,7 @@ fun SearchScreen(
                         ResultGrid(
                             typed,
                             gridState,
+                            focusPage,
                             onOpenLive = { api, url ->
                                 val trimmed = query.trim()
                                 if (trimmed.isNotEmpty()) {
@@ -887,6 +890,7 @@ private fun SearchingDot() {
 @Composable
 private fun BlankState(
     state: LazyGridState,
+    focusPage: String,
     recentVersion: Int,
     hasProviders: Boolean,
     providerVersion: Int,
@@ -1030,7 +1034,7 @@ private fun BlankState(
                 Pressable(
                     onClick = { onOpenLive(item.apiName, item.url) },
                     onLongClick = { onLongPress(item) },
-                    modifier = Modifier.tvRemembersFocus("search", "${item.apiName}|${item.url}")
+                    modifier = Modifier.tvRemembersFocus(focusPage, "${item.apiName}|${item.url}")
                 ) {
                     RemotePosterCard(
                         title = item.name,
@@ -1141,6 +1145,7 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun ResultGrid(
     items: List<LiveResult>,
     state: LazyGridState,
+    focusPage: String,
     onOpenLive: (String, String) -> Unit,
     onLongPress: (LiveResult) -> Unit
 ) {
@@ -1158,7 +1163,7 @@ private fun ResultGrid(
             Pressable(
                 onClick = { onOpenLive(item.apiName, item.url) },
                 onLongClick = { onLongPress(item) },
-                modifier = Modifier.tvRemembersFocus("search", "${item.apiName}|${item.url}")
+                modifier = Modifier.tvRemembersFocus(focusPage, "${item.apiName}|${item.url}")
             ) {
                 RemotePosterCard(
                     title = item.name,
