@@ -1540,7 +1540,7 @@ private fun MultiSelectFilterDialog(
         Spacer(Modifier.height(14.dp))
         Column(
             modifier = Modifier
-                .heightIn(max = 360.dp)
+                .heightIn(max = (LocalBitWindow.current.height * 0.4f).coerceIn(120.dp, 360.dp))
                 .verticalScroll(rememberScrollState())
         ) {
             options.forEach { (key, label) ->
@@ -2065,7 +2065,7 @@ private fun SortDialog(
         Spacer(Modifier.height(14.dp))
         Column(
             modifier = Modifier
-                .heightIn(max = 360.dp)
+                .heightIn(max = (LocalBitWindow.current.height * 0.4f).coerceIn(120.dp, 360.dp))
                 .verticalScroll(rememberScrollState())
         ) {
             options.forEachIndexed { index, label ->
@@ -2144,7 +2144,7 @@ private fun ManageRepositoriesDialog(
             } else {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 320.dp)
+                        .heightIn(max = (LocalBitWindow.current.height * 0.4f).coerceIn(120.dp, 320.dp))
                         .verticalScroll(rememberScrollState())
                 ) {
                     repos.forEach { repo ->
