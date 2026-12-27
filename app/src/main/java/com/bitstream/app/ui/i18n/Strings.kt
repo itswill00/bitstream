@@ -827,7 +827,9 @@ data class BitStringsExtra4(
     val netCopyResults: String = "Copy results",
     val netCopied: String = "Diagnostics copied",
     val netVerdictHealthy: String = "Connection looks healthy.",
-    val netVerdictIssues: (Int) -> String = { count -> "$count check(s) need attention." },
+    val netVerdictIssues: (Int) -> String = { count ->
+        if (count == 1) "1 check needs attention." else "$count checks need attention."
+    },
     val netCheckDns: String = "DNS lookup",
     val netCheckDoh: String = "DNS over HTTPS",
     val netCheckHttps: String = "HTTPS endpoints",
@@ -1041,9 +1043,9 @@ val EnglishStrings = BitStrings(
     searchPlaceholder = "Search titles…",
     recentSearch = "Recent searches",
     trending = "Trending",
-    resultsProviders = { n -> "$n results from providers" },
+    resultsProviders = { n -> if (n == 1) "1 result from providers" else "$n results from providers" },
     noResults = { q -> "No results for \"$q\"" },
-    providersActive = { n -> "$n providers active" },
+    providersActive = { n -> if (n == 1) "1 provider active" else "$n providers active" },
     preparingProviders = "Preparing providers…",
     emptyHome = "No content yet.",
     providersTitle = "Sources & providers",
