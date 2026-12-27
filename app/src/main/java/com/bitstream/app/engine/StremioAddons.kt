@@ -399,14 +399,19 @@ private class StremioApi : MainAPI() {
                                 search = q
                             )
                         )
-                    }.getOrNull()
+                    }
                 }
             }.awaitAll()
+        }
+        // Every request failed: report a failure so the search is not cached
+        // as "no results" and an offline screen can say so.
+        if (batches.all { it.second.isFailure }) {
+            throw java.io.IOException("Stremio search failed")
         }
         val out = ArrayList<SearchResponse>()
         batches.forEach { (target, json) ->
             if (out.size >= 80) return@forEach
-            val metas = json?.let {
+            val metas = json.getOrNull()?.let {
                 parseStremioCatalog(it, target.catalog.type)
             }.orEmpty()
             for (meta in metas) {

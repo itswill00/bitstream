@@ -598,7 +598,9 @@ internal fun ProviderMatchSheet(
         failed = false
         results = null
         catchingCancellation {
-            searchLiveProgressive(title) { failed = it }.collect { results = it }
+            searchLiveProgressive(title) { allFailed, _ -> failed = allFailed }.collect {
+                results = it
+            }
         }
         searching = false
         if (results == null) results = emptyList()

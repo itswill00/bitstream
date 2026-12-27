@@ -177,6 +177,8 @@ fun SearchScreen(
     // The query whose search has finished; anything else is still pending.
     var completedQuery by remember { mutableStateOf(if (memoryFresh) query.trim() else "") }
     var searchFailed by remember { mutableStateOf(false) }
+    // Some providers answered and some did not; Search runs again for the rest.
+    var searchPartialFailure by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     // Saved filters belong to the tab; a search from a title looks everywhere.
@@ -342,10 +344,10 @@ fun SearchScreen(
         SearchPrefs.setProvider(context, selectedApi)
         SearchPrefs.setType(context, selectedType)
     }
-    LaunchedEffect(live, selectedApi, selectedType, searchActive) {
+    LaunchedEffect(live, selectedApi, selectedType, searchActive, completedQuery) {
         // Keep the user's chosen filter while providers are still arriving; only
         // drop a scope that is truly absent once the search has completed.
-        if (!searchActive && live.isNotEmpty()) {
+        if (!searchActive && live.isNotEmpty() && completedQuery == query.trim()) {
             if (selectedApi != null && live.none { it.apiName == selectedApi }) {
                 selectedApi = null
             }
@@ -373,13 +375,14 @@ fun SearchScreen(
         }
         val trimmed = query.trim()
         if (trimmed.isNotEmpty() && hasProviders) {
-            // Coming back mid-search keeps what is on screen while it finishes.
-            val resuming = !immediate && live.isNotEmpty() && memory.liveQuery == trimmed &&
+            // Coming back mid-search, or searching again, keeps what is on screen.
+            val resuming = live.isNotEmpty() && memory.liveQuery == trimmed &&
                 memory.providerVersion == providerVersion &&
                 memory.nsfwAllowed == nsfwAllowed
             searchActive = true
             completedQuery = ""
             searchFailed = false
+            searchPartialFailure = false
             if (!resuming) {
                 loading = true
                 live = emptyList()
@@ -397,7 +400,10 @@ fun SearchScreen(
                 memory.live = live
                 if (live.isNotEmpty()) loading = false
             }
-            searchLiveProgressive(trimmed, onFinished = { searchFailed = it }).collect { partial ->
+            searchLiveProgressive(trimmed, onFinished = { allFailed, someFailed ->
+                searchFailed = allFailed
+                searchPartialFailure = someFailed
+            }).collect { partial ->
                 pending = partial
                 if (resuming && partial.size < live.size) return@collect
                 val now = android.os.SystemClock.uptimeMillis()
@@ -411,7 +417,8 @@ fun SearchScreen(
             loading = false
             searchActive = false
             completedQuery = trimmed
-            memory.completed = true
+            // An offline search is not a finished one: returning should try again.
+            memory.completed = !searchFailed
             if (live.isNotEmpty()) {
                 // Debounced search runs while the user is still typing. Wait a
                 // moment before recording the query, otherwise every prefix that
@@ -428,6 +435,7 @@ fun SearchScreen(
             memory.completed = false
             completedQuery = ""
             searchFailed = false
+            searchPartialFailure = false
             loading = false
             searchActive = false
         }
@@ -442,7 +450,8 @@ fun SearchScreen(
             RecentSearches.add(context, trimmed)
             recentVersion++
             val running = searchActive && memory.liveQuery == trimmed
-            val shownAlready = completedQuery == trimmed && live.isNotEmpty()
+            val shownAlready = completedQuery == trimmed && live.isNotEmpty() &&
+                !searchPartialFailure
             if (!running && !shownAlready) searchEpoch++
         }
     }

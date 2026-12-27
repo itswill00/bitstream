@@ -169,12 +169,12 @@ suspend fun searchLive(query: String): List<LiveResult> = withContext(Dispatcher
  * Emits the merged results after each provider finishes, so a slow provider no
  * longer holds back results that are already ready. The first emission arrives
  * as early as the fastest provider; the flow completes once all providers end.
- * [onFinished] reports whether every provider failed, so an offline search can
- * offer a retry instead of claiming there is nothing to find.
+ * [onFinished] reports whether every provider failed and whether any did, so an
+ * offline search can offer a retry instead of claiming there is nothing to find.
  */
 fun searchLiveProgressive(
     query: String,
-    onFinished: (allFailed: Boolean) -> Unit = {}
+    onFinished: (allFailed: Boolean, someFailed: Boolean) -> Unit = { _, _ -> }
 ): Flow<List<LiveResult>> = channelFlow {
     val apis = ProviderPrefs.enabledApis()
     val merged = LinkedHashMap<String, LiveResult>()
@@ -195,7 +195,8 @@ fun searchLiveProgressive(
             }
         }.forEach { it.join() }
     }
-    onFinished(apis.isNotEmpty() && answered == 0)
+    val failed = apis.size - answered
+    onFinished(apis.isNotEmpty() && answered == 0, failed > 0)
 }
 
 private const val PROVIDER_WAIT_MS = 20_000L
