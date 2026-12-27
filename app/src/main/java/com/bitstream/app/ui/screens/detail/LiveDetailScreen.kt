@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,7 +106,6 @@ import com.bitstream.app.engine.playbackTypeFor
 import com.bitstream.app.engine.rating10
 import com.bitstream.app.engine.watchKey
 import com.bitstream.app.ui.components.liveResultActions
-import com.bitstream.app.ui.components.BackPill
 import com.bitstream.app.ui.components.GhostButton
 import com.bitstream.app.ui.components.PickerBadge
 import com.bitstream.app.ui.components.PickerChoiceChip
@@ -214,14 +214,7 @@ fun LiveDetailScreen(
     if (state is DetailState.Loading) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             ShimmerDetail()
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(16.dp)
-            ) {
-                BackPill(label = "‹ ${s.back}", onClick = onBack)
-            }
+            FloatingBack(onBack)
         }
         return
     }
@@ -1196,25 +1189,7 @@ fun LiveDetailScreen(
         }
 
         // Always-reachable back: the header scrolls, this does not.
-        Pressable(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .systemBarsPadding()
-                .padding(start = 16.dp, top = 8.dp)
-                .size(40.dp)
-                .glassSurface(RoundedCornerShape(50), tint = Color(0x66000000))
-                .semantics { contentDescription = s.back }
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_player_back),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
+        FloatingBack(onBack)
     }
 
     if (showSheet) {
@@ -1450,6 +1425,31 @@ private object DetailMemory {
 
     @Synchronized fun put(key: String, value: LoadResponse) {
         map[key] = Entry(value, SystemClock.elapsedRealtime())
+    }
+}
+
+/** Back floating over the artwork, in the same place while loading and loaded. */
+@Composable
+private fun BoxScope.FloatingBack(onBack: () -> Unit) {
+    val s = LocalStrings.current
+    Pressable(
+        onClick = onBack,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .systemBarsPadding()
+            .padding(start = 16.dp, top = 8.dp)
+            .size(40.dp)
+            .glassSurface(RoundedCornerShape(50), tint = Color(0x66000000))
+            .semantics { contentDescription = s.back }
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(R.drawable.ic_player_back),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
+        }
     }
 }
 
