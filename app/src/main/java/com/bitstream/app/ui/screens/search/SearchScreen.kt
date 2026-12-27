@@ -861,11 +861,13 @@ private fun BlankState(
     var trendingLoading by remember(hasProviders, providerVersion) {
         mutableStateOf(hasProviders && trendingStart.isEmpty())
     }
+    var trendingRetry by remember { mutableIntStateOf(0) }
     val trending by produceState<List<LiveResult>>(
         trendingStart,
         hasProviders,
         providerVersion,
-        blankRevision
+        blankRevision,
+        trendingRetry
     ) {
         if (!hasProviders) {
             trendingLoading = false
@@ -947,7 +949,7 @@ private fun BlankState(
                     message = s.preparingProviders,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(emptyHeight)
+                        .heightIn(min = emptyHeight)
                 )
             }
 
@@ -962,7 +964,12 @@ private fun BlankState(
                     message = s.extra3.emptyTrending,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(emptyHeight)
+                        .heightIn(min = emptyHeight),
+                    action = s.retry,
+                    onAction = {
+                        trendingLoading = true
+                        trendingRetry++
+                    }
                 )
             }
 
