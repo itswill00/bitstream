@@ -121,13 +121,21 @@ fun BackupScreen(onBack: () -> Unit) {
                 icon = R.drawable.ic_set_upload,
                 title = s.extra.backupExport,
                 subtitle = s.extra.backupExportDesc
-            ) { if (!busy) exportLauncher.launch("bitstream-backup.json") }
+            ) {
+                // Many TVs ship without a file picker.
+                if (!busy) runCatching { exportLauncher.launch("bitstream-backup.json") }
+                    .onFailure { toast(s.extra4.noFilePicker) }
+            }
 
             BackupAction(
                 icon = R.drawable.ic_set_download,
                 title = s.extra.backupImport,
                 subtitle = s.extra.backupImportDesc
-            ) { if (!busy) importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
+            ) {
+                if (!busy) runCatching {
+                    importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                }.onFailure { toast(s.extra4.noFilePicker) }
+            }
         }
 
         Spacer(Modifier.height(window.overlayBottomPadding))

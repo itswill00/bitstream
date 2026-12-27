@@ -361,6 +361,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     watchedState = "Sudah ditonton",
     genreNotFound = { n -> "Tidak ada genre $n, menampilkan semua" },
     downloadStarted = "Unduhan dimulai. Lihat di Koleksi.",
+    noFilePicker = "Tidak ada aplikasi untuk memilih berkas di perangkat ini",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

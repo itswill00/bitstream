@@ -1007,6 +1007,7 @@ data class BitStringsExtra4(
     val watchedState: String = "Watched",
     val genreNotFound: (String) -> String = { n -> "No genre called $n, showing all" },
     val downloadStarted: String = "Download started. Find it in Library.",
+    val noFilePicker: String = "No app on this device can pick files",
 )
 
 val EnglishStrings = BitStrings(

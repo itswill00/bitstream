@@ -4084,9 +4084,14 @@ fun PlayerScreen(
                 },
                 onImportFile = {
                     sheets.showSubtitleSheet = false
-                    subtitleImportLauncher.launch(
-                        arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*")
-                    )
+                    // Many TVs ship without a file picker.
+                    runCatching {
+                        subtitleImportLauncher.launch(
+                            arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*")
+                        )
+                    }.onFailure {
+                        Toast.makeText(context, s.extra4.noFilePicker, Toast.LENGTH_LONG).show()
+                    }
                 },
                 onDownload = {
                     sheets.showSubtitleSheet = false
