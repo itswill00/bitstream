@@ -365,6 +365,12 @@ private val EXTRA4_ID = BitStringsExtra4(
     durationDays = { n -> "${n} hari" },
     durationHours = { n -> "${n} j" },
     durationMinutes = { n -> "${n} mnt" },
+    colorWhite = "Putih",
+    colorYellow = "Kuning",
+    colorCyan = "Sian",
+    colorGreen = "Hijau",
+    colorPink = "Merah muda",
+    colorOrange = "Jingga",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

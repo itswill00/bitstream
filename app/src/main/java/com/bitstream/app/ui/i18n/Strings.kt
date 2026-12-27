@@ -1013,6 +1013,12 @@ data class BitStringsExtra4(
     val durationDays: (Int) -> String = { n -> "${n}d" },
     val durationHours: (Int) -> String = { n -> "${n}h" },
     val durationMinutes: (Int) -> String = { n -> "${n}m" },
+    val colorWhite: String = "White",
+    val colorYellow: String = "Yellow",
+    val colorCyan: String = "Cyan",
+    val colorGreen: String = "Green",
+    val colorPink: String = "Pink",
+    val colorOrange: String = "Orange",
 )
 
 val EnglishStrings = BitStrings(

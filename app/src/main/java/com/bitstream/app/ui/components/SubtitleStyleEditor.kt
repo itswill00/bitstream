@@ -175,7 +175,16 @@ private fun SliderRow(
 
 @Composable
 private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
-    val description = String.format(java.util.Locale.US, "#%06X", color and 0xFFFFFF)
+    // A colour name; a screen reader would spell out a hex code.
+    val names = LocalStrings.current.extra4
+    val description = when (color) {
+        SUBTITLE_COLORS[0] -> names.colorWhite
+        SUBTITLE_COLORS[1] -> names.colorYellow
+        SUBTITLE_COLORS[2] -> names.colorCyan
+        SUBTITLE_COLORS[3] -> names.colorGreen
+        SUBTITLE_COLORS[4] -> names.colorPink
+        else -> names.colorOrange
+    }
     Pressable(
         onClick = onClick,
         modifier = Modifier.semantics {
