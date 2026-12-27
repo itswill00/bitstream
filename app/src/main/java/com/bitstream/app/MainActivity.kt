@@ -341,6 +341,7 @@ class MainActivity : ComponentActivity() {
                             predictiveDirection = 1f
                             predictiveProgress = 0f
                             predictiveDismiss = 0f
+                            var committed = false
                             try {
                                 progressFlow.collect { event ->
                                     predictiveDirection =
@@ -351,6 +352,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     predictiveProgress = event.progress.coerceIn(0f, 1f)
                                 }
+                                committed = true
                                 // The gesture committed. Finish the travel while
                                 // fading the leaving page out over the destination,
                                 // then swap without a duplicate page transition.
@@ -393,6 +395,19 @@ class MainActivity : ComponentActivity() {
                                     predictiveDismiss = 0f
                                 }
                             } catch (e: CancellationException) {
+                                if (committed) {
+                                    // A second Back arrived while this one was
+                                    // finishing, so finish it now.
+                                    suppressNextTransition = target
+                                    nav.back()
+                                    if (generation == predictiveGeneration) {
+                                        predictiveTarget = null
+                                        predictiveDirection = 1f
+                                        predictiveProgress = 0f
+                                        predictiveDismiss = 0f
+                                    }
+                                    throw e
+                                }
                                 // The user let go before committing: settle the
                                 // current page back and stay on this route.
                                 withContext(NonCancellable) {
