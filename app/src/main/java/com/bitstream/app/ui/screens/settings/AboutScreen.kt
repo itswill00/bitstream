@@ -115,7 +115,7 @@ fun AboutScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             PillButton(s.shareApp, R.drawable.ic_set_share) {
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "Bitstream · ${AppInfo.GITHUB_REPO_URL}")
+                    putExtra(Intent.EXTRA_TEXT, "BitStream · ${AppInfo.GITHUB_REPO_URL}")
                 }
                 runCatching { context.startActivity(Intent.createChooser(intent, s.shareApp)) }
             }

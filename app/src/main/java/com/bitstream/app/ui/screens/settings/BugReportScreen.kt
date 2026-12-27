@@ -222,7 +222,7 @@ fun BugReportScreen(onBack: () -> Unit) {
                 NoticeBus.show(s.extra2.copied)
             }
             ActionPill(s.btnShare, R.drawable.ic_set_share) {
-                share(context, "Bitstream bug report", buildReport())
+                share(context, "BitStream bug report", buildReport())
             }
             ActionPill(s.openGithub, R.drawable.ic_set_code) {
                 val title = "[Bug] " + (description.lineSequence()
