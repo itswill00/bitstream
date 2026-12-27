@@ -1,5 +1,11 @@
 package com.bitstream.app.ui.screens.player
 
+import com.bitstream.app.R
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -79,7 +85,15 @@ fun EpisodePickerOverlay(
         episodes.withIndex().filter { !hasSeasons || it.value.season == selectedSeason }
     }
 
+    // Open on the playing episode, and at the top of any other season.
+    val listState = rememberLazyListState()
+    LaunchedEffect(selectedSeason) {
+        val current = rows.indexOfFirst { it.index == currentIndex }
+        listState.scrollToItem(current.coerceAtLeast(0))
+    }
+
     PickerSplitOverlay(
+        contentState = listState,
         // Centred on cutout devices, like the player controls.
         windowInsets = rememberSymmetricSafeDrawing(),
         title = s.episodes,
@@ -219,12 +233,13 @@ private fun EpisodeRow(
                 }
             }
             if (isCurrent) {
+                // A play mark, so the playing episode does not read as watched.
                 Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "✓",
-                    color = BitCyan,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    painter = painterResource(R.drawable.ic_player_play),
+                    contentDescription = null,
+                    tint = BitCyan,
+                    modifier = Modifier.size(22.dp)
                 )
             } else if (finished) {
                 Spacer(Modifier.width(10.dp))
