@@ -217,9 +217,9 @@ internal fun GenreResults(
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
 
-    suspend fun loadPage(gen: Int, scanEmpty: Boolean = false) {
+    suspend fun loadPage(gen: Int, scanEmpty: Boolean = false, replace: Boolean = false) {
         try {
-            var nextPage = page + 1
+            var nextPage = if (replace) 1 else page + 1
             var result = TmdbGenres.browse(isTv, genreId, sort, nextPage, lang)
             // The NSFW bucket filters TMDB's adult flag locally, so a page can be
             // empty while later pages still contain matches. Walk a couple of
@@ -231,7 +231,9 @@ internal fun GenreResults(
                 result = TmdbGenres.browse(isTv, genreId, sort, nextPage, lang)
             }
             if (gen != generation) return
-            if (result.items.isNotEmpty()) {
+            if (replace) {
+                items = result.items.distinctBy { it.name + "|" + it.year }
+            } else if (result.items.isNotEmpty()) {
                 items = (items + result.items).distinctBy { it.name + "|" + it.year }
             }
             page = nextPage
@@ -270,6 +272,19 @@ internal fun GenreResults(
             failed = false
             if (shownKey != requestKey) gridState.requestScrollToItem(0)
             shownKey = requestKey
+            return@LaunchedEffect
+        }
+        if (refresh) {
+            // Ask TMDB again, keeping the grid until the new first page arrives.
+            TmdbGenres.forgetPages(isTv, genreId, sort, lang)
+            generation++
+            val gen = generation
+            failed = false
+            loading = true
+            loadPage(gen, scanEmpty = genreId == TmdbGenres.NSFW_GENRE_ID, replace = true)
+            refreshing = false
+            gridState.requestScrollToItem(0)
+            if (failed && items.isNotEmpty()) NoticeBus.show(s.errorLoading)
             return@LaunchedEffect
         }
         // Request the reset instead of suspending on the first layout: on the

@@ -51,6 +51,13 @@ object TmdbGenres {
         pageCache.clear()
     }
 
+    /** Forgets the cached pages of one browse, for pull to refresh. */
+    fun forgetPages(isTv: Boolean, genreId: Int?, sort: Sort, appLang: String) {
+        val prefix = "$isTv|$genreId|$sort|"
+        val suffix = "|${tmdbLanguage(appLang)}"
+        pageCache.keys.removeAll { it.startsWith(prefix) && it.endsWith(suffix) }
+    }
+
     /** Maps the app's language code to the tag TMDB expects. */
     fun tmdbLanguage(appLang: String): String = when (appLang.lowercase()) {
         "in", "id" -> "id-ID"
