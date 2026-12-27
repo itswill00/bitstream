@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import com.bitstream.app.ui.theme.Ink
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
@@ -80,7 +81,6 @@ fun SubtitleStyleEditor(
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.bodyLarge
                 )
-                ResetPill(s.reset) { onStyleChange(SubtitleStyle()) }
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -107,6 +107,9 @@ fun SubtitleStyleEditor(
                     onStyleChange(style.copy(background = it))
                 }
             }
+            // Reset restores every setting, so it sits apart from any one of them.
+            Spacer(Modifier.height(18.dp))
+            ResetPill(s.reset) { onStyleChange(SubtitleStyle()) }
         }
     }
 
@@ -153,6 +156,7 @@ private fun SliderRow(
             Text(text = valueLabel, color = BitCyan, style = MaterialTheme.typography.labelLarge)
         }
         Slider(
+            modifier = Modifier.semantics { contentDescription = label },
             value = value,
             onValueChange = onChange,
             valueRange = range,
@@ -176,16 +180,18 @@ private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
             contentDescription = description
         }
     ) {
+        // The ring keeps a gap, so it shows around the white swatch too.
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(color))
                 .border(
-                    width = if (selected) 3.dp else 1.dp,
+                    width = if (selected) 2.dp else 1.dp,
                     color = if (selected) BitCyan else Color(0x55FFFFFF),
                     shape = RoundedCornerShape(50)
                 )
+                .padding(if (selected) 5.dp else 1.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color(color))
         )
     }
 }
@@ -199,12 +205,12 @@ private fun SubtitleToggle(label: String, checked: Boolean, onChange: (Boolean) 
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (checked) BitCyan.copy(alpha = 0.18f) else InkSurfaceVariant)
+                .background(if (checked) BitCyan else InkSurfaceVariant)
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             Text(
                 text = label,
-                color = if (checked) BitCyan else Color.White,
+                color = if (checked) Ink else Color.White,
                 style = MaterialTheme.typography.labelLarge
             )
         }
