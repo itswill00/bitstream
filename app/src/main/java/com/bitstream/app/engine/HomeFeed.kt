@@ -380,21 +380,26 @@ internal fun dedupeHomeSections(sections: List<HomeSection>): List<HomeSection> 
     return out
 }
 
-/** Loads [page] of a section (page 2, 3, ...). Returns the items and hasNext. */
+/** One page of a home section, and whether its artwork is wide (16:9). */
+data class SectionPage(
+    val items: List<LiveResult>,
+    val hasNext: Boolean,
+    val horizontal: Boolean = false
+)
+
+/** Loads [page] of a section (page 2, 3, ...). */
 suspend fun loadSectionPage(
     provider: String,
     requestIndex: Int,
     sourceName: String,
     page: Int
-): Pair<List<LiveResult>, Boolean> = withContext(Dispatchers.IO) {
-    if (!ProviderPrefs.isEnabled(provider)) return@withContext emptyList<LiveResult>() to false
-    if (!nsfwContentAllowed() && isNsfwApiName(provider)) {
-        return@withContext emptyList<LiveResult>() to false
-    }
+): SectionPage = withContext(Dispatchers.IO) {
+    val none = SectionPage(emptyList(), hasNext = false)
+    if (!ProviderPrefs.isEnabled(provider)) return@withContext none
+    if (!nsfwContentAllowed() && isNsfwApiName(provider)) return@withContext none
     awaitProvider(provider)
-    val api = APIHolder.getApiFromNameNull(provider) ?: return@withContext emptyList<LiveResult>() to false
-    val request = api.mainPage.getOrNull(requestIndex)
-        ?: return@withContext emptyList<LiveResult>() to false
+    val api = APIHolder.getApiFromNameNull(provider) ?: return@withContext none
+    val request = api.mainPage.getOrNull(requestIndex) ?: return@withContext none
     val response = catchingCancellation {
         withTimeoutOrNull(20_000) {
             api.getMainPage(page, MainPageRequest(request.name, request.data, request.horizontalImages))
@@ -409,5 +414,5 @@ suspend fun loadSectionPage(
     val items = list?.list?.mapNotNull { toLive(it) }
         ?.filter { nsfwContentAllowed() || !isNsfwContent(it.apiName.ifBlank { provider }, it.type) }
         ?: emptyList()
-    items to response.hasNext
+    SectionPage(items, response.hasNext, list?.isHorizontalImages == true)
 }

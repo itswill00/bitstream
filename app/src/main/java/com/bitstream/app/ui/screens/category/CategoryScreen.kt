@@ -75,7 +75,8 @@ import kotlinx.coroutines.launch
 private data class CategorySnapshot(
     val items: List<LiveResult>,
     val page: Int,
-    val hasNext: Boolean
+    val hasNext: Boolean,
+    val horizontal: Boolean
 )
 
 private object CategoryMemory {
@@ -117,6 +118,7 @@ fun CategoryScreen(
     var items by remember(memoryKey) { mutableStateOf(restored?.items ?: emptyList()) }
     var page by remember(memoryKey) { mutableIntStateOf(restored?.page ?: 0) }
     var hasNext by remember(memoryKey) { mutableStateOf(restored?.hasNext ?: true) }
+    var horizontal by remember(memoryKey) { mutableStateOf(restored?.horizontal ?: false) }
     var loading by remember(memoryKey) { mutableStateOf(restored == null) }
     var failed by remember(memoryKey) { mutableStateOf(false) }
     // Pull-to-refresh restarts pagination from page one.
@@ -133,8 +135,11 @@ fun CategoryScreen(
     suspend fun loadPage(gen: Int, replace: Boolean = false) {
         try {
             val nextPage = if (replace) 1 else page + 1
-            val (more, hasMore) = loadSectionPage(apiName, requestIndex, sourceName, nextPage)
+            val result = loadSectionPage(apiName, requestIndex, sourceName, nextPage)
             if (gen != generation) return
+            val more = result.items
+            val hasMore = result.hasNext
+            if (result.items.isNotEmpty()) horizontal = result.horizontal
             // Some providers ignore the page number and repeat page one; stop when
             // a page adds nothing new instead of asking forever.
             val merged = (if (replace) more else items + more)
@@ -147,7 +152,10 @@ fun CategoryScreen(
             hasNext = hasMore && grew
             failed = false
             if (items.isNotEmpty()) {
-                CategoryMemory.put(memoryKey, CategorySnapshot(items, page, hasNext))
+                CategoryMemory.put(
+                    memoryKey,
+                    CategorySnapshot(items, page, hasNext, horizontal)
+                )
             }
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
@@ -249,8 +257,10 @@ fun CategoryScreen(
             },
             modifier = Modifier.weight(1f)
         ) {
+            // Wide artwork, as in the home row, keeps its shape here.
+            val minWidth = rememberPosterMinWidth()
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
+                columns = GridCells.Adaptive(minSize = if (horizontal) minWidth * 1.6f else minWidth),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -280,7 +290,8 @@ fun CategoryScreen(
                             posterUrl = item.posterUrl,
                             index = index,
                             fillWidth = true,
-                            rating = item.rating
+                            rating = item.rating,
+                            aspectRatio = if (horizontal) 16f / 9f else 2f / 3f
                         )
                     }
                 }
