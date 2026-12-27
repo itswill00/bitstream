@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -274,6 +276,8 @@ fun FadingText(
     autoSize: TextAutoSize? = null
 ) {
     var overflow by remember { mutableStateOf(false) }
+    // Only the last line fades; earlier lines of a long title stay solid.
+    var lastLineTop by remember { mutableFloatStateOf(0f) }
     val fadePx = with(LocalDensity.current) { fadeWidth.toPx() }
     val layerPaint = remember { Paint() }
     Text(
@@ -294,6 +298,10 @@ fun FadingText(
                             layerPaint
                         )
                         this@drawWithContent.drawContent()
+                        val rtl = layoutDirection == LayoutDirection.Rtl
+                        val from = if (rtl) fadePx else (size.width - fadePx).coerceAtLeast(0f)
+                        // A last line cut off by the height fades the whole box.
+                        val top = if (lastLineTop < size.height) lastLineTop else 0f
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(Color.Transparent, Color.Black),
@@ -315,8 +323,14 @@ fun FadingText(
         minLines = minLines,
         textAlign = textAlign,
         overflow = TextOverflow.Clip,
+        // Without wrapping, one line clips mid-word under the fade instead of
+        // silently dropping the last words.
+        softWrap = maxLines > 1,
         autoSize = autoSize,
-        onTextLayout = { overflow = it.hasVisualOverflow }
+        onTextLayout = {
+            overflow = it.hasVisualOverflow
+            lastLineTop = if (it.lineCount > 1) it.getLineTop(it.lineCount - 1) else 0f
+        }
     )
 }
 
