@@ -141,8 +141,11 @@ fun LibraryScreen(
     // WatchStore keys by "provider|title" while WatchlistEntry uses the detail
     // URL, so join on the same derived key instead of only the title. Two
     // providers can list the same title and must not share a timestamp.
+    // Finished titles leave Continue watching, so their play time comes from the
+    // separate last-played record.
     val watchUpdatedAt = remember(watchRevision, listRevision) {
-        WatchStore.all(context).associate { watchKey(it.apiName, it.title) to it.updatedAt }
+        WatchStore.lastPlayed(context) +
+            WatchStore.all(context).associate { watchKey(it.apiName, it.title) to it.updatedAt }
     }
     val listSearchIndex = remember(listEntries) {
         listEntries.associate { entry ->

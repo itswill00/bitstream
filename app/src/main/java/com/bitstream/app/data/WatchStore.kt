@@ -104,6 +104,8 @@ object WatchStore {
     private const val PREFS = "bitstream_watch"
     private const val KEY = "entries"
     private const val MAX = 20
+    private const val KEY_PLAYED = "last_played"
+    private const val MAX_PLAYED = 500
 
     /** Below this, a title is considered "not really started". */
     private const val MIN_PROGRESS_MS = WatchEntry.RESUME_VISIBLE_MS
@@ -157,6 +159,7 @@ object WatchStore {
                 val existing = current.firstOrNull { it.key == entry.key }
                 // A delayed periodic snapshot must not overwrite a newer final save.
                 if (existing != null && existing.updatedAt > entry.updatedAt) return
+                markPlayedLocked(ctx, entry.key, entry.updatedAt)
                 // Finished titles should not linger in Continue watching.
                 if (entry.isFinished) {
                     removeLocked(ctx, entry.key)
@@ -180,9 +183,24 @@ object WatchStore {
         persist(ctx, current.filterNot { it.key == key })
     }
 
+    /** When each title was last played, kept after it leaves Continue watching. */
+    fun lastPlayed(ctx: Context): Map<String, Long> = runCatching {
+        val obj = JSONObject(prefs(ctx).getString(KEY_PLAYED, null) ?: return emptyMap())
+        obj.keys().asSequence().associateWith { obj.optLong(it) }
+    }.getOrDefault(emptyMap())
+
+    private fun markPlayedLocked(ctx: Context, key: String, at: Long) {
+        val played = lastPlayed(ctx).toMutableMap()
+        played[key] = at
+        val kept = JSONObject()
+        played.entries.sortedByDescending { it.value }.take(MAX_PLAYED)
+            .forEach { kept.put(it.key, it.value) }
+        prefs(ctx).edit().putString(KEY_PLAYED, kept.toString()).apply()
+    }
+
     fun clear(ctx: Context) {
         synchronized(lock) {
-            prefs(ctx).edit().remove(KEY).apply()
+            prefs(ctx).edit().remove(KEY).remove(KEY_PLAYED).apply()
             revisionState.intValue++
         }
     }
