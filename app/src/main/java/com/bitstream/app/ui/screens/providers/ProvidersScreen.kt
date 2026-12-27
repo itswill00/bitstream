@@ -378,7 +378,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val enabledSet = remember(apis, disabledSet) {
         apis.map { it.name }.filter { it !in disabledSet }.toSet()
     }
-    val pluginNames = remember(version) {
+    val pluginNames = remember(version, engineState) {
         PluginManager.getPluginsOnline()
             .map { it.filePath to it.internalName }
             .toMap()
