@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.InterfacePrefs
@@ -1051,7 +1052,8 @@ fun LiveDetailScreen(
                             ) { i, item ->
                                 Pressable(
                                     onClick = item.open,
-                                    onLongClick = item.live?.let { live -> { similarAction = live } }
+                                    onLongClick = item.live?.let { live -> { similarAction = live } },
+                                    modifier = Modifier.tvRemembersFocus(detailKey, "similar:${item.name}")
                                 ) {
                                     RemotePosterCard(
                                         title = item.name,
@@ -1101,7 +1103,9 @@ fun LiveDetailScreen(
                     progress = progress,
                     watched = watched,
                     compact = twoPane || window.isCompactLandscape,
-                    modifier = Modifier.padding(horizontal = hPad),
+                    modifier = Modifier
+                        .padding(horizontal = hPad)
+                        .tvRemembersFocus(detailKey, episode.data),
                     onClick = {
                         val entry = resumeEntry
                         // The episode with saved playback is Continue watching:

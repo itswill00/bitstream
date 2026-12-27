@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.PlayRequest
@@ -75,6 +76,8 @@ import com.bitstream.app.ui.tv.TvPosterCard
 import com.bitstream.app.ui.tv.TvSectionHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private const val PAGE = "home"
 
 private sealed interface TvFeedState {
     data object Loading : TvFeedState
@@ -410,6 +413,7 @@ private fun TvFeedContent(
                             subtitle = episode,
                             posterUrl = entry.posterUrl,
                             progress = entry.progress.takeIf { entry.durationMs > 0 },
+                            modifier = Modifier.tvRemembersFocus(PAGE, "continue:${entry.key}"),
                             onClick = {
                                 val api = entry.apiName
                                 val detail = entry.detailUrl
@@ -446,6 +450,7 @@ private fun TvFeedContent(
                             title = entry.title,
                             subtitle = entry.apiName.orEmpty(),
                             posterUrl = entry.posterUrl,
+                            modifier = Modifier.tvRemembersFocus(PAGE, "list:${entry.key}"),
                             onClick = { entry.apiName?.let { onOpenLive(it, entry.url) } }
                         )
                     }
@@ -481,6 +486,9 @@ private fun TvFeedContent(
                         key = { _, item -> "${item.apiName}|${item.url}" }
                     ) { _, item ->
                         TvPosterCard(
+                            modifier = Modifier.tvRemembersFocus(
+                                PAGE, "$sectionIndex:${item.apiName}|${item.url}"
+                            ),
                             title = item.name,
                             subtitle = item.apiName,
                             posterUrl = item.posterUrl,
@@ -550,6 +558,7 @@ private fun TvHeroCard(item: LiveResult, onWatch: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             TvButton(
                 text = s.watch,
+                modifier = Modifier.tvRemembersFocus(PAGE, "hero"),
                 onClick = onWatch,
                 iconRes = R.drawable.ic_player_play
             )

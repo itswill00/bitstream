@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.loadSectionPage
 import com.bitstream.app.ui.components.NoticeBus
@@ -282,7 +283,8 @@ fun CategoryScreen(
                 ) { index, item ->
                     Pressable(
                         onClick = { onOpenLive(item.apiName, item.url) },
-                        onLongClick = { actionItem = item }
+                        onLongClick = { actionItem = item },
+                        modifier = Modifier.tvRemembersFocus(memoryKey, "${item.apiName}|${item.url}")
                     ) {
                         RemotePosterCard(
                             title = item.name,

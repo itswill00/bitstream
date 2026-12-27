@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import com.bitstream.app.ui.tv.TvFocusMemory
 import com.bitstream.app.ui.components.BitTab
 import org.json.JSONArray
 import org.json.JSONObject
@@ -190,6 +191,7 @@ class AppNavigator internal constructor(
         }
         tab = newTab
         overlay.clear()
+        TvFocusMemory.returning = false
     }
 
     fun push(route: Route) {
@@ -200,6 +202,7 @@ class AppNavigator internal constructor(
         // Search pages get a new id every time, so a double tap needs its own check.
         if (route is Route.SearchPage && current is Route.SearchPage) return
         direction = 1
+        TvFocusMemory.returning = false
         overlay.add(route)
     }
 
@@ -211,6 +214,7 @@ class AppNavigator internal constructor(
     fun back(): Boolean {
         if (overlay.isNotEmpty()) {
             direction = -1
+            TvFocusMemory.returning = true
             overlay.removeAt(overlay.size - 1)
             return true
         }

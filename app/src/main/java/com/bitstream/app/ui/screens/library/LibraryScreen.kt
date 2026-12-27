@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import coil3.compose.AsyncImage
+import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.WatchEntry
@@ -1033,7 +1034,11 @@ private fun ContinueRow(
     onRemove: () -> Unit,
     onLongPress: () -> Unit
 ) {
-    Pressable(onClick = onResume, onLongClick = onLongPress, modifier = Modifier.fillMaxWidth()) {
+    Pressable(
+        onClick = onResume,
+        onLongClick = onLongPress,
+        modifier = Modifier.fillMaxWidth().tvRemembersFocus("library", entry.key)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1149,7 +1154,7 @@ private fun ListCard(
                 }
             } else {
                 Modifier
-            }
+            }.tvRemembersFocus("library", entry.key)
         ) {
             RemotePosterCard(
                 title = entry.title,

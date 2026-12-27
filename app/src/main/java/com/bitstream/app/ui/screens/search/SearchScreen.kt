@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.InterfacePrefs
@@ -1013,7 +1014,8 @@ private fun BlankState(
             ) { index, item ->
                 Pressable(
                     onClick = { onOpenLive(item.apiName, item.url) },
-                    onLongClick = { onLongPress(item) }
+                    onLongClick = { onLongPress(item) },
+                    modifier = Modifier.tvRemembersFocus("search", "${item.apiName}|${item.url}")
                 ) {
                     RemotePosterCard(
                         title = item.name,
@@ -1140,7 +1142,8 @@ private fun ResultGrid(
         itemsIndexed(items, key = { _, item -> "${item.apiName}|${item.url}" }) { i, item ->
             Pressable(
                 onClick = { onOpenLive(item.apiName, item.url) },
-                onLongClick = { onLongPress(item) }
+                onLongClick = { onLongPress(item) },
+                modifier = Modifier.tvRemembersFocus("search", "${item.apiName}|${item.url}")
             ) {
                 RemotePosterCard(
                     title = item.name,
