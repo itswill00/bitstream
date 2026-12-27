@@ -360,6 +360,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     dubOriginal = "Asli",
     watchedState = "Sudah ditonton",
     genreNotFound = { n -> "Tidak ada genre $n, menampilkan semua" },
+    downloadStarted = "Unduhan dimulai. Lihat di Koleksi.",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

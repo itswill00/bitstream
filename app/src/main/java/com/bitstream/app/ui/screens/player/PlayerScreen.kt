@@ -4628,6 +4628,7 @@ fun PlayerScreen(
                                 nsfw = isNsfw
                             )
                             downloadState = Download.STATE_QUEUED
+                            Toast.makeText(context, s.extra4.downloadStarted, Toast.LENGTH_SHORT).show()
                             closeAndResume()
                         }
                     }
