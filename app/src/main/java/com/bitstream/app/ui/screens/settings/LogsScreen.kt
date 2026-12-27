@@ -93,7 +93,8 @@ fun LogsScreen(onBack: () -> Unit) {
     // this screen is open does not reformat the whole ring buffer on each update.
     fun appReport(): String = buildString {
         crash?.let { append(it).append("\n\n") }
-        append(AppLog.text())
+        // The crash stays whole; the newest log lines fill the rest.
+        append(AppLog.text().takeLast((MAX_EXPORT_CHARS - length).coerceAtLeast(0)))
     }
 
     LaunchedEffect(tab, onlyApp, reload) {
