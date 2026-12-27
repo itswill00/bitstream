@@ -337,17 +337,35 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         keptStates = emptyMap()
         listState.requestScrollToItem(0)
     }
-    LaunchedEffect(
-        query, providerFilter, extensionFilter, providerSort, extensionSort,
+    val listRequest = listOf(
+        providerFilter, extensionFilter, providerSort, extensionSort,
         filters.providerLanguages, filters.providerTypes,
         filters.extensionLanguages, filters.extensionTypes
-    ) {
+    ).joinToString("|")
+    var shownRequest by rememberSaveable { mutableStateOf(listRequest) }
+    var shownQuery by rememberSaveable { mutableStateOf(query) }
+    LaunchedEffect(listRequest, query) {
+        // Typing scrolls to the search box, not past it to the page header, so
+        // the keyboard does not hide every result.
+        val target = when {
+            listRequest != shownRequest -> 0
+            query != shownQuery -> 1
+            else -> return@LaunchedEffect
+        }
+        shownRequest = listRequest
+        shownQuery = query
         keptStates = emptyMap()
-        listState.requestScrollToItem(0)
+        listState.requestScrollToItem(target)
+    }
+    // Back ends a selection, then clears the search, before leaving the tab.
+    BackHandler(enabled = selecting || query.isNotBlank()) {
+        if (selecting) clearSelection() else query = ""
     }
 
+    val engineState by Engine.state.collectAsState()
     val disabledSet = remember(providerVersion) { ProviderPrefs.disabled(context) }
-    val apis = remember(providerVersion, version, nsfwAllowed) {
+    // Extensions register while a sync runs, so the engine state is a key.
+    val apis = remember(providerVersion, version, nsfwAllowed, engineState) {
         APIHolder.apis.toList()
             .filter { nsfwAllowed || !it.isNsfwProvider() }
             .distinctBy { it.name }
@@ -361,7 +379,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             .map { it.filePath to it.internalName }
             .toMap()
     }
-    val installedPlugins = remember(version) {
+    val installedPlugins = remember(version, engineState) {
         PluginManager.getPluginsOnline()
             .map { InstalledPlugin(it.filePath, it.internalName, it.version) }
             .distinctBy { it.path }
@@ -774,6 +792,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             }
 
             when {
+                apis.isEmpty() && engineState.syncing -> item(key = "providers-syncing") {
+                    ShimmerProviderRows(count = 7)
+                }
                 apis.isEmpty() -> item(key = "providers-empty") {
                     EmptyAction(
                         text = s.extra2.noProvidersHint,
