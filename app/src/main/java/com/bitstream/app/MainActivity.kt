@@ -16,6 +16,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -684,9 +686,8 @@ class MainActivity : ComponentActivity() {
                                         // Keep the rail clear of a landscape
                                         // camera cutout on the left edge.
                                         .windowInsetsPadding(
-                                            WindowInsets.displayCutout.only(
-                                                WindowInsetsSides.Horizontal
-                                            )
+                                            WindowInsets.displayCutout.union(WindowInsets.navigationBars)
+                                                .only(WindowInsetsSides.Horizontal)
                                         )
                                         // The vertical rail is centred and
                                         // clear of the gesture bar, so a bottom
@@ -807,8 +808,10 @@ private fun RouteDestination(
                 .then(
                     if (route is Route.Play) Modifier
                     else Modifier
+                        // A landscape 3-button bar sits at a side, like a cutout.
                         .windowInsetsPadding(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                            WindowInsets.displayCutout.union(WindowInsets.navigationBars)
+                                .only(WindowInsetsSides.Horizontal)
                         )
                         .imePadding()
                 )
