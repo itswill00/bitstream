@@ -64,9 +64,10 @@ import com.bitstream.app.R
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.TmdbGenres
 import com.bitstream.app.engine.catchingCancellation
-import com.bitstream.app.engine.searchLive
+import com.bitstream.app.engine.searchLiveProgressive
 import com.bitstream.app.ui.components.EmptyState
 import com.bitstream.app.ui.components.GhostButton
+import com.bitstream.app.ui.components.NoticeBus
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.RemotePosterCard
@@ -573,9 +574,19 @@ internal fun ProviderMatchSheet(
     val isTvMode = LocalIsTv.current
     val firstFocus = remember { FocusRequester() }
     var results by remember(title) { mutableStateOf<List<LiveResult>?>(null) }
+    var searching by remember(title) { mutableStateOf(true) }
+    var failed by remember(title) { mutableStateOf(false) }
+    var attempt by remember(title) { mutableIntStateOf(0) }
 
-    LaunchedEffect(title) {
-        results = catchingCancellation { searchLive(title) }.getOrNull().orEmpty()
+    LaunchedEffect(title, attempt) {
+        searching = true
+        failed = false
+        results = null
+        catchingCancellation {
+            searchLiveProgressive(title) { failed = it }.collect { results = it }
+        }
+        searching = false
+        if (results == null) results = emptyList()
     }
 
     Dialog(
@@ -614,13 +625,25 @@ internal fun ProviderMatchSheet(
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CloudMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CloudMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        // More sources may still add matches.
+                        if (searching && results != null) {
+                            Spacer(Modifier.width(8.dp))
+                            CircularProgressIndicator(
+                                color = BitCyan,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 val found = results
@@ -639,7 +662,7 @@ internal fun ProviderMatchSheet(
                     }
 
                     found.isEmpty() -> EmptyState(
-                        message = s.extra3.genreMatchEmpty,
+                        message = if (failed) s.errorLoading else s.extra3.genreMatchEmpty,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
@@ -684,7 +707,8 @@ internal fun ProviderMatchSheet(
                                         posterUrl = item.posterUrl,
                                         index = index,
                                         fillWidth = true,
-                                        rating = item.rating
+                                        rating = item.rating,
+                                        forceSubtitle = true
                                     )
                                 }
                             }

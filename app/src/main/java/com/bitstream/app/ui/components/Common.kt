@@ -535,12 +535,15 @@ fun RemotePosterCard(
     aspectRatio: Float = 2f / 3f,
     /** Use single-pass fading text instead of per-card auto-size measurement. */
     autoSizeTitle: Boolean = true,
+    /** Show [subtitle] even when provider names are turned off, where it tells cards apart. */
+    forceSubtitle: Boolean = false,
     footer: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val interfaceRevision = InterfacePrefs.revision
     val showTitle = remember(interfaceRevision) { InterfacePrefs.showPosterTitle(context) }
-    val showProvider = remember(interfaceRevision) { InterfacePrefs.showPosterProvider(context) }
+    val showProvider = forceSubtitle ||
+        remember(interfaceRevision) { InterfacePrefs.showPosterProvider(context) }
     val showRating = remember(interfaceRevision) { InterfacePrefs.showPosterRating(context) }
     val background = remember(index) { posterBrush(index) }
     val scrim = remember {
