@@ -123,7 +123,12 @@ fun ProviderPickerSheet(
             decorFitsSystemWindows = false
         )
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            // Taps beside and below the sheet dismiss it too, as on tablets.
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+        ) {
             // Tapping the empty area above the sheet dismisses it.
             Box(
                 modifier = Modifier
@@ -139,6 +144,8 @@ fun ProviderPickerSheet(
                     .padding(12.dp)
                     .navigationBarsPadding()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
+                    // Taps inside stay on the sheet.
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .padding(vertical = if (window.isCompactLandscape) 10.dp else 16.dp)
             ) {
                 Text(

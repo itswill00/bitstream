@@ -72,7 +72,12 @@ fun MediaActionSheet(
             decorFitsSystemWindows = false
         )
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            // Taps beside and below the sheet dismiss it too, as on tablets.
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+        ) {
             // Tapping the empty area above the sheet dismisses it.
             Box(
                 modifier = Modifier
@@ -89,6 +94,8 @@ fun MediaActionSheet(
                     .navigationBarsPadding()
                     .swallowHeldSelect()
                     .glassSurface(SmoothCornerShape(24.dp), tint = InkSurface)
+                    // Taps inside stay on the sheet.
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .padding(vertical = if (window.isCompactLandscape) 8.dp else 12.dp)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
