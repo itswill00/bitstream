@@ -93,6 +93,7 @@ import com.bitstream.app.ui.components.ProviderPickerPill
 import com.bitstream.app.ui.components.ProviderPickerSheet
 import com.bitstream.app.ui.components.RemotePosterCard
 import com.bitstream.app.ui.components.SearchGlyph
+import com.bitstream.app.ui.components.ShimmerBox
 import com.bitstream.app.ui.components.SectionHeader
 import com.bitstream.app.ui.components.ShimmerGrid
 import com.bitstream.app.ui.components.ShimmerPosterCard
@@ -1147,7 +1148,16 @@ private fun ResultGrid(
 @Composable
 private fun SkeletonGrid() {
     val window = LocalBitWindow.current
-    ShimmerGrid(count = 6, bottomPadding = window.bottomPadding)
+    Column {
+        // The filter chips above the results, so the grid does not jump down.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(3) {
+                ShimmerBox(modifier = Modifier.width(72.dp).height(34.dp), corner = 17.dp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        ShimmerGrid(count = 6, bottomPadding = window.bottomPadding)
+    }
 }
 
 @Composable
