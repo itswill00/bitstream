@@ -163,7 +163,8 @@ object StremioRefs {
 
 /** Turns a pasted addon URL or manifest URL into the manifest endpoint. */
 fun normalizeStremioManifestUrl(raw: String): String? {
-    val trimmed = raw.trim()
+    // Addon sites often hand out stremio:// links, which mean the same as https.
+    val trimmed = raw.trim().replaceFirst(Regex("^stremio://", RegexOption.IGNORE_CASE), "https://")
     if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return null
     val clean = trimmed.substringBefore('#')
     val query = clean.substringAfter('?', "").let { if (it.isEmpty()) "" else "?$it" }

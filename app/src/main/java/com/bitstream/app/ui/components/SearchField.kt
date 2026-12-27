@@ -1,6 +1,7 @@
 package com.bitstream.app.ui.components
 
 import com.bitstream.app.ui.i18n.LocalStrings
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
@@ -52,7 +53,9 @@ fun GlassSearchField(
     placeholder: String,
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    /** A link rather than a search: URL keyboard and no autocorrect. */
+    url: Boolean = false
 ) {
     val focusManager = LocalFocusManager.current
     val s = LocalStrings.current
@@ -95,14 +98,29 @@ fun GlassSearchField(
                     fontWeight = FontWeight.Medium
                 ),
                 cursorBrush = SolidColor(BitCyan),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    focusManager.clearFocus()
-                    onSearch?.invoke()
-                }),
+                keyboardOptions = if (url) {
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done
+                    )
+                } else {
+                    KeyboardOptions(imeAction = ImeAction.Search)
+                },
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        focusManager.clearFocus()
+                        onSearch?.invoke()
+                    },
+                    onDone = {
+                        focusManager.clearFocus()
+                        onSearch?.invoke()
+                    }
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = placeholder }
+                    // The label only while empty, or it hides the typed text from TalkBack.
+                    .then(if (value.isEmpty()) Modifier.semantics { contentDescription = placeholder } else Modifier)
             )
         }
         if (value.isNotEmpty()) {

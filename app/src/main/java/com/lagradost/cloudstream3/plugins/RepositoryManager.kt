@@ -51,7 +51,9 @@ object RepositoryManager {
      * must never be transported in cleartext.
      */
     internal fun normalizeRepoInput(input: String): String {
+        // cloudstreamrepo:// links from repository sites are https underneath.
         val clean = input.trim().trimStart('\uFEFF')
+            .replaceFirst(Regex("^cloudstreamrepo://", RegexOption.IGNORE_CASE), "https://")
         if (clean.isEmpty()) return clean
         val upgraded = if (clean.startsWith("http://", ignoreCase = true)) {
             "https://" + clean.substring(7)

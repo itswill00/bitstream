@@ -153,4 +153,12 @@ class StremioProtocolTest {
         assertEquals(720, stremioQualityHeight("Movie.720p"))
         assertEquals(0, stremioQualityHeight("Auto"))
     }
+
+    @Test
+    fun `stremio links are read as https`() {
+        assertEquals(
+            "https://addon.example.com/manifest.json",
+            normalizeStremioManifestUrl("stremio://addon.example.com/manifest.json")
+        )
+    }
 }

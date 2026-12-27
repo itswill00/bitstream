@@ -2181,9 +2181,39 @@ private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
     ) {
         GlassDialogTitle(s.addRepository)
         Spacer(Modifier.height(16.dp))
-        GlassDialogField(value = url, placeholder = s.repoUrl) { url = it }
+        val submit: () -> Unit = {
+            if (url.isNotBlank() && !busy) {
+                busy = true
+                error = null
+                addJob = scope.launch {
+                    val resolved = com.bitstream.app.engine.catchingCancellation {
+                        RepositoryManager.resolveRepository(url)
+                    }.getOrNull()
+                    busy = false
+                    addJob = null
+                    if (resolved == null) {
+                        error = s.invalidRepo
+                    } else {
+                        val (normalized, repo) = resolved
+                        RepositoryManager.addRepository(
+                            RepositoryData(
+                                iconUrl = repo.iconUrl,
+                                name = name.ifBlank { repo.name.ifBlank { normalized } },
+                                url = normalized,
+                                description = repo.description
+                            )
+                        )
+                        onAdded()
+                    }
+                }
+            }
+        }
+        GlassDialogField(value = url, placeholder = s.repoUrl, url = true, onSubmit = submit) {
+            url = it
+            error = null
+        }
         Spacer(Modifier.height(10.dp))
-        GlassDialogField(value = name, placeholder = s.repoName) { name = it }
+        GlassDialogField(value = name, placeholder = s.repoName, onSubmit = submit) { name = it }
         if (error != null) {
             Spacer(Modifier.height(10.dp))
             Text(
@@ -2202,33 +2232,7 @@ private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
             )
             GlassDialogButton(
                 label = s.add,
-                onClick = {
-                    busy = true
-                    error = null
-                    addJob = scope.launch {
-                        val resolved = com.bitstream.app.engine.catchingCancellation {
-                            RepositoryManager.resolveRepository(url)
-                        }.getOrNull()
-                        busy = false
-                        addJob = null
-                        if (resolved == null) {
-                            error = s.invalidRepo
-                        } else {
-                            val (normalized, repo) = resolved
-                            RepositoryManager.addRepository(
-                                RepositoryData(
-                                    iconUrl = repo.iconUrl,
-                                    name = name.ifBlank {
-                                        repo.name.ifBlank { normalized }
-                                    },
-                                    url = normalized,
-                                    description = repo.description
-                                )
-                            )
-                            onAdded()
-                        }
-                    }
-                },
+                onClick = submit,
                 modifier = Modifier.weight(1f),
                 primary = true,
                 enabled = url.isNotBlank(),

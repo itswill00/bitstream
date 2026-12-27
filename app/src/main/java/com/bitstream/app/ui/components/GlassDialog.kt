@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
@@ -235,6 +237,9 @@ fun GlassDialogField(
     value: String,
     placeholder: String,
     modifier: Modifier = Modifier,
+    /** URL keyboard without autocorrect. */
+    url: Boolean = false,
+    onSubmit: (() -> Unit)? = null,
     onChange: (String) -> Unit
 ) {
     Box(
@@ -250,6 +255,14 @@ fun GlassDialogField(
             value = value,
             onValueChange = onChange,
             singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = if (url) KeyboardType.Uri else KeyboardType.Text,
+                autoCorrectEnabled = !url,
+                imeAction = if (onSubmit != null) ImeAction.Done else ImeAction.Next
+            ),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                onDone = { onSubmit?.invoke() }
+            ),
             textStyle = androidx.compose.ui.text.TextStyle(
                 color = Color.White,
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize
@@ -257,7 +270,8 @@ fun GlassDialogField(
             cursorBrush = androidx.compose.ui.graphics.SolidColor(BitCyan),
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { contentDescription = placeholder }
+                // The label only while empty, or it hides the typed text from TalkBack.
+                    .then(if (value.isEmpty()) Modifier.semantics { contentDescription = placeholder } else Modifier)
         )
     }
 }
