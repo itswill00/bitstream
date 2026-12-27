@@ -269,17 +269,20 @@ fun SettingsScreen(
                     R.drawable.ic_set_language,
                     s.extra.appLanguage, s.extra.appLanguageDesc, onOpenLanguage
                 )
-                RowDivider()
-                SettingsToggleRow(
-                    icon = R.drawable.ic_set_vibrate,
-                    title = s.extra.haptics,
-                    desc = s.extra.hapticsDesc,
-                    checked = hapticsOn,
-                    onChange = {
-                        hapticsOn = it
-                        SettingsPrefs.setHaptics(context, it)
-                    }
-                )
+                // A remote does not vibrate.
+                if (!isTv) {
+                    RowDivider()
+                    SettingsToggleRow(
+                        icon = R.drawable.ic_set_vibrate,
+                        title = s.extra.haptics,
+                        desc = s.extra.hapticsDesc,
+                        checked = hapticsOn,
+                        onChange = {
+                            hapticsOn = it
+                            SettingsPrefs.setHaptics(context, it)
+                        }
+                    )
+                }
                 RowDivider()
                 SettingsToggleRow(
                     icon = R.drawable.ic_set_extensions,

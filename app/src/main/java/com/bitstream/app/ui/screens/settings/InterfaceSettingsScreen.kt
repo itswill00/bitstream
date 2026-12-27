@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.InterfacePrefs
@@ -95,19 +96,22 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
         SettingsPageHeader(R.drawable.ic_set_layout, s.extra.interfaceSettings, s.extra.interfaceDesc)
 
         Spacer(Modifier.height(if (window.isCompactLandscape) 10.dp else 22.dp))
+        val isTv = LocalIsTv.current
         SettingsMasonry(
             columns = settingsColumns,
             gap = if (window.isCompactLandscape) 12.dp else 18.dp
         ) {
-        SettingsGroup(s.extra3.sectionNavigation, R.drawable.ic_set_swipe) {
-            SettingsToggleRow(
-                R.drawable.ic_set_swipe,
-                s.extra3.navAutoHide,
-                s.extra3.navAutoHideDesc,
-                navAutoHide
-            ) { on ->
-                navAutoHide = on
-                InterfacePrefs.setNavAutoHide(context, on)
+        if (!isTv) {
+            SettingsGroup(s.extra3.sectionNavigation, R.drawable.ic_set_swipe) {
+                SettingsToggleRow(
+                    R.drawable.ic_set_swipe,
+                    s.extra3.navAutoHide,
+                    s.extra3.navAutoHideDesc,
+                    navAutoHide
+                ) { on ->
+                    navAutoHide = on
+                    InterfacePrefs.setNavAutoHide(context, on)
+                }
             }
         }
 
@@ -222,35 +226,40 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
                 playerResolution = it
                 InterfacePrefs.setPlayerShowResolution(context, it)
             }
-            RowDivider()
-            SettingsToggleRow(
-                R.drawable.ic_set_progress,
-                s.extra.playerShowProgress,
-                s.extra.playerShowProgressDesc,
-                playerProgress
-            ) {
-                playerProgress = it
-                InterfacePrefs.setPlayerShowProgress(context, it)
-            }
-            RowDivider()
-            SettingsToggleRow(R.drawable.ic_set_chips, s.extra2.playerActionBarLabel, s.extra2.playerActionBarDesc, playerChips) {
-                playerChips = it
-                InterfacePrefs.setPlayerShowChips(context, it)
+            // The TV controls always show the seek bar and their own buttons.
+            if (!isTv) {
+                RowDivider()
+                SettingsToggleRow(
+                    R.drawable.ic_set_progress,
+                    s.extra.playerShowProgress,
+                    s.extra.playerShowProgressDesc,
+                    playerProgress
+                ) {
+                    playerProgress = it
+                    InterfacePrefs.setPlayerShowProgress(context, it)
+                }
+                RowDivider()
+                SettingsToggleRow(R.drawable.ic_set_chips, s.extra2.playerActionBarLabel, s.extra2.playerActionBarDesc, playerChips) {
+                    playerChips = it
+                    InterfacePrefs.setPlayerShowChips(context, it)
+                }
             }
             RowDivider()
             SettingsToggleRow(R.drawable.ic_set_text, s.extra2.playerShowTitleLabel, s.extra2.playerShowTitleDesc, playerTitle) {
                 playerTitle = it
                 InterfacePrefs.setPlayerShowTitle(context, it)
             }
-            RowDivider()
-            SettingsToggleRow(R.drawable.ic_set_lock, s.extra2.playerShowLockLabel, s.extra2.playerShowLockDesc, playerLock) {
-                playerLock = it
-                InterfacePrefs.setPlayerShowLock(context, it)
-            }
-            RowDivider()
-            SettingsToggleRow(R.drawable.ic_set_dots, s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc, playerIconsOnly) {
-                playerIconsOnly = it
-                InterfacePrefs.setPlayerIconsOnly(context, it)
+            if (!isTv) {
+                RowDivider()
+                SettingsToggleRow(R.drawable.ic_set_lock, s.extra2.playerShowLockLabel, s.extra2.playerShowLockDesc, playerLock) {
+                    playerLock = it
+                    InterfacePrefs.setPlayerShowLock(context, it)
+                }
+                RowDivider()
+                SettingsToggleRow(R.drawable.ic_set_dots, s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc, playerIconsOnly) {
+                    playerIconsOnly = it
+                    InterfacePrefs.setPlayerIconsOnly(context, it)
+                }
             }
             if (BuildConfig.DEBUG) {
                 RowDivider()

@@ -96,8 +96,10 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
     var autoSubtitle by remember { mutableStateOf(SettingsPrefs.autoSubtitle(context)) }
     var orientation by remember { mutableIntStateOf(SettingsPrefs.orientation(context)) }
+    // Touch and picture-in-picture settings do nothing with a remote.
+    val isTv = LocalIsTv.current
     // TVs and Android 7 have no picture in picture.
-    val pipSupported = !LocalIsTv.current &&
+    val pipSupported = !isTv &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     // Two balanced columns when the landscape window can fit them; every
@@ -158,20 +160,22 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             keepScreenOn = it
             SettingsPrefs.setKeepScreenOn(context, it)
         }
-        ToggleCard(R.drawable.ic_set_speed, s.longPressSpeed, s.longPressSpeedDesc, longPressSpeed) {
-            longPressSpeed = it
-            SettingsPrefs.setLongPressSpeed(context, it)
-        }
-        SegmentedCard(
-            icon = R.drawable.ic_set_tap,
-            title = s.doubleTapSeek,
-            kind = SegmentKind.DoubleTap,
-            desc = s.doubleTapSeekDesc,
-            options = SettingsPrefs.SEEK_OPTIONS_MS,
-            selected = seekMs
-        ) {
-            seekMs = it
-            SettingsPrefs.setDoubleTapSeekMs(context, it)
+        if (!isTv) {
+            ToggleCard(R.drawable.ic_set_speed, s.longPressSpeed, s.longPressSpeedDesc, longPressSpeed) {
+                longPressSpeed = it
+                SettingsPrefs.setLongPressSpeed(context, it)
+            }
+            SegmentedCard(
+                icon = R.drawable.ic_set_tap,
+                title = s.doubleTapSeek,
+                kind = SegmentKind.DoubleTap,
+                desc = s.doubleTapSeekDesc,
+                options = SettingsPrefs.SEEK_OPTIONS_MS,
+                selected = seekMs
+            ) {
+                seekMs = it
+                SettingsPrefs.setDoubleTapSeekMs(context, it)
+            }
         }
         SegmentedCard(
             icon = R.drawable.ic_set_timer,
@@ -184,16 +188,18 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             timeout = it
             SettingsPrefs.setControlsTimeoutSec(context, it)
         }
-        SegmentedCard(
-            icon = R.drawable.ic_set_rotate,
-            title = s.extra.orientation,
-            kind = SegmentKind.Orientation,
-            desc = s.extra.orientationDesc,
-            options = SettingsPrefs.ORIENTATION_OPTIONS,
-            selected = orientation
-        ) {
-            orientation = it
-            SettingsPrefs.setOrientation(context, it)
+        if (!isTv) {
+            SegmentedCard(
+                icon = R.drawable.ic_set_rotate,
+                title = s.extra.orientation,
+                kind = SegmentKind.Orientation,
+                desc = s.extra.orientationDesc,
+                options = SettingsPrefs.ORIENTATION_OPTIONS,
+                selected = orientation
+            ) {
+                orientation = it
+                SettingsPrefs.setOrientation(context, it)
+            }
         }
         if (pipSupported) {
             ToggleCard(R.drawable.ic_set_pip, s.extra.pictureInPicture, s.extra2.pipDesc, pip) {
@@ -289,37 +295,41 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             softwareDecoding = it
             SettingsPrefs.setSoftwareDecoding(context, it)
         }
-        ToggleCard(R.drawable.ic_set_preview, s.extra2.previewSeekBarTitle, s.extra2.previewSeekBarDesc, previewSeek) {
-            previewSeek = it
-            SettingsPrefs.setPreviewSeekBar(context, it)
+        if (!isTv) {
+            ToggleCard(R.drawable.ic_set_preview, s.extra2.previewSeekBarTitle, s.extra2.previewSeekBarDesc, previewSeek) {
+                previewSeek = it
+                SettingsPrefs.setPreviewSeekBar(context, it)
+            }
         }
 
         }
-        // ---- Gestures ----
-        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
-        SectionLabel(s.sectionGestures, R.drawable.ic_set_swipe)
-        SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
-        ToggleCard(R.drawable.ic_set_swipe, s.gestureSeek, null, gestureSeek) {
-            gestureSeek = it
-            SettingsPrefs.setGestureSeek(context, it)
-        }
-        ToggleCard(R.drawable.ic_set_sun, s.gestureBrightness, null, gestureBrightness) {
-            gestureBrightness = it
-            SettingsPrefs.setGestureBrightness(context, it)
-        }
-        ToggleCard(R.drawable.ic_set_volume, s.gestureVolume, null, gestureVolume) {
-            gestureVolume = it
-            SettingsPrefs.setGestureVolume(context, it)
-        }
-        ActionCard(
-            icon = R.drawable.ic_set_swipe,
-            title = s.extra.gestureHintsTitle,
-            desc = s.extra4.gestureHintsReplayDesc
-        ) {
-            SettingsPrefs.setGestureHintsSeen(context, false)
-            NoticeBus.show(s.extra4.gestureHintsReset)
-        }
+        if (!isTv) {
+            // ---- Gestures ----
+            Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
+            SectionLabel(s.sectionGestures, R.drawable.ic_set_swipe)
+            SettingsMasonry(columns = settingsColumns, gap = 0.dp, columnGap = 12.dp) {
+            ToggleCard(R.drawable.ic_set_swipe, s.gestureSeek, null, gestureSeek) {
+                gestureSeek = it
+                SettingsPrefs.setGestureSeek(context, it)
+            }
+            ToggleCard(R.drawable.ic_set_sun, s.gestureBrightness, null, gestureBrightness) {
+                gestureBrightness = it
+                SettingsPrefs.setGestureBrightness(context, it)
+            }
+            ToggleCard(R.drawable.ic_set_volume, s.gestureVolume, null, gestureVolume) {
+                gestureVolume = it
+                SettingsPrefs.setGestureVolume(context, it)
+            }
+            ActionCard(
+                icon = R.drawable.ic_set_swipe,
+                title = s.extra.gestureHintsTitle,
+                desc = s.extra4.gestureHintsReplayDesc
+            ) {
+                SettingsPrefs.setGestureHintsSeen(context, false)
+                NoticeBus.show(s.extra4.gestureHintsReset)
+            }
 
+            }
         }
         Spacer(Modifier.height(window.overlayBottomPadding))
     }
