@@ -1,5 +1,10 @@
 package com.bitstream.app.ui.screens.detail
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -1118,7 +1123,10 @@ fun LiveDetailScreen(
                 }
             }
         } else {
+            val pageState = rememberLazyListState()
+            val scrolled by remember { derivedStateOf { pageState.firstVisibleItemIndex > 0 } }
             LazyColumn(
+                state = pageState,
                 modifier = Modifier
                     .fillMaxSize()
                     .navigationBarsPadding(),
@@ -1132,6 +1140,16 @@ fun LiveDetailScreen(
                 if (isEpisodeBased && episodes.isEmpty()) item(key = "noEpisodes") { DetailNoEpisodesSection() }
                 DetailEpisodeRows()
                 if (showSimilar && similarItems.isNotEmpty()) item(key = "similar") { DetailSimilarSection() }
+            }
+            // Once the artwork scrolls away, text must not run under the clock.
+            if (scrolled) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .background(Ink)
+                )
             }
         }
 
