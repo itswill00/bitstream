@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SourcesPrefs
 import com.bitstream.app.engine.SourceTasks
@@ -1866,38 +1867,55 @@ private fun InstalledRow(
             }
         }
     } else {
-        Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-            Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+        val info: @Composable (Modifier) -> Unit = { infoModifier ->
+            Column(infoModifier) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        val uninstall: @Composable () -> Unit = {
+            Spacer(Modifier.width(10.dp))
+            Pressable(onClick = onUninstall) {
+                Box(
+                    modifier = Modifier
+                        .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
                     Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = uninstallLabel,
                         color = CloudMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
-                Spacer(Modifier.width(10.dp))
-                Pressable(onClick = onUninstall) {
-                    Box(
-                        modifier = Modifier
-                            .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = uninstallLabel,
-                            color = CloudMuted,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
+            }
+        }
+        if (LocalIsTv.current) {
+            // A remote cannot reach a button inside a focusable row, so the
+            // name and Uninstall sit side by side.
+            Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
+                Pressable(onClick = onClick, modifier = Modifier.weight(1f)) {
+                    info(Modifier.fillMaxWidth())
+                }
+                uninstall()
+            }
+        } else {
+            Pressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
+                    info(Modifier.weight(1f))
+                    uninstall()
                 }
             }
         }
@@ -1955,9 +1973,10 @@ private fun AvailableRow(
             }
         }
     }
-    if (canAct) {
+    // On TV the row stays focusable after installing, so focus does not jump.
+    if (canAct || LocalIsTv.current) {
         Pressable(
-            onClick = { if (!installing) onInstall() },
+            onClick = { if (canAct && !installing) onInstall() },
             modifier = Modifier.fillMaxWidth()
         ) { content() }
     } else {
