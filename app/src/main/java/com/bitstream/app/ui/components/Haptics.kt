@@ -84,10 +84,12 @@ class Haptics internal constructor(
             // per requested id. On API 29 createPredefined is already valid, so
             // skip the probe rather than letting a missing method kill the buzz.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val supported = runCatching { vibrator?.areEffectsSupported(id) }
+                // Many phones answer "unknown"; the platform then plays a
+                // fallback, so only an explicit no is skipped.
+                val unsupported = runCatching { vibrator?.areEffectsSupported(id) }
                     .getOrNull()
-                    ?.firstOrNull() == Vibrator.VIBRATION_EFFECT_SUPPORT_YES
-                if (!supported) return null
+                    ?.firstOrNull() == Vibrator.VIBRATION_EFFECT_SUPPORT_NO
+                if (unsupported) return null
             }
             return VibrationEffect.createPredefined(id)
         }
