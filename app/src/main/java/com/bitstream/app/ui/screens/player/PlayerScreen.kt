@@ -2694,7 +2694,9 @@ fun PlayerScreen(
                 resumeAfterSheetIfNeeded()
             }
             locked -> lockHintEpoch++
-            isTv -> if (controlsVisible) controlsVisible = false else onBack()
+            // The error card hides the controls, so there is nothing to hide first.
+            isTv && playbackError == null ->
+                if (controlsVisible) controlsVisible = false else onBack()
             // The error card has no controls to reveal, so Back leaves at once.
             !controlsVisible && playbackError == null -> bumpControls()
             else -> onBack()
