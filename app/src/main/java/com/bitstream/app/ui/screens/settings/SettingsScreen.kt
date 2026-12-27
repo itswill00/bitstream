@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -184,7 +185,7 @@ fun SettingsScreen(
             onChange = { query = it }
         )
 
-        if (!searching) {
+        if (!searching || SettingsSearch.about(s, query)) {
             Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 10.dp else 16.dp))
             AboutCard(onOpenAbout)
         }
@@ -204,7 +205,7 @@ fun SettingsScreen(
                 onAction = { query = "" },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (window.isCompactLandscape) 120.dp else 180.dp)
+                    .heightIn(min = if (window.isCompactLandscape) 120.dp else 180.dp)
             )
         }
         SettingsMasonry(

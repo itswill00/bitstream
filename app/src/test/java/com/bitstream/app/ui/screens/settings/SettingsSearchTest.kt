@@ -54,4 +54,17 @@ class SettingsSearchTest {
             assertFalse(SettingsSearch.visible(section, s, "zzzz-no-match", debugBuild = false))
         }
     }
+
+    @Test
+    fun aboutCardMatchesVersionAndCommunity() {
+        assertTrue(SettingsSearch.about(s, "version"))
+        assertTrue(SettingsSearch.about(s, "telegram"))
+        assertFalse(SettingsSearch.about(s, "proxy"))
+    }
+
+    @Test
+    fun subtitleStyleWordsFindPlayback() {
+        assertTrue(SettingsSearch.visible(SettingsSection.PLAYBACK, s, "outline", debugBuild = false))
+        assertTrue(SettingsSearch.visible(SettingsSection.DATA, s, "export", debugBuild = false))
+    }
 }

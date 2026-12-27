@@ -21,6 +21,15 @@ internal enum class SettingsSection {
  * stay out of the index in release builds, matching what the group can show.
  */
 internal object SettingsSearch {
+    /** Whether the About card, which has version and community links, matches. */
+    fun about(s: BitStrings, query: String): Boolean {
+        val folded = foldForSearch(query)
+        return listOf(
+            s.appName, "about", "version", "telegram",
+            s.extra2.telegramTitle, s.extra2.telegramChannel, s.extra2.telegramSupport
+        ).any { foldForSearch(it).contains(folded) }
+    }
+
     fun visible(
         section: SettingsSection,
         s: BitStrings,
@@ -56,6 +65,8 @@ internal object SettingsSearch {
                 s.extra.bufferTitle, s.extra.bufferDesc,
                 s.extra.preferredSubtitleLang, s.extra.preferredSubtitleLangDesc,
                 s.extra.deviceLanguage,
+                // Subtitle style controls.
+                s.textSize, s.position, s.textColor, s.bold, s.uppercase, s.outline, s.background,
                 s.extra2.previewSeekBarTitle, s.extra2.previewSeekBarDesc,
                 s.extra2.autoSkipTitle, s.extra2.autoSkipDesc,
                 s.extra2.autoSkipCountdownTitle, s.extra3.autoSkipCountdownDesc,
@@ -137,6 +148,7 @@ internal object SettingsSearch {
 
             SettingsSection.DATA -> hit(
                 s.dataStorage, s.extra.backupTitle, s.extra.backupDesc,
+                s.extra.backupExport, s.extra.backupImport,
                 s.clearWatchHistory, s.clearWatchHistoryDesc,
                 s.clearSearches, s.clearSearchesDesc,
                 s.clearMyList, s.clearMyListDesc,
