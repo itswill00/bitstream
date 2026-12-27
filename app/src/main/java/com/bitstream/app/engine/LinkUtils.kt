@@ -51,6 +51,9 @@ private val LANGUAGE_HINTS = listOf(
     "_ja" to "Japanese", "_ko" to "Korean", "_zh" to "Chinese", "_ru" to "Russian"
 )
 
+private val MEANINGLESS_LABELS =
+    setOf("und", "unknown", "default", "sub", "subs", "subtitle", "subtitles")
+
 /**
  * Human-friendly subtitle label.
  *
@@ -74,6 +77,13 @@ fun subtitleDisplayLabel(track: SubtitleTrack, index: Int): String {
     )
     haystacks.forEach { hay ->
         LANGUAGE_HINTS.firstOrNull { hay.contains(it.first) }?.let { return it.second }
+    }
+    // A plain word such as "Imported" or "Forced" says more than a number.
+    val plain = track.lang.trim()
+    if (plain.length in 2..24 && plain.any { it.isLetter() } &&
+        plain.none { it in "./\\_:?=&" } && plain.lowercase() !in MEANINGLESS_LABELS
+    ) {
+        return plain
     }
     return "Subtitle ${index + 1}"
 }

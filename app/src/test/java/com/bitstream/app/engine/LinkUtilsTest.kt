@@ -61,4 +61,14 @@ class LinkUtilsTest {
         )
         assertEquals("VIDEO", normalizePlaybackType("VIDEO", "https://cdn.example/movie.mp4"))
     }
+
+    @Test
+    fun plainLabelsBeatNumbers() {
+        val imported = SubtitleTrack("content://x/imported_1.srt", "Imported", null)
+        assertEquals("Imported", subtitleDisplayLabel(imported, 0))
+        val file = SubtitleTrack("https://x/a.srt", "moviesdrive.mov", null)
+        assertEquals("Subtitle 2", subtitleDisplayLabel(file, 1))
+        val unknown = SubtitleTrack("https://x/b.srt", "und", null)
+        assertEquals("Subtitle 3", subtitleDisplayLabel(unknown, 2))
+    }
 }

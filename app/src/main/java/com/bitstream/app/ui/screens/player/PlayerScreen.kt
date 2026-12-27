@@ -4017,7 +4017,9 @@ fun PlayerScreen(
                         label = entry.label,
                         lang = entry.lang,
                         kind = subtitleKind(entry.key),
-                        badge = flagForLanguage(SubtitleLanguages.normalize(entry.lang))
+                        // An imported file has no language; its word is not one.
+                        badge = if (entry.lang == s.extra.subtitleImported) "CC"
+                        else flagForLanguage(SubtitleLanguages.normalize(entry.lang))
                             ?: flagForLanguage(entry.label)
                             ?: languageCodeLabel(SubtitleLanguages.normalize(entry.lang))
                                 .ifBlank { entry.label.take(2).uppercase() },
