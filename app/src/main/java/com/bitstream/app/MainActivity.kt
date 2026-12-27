@@ -74,6 +74,7 @@ import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.OnboardingPrefs
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SupportPromptPrefs
+import com.bitstream.app.engine.OfflineStore
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.UpdateBus
 import com.bitstream.app.ui.components.BitTab
@@ -215,7 +216,13 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         windowState.value = windowFromConfig(resources.configuration)
-        deepLink.value = intent?.data?.takeIf { it.scheme == DEEP_LINK_SCHEME }
+        // A recreated activity (language change) or one reopened from Recents
+        // still holds the link it already followed.
+        val replayed = savedInstanceState != null ||
+            (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        deepLink.value = intent?.data?.takeIf { it.scheme == DEEP_LINK_SCHEME && !replayed }
+        // Downloads cut off by a restart only continue once the service runs.
+        if (savedInstanceState == null) OfflineStore.resumeInterrupted(this)
         // The app is always dark regardless of the system theme, so pin dark
         // system-bar icons explicitly; the default auto style picked dark icons
         // on light-mode devices and put them on the dark Ink background.

@@ -23,6 +23,7 @@ import com.lagradost.cloudstream3.app
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 /**
  * Offline playback store built on media3's download machinery.
@@ -332,6 +333,21 @@ object OfflineStore {
      */
     fun ensureRunning(context: Context) {
         runCatching { DownloadService.start(context, OfflineDownloadService::class.java) }
+    }
+
+    /** Starts the service when an earlier run left downloads unfinished. */
+    fun resumeInterrupted(context: Context) {
+        val app = context.applicationContext
+        thread(isDaemon = true) {
+            runCatching {
+                val unfinished = manager(app).getDownloadIndex().getDownloads(
+                    Download.STATE_QUEUED,
+                    Download.STATE_DOWNLOADING,
+                    Download.STATE_RESTARTING
+                ).use { it.count > 0 }
+                if (unfinished) ensureRunning(app)
+            }
+        }
     }
 
     /** Pauses an in-flight download (DOWNLOADING / QUEUED). */
