@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.bitstream.app.ui.tv.remoteScroll
 import com.bitstream.app.engine.Updater
 import com.bitstream.app.ui.components.BitstreamMark
 import com.bitstream.app.ui.components.GlassDialog
@@ -121,12 +122,14 @@ fun UpdateDialog(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
+                    val notesScroll = rememberScrollState()
                     ReleaseNotes(
                         notes = notes,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = notesMaxHeight)
-                            .verticalScroll(rememberScrollState())
+                            .remoteScroll(notesScroll)
+                            .verticalScroll(notesScroll)
                     )
                 }
             } else if (info.apkSize > 0) {

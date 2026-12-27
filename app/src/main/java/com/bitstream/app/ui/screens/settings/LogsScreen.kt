@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
+import com.bitstream.app.ui.tv.remoteScroll
 import com.bitstream.app.R
 import com.bitstream.app.engine.AppLog
 import com.bitstream.app.engine.CrashLog
@@ -241,7 +242,7 @@ private fun AppLogList(lines: List<AppLog.Line>, crash: String?) {
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().remoteScroll(listState),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = window.contentPadding,
             end = window.contentPadding,
@@ -320,7 +321,7 @@ private fun SystemLogList(lines: List<String>, loading: Boolean) {
     LaunchedEffect(Unit) { listState.scrollToItem(lines.lastIndex.coerceAtLeast(0)) }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().remoteScroll(listState),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = window.contentPadding,
             end = window.contentPadding,
