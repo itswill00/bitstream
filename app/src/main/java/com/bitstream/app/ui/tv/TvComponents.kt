@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.tv
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
@@ -255,10 +256,13 @@ fun Modifier.tvInitialFocus(
     requester: FocusRequester,
     enabled: Boolean = true
 ): Modifier {
+    // Once per item: a list row scrolled back into view must not take focus again.
+    var taken by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(enabled, requester) {
-        if (!enabled) return@LaunchedEffect
+        if (!enabled || taken) return@LaunchedEffect
         withFrameNanos { }
         runCatching { requester.requestFocus() }
+        taken = true
     }
     return this.focusRequester(requester)
 }
