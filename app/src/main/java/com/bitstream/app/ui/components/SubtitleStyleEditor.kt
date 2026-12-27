@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import com.bitstream.app.ui.tv.tvFocusOutline
 import com.bitstream.app.ui.theme.Ink
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -156,7 +157,9 @@ private fun SliderRow(
             Text(text = valueLabel, color = BitCyan, style = MaterialTheme.typography.labelLarge)
         }
         Slider(
-            modifier = Modifier.semantics { contentDescription = label },
+            modifier = Modifier
+                .tvFocusOutline()
+                .semantics { contentDescription = label },
             value = value,
             onValueChange = onChange,
             valueRange = range,

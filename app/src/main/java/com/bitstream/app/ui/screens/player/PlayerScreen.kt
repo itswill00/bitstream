@@ -199,6 +199,7 @@ import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationEffect
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationStatus
 import io.github.ivorisnoob.smoothmotion.ui.keepKnownAspectRatio
 import io.github.ivorisnoob.smoothmotion.ui.releaseKnownAspectRatio
+import com.bitstream.app.ui.tv.tvFocusOutline
 import com.bitstream.app.BuildConfig
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
@@ -4300,6 +4301,7 @@ fun PlayerScreen(
                 )
                 Spacer(Modifier.height(14.dp))
                 Slider(
+                    modifier = Modifier.tvFocusOutline(),
                     value = volumeBoostDb.toFloat(),
                     onValueChange = {
                         val v = it.roundToInt().coerceIn(0, VolumeBoost.MAX_DB.toInt())
