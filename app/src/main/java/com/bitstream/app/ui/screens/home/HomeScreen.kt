@@ -644,7 +644,8 @@ private fun FeedContent(
                                 section.provider,
                                 section.requestIndex,
                                 section.sourceName,
-                                section.name
+                                // The provider is shown beside it already.
+                                section.sourceName.ifBlank { section.name }
                             )
                         }
                     } else null,
@@ -653,7 +654,7 @@ private fun FeedContent(
                         .fillMaxWidth()
                 )
             }
-            item(key = "section-row:$sectionIndex") {
+            item(key = "section-row:${section.provider}:${section.name}:$sectionIndex") {
                 LazyRow(
                     modifier = Modifier.padding(top = rowGap, bottom = 4.dp),
                     contentPadding = PaddingValues(horizontal = window.pagePadding),
