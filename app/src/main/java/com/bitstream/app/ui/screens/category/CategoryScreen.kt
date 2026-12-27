@@ -200,7 +200,13 @@ fun CategoryScreen(
         CategoryMemory.remove(memoryKey)
         loadPage(gen, replace)
         refreshing = false
-        if (replace && failed) NoticeBus.show(s.errorLoading)
+        if (replace && failed) {
+            // The old grid is still shown; keep it for coming back, without a
+            // Retry that would fetch the next page instead.
+            failed = false
+            CategoryMemory.put(memoryKey, CategorySnapshot(items, page, hasNext, horizontal))
+            NoticeBus.show(s.errorLoading)
+        }
     }
 
     // Load the next page when the last row comes into view.
