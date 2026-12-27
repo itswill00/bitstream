@@ -1,5 +1,9 @@
 package com.bitstream.app.ui.screens.player
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
@@ -953,6 +957,9 @@ fun PlayerScreen(
         if (needSubs) subtitlesResolvingFor = subtitleResolveKey
         try {
             val collected = mutableListOf<SubtitleFile>()
+            // Every subtitle added reloads the stream, so they are applied in
+            // batches instead of one by one as they arrive.
+            var pending: Job? = null
             // Subscribing also warms the session so the Sources list opens instantly.
             withTimeoutOrNull(if (needSubs) 20_000 else 6_000) {
                 PlaybackResolver.session(api, data).flow
@@ -963,10 +970,18 @@ fun PlayerScreen(
                         ) {
                             if (collected.none { it.url == event.file.url }) {
                                 collected.add(event.file)
-                                extraSubtitles = encodeSubtitles(collected)
+                                pending?.cancel()
+                                pending = launch {
+                                    delay(1_500)
+                                    extraSubtitles = encodeSubtitles(collected)
+                                }
                             }
                         }
                     }
+                pending?.cancel()
+            }
+            if (collected.isNotEmpty() && currentData == episodeData) {
+                extraSubtitles = encodeSubtitles(collected)
             }
         } finally {
             if (subtitlesResolvingFor == subtitleResolveKey) subtitlesResolvingFor = null
@@ -2249,6 +2264,9 @@ fun PlayerScreen(
         }
         syncCues = SubtitleCues.load(context, fixedSubtitleUrl(selectedSideSubtitleUrl), headers)
         syncLoading = false
+        if (syncCues.isEmpty()) {
+            Toast.makeText(context, s.extra.subtitleDownloadFailed, Toast.LENGTH_SHORT).show()
+        }
     }
 
     // Side-loaded subtitles are drawn by us (see the overlay below), so the delay
@@ -5898,18 +5916,36 @@ private fun PlayerSubtitleOverlay(
                         vertical = if (style.background) (if (inPip) 2.dp else 5.dp) else 0.dp
                     )
             ) {
+                val shown = if (style.uppercase) line.uppercase() else line
+                val weight = if (style.bold) FontWeight.Bold else FontWeight.Normal
+                if (style.outline) {
+                    // A black stroke under the fill; a soft shadow alone vanished
+                    // on bright scenes.
+                    Text(
+                        text = shown,
+                        color = Color.Black,
+                        fontSize = fontSize,
+                        fontWeight = weight,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            drawStyle = Stroke(
+                                width = with(LocalDensity.current) { fontSize.toPx() * 0.16f },
+                                join = StrokeJoin.Round
+                            )
+                        )
+                    )
+                }
                 Text(
-                    text = if (style.uppercase) line.uppercase() else line,
+                    text = shown,
                     color = Color(style.textColor),
                     fontSize = fontSize,
-                    fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = weight,
                     textAlign = TextAlign.Center,
                     style = TextStyle(
                         shadow = if (style.outline) {
-                            val radius = if (inPip) 2f else 5f
-                            Shadow(Color.Black, Offset(radius * 0.4f, radius * 0.4f), radius)
-                        } else {
                             null
+                        } else {
+                            Shadow(Color.Black.copy(alpha = 0.7f), Offset(1f, 1f), 3f)
                         }
                     )
                 )
