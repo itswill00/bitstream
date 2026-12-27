@@ -1,5 +1,6 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -65,7 +66,10 @@ fun ProviderPickerPill(
         }
     ) {
         Row(
+            // The natural width: in a scrolling row the space is unbounded, and a
+            // weighted name would measure as nothing.
             modifier = Modifier
+                .width(IntrinsicSize.Max)
                 .clip(RoundedCornerShape(50))
                 .background(InkSurfaceVariant)
                 .padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
