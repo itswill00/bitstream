@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.components
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -61,6 +63,8 @@ fun SwipeToRemove(
     val density = LocalDensity.current
     val revealPx = with(density) { RevealWidth.toPx() }
     val commitPx = revealPx * 0.55f
+    // The offset is mirrored in right-to-left layouts, so the drag must be too.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     var dx by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
@@ -115,6 +119,7 @@ fun SwipeToRemove(
                         }
                     },
                     orientation = Orientation.Horizontal,
+                    reverseDirection = rtl,
                     onDragStopped = {
                         val commit = armed
                         armed = false
