@@ -403,7 +403,14 @@ fun LiveDetailScreen(
         val epIndex = orderedEpisodes.indexOfFirst { it.data == data }
         val current = orderedEpisodes.getOrNull(epIndex)
         val epList = orderedEpisodes.map { e ->
-            EpisodeRef(e.name ?: "${s.extra2.episodeTag} ${e.episode ?: 0}", e.data, e.season, e.episode)
+            EpisodeRef(
+                title = e.name ?: "${s.extra2.episodeTag} ${e.episode ?: 0}",
+                data = e.data,
+                season = e.season,
+                episode = e.episode,
+                posterUrl = e.posterUrl?.takeIf { it.isNotBlank() }
+                    ?: enrichment.stills[(e.season ?: 1) to (e.episode ?: 0)]
+            )
         }
         onPlay(
             PlayRequest(
@@ -445,7 +452,9 @@ fun LiveDetailScreen(
                 title = e.name ?: "${s.extra2.episodeTag} ${e.episode ?: 0}",
                 data = e.data,
                 season = e.season,
-                episode = e.episode
+                episode = e.episode,
+                posterUrl = e.posterUrl?.takeIf { it.isNotBlank() }
+                    ?: enrichment.stills[(e.season ?: 1) to (e.episode ?: 0)]
             )
         }
         val headers = link.getAllHeaders()

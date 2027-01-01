@@ -8,7 +8,8 @@ data class EpisodeRef(
     val title: String,
     val data: String,
     val season: Int? = null,
-    val episode: Int? = null
+    val episode: Int? = null,
+    val posterUrl: String? = null
 )
 
 /** Serializes the episode list for transport through the navigation route. */
@@ -22,6 +23,7 @@ fun encodeEpisodes(list: List<EpisodeRef>): String? {
                 .put("d", it.data)
                 .put("s", it.season ?: -1)
                 .put("e", it.episode ?: -1)
+                .put("p", it.posterUrl.orEmpty())
         )
     }
     return arr.toString()
@@ -38,7 +40,8 @@ fun decodeEpisodes(raw: String?): List<EpisodeRef> {
                 title = obj.optString("t"),
                 data = data,
                 season = obj.optInt("s", -1).takeIf { it > 0 },
-                episode = obj.optInt("e", -1).takeIf { it > 0 }
+                episode = obj.optInt("e", -1).takeIf { it > 0 },
+                posterUrl = obj.optString("p").takeIf { it.isNotBlank() }
             )
         }
     }.getOrDefault(emptyList())

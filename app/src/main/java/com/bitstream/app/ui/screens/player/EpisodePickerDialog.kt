@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitstream.app.data.EpisodeProgress
@@ -122,6 +125,7 @@ fun EpisodePickerOverlay(
                     EpisodeRow(
                         number = number,
                         title = ep.title.ifBlank { "${s.extra2.episodeTag} $number" },
+                        posterUrl = ep.posterUrl,
                         subtitle = if (ep.season != null && ep.episode != null) {
                             s.extra.episodeLabel(ep.season, ep.episode)
                         } else {
@@ -158,6 +162,7 @@ private fun EpisodeRow(
     number: Int,
     title: String,
     subtitle: String?,
+    posterUrl: String? = null,
     isCurrent: Boolean,
     fraction: Float?,
     finished: Boolean,
@@ -192,7 +197,40 @@ private fun EpisodeRow(
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PickerBadge(text = number.toString(), accent = isCurrent)
+            if (!posterUrl.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .width(92.dp)
+                        .height(52.dp)
+                        .clip(SmoothCornerShape(12.dp))
+                        .background(InkSurfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = posterUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xCC000000))
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = number.toString(),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            } else {
+                PickerBadge(text = number.toString(), accent = isCurrent)
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 FitTitle(
