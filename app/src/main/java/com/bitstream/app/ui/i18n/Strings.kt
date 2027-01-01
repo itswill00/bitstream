@@ -945,6 +945,7 @@ data class BitStringsExtra4(
     val pinnedLabel: String = "Pinned",
     val accentColorTitle: String = "Accent color",
     val accentColorDesc: String = "Color used for highlights, selected items and buttons.",
+    val pickBestSource: String = "Pick best source",
 )
 
 val EnglishStrings = BitStrings(

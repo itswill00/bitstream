@@ -44,6 +44,13 @@ fun heightLabel(height: Int): String = when {
     else -> "${height}p"
 }
 
+/** Parses a resolution label ("4K", "1080p") back into a pixel height. */
+fun resolutionHeight(label: String?): Int = when {
+    label == null -> 0
+    label.equals("4K", ignoreCase = true) || label.equals("2160p", ignoreCase = true) -> 2160
+    else -> label.removeSuffix("p").removeSuffix("P").toIntOrNull() ?: 0
+}
+
 /**
  * Distinct resolutions present in a source list, highest first. Used by the
  * source picker's filter row so a user can jump straight to the resolution they

@@ -250,6 +250,8 @@ import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
 import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
+import com.bitstream.app.engine.resolutionHeight
+import com.bitstream.app.engine.SourceHealth
 import com.bitstream.app.engine.releaseHintFromUrl
 import com.bitstream.app.engine.resolutionOptions
 import com.bitstream.app.engine.SourceProbe
@@ -314,6 +316,9 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -4432,6 +4437,7 @@ fun PlayerScreen(
             // which quality they want.
             val resolutionChoices = remember(sourceLinks) { resolutionOptions(sourceLinks) }
             var sourceResolution by remember { mutableStateOf<Int?>(null) }
+            var bestSourceBusy by remember { mutableStateOf(false) }
             // A reload can drop the resolution the filter points at; fall back to All
             // instead of showing an empty list with no explanation.
             LaunchedEffect(resolutionChoices) {
@@ -4554,7 +4560,49 @@ fun PlayerScreen(
                 if (canPickSource) {
                     item {
                         Spacer(Modifier.height(14.dp))
-                        GhostPill(s.reloadSources) { loadSources(reload = true) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (sourceLinks.isNotEmpty()) {
+                                GhostPill(
+                                    if (bestSourceBusy) s.findingLink
+                                    else s.extra4.pickBestSource
+                                ) {
+                                    if (!bestSourceBusy) {
+                                        bestSourceBusy = true
+                                        scope.launch {
+                                            val probed = coroutineScope {
+                                                sourceLinks.map { link ->
+                                                    async { link to SourceProbe.probe(link) }
+                                                }.awaitAll()
+                                            }
+                                            val target = SettingsPrefs.defaultQualityHeight(context)
+                                            val best = probed
+                                                .filter { it.second.playable }
+                                                .minWithOrNull(
+                                                    compareBy<Pair<ExtractorLink, SourceHealth>> { (link, health) ->
+                                                        val height = linkHeight(link)
+                                                            .takeIf { it > 0 }
+                                                            ?: resolutionHeight(health.resolution)
+                                                        if (target > 0) {
+                                                            if (height > 0) abs(height - target) else 10_000
+                                                        } else {
+                                                            -height
+                                                        }
+                                                    }.thenByDescending { it.second.bytesPerSec ?: 0L }
+                                                        .thenBy { it.second.latencyMs }
+                                                )
+                                            bestSourceBusy = false
+                                            if (best != null) switchVariant(best.first)
+                                        }
+                                    }
+                                }
+                            }
+                            GhostPill(s.reloadSources) { loadSources(reload = true) }
+                        }
                         Spacer(Modifier.height(12.dp))
                         SourceHealthLegend()
                     }

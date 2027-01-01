@@ -326,6 +326,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     pinnedLabel = "Disematkan",
     accentColorTitle = "Warna aksen",
     accentColorDesc = "Warna untuk sorotan, item terpilih, dan tombol.",
+    pickBestSource = "Pilih sumber terbaik",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(
