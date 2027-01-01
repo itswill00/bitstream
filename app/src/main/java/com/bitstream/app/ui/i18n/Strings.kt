@@ -934,6 +934,13 @@ data class BitStringsExtra4(
     val colorOrange: String = "Orange",
     val downloadWithApp: String = "Download with another app",
     val sourceFilterRepo: String = "Repository",
+    val sourceHealthFast: String = "Fast",
+    val sourceHealthOk: String = "OK",
+    val sourceHealthSlow: String = "Slow",
+    val sourceHealthOffline: String = "Offline",
+    val sourceHealthLegend: String =
+        "Fast ≥ 1.5 MB/s (1500 KB/s) · OK ≥ 400 KB/s · Slow below that · ✗ offline. " +
+            "Speed is a short sample; ms is response time.",
 )
 
 val EnglishStrings = BitStrings(

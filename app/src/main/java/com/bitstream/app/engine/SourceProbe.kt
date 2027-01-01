@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** What a short probe of a source link found: reachable, and roughly how fast. */
@@ -29,7 +30,7 @@ object SourceProbe {
     /** Direct media is sampled, not downloaded: enough to time it, small to be cheap. */
     private const val VIDEO_SAMPLE_BYTES = 96 * 1024
     private const val MANIFEST_MAX_BYTES = 512 * 1024
-    private const val TIMEOUT_MS = 6_000L
+    private const val TIMEOUT_MS = 8_000L
     private const val NEGATIVE_TTL_MS = 60_000L
     private const val MAX_CACHE = 200
 
@@ -70,41 +71,79 @@ object SourceProbe {
         }
     }
 
+    private data class ProbeResult(val health: SourceHealth, val status: Int)
+
     private fun fetch(link: ExtractorLink): SourceHealth {
+        val isManifest = link.isM3u8 || isHlsUrl(link.url) || link.isDash || isDashUrl(link.url)
+        val first = attempt(link, isManifest, useRange = !isManifest)
+        if (first.health.playable) return first.health
+        // Some hosts reject ranged requests even though the file plays fine.
+        if (!isManifest && first.status in RANGE_REJECTED) {
+            val plain = attempt(link, isManifest, useRange = false)
+            if (plain.health.playable) return plain.health
+        }
+        // Retry transient failures (timeouts, dropped connections, 5xx/429)
+        // once so a slow host is not reported offline on a single blip.
+        if (first.status == 0 || first.status == 429 || first.status >= 500) {
+            val retry = attempt(link, isManifest, useRange = !isManifest)
+            if (retry.health.playable) return retry.health
+        }
+        return first.health
+    }
+
+    private fun attempt(link: ExtractorLink, isManifest: Boolean, useRange: Boolean): ProbeResult {
         val client = Network.clientWithTimeouts(TIMEOUT_MS)
-        val isHls = link.isM3u8 || isHlsUrl(link.url)
-        val isManifest = isHls || link.isDash || isDashUrl(link.url)
         val request = Request.Builder().url(link.url).get().apply {
             link.getAllHeaders().forEach { (key, value) -> runCatching { header(key, value) } }
-            if (!isManifest) header("Range", "bytes=0-${VIDEO_SAMPLE_BYTES - 1}")
+            if (useRange) header("Range", "bytes=0-${VIDEO_SAMPLE_BYTES - 1}")
         }.build()
 
         val start = SystemClock.elapsedRealtime()
-        client.newCall(request).execute().use { response ->
-            val latency = SystemClock.elapsedRealtime() - start
-            if (!response.isSuccessful) {
-                return SourceHealth(playable = false, latencyMs = latency, bytesPerSec = null)
-            }
-            val body = response.body
-            val limit = if (isManifest) MANIFEST_MAX_BYTES else VIDEO_SAMPLE_BYTES
-            val buffer = ByteArray(16 * 1024)
-            var total = 0L
-            val text = if (isManifest) StringBuilder() else null
-            body.byteStream().use { stream ->
-                while (total < limit) {
-                    val read = stream.read(buffer)
-                    if (read <= 0) break
-                    total += read
-                    text?.append(String(buffer, 0, read))
+        return try {
+            client.newCall(request).execute().use { response ->
+                val latency = SystemClock.elapsedRealtime() - start
+                if (!response.isSuccessful) {
+                    return ProbeResult(
+                        SourceHealth(playable = false, latencyMs = latency, bytesPerSec = null),
+                        response.code
+                    )
                 }
+                val body = response.body
+                val limit = if (isManifest) MANIFEST_MAX_BYTES else VIDEO_SAMPLE_BYTES
+                val buffer = ByteArray(16 * 1024)
+                var total = 0L
+                val text = if (isManifest) StringBuilder() else null
+                body.byteStream().use { stream ->
+                    while (total < limit) {
+                        val read = stream.read(buffer)
+                        if (read <= 0) break
+                        total += read
+                        text?.append(String(buffer, 0, read))
+                    }
+                }
+                val elapsed = (SystemClock.elapsedRealtime() - start).coerceAtLeast(1L)
+                // Measure speed only for direct media, and exclude response latency
+                // from the transfer time: a fast host with high ping is still fast.
+                val transferMs = (elapsed - latency).coerceAtLeast(1L)
+                ProbeResult(
+                    SourceHealth(
+                        playable = total > 0,
+                        latencyMs = latency,
+                        bytesPerSec = if (!isManifest && total > 0) {
+                            total * 1000L / transferMs
+                        } else {
+                            null
+                        },
+                        resolution = text?.toString()?.let { manifestResolution(it, isM3u8 = link.isM3u8 || isHlsUrl(link.url)) }
+                    ),
+                    200
+                )
             }
-            val elapsed = (SystemClock.elapsedRealtime() - start).coerceAtLeast(1L)
-            return SourceHealth(
-                playable = total > 0,
-                latencyMs = latency,
-                bytesPerSec = if (total > 0) total * 1000L / elapsed else null,
-                resolution = text?.toString()?.let { manifestResolution(it, isHls) }
-            )
+        } catch (error: IOException) {
+            AppLog.w("SourceProbe", "probe failed: ${error.message}")
+            ProbeResult(SourceHealth(playable = false, latencyMs = 0L, bytesPerSec = null), 0)
         }
     }
+
+    private val RANGE_REJECTED = setOf(400, 403, 405, 406, 416)
 }

@@ -268,6 +268,7 @@ import com.bitstream.app.ui.components.PickerOverlayLazy
 import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.PickerSectionLabel
 import com.bitstream.app.ui.components.SourceHealthBadge
+import com.bitstream.app.ui.components.SourceHealthLegend
 import com.bitstream.app.ui.components.PickerSplitOverlay
 import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
@@ -4508,6 +4509,8 @@ fun PlayerScreen(
                     item {
                         Spacer(Modifier.height(14.dp))
                         GhostPill(s.reloadSources) { loadSources(reload = true) }
+                        Spacer(Modifier.height(12.dp))
+                        SourceHealthLegend()
                     }
                 }
             }

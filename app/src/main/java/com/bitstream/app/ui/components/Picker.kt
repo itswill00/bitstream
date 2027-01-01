@@ -623,6 +623,7 @@ fun PickerBadge(text: String?, accent: Boolean) {
  */
 @Composable
 fun SourceHealthBadge(health: SourceHealth?) {
+    val s = LocalStrings.current
     if (health == null) {
         CircularProgressIndicator(
             color = CloudMuted,
@@ -633,19 +634,49 @@ fun SourceHealthBadge(health: SourceHealth?) {
     }
     if (!health.playable) {
         Text(
-            text = "✗",
+            text = s.extra4.sourceHealthOffline,
             color = Color(0xFFE57373),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
         return
     }
+    val speed = health.bytesPerSec
+    val (label, color) = when {
+        speed != null && speed >= 1_500_000L -> s.extra4.sourceHealthFast to Color(0xFF7ED887)
+        speed != null && speed >= 400_000L -> s.extra4.sourceHealthOk to Color(0xFFF2C14E)
+        speed != null -> s.extra4.sourceHealthSlow to Color(0xFFE57373)
+        health.latencyMs <= 400L -> s.extra4.sourceHealthFast to Color(0xFF7ED887)
+        health.latencyMs <= 1500L -> s.extra4.sourceHealthOk to Color(0xFFF2C14E)
+        else -> s.extra4.sourceHealthSlow to Color(0xFFE57373)
+    }
+    Column(horizontalAlignment = Alignment.End) {
+        Text(
+            text = label,
+            color = color,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+        Text(
+            text = speed?.let { speedLabel(it) } ?: "${health.latencyMs} ms",
+            color = CloudMuted,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1
+        )
+    }
+}
+
+/** Explains the source speed badge labels and units under a source list. */
+@Composable
+fun SourceHealthLegend(modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     Text(
-        text = health.bytesPerSec?.let { speedLabel(it) } ?: "${health.latencyMs} ms",
+        text = s.extra4.sourceHealthLegend,
         color = CloudMuted,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1
+        style = MaterialTheme.typography.bodySmall,
+        modifier = modifier
     )
 }
 

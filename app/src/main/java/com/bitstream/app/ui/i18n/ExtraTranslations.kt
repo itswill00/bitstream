@@ -314,6 +314,14 @@ private val EXTRA4_ID = BitStringsExtra4(
     colorPink = "Merah muda",
     colorOrange = "Jingga",
     downloadWithApp = "Unduh dengan aplikasi lain",
+    sourceFilterRepo = "Repo",
+    sourceHealthFast = "Cepat",
+    sourceHealthOk = "Cukup",
+    sourceHealthSlow = "Lambat",
+    sourceHealthOffline = "Offline",
+    sourceHealthLegend =
+        "Cepat ≥ 1,5 MB/s (1500 KB/s) · Cukup ≥ 400 KB/s · Lambat di bawahnya · ✗ offline. " +
+            "Kecepatan dari sampel singkat; ms adalah waktu respons.",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

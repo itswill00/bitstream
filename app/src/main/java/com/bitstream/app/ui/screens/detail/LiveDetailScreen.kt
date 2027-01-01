@@ -117,6 +117,7 @@ import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.PickerOverlayLazy
 import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.SourceHealthBadge
+import com.bitstream.app.ui.components.SourceHealthLegend
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.components.FitTitle
 import com.bitstream.app.ui.components.Haptic
@@ -1382,6 +1383,12 @@ fun LiveDetailScreen(
                         color = CloudMuted,
                         style = MaterialTheme.typography.bodyMedium
                     )
+                }
+            }
+            if (shownLinks.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(10.dp))
+                    SourceHealthLegend()
                 }
             }
         }
