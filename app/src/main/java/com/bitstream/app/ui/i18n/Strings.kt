@@ -946,6 +946,7 @@ data class BitStringsExtra4(
     val accentColorTitle: String = "Accent color",
     val accentColorDesc: String = "Color used for highlights, selected items and buttons.",
     val pickBestSource: String = "Pick best source",
+    val openRepoExtensionsHint: String = "Tap a repository to see its extensions",
 )
 
 val EnglishStrings = BitStrings(

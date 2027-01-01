@@ -1391,6 +1391,19 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 catalogRevision++
                 HomeFeedCache.clear(context)
                 Engine.resync(context)
+            },
+            onOpenRepo = { repo ->
+                showRepos = false
+                tab = TAB_EXTENSIONS
+                query = ""
+                shownQuery = ""
+                extensionFilter = EXTENSION_FILTER_ALL
+                SourcesPrefs.setExtensionFilter(context, EXTENSION_FILTER_ALL)
+                filters.clearExtensions(context)
+                filters.setExtensionRepos(
+                    context,
+                    setOf(repo.name.trim().lowercase())
+                )
             }
         )
     }
@@ -2336,7 +2349,8 @@ private fun SortDialog(
 private fun ManageRepositoriesDialog(
     onDismiss: () -> Unit,
     onAdd: () -> Unit,
-    onChanged: () -> Unit
+    onChanged: () -> Unit,
+    onOpenRepo: (RepositoryData) -> Unit = {}
 ) {
     val s = LocalStrings.current
     var repos by remember { mutableStateOf(RepositoryManager.userRepositories()) }
@@ -2368,6 +2382,12 @@ private fun ManageRepositoriesDialog(
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {
+                Text(
+                    text = s.extra4.openRepoExtensionsHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
                 Column(
                     modifier = Modifier
                         .heightIn(max = (LocalBitWindow.current.height * 0.4f).coerceIn(120.dp, 320.dp))
@@ -2380,21 +2400,26 @@ private fun ManageRepositoriesDialog(
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = repo.name.ifBlank { repo.url },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = repo.url,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = CloudMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            Pressable(
+                                onClick = { onOpenRepo(repo) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = repo.name.ifBlank { repo.url },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = repo.url,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CloudMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(10.dp))
                             Pressable(

@@ -327,6 +327,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     accentColorTitle = "Warna aksen",
     accentColorDesc = "Warna untuk sorotan, item terpilih, dan tombol.",
     pickBestSource = "Pilih sumber terbaik",
+    openRepoExtensionsHint = "Ketuk repo untuk melihat ekstensinya",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(
