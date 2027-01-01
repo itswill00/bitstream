@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -168,6 +170,7 @@ fun HomeScreen(
     }
     val engineState by Engine.state.collectAsState()
     val context = LocalContext.current
+    val window = LocalBitWindow.current
     val s = LocalStrings.current
     var reload by remember { mutableIntStateOf(0) }
     // One-shot force flag; reload itself is never reset because it also drives the
@@ -189,6 +192,9 @@ fun HomeScreen(
 
     val providerVersion = ProviderPrefs.version
     val providers = remember(providerVersion, engineState.providers) { homeProviders() }
+    val pinnedProviders = remember(interfaceRevision, providers) {
+        InterfacePrefs.pinnedProviders(context).filter { it in providers }
+    }
     // Drop a remembered provider that is no longer installed or enabled, but stay
     // put while the list is still empty during startup.
     LaunchedEffect(providers, engineState.syncing) {
@@ -268,6 +274,29 @@ fun HomeScreen(
             providerLabel = if (providers.isNotEmpty()) selectedProvider ?: s.all else null,
             onOpenProviders = { providerSheet = true }
         )
+        if (pinnedProviders.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(
+                        start = window.pagePadding,
+                        end = window.pagePadding,
+                        bottom = 8.dp
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                fun pick(provider: String?) {
+                    selectedProvider = provider
+                    InterfacePrefs.setHomeProvider(context, provider)
+                }
+                PinnedProviderChip(s.all, selectedProvider == null) { pick(null) }
+                pinnedProviders.forEach { name ->
+                    PinnedProviderChip(name, selectedProvider == name) { pick(name) }
+                }
+            }
+        }
 
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -330,6 +359,8 @@ fun HomeScreen(
             providers = providers,
             selected = selectedProvider,
             allLabel = s.extra3.allProviders,
+            pinned = pinnedProviders.toSet(),
+            onTogglePin = { name -> InterfacePrefs.togglePinnedProvider(context, name) },
             onSelect = { provider ->
                 providerSheet = false
                 selectedProvider = provider
@@ -365,6 +396,26 @@ fun HomeScreen(
             actions = actions,
             onDismiss = { actionTarget = null }
         )
+    }
+}
+
+@Composable
+private fun PinnedProviderChip(label: String, active: Boolean, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (active) BitCyan else InkSurfaceVariant)
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (active) Ink else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1
+            )
+        }
     }
 }
 

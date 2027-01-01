@@ -19,6 +19,7 @@ object InterfacePrefs {
     private const val KEY_CONTINUE = "show_continue"
     private const val KEY_MY_LIST = "show_my_list"
     private const val KEY_HOME_PROVIDER = "home_provider"
+    private const val KEY_PINNED_PROVIDERS = "pinned_providers"
     private const val KEY_CAST = "show_cast"
     private const val KEY_SIMILAR = "show_similar"
     private const val KEY_PLAYER_SOURCE = "player_show_source"
@@ -129,6 +130,20 @@ object InterfacePrefs {
         prefs(ctx).edit().apply {
             if (value.isNullOrBlank()) remove(KEY_HOME_PROVIDER) else putString(KEY_HOME_PROVIDER, value)
         }.apply()
+    }
+
+    /** Providers pinned as quick switches on Home. */
+    fun pinnedProviders(ctx: Context): Set<String> =
+        prefs(ctx).getStringSet(KEY_PINNED_PROVIDERS, emptySet())?.toSet() ?: emptySet()
+
+    /** Toggles [name]; returns true when it ends up pinned. */
+    fun togglePinnedProvider(ctx: Context, name: String): Boolean {
+        val current = pinnedProviders(ctx)
+        val pinned = name !in current
+        val next = if (pinned) current + name else current - name
+        prefs(ctx).edit().putStringSet(KEY_PINNED_PROVIDERS, next).apply()
+        revisionState.intValue++
+        return pinned
     }
 
     fun showCast(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_CAST, true)

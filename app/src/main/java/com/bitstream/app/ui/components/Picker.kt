@@ -445,6 +445,7 @@ fun PickerRow(
     showChevron: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val bg by animateColorAsState(
@@ -463,7 +464,7 @@ fun PickerRow(
     Pressable(onClick = {
         haptics.play(Haptic.Tap)
         onClick()
-    }, modifier = Modifier
+    }, onLongClick = onLongClick, modifier = Modifier
         .fillMaxWidth()
         .semantics { this.selected = selected }
         .tvInitialFocus(requester, enabled = isTv && selected)) {

@@ -322,6 +322,8 @@ private val EXTRA4_ID = BitStringsExtra4(
     sourceHealthLegend =
         "Cepat ≥ 1,5 MB/s (1500 KB/s) · Cukup ≥ 400 KB/s · Lambat di bawahnya · ✗ offline. " +
             "Kecepatan dari sampel singkat; ms adalah waktu respons.",
+    pinProviderHint = "Tahan sumber untuk disematkan di Beranda",
+    pinnedLabel = "Disematkan",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

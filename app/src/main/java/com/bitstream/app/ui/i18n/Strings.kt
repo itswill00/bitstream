@@ -941,6 +941,8 @@ data class BitStringsExtra4(
     val sourceHealthLegend: String =
         "Fast ≥ 1.5 MB/s (1500 KB/s) · OK ≥ 400 KB/s · Slow below that · ✗ offline. " +
             "Speed is a short sample; ms is response time.",
+    val pinProviderHint: String = "Hold a source to pin it to Home",
+    val pinnedLabel: String = "Pinned",
 )
 
 val EnglishStrings = BitStrings(

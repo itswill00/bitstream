@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +40,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.bitstream.app.R
 import com.bitstream.app.ui.glass.glassSurface
+import com.bitstream.app.ui.theme.BitCyan
 import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.InkSurfaceVariant
 import com.bitstream.app.ui.theme.LocalBitWindow
 import com.bitstream.app.ui.theme.SmoothCornerShape
+import com.bitstream.app.ui.i18n.LocalStrings
 
 /**
  * Compact trigger for choosing a provider. Shows the active source in a single
@@ -113,10 +116,16 @@ fun ProviderPickerSheet(
     providers: List<String>,
     selected: String?,
     allLabel: String,
+    pinned: Set<String> = emptySet(),
+    onTogglePin: ((String) -> Unit)? = null,
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val s = LocalStrings.current
     val window = LocalBitWindow.current
+    val ordered = remember(providers, pinned) {
+        providers.sortedBy { if (it in pinned) 0 else 1 }
+    }
     val sheetScrollMax = if (window.isLandscape) {
         (window.height * 0.52f).coerceIn(150.dp, 380.dp)
     } else {
@@ -161,12 +170,20 @@ fun ProviderPickerSheet(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 20.dp)
                 )
+                if (onTogglePin != null) {
+                    Text(
+                        text = s.extra4.pinProviderHint,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 // Open on the current provider, not at the top of a long list.
                 LazyColumn(
                     state = rememberLazyListState(
                         initialFirstVisibleItemIndex = if (selected == null) 0
-                        else providers.indexOf(selected).coerceAtLeast(0)
+                        else ordered.indexOf(selected).coerceAtLeast(0)
                     ),
                     modifier = Modifier
                         .heightIn(max = sheetScrollMax)
@@ -181,10 +198,24 @@ fun ProviderPickerSheet(
                             onClick = { onSelect(null) }
                         )
                     }
-                    items(providers, key = { it }) { provider ->
+                    items(ordered, key = { it }) { provider ->
+                        val isPinned = provider in pinned
                         PickerRow(
                             title = provider,
                             selected = selected == provider,
+                            trailing = if (isPinned) {
+                                {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_set_bookmark),
+                                        contentDescription = s.extra4.pinnedLabel,
+                                        tint = BitCyan,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onLongClick = onTogglePin?.let { toggle -> { toggle(provider) } },
                             onClick = { onSelect(provider) }
                         )
                     }
