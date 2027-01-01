@@ -328,6 +328,10 @@ private val EXTRA4_ID = BitStringsExtra4(
     accentColorDesc = "Warna untuk sorotan, item terpilih, dan tombol.",
     pickBestSource = "Pilih sumber terbaik",
     openRepoExtensionsHint = "Ketuk repo untuk melihat ekstensinya",
+    audioSection = "Audio",
+    preferredAudioLang = "Bahasa audio pilihan",
+    preferredAudioLangDesc =
+        "Pilih otomatis bahasa ini kalau stream menyediakannya. Pilihan manual tetap diingat per judul.",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

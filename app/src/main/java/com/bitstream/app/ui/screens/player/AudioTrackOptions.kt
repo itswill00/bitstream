@@ -1,5 +1,7 @@
 package com.bitstream.app.ui.screens.player
 
+import com.bitstream.app.engine.SubtitleLanguages
+
 /** An audio track handed to the picker builder, with its exact selection handle. */
 internal data class AudioTrackCandidate<T>(
     val handle: T,
@@ -69,6 +71,25 @@ internal fun <T> buildAudioTrackOptions(
             seen[normalized] = duplicateNumber
             option.copy(label = "${option.label} ($duplicateNumber)")
         }
+    }
+}
+
+/**
+ * Finds the first track matching the preferred audio language, comparing both
+ * the track's language tag and its visible label so tracks that only expose a
+ * language name still match.
+ */
+internal fun <T> pickPreferredAudioTrack(
+    options: List<AudioTrackOption<T>>,
+    preferredLang: String?
+): AudioTrackOption<T>? {
+    val wanted = SubtitleLanguages.normalize(preferredLang) ?: return null
+    options.firstOrNull { option ->
+        SubtitleLanguages.normalize(option.lang) == wanted
+    }?.let { return it }
+    val englishName = SubtitleLanguages.englishName(preferredLang)?.lowercase() ?: return null
+    return options.firstOrNull { option ->
+        option.label.lowercase().contains(englishName)
     }
 }
 

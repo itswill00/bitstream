@@ -86,6 +86,32 @@ class AudioTrackOptionsTest {
     }
 
     @Test
+    fun preferredLanguagePicksMatchingTrack() {
+        val options = buildAudioTrackOptions(
+            listOf(
+                candidate("g", 0, label = "English", lang = "en"),
+                candidate("g", 1, label = "Hindi", lang = "hi")
+            )
+        ) { "Audio $it" }
+        assertEquals(options[1], pickPreferredAudioTrack(options, "hi"))
+        assertEquals(options[1], pickPreferredAudioTrack(options, "HI-in"))
+        assertEquals(options[0], pickPreferredAudioTrack(options, "en"))
+        assertEquals(null, pickPreferredAudioTrack(options, "ja"))
+        assertEquals(null, pickPreferredAudioTrack(options, null))
+    }
+
+    @Test
+    fun preferredLanguageFallsBackToLabel() {
+        val options = buildAudioTrackOptions(
+            listOf(
+                candidate("g", 0, label = "Hindi", lang = null),
+                candidate("g", 1, label = "English", lang = null)
+            )
+        ) { "Audio $it" }
+        assertEquals(options[0], pickPreferredAudioTrack(options, "hi"))
+    }
+
+    @Test
     fun savedChoiceFallsBackToLanguage() {
         val options = buildAudioTrackOptions(
             listOf(

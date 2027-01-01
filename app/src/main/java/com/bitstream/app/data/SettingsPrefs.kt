@@ -51,6 +51,7 @@ object SettingsPrefs {
     private const val KEY_EPISODE_NOTIF = "episode_notifications"
     private const val KEY_HAPTICS = "haptics"
     private const val KEY_PREFERRED_SUB_LANG = "preferred_subtitle_lang"
+    private const val KEY_PREFERRED_AUDIO_LANG = "preferred_audio_lang"
     private const val KEY_GESTURE_HINTS = "gesture_hints_seen"
     private const val KEY_NOTIF_ASKED = "notif_asked"
     private const val KEY_TELEGRAM_PROMPT = "telegram_prompt_seen"
@@ -308,6 +309,17 @@ object SettingsPrefs {
         prefs(ctx).edit().apply {
             if (value.isNullOrBlank()) remove(KEY_PREFERRED_SUB_LANG)
             else putString(KEY_PREFERRED_SUB_LANG, value)
+        }.apply()
+    }
+
+    /** Audio language chosen automatically when a stream offers it. */
+    fun preferredAudioLang(ctx: Context): String? =
+        prefs(ctx).getString(KEY_PREFERRED_AUDIO_LANG, null)?.takeIf { it.isNotBlank() }
+
+    fun setPreferredAudioLang(ctx: Context, value: String?) {
+        prefs(ctx).edit().apply {
+            if (value.isNullOrBlank()) remove(KEY_PREFERRED_AUDIO_LANG)
+            else putString(KEY_PREFERRED_AUDIO_LANG, value)
         }.apply()
     }
 

@@ -947,6 +947,10 @@ data class BitStringsExtra4(
     val accentColorDesc: String = "Color used for highlights, selected items and buttons.",
     val pickBestSource: String = "Pick best source",
     val openRepoExtensionsHint: String = "Tap a repository to see its extensions",
+    val audioSection: String = "Audio",
+    val preferredAudioLang: String = "Preferred audio language",
+    val preferredAudioLangDesc: String =
+        "Auto-select this language when a stream offers it. Manual track choices are remembered per title.",
 )
 
 val EnglishStrings = BitStrings(

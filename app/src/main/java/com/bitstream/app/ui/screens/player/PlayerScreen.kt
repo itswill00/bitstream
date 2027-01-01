@@ -2429,12 +2429,17 @@ fun PlayerScreen(
     // Re-assert the remembered audio track whenever the track list is rebuilt.
     // A source switch builds new groups and provider keys are not stable, and
     // several unlabelled tracks can share a key, so the visible label breaks ties.
-    LaunchedEffect(trackInfo, watchKeyValue) {
+    // With no saved choice for this title, fall back to the preferred audio
+    // language setting when the stream offers it.
+    val preferredAudioLang = remember { SettingsPrefs.preferredAudioLang(context) }
+    LaunchedEffect(trackInfo, watchKeyValue, preferredAudioLang) {
         if (audioGroups.isEmpty()) return@LaunchedEffect
-        val saved = savedAudioState ?: return@LaunchedEffect
-        val target = pickSavedAudioTrack(
-            audioEntries, saved.key, saved.label, saved.lang
-        ) ?: return@LaunchedEffect
+        val saved = savedAudioState
+        val target = if (saved != null) {
+            pickSavedAudioTrack(audioEntries, saved.key, saved.label, saved.lang)
+        } else {
+            pickPreferredAudioTrack(audioEntries, preferredAudioLang)
+        } ?: return@LaunchedEffect
         // Already active: leave it, so the user's own change is not fought.
         if (target.selected) return@LaunchedEffect
         selectAudio(target.handle, target.trackIndex, persist = false)

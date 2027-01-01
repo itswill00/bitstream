@@ -95,6 +95,8 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var gestureBrightness by remember { mutableStateOf(SettingsPrefs.gestureBrightness(context)) }
     var gestureVolume by remember { mutableStateOf(SettingsPrefs.gestureVolume(context)) }
     var autoSubtitle by remember { mutableStateOf(SettingsPrefs.autoSubtitle(context)) }
+    var preferredAudioLang by remember { mutableStateOf(SettingsPrefs.preferredAudioLang(context)) }
+    var showAudioLangPicker by remember { mutableStateOf(false) }
     var orientation by remember { mutableIntStateOf(SettingsPrefs.orientation(context)) }
     // Touch and picture-in-picture settings do nothing with a remote.
     val isTv = LocalIsTv.current
@@ -276,6 +278,20 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         }
 
         }
+        // ---- Audio ----
+        Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
+        SectionLabel(s.extra4.audioSection, R.drawable.ic_set_volume)
+        SettingsMasonry(columns = 1, gap = 0.dp, columnGap = 12.dp) {
+        ActionCard(
+            icon = R.drawable.ic_set_volume,
+            title = s.extra4.preferredAudioLang,
+            desc = "${preferredAudioLang?.let { audioLanguageName(it) } ?: s.extra.deviceLanguage} · " +
+                s.extra4.preferredAudioLangDesc
+        ) {
+            showAudioLangPicker = true
+        }
+
+        }
         // ---- Performance ----
         Spacer(Modifier.height(if (LocalBitWindow.current.isCompactLandscape) 12.dp else 20.dp))
         SectionLabel(s.extra2.sectionPerformance, R.drawable.ic_set_gauge)
@@ -334,6 +350,40 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(window.overlayBottomPadding))
     }
 
+    if (showAudioLangPicker) {
+        PickerDialog(
+            title = s.extra4.preferredAudioLang,
+            subtitle = s.extra4.preferredAudioLangDesc,
+            maxWidth = 520.dp,
+            onClose = { showAudioLangPicker = false }
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PickerChoiceChip(
+                    label = s.extra.deviceLanguage,
+                    selected = preferredAudioLang == null
+                ) {
+                    preferredAudioLang = null
+                    SettingsPrefs.setPreferredAudioLang(context, null)
+                    showAudioLangPicker = false
+                }
+                AudioLanguageCodes.forEach { code ->
+                    PickerChoiceChip(
+                        label = audioLanguageName(code),
+                        selected = preferredAudioLang == code
+                    ) {
+                        preferredAudioLang = code
+                        SettingsPrefs.setPreferredAudioLang(context, code)
+                        showAudioLangPicker = false
+                    }
+                }
+            }
+        }
+    }
+
     if (showAutoSkipTypes) {
         PickerDialog(
             title = s.extra4.autoSkipTypesTitle,
@@ -374,6 +424,17 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+private val AudioLanguageCodes = listOf(
+    "en", "id", "ms", "es", "pt", "fr", "de", "it", "nl", "ru",
+    "ar", "hi", "bn", "tr", "pl", "vi", "th", "ja", "ko", "zh"
+)
+
+private fun audioLanguageName(code: String): String {
+    val locale = java.util.Locale.forLanguageTag(code)
+    val name = locale.getDisplayLanguage(locale)
+    return name.replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
 }
 
 private fun skipKindLabel(
