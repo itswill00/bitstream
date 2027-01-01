@@ -943,6 +943,8 @@ data class BitStringsExtra4(
             "Speed is a short sample; ms is response time.",
     val pinProviderHint: String = "Hold a source to pin it to Home",
     val pinnedLabel: String = "Pinned",
+    val accentColorTitle: String = "Accent color",
+    val accentColorDesc: String = "Color used for highlights, selected items and buttons.",
 )
 
 val EnglishStrings = BitStrings(

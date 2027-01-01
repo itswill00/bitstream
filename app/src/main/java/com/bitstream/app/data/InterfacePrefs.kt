@@ -38,6 +38,7 @@ object InterfacePrefs {
     private const val KEY_EFFECTS = "effects_mode"
     private const val KEY_NAV_AUTO_HIDE = "nav_auto_hide"
     private const val KEY_NSFW = "nsfw_content"
+    private const val KEY_ACCENT_COLOR = "accent_color"
 
     /** Minimum poster width in dp, from compact to large. */
     val POSTER_SIZES_DP = listOf(84, 96, 112)
@@ -49,6 +50,14 @@ object InterfacePrefs {
 
     /** Notify Compose readers after prefs were replaced wholesale (backup restore). */
     fun bumpRevision() {
+        revisionState.intValue++
+    }
+
+    fun accentColor(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_ACCENT_COLOR, 0).coerceIn(0, 5)
+
+    fun setAccentColor(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_ACCENT_COLOR, value.coerceIn(0, 5)).apply()
         revisionState.intValue++
     }
 

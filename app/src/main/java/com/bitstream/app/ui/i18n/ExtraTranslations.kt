@@ -324,6 +324,8 @@ private val EXTRA4_ID = BitStringsExtra4(
             "Kecepatan dari sampel singkat; ms adalah waktu respons.",
     pinProviderHint = "Tahan sumber untuk disematkan di Beranda",
     pinnedLabel = "Disematkan",
+    accentColorTitle = "Warna aksen",
+    accentColorDesc = "Warna untuk sorotan, item terpilih, dan tombol.",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

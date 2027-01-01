@@ -3,6 +3,7 @@ package com.bitstream.app.ui.screens.settings
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +49,9 @@ import com.bitstream.app.ui.components.SettingsToggleRow
 import com.bitstream.app.ui.components.Pressable
 import com.bitstream.app.ui.glass.glassSurface
 import com.bitstream.app.ui.i18n.LocalStrings
+import com.bitstream.app.ui.theme.AccentState
 import com.bitstream.app.ui.theme.BitCyan
+import com.bitstream.app.ui.theme.CloudMuted
 import com.bitstream.app.ui.theme.Ink
 import com.bitstream.app.ui.theme.InkSurface
 import com.bitstream.app.ui.theme.LocalBitWindow
@@ -58,6 +64,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
     val window = LocalBitWindow.current
 
     var posterSize by remember { mutableIntStateOf(InterfacePrefs.posterSize(context)) }
+    var accentColor by remember { mutableIntStateOf(InterfacePrefs.accentColor(context)) }
     val renderEffectsSupported = remember { isRenderEffectSupported() }
     var glassEffects by remember { mutableStateOf(GlassPolicy.effectsEnabled(context)) }
     var navAutoHide by remember { mutableStateOf(InterfacePrefs.navAutoHide(context)) }
@@ -127,6 +134,43 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             ) { on ->
                 glassEffects = on
                 InterfacePrefs.setEffectsMode(context, if (on) 1 else 2)
+            }
+        }
+
+        SettingsGroup(s.extra4.accentColorTitle, R.drawable.ic_set_sparkles) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text(
+                    text = s.extra4.accentColorDesc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CloudMuted
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val labels = listOf(
+                        s.extra4.colorWhite,
+                        s.extra4.colorYellow,
+                        s.extra4.colorCyan,
+                        s.extra4.colorGreen,
+                        s.extra4.colorPink,
+                        s.extra4.colorOrange
+                    )
+                    labels.forEachIndexed { index, label ->
+                        AccentColorChip(
+                            label = label,
+                            color = AccentState.palette(index).accent,
+                            selected = accentColor == index
+                        ) {
+                            accentColor = index
+                            AccentState.apply(index)
+                            InterfacePrefs.setAccentColor(context, index)
+                        }
+                    }
+                }
             }
         }
 
@@ -272,6 +316,41 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
 
         }
         Spacer(Modifier.height(window.overlayBottomPadding))
+    }
+}
+
+@Composable
+private fun AccentColorChip(
+    label: String,
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Pressable(onClick = onClick, modifier = Modifier.semantics { this.selected = selected }) {
+        Row(
+            modifier = Modifier
+                .glassSurface(
+                    SmoothCornerShape(50.dp),
+                    tint = if (selected) BitCyan.copy(alpha = 0.22f) else InkSurface
+                )
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(SmoothCornerShape(50.dp))
+                    .background(color)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                color = if (selected) BitCyan else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1
+            )
+        }
     }
 }
 

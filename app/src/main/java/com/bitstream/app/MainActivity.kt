@@ -241,6 +241,9 @@ class MainActivity : ComponentActivity() {
         }
         // Downloads cut off by a restart only continue once the service runs.
         if (savedInstanceState == null) OfflineStore.resumeInterrupted(this)
+        com.bitstream.app.ui.theme.AccentState.apply(
+            com.bitstream.app.data.InterfacePrefs.accentColor(this)
+        )
         // The app is always dark regardless of the system theme, so pin dark
         // system-bar icons explicitly; the default auto style picked dark icons
         // on light-mode devices and put them on the dark Ink background.

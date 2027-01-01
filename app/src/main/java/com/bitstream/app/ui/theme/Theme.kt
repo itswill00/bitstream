@@ -3,7 +3,11 @@ package com.bitstream.app.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.ui.tv.LocalIsTv
 
 /**
@@ -20,17 +24,17 @@ import com.bitstream.app.ui.tv.LocalIsTv
  * cards lighter the higher they sat. With flat, explicit surfaces instead, a card
  * is the same grey everywhere.
  */
-private val BitDarkColors = darkColorScheme(
-    primary = BitBlue,
+private fun bitDarkColors(palette: AccentPalette) = darkColorScheme(
+    primary = palette.primary,
     onPrimary = Ink,
     primaryContainer = BitBlueDim,
     onPrimaryContainer = CloudWhite,
     inversePrimary = Ink,
-    secondary = BitCyan,
+    secondary = palette.accent,
     onSecondary = Ink,
     secondaryContainer = InkSurfaceVariant,
     onSecondaryContainer = CloudWhite,
-    tertiary = BitViolet,
+    tertiary = palette.tertiary,
     onTertiary = Ink,
     tertiaryContainer = InkSurfaceVariant,
     onTertiaryContainer = CloudWhite,
@@ -62,8 +66,13 @@ private val BitDarkColors = darkColorScheme(
 
 @Composable
 fun BitstreamTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val revision = InterfacePrefs.revision
+    val accentIndex = remember(revision) { InterfacePrefs.accentColor(context) }
+    val palette = AccentState.palette(accentIndex)
+    SideEffect { AccentState.apply(accentIndex) }
     MaterialTheme(
-        colorScheme = BitDarkColors,
+        colorScheme = remember(palette) { bitDarkColors(palette) },
         typography = if (LocalIsTv.current) TvTypography else BitTypography,
         shapes = BitShapes,
         content = content
