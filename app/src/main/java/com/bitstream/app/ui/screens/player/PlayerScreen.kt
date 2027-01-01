@@ -2350,7 +2350,9 @@ fun PlayerScreen(
     fun selectAudio(
         group: Tracks.Group,
         trackIndex: Int,
-        persist: Boolean = true
+        persist: Boolean = true,
+        /** The row's visible label, which is unique among duplicate tracks. */
+        optionLabel: String? = null
     ) {
         val format = group.getTrackFormat(trackIndex)
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
@@ -2360,7 +2362,9 @@ fun PlayerScreen(
         if (persist) {
             val state = AudioTitleState(
                 key = audioTrackKey(format.id, format.language, format.label),
-                label = format.label ?: format.language,
+                label = optionLabel?.takeIf { it.isNotBlank() }
+                    ?: format.label?.takeIf { it.isNotBlank() }
+                    ?: format.language,
                 lang = format.language,
                 episode = currentData
             )
@@ -2370,43 +2374,17 @@ fun PlayerScreen(
     }
 
     // Re-assert the remembered audio track whenever the track list is rebuilt.
-    // Match by the stored key, then label, then language: a source switch builds
-    // new groups and provider keys are not stable, so the key alone is not enough.
+    // A source switch builds new groups and provider keys are not stable, and
+    // several unlabelled tracks can share a key, so the visible label breaks ties.
     LaunchedEffect(trackInfo, watchKeyValue) {
         if (audioGroups.isEmpty()) return@LaunchedEffect
         val saved = savedAudioState ?: return@LaunchedEffect
-        val wantKey = saved.key
-        val wantLabel = saved.label
-        val wantLang = saved.lang
-        if (wantKey == null && wantLabel == null && wantLang == null) return@LaunchedEffect
-        var group: Tracks.Group? = null
-        var index = -1
-        fun scan(pred: (Format) -> Boolean) {
-            if (group != null) return
-            for (g in audioGroups) {
-                for (i in 0 until g.length) {
-                    if (pred(g.getTrackFormat(i))) {
-                        group = g
-                        index = i
-                        return
-                    }
-                }
-            }
-        }
-        if (wantKey != null) {
-            scan { audioTrackKey(it.id, it.language, it.label) == wantKey }
-        }
-        if (group == null && wantLabel != null) {
-            scan {
-                (it.label ?: it.language)?.trim().equals(wantLabel.trim(), ignoreCase = true) == true
-            }
-        }
-        if (group == null && wantLang != null) scan { it.language?.equals(wantLang, true) == true }
-        val found = group ?: return@LaunchedEffect
-        val i = index
+        val target = pickSavedAudioTrack(
+            audioEntries, saved.key, saved.label, saved.lang
+        ) ?: return@LaunchedEffect
         // Already active: leave it, so the user's own change is not fought.
-        if (found.isSelected && found.isTrackSelected(i)) return@LaunchedEffect
-        selectAudio(found, i, persist = false)
+        if (target.selected) return@LaunchedEffect
+        selectAudio(target.handle, target.trackIndex, persist = false)
     }
 
     // Restore the subtitle the user picked for this title last time, so Continue
@@ -4246,7 +4224,11 @@ fun PlayerScreen(
                         title = entry.label,
                         selected = entry.selected
                     ) {
-                        selectAudio(entry.handle, entry.trackIndex)
+                        selectAudio(
+                            entry.handle,
+                            entry.trackIndex,
+                            optionLabel = entry.label
+                        )
                         sheets.showAudioSheet = false
                         resumeAfterSheetIfNeeded()
                     }

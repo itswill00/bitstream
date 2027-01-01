@@ -71,3 +71,33 @@ internal fun <T> buildAudioTrackOptions(
         }
     }
 }
+
+/**
+ * Finds the remembered track among [options]. A key is only trusted when it
+ * identifies one track: streams with several unlabelled tracks can share a key,
+ * and then the visible label (which the picker numbers) tells them apart.
+ */
+internal fun <T> pickSavedAudioTrack(
+    options: List<AudioTrackOption<T>>,
+    key: String?,
+    label: String?,
+    lang: String?
+): AudioTrackOption<T>? {
+    if (key == null && label == null && lang == null) return null
+    fun byLabel() = label?.trim()?.takeIf { it.isNotEmpty() }?.let { wanted ->
+        options.firstOrNull { it.label.trim().equals(wanted, ignoreCase = true) }
+    }
+    fun byLang() = lang?.takeIf { it.isNotBlank() }?.let { wanted ->
+        options.firstOrNull { it.lang?.equals(wanted, ignoreCase = true) == true }
+    }
+    val sameKey = if (key != null) options.filter { it.key == key } else emptyList()
+    return when {
+        sameKey.size == 1 -> sameKey[0]
+        sameKey.size > 1 -> sameKey.firstOrNull {
+            label != null && it.label.trim().equals(label.trim(), ignoreCase = true)
+        } ?: byLabel() ?: sameKey.firstOrNull {
+            lang != null && it.lang?.equals(lang, ignoreCase = true) == true
+        } ?: sameKey[0]
+        else -> byLabel() ?: byLang()
+    }
+}

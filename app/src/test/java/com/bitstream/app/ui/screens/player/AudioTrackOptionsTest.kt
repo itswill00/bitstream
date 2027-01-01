@@ -71,4 +71,29 @@ class AudioTrackOptionsTest {
         assertEquals("1:audio", first)
         assertEquals("en|English", audioTrackKey(null, "en", "English"))
     }
+
+    @Test
+    fun savedChoiceFindsTheRightTrackWhenKeysRepeat() {
+        val options = buildAudioTrackOptions(
+            listOf(
+                candidate("g", 0, label = null, lang = "und"),
+                candidate("g", 1, label = null, lang = "und")
+            )
+        ) { "Audio $it" }
+        val second = options[1]
+        assertEquals(second, pickSavedAudioTrack(options, second.key, second.label, second.lang))
+        assertEquals(options[0], pickSavedAudioTrack(options, options[0].key, options[0].label, null))
+    }
+
+    @Test
+    fun savedChoiceFallsBackToLanguage() {
+        val options = buildAudioTrackOptions(
+            listOf(
+                candidate("g", 0, label = "Hindi", lang = "hi"),
+                candidate("g", 1, label = "English", lang = "en")
+            )
+        ) { "Audio $it" }
+        val picked = pickSavedAudioTrack(options, key = null, label = "Gone", lang = "en")
+        assertEquals(options[1], picked)
+    }
 }
