@@ -1153,6 +1153,13 @@ private fun ResultGrid(
 ) {
     val window = LocalBitWindow.current
     val compact = window.isCompactLandscape
+    // Results arrive provider by provider. Grouping them under the extension
+    // name keeps a long mixed list readable and stops every poster repeating
+    // the same provider subtitle.
+    val groups = remember(items) {
+        items.groupBy { it.apiName.ifBlank { "?" } }.toList()
+    }
+    var cardIndex = 0
     LazyVerticalGrid(
         state = state,
         columns = GridCells.Adaptive(minSize = rememberPosterMinWidth()),
@@ -1161,21 +1168,53 @@ private fun ResultGrid(
         verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        itemsIndexed(items, key = { _, item -> "${item.apiName}|${item.url}" }) { i, item ->
-            Pressable(
-                onClick = { onOpenLive(item.apiName, item.url) },
-                onLongClick = { onLongPress(item) },
-                modifier = Modifier.tvRemembersFocus(focusPage, "${item.apiName}|${item.url}")
+        groups.forEach { (provider, groupItems) ->
+            item(
+                key = "header|$provider",
+                span = { GridItemSpan(maxLineSpan) }
             ) {
-                RemotePosterCard(
-                    title = item.name,
-                    subtitle = item.apiName,
-                    posterUrl = item.posterUrl,
-                    index = i,
-                    fillWidth = true,
-                    rating = item.rating,
-                    autoSizeTitle = false
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = provider,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = groupItems.size.toString(),
+                        color = CloudFaint,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+            itemsIndexed(
+                groupItems,
+                key = { _, item -> "${item.apiName}|${item.url}" }
+            ) { _, item ->
+                val index = cardIndex++
+                Pressable(
+                    onClick = { onOpenLive(item.apiName, item.url) },
+                    onLongClick = { onLongPress(item) },
+                    modifier = Modifier.tvRemembersFocus(focusPage, "${item.apiName}|${item.url}")
+                ) {
+                    RemotePosterCard(
+                        title = item.name,
+                        subtitle = "",
+                        posterUrl = item.posterUrl,
+                        index = index,
+                        fillWidth = true,
+                        rating = item.rating,
+                        autoSizeTitle = false
+                    )
+                }
             }
         }
     }
