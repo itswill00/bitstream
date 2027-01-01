@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.core.graphics.drawable.toBitmap
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.LoadResponse
 import com.bitstream.app.ui.components.GhostButton
@@ -73,6 +75,7 @@ import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.AppInfo
 import com.bitstream.app.data.PlayRequest
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.data.StreamingApps
 import com.bitstream.app.data.WatchEntry
 import com.bitstream.app.data.WatchStore
 import com.bitstream.app.data.WatchlistEntry
@@ -400,6 +403,63 @@ fun HomeScreen(
 }
 
 @Composable
+private fun StreamingAppTile(context: android.content.Context, app: com.bitstream.app.data.StreamingApp) {
+    val icon = remember(app.packageName) {
+        runCatching {
+            context.packageManager.getApplicationIcon(app.packageName)
+                .toBitmap(96, 96)
+                .asImageBitmap()
+        }.getOrNull()
+    }
+    Pressable(
+        onClick = {
+            val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
+            if (intent != null) {
+                runCatching { context.startActivity(intent) }
+            }
+        },
+        modifier = Modifier.width(76.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(SmoothCornerShape(15.dp))
+                    .background(InkSurfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                if (icon != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = icon,
+                        contentDescription = app.label,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = app.label.firstOrNull()?.uppercase() ?: "?",
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = app.label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun PinnedProviderChip(label: String, active: Boolean, onClick: () -> Unit) {
     Pressable(onClick = onClick) {
         Box(
@@ -573,12 +633,33 @@ private fun FeedContent(
             .take(12)
     }
 
+    val installedApps = remember { StreamingApps.installed(context) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = window.bottomPadding)
     ) {
         if (featured.isNotEmpty()) {
             item(key = "hero") { HomeHero(featured, onOpenLive) }
+        }
+
+        if (installedApps.isNotEmpty()) {
+            item(key = "streaming-apps") {
+                Column(modifier = Modifier.padding(top = sectionGap)) {
+                    SectionHeader(
+                        title = s.extra4.streamingAppsTitle,
+                        modifier = Modifier.padding(horizontal = window.pagePadding)
+                    )
+                    Spacer(Modifier.height(rowGap))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = window.pagePadding),
+                        horizontalArrangement = Arrangement.spacedBy(posterSpacing)
+                    ) {
+                        itemsIndexed(installedApps, key = { _, app -> app.packageName }) { _, app ->
+                            StreamingAppTile(context, app)
+                        }
+                    }
+                }
+            }
         }
 
         if (showTelegram) {

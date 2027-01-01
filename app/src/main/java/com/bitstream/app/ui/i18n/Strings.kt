@@ -951,6 +951,7 @@ data class BitStringsExtra4(
     val preferredAudioLang: String = "Preferred audio language",
     val preferredAudioLangDesc: String =
         "Auto-select this language when a stream offers it. Manual track choices are remembered per title.",
+    val streamingAppsTitle: String = "Streaming apps",
 )
 
 val EnglishStrings = BitStrings(

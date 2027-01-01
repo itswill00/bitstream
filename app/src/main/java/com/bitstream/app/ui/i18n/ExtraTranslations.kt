@@ -332,6 +332,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     preferredAudioLang = "Bahasa audio pilihan",
     preferredAudioLangDesc =
         "Pilih otomatis bahasa ini kalau stream menyediakannya. Pilihan manual tetap diingat per judul.",
+    streamingAppsTitle = "Aplikasi streaming",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

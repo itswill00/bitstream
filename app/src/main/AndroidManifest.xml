@@ -27,6 +27,19 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- Lets the Home shortcuts row see and open installed streaming apps on
+         Android 11+, where package visibility is restricted by default. -->
+    <queries>
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="com.disney.disneyplus" />
+        <package android:name="com.crunchyroll.crunchyroid" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.wbd.stream" />
+        <package android:name="com.hulu.plus" />
+        <package android:name="org.videolan.vlc" />
+    </queries>
+
     <application
         android:name=".BitstreamApp"
         android:allowBackup="true"
