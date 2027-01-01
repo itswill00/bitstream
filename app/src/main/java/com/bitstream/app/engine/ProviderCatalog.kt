@@ -5,6 +5,11 @@ import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.RepositoryManager
 import com.lagradost.cloudstream3.plugins.SitePlugin
 import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -151,12 +156,25 @@ private suspend fun fetchProviderCatalog(context: Context): CatalogFetch =
     withContext(Dispatchers.IO) {
         val repos = RepositoryManager.getRepositories().toList().distinctBy { it.url }
 
+        // Repositories are independent network calls. Fetching them a few at a
+        // time cuts the time to fill the extension catalog without flooding
+        // every host at once.
+        val gate = Semaphore(6)
+        val fetchedAll = coroutineScope {
+            repos.map { repo ->
+                async {
+                    gate.withPermit {
+                        catchingCancellation { RepositoryManager.getRepoPlugins(repo) }
+                    }
+                }
+            }.awaitAll()
+        }
         val result = mutableListOf<AvailableProvider>()
         var succeeded = false
         var failedRepos = 0
         var failure: Throwable? = null
-        repos.forEach { repo ->
-            val fetched = catchingCancellation { RepositoryManager.getRepoPlugins(repo) }
+        repos.forEachIndexed { index, _ ->
+            val fetched = fetchedAll[index]
             if (fetched.isSuccess) succeeded = true else {
                 failure = fetched.exceptionOrNull()
                 failedRepos++
