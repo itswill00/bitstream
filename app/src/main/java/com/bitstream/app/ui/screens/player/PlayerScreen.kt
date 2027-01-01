@@ -817,6 +817,7 @@ private class PlayerSettingsActions(
     val onSmoothMotion: () -> Unit,
     val onEpisodes: () -> Unit,
     val onDownload: () -> Unit,
+    val onDownloadApp: () -> Unit,
     val onSleep: () -> Unit,
     val onPip: () -> Unit,
     val onExternal: () -> Unit
@@ -4622,6 +4623,19 @@ fun PlayerScreen(
                     into()
                     sheets.showEpisodeSheet = true
                 },
+                onDownloadApp = {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        setType("text/plain")
+                        putExtra(Intent.EXTRA_SUBJECT, playingTitle)
+                        putExtra(Intent.EXTRA_TEXT, variant.url)
+                    }
+                    runCatching {
+                        context.startActivity(
+                            Intent.createChooser(share, s.extra4.downloadWithApp)
+                        )
+                    }
+                    closeAndResume()
+                },
                 onDownload = {
                     when (downloadState) {
                         Download.STATE_COMPLETED,
@@ -5200,6 +5214,11 @@ private fun PlayerSettingsSheet(
                 R.drawable.ic_player_download,
                 downloadLabel,
                 onClick = actions.onDownload
+            )
+            PlayerSettingsRow(
+                R.drawable.ic_set_share,
+                s.extra4.downloadWithApp,
+                onClick = actions.onDownloadApp
             )
             if (showPip) {
                 PlayerSettingsRow(

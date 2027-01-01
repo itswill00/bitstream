@@ -313,6 +313,7 @@ private val EXTRA4_ID = BitStringsExtra4(
     colorGreen = "Hijau",
     colorPink = "Merah muda",
     colorOrange = "Jingga",
+    downloadWithApp = "Unduh dengan aplikasi lain",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

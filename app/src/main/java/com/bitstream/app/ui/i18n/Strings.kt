@@ -931,6 +931,7 @@ data class BitStringsExtra4(
     val colorGreen: String = "Green",
     val colorPink: String = "Pink",
     val colorOrange: String = "Orange",
+    val downloadWithApp: String = "Download with another app",
 )
 
 val EnglishStrings = BitStrings(
