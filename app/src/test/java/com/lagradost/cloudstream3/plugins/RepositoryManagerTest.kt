@@ -42,6 +42,22 @@ class RepositoryManagerTest {
     }
 
     @Test
+    fun `github shortcodes expand to repo links`() {
+        assertEquals(
+            "https://github.com/user/repo",
+            RepositoryManager.normalizeRepoInput("user/repo")
+        )
+        assertEquals(
+            "https://github.com/user/repo",
+            RepositoryManager.normalizeRepoInput("gh:user/repo")
+        )
+        assertEquals(
+            "https://github.com/user/repo",
+            RepositoryManager.normalizeRepoInput("github:user/repo")
+        )
+    }
+
+    @Test
     fun `non github urls are left alone`() {
         val url = "https://example.com/repo.json"
         assertEquals(url, RepositoryManager.convertRawGitUrl(url))

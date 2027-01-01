@@ -61,8 +61,18 @@ object RepositoryManager {
         } else {
             clean
         }
+        // Short form for GitHub repositories: "owner/repo" or "gh:owner/repo".
+        // A host-like first segment (example.com/repo.json) is left as a URL.
+        val short = SHORT_REPO_REGEX.matchEntire(upgraded)
+        if (short != null) {
+            val (owner, repo) = short.destructured
+            return "https://github.com/$owner/$repo"
+        }
         return if (SCHEME_REGEX.containsMatchIn(upgraded)) upgraded else "https://$upgraded"
     }
+
+    private val SHORT_REPO_REGEX =
+        Regex("^(?:(?:gh|github):)?([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)$", RegexOption.IGNORE_CASE)
 
     /**
      * Rewrites raw GitHub URLs through jsDelivr (works where raw is blocked).
