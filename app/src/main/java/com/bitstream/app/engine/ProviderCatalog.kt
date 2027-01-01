@@ -27,7 +27,9 @@ data class AvailableProvider(
     /** Version advertised by the repository. */
     val version: Int = 0,
     /** Version of the installed copy, or null when it is not installed. */
-    val installedVersion: Int? = null
+    val installedVersion: Int? = null,
+    /** Repository-provided icon for the extension, when it has one. */
+    val iconUrl: String? = null
 ) {
     /** True when the repository has a newer build than the one on disk. */
     val updateAvailable: Boolean
@@ -199,7 +201,8 @@ private suspend fun fetchProviderCatalog(context: Context): CatalogFetch =
                                 context,
                                 plugin.internalName,
                                 repository.url
-                            )
+                            ),
+                            iconUrl = plugin.iconUrl
                         )
                     )
                 }

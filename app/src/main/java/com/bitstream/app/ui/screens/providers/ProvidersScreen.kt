@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.bitstream.app.ui.tv.LocalIsTv
 import com.bitstream.app.data.InterfacePrefs
 import com.bitstream.app.data.SourcesPrefs
@@ -869,6 +871,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             ProviderRow(
                                 name = api.name,
                                 subtitle = subtitle,
+                                iconUrl = api.sourcePlugin
+                                    ?.let { pluginNames[it] }
+                                    ?.let { catalogByInternal[it]?.iconUrl },
                                 enabled = api.name in enabledSet,
                                 selecting = selecting,
                                 selected = api.name in selected,
@@ -1041,6 +1046,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         InstalledRow(
                             name = plugin.internalName,
                             subtitle = subtitle,
+                            iconUrl = meta?.iconUrl,
                             selecting = false,
                             selected = false,
                             uninstallLabel = s.uninstall,
@@ -1092,6 +1098,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         InstalledRow(
                             name = plugin.internalName,
                             subtitle = subtitle,
+                            iconUrl = meta?.iconUrl,
                             selecting = true,
                             selected = plugin.path in selected,
                             uninstallLabel = s.uninstall,
@@ -1167,6 +1174,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                     ?.joinToString(", "),
                                 provider.repoName
                             ).joinToString(" • "),
+                            iconUrl = provider.iconUrl,
                             installed = provider.installed,
                             updateAvailable = provider.updateAvailable,
                             installing = installing == provider.internalName,
@@ -1785,6 +1793,7 @@ private fun TinyAction(label: String, onClick: () -> Unit) {
 private fun ProviderRow(
     name: String,
     subtitle: String,
+    iconUrl: String? = null,
     enabled: Boolean,
     selecting: Boolean,
     selected: Boolean,
@@ -1814,6 +1823,8 @@ private fun ProviderRow(
                 SelectDot(selected)
                 Spacer(Modifier.width(12.dp))
             }
+            ExtensionIcon(iconUrl, name)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = name,
@@ -1847,6 +1858,7 @@ private fun ProviderRow(
 private fun InstalledRow(
     name: String,
     subtitle: String,
+    iconUrl: String? = null,
     selecting: Boolean,
     selected: Boolean,
     uninstallLabel: String,
@@ -1867,6 +1879,8 @@ private fun InstalledRow(
         ) {
             Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
                 SelectDot(selected)
+                Spacer(Modifier.width(12.dp))
+                ExtensionIcon(iconUrl, name)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -1889,22 +1903,26 @@ private fun InstalledRow(
         }
     } else {
         val info: @Composable (Modifier) -> Unit = { infoModifier ->
-            Column(infoModifier) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CloudMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Row(infoModifier, verticalAlignment = Alignment.CenterVertically) {
+                ExtensionIcon(iconUrl, name)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CloudMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
         val uninstall: @Composable () -> Unit = {
@@ -1947,6 +1965,7 @@ private fun InstalledRow(
 private fun AvailableRow(
     name: String,
     subtitle: String,
+    iconUrl: String? = null,
     installed: Boolean,
     updateAvailable: Boolean,
     installing: Boolean,
@@ -1964,6 +1983,8 @@ private fun AvailableRow(
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            ExtensionIcon(iconUrl, name)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = name,
@@ -2002,6 +2023,34 @@ private fun AvailableRow(
         ) { content() }
     } else {
         content()
+    }
+}
+
+/** Extension artwork from its repository, or its initial while loading/none. */
+@Composable
+private fun ExtensionIcon(iconUrl: String?, name: String) {
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(SmoothCornerShape(12.dp))
+            .background(InkSurfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!iconUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = iconUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Text(
+                text = name.trim().firstOrNull()?.uppercase() ?: "?",
+                color = CloudMuted,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
