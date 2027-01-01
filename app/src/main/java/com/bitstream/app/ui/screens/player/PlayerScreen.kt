@@ -1080,6 +1080,32 @@ fun PlayerScreen(
         createPlayer(context, liveDataSourceFactory, subtitleParserFactory, bufferProfile)
     }
 
+    // Remember the last position the user asked for, so a seek that makes a
+    // flaky server error out (and auto-switch to another source) resumes there
+    // instead of restarting from 00:00.
+    var lastUserSeekTarget by remember { mutableStateOf<Long?>(null) }
+    var lastUserSeekAt by remember { mutableLongStateOf(0L) }
+    var seekRecoveryTarget by remember { mutableStateOf<Long?>(null) }
+    var seekRecoveryRetried by remember { mutableStateOf(false) }
+
+    fun seekToAndRemember(rawTarget: Long) {
+        val target = if (exo.duration > 0) {
+            rawTarget.coerceIn(0L, exo.duration)
+        } else {
+            rawTarget.coerceAtLeast(0L)
+        }
+        lastUserSeekTarget = target
+        lastUserSeekAt = SystemClock.elapsedRealtime()
+        seekRecoveryTarget = target.takeIf { it > 5_000L }
+        seekRecoveryRetried = false
+        runCatching { exo.seekTo(target) }
+    }
+
+    fun recentUserSeekTarget(): Long? {
+        val target = lastUserSeekTarget ?: return null
+        return target.takeIf { SystemClock.elapsedRealtime() - lastUserSeekAt < 15_000L }
+    }
+
     // Optional GPU frame interpolation. Media3 decides on the first prepare whether
     // video goes through an effect pipeline, so it has to be installed before that.
     // A GPU without the required features leaves this null and playback is normal.
@@ -1436,7 +1462,7 @@ fun PlayerScreen(
             when {
                 fraction < 0.35f -> {
                     val target = (exo.currentPosition - prefs.doubleTapMs).coerceAtLeast(0)
-                    exo.seekTo(target)
+                    seekToAndRemember(target)
                     seekFlash = seekLabel(seekFlash, -prefs.doubleTapMs.toLong())
                 }
                 fraction > 0.65f -> {
@@ -1444,7 +1470,7 @@ fun PlayerScreen(
                     // Unknown durations (live streams) report TIME_UNSET, which is
                     // negative. Clamping to it used to send the seek to 0.
                     val target = if (exo.duration > 0) raw.coerceAtMost(exo.duration) else raw
-                    exo.seekTo(target)
+                    seekToAndRemember(target)
                     seekFlash = seekLabel(seekFlash, prefs.doubleTapMs.toLong())
                 }
                 else -> Util.handlePlayPauseButtonAction(exo)
@@ -1554,7 +1580,7 @@ fun PlayerScreen(
         resumeAfterSheet = false
         sheetPauseHeld = false
         failedUrls = failedUrls + variant.url
-        pendingSeekMs = exo.currentPosition
+        pendingSeekMs = recentUserSeekTarget() ?: exo.currentPosition
         variant = StreamVariant(
             url = link.url,
             referer = link.referer.takeIf { it.isNotBlank() },
@@ -1608,7 +1634,7 @@ fun PlayerScreen(
         buffering = true
         runCatching {
             val live = exo.isCurrentMediaItemLive
-            val at = exo.currentPosition
+            val at = recentUserSeekTarget() ?: exo.currentPosition
             exo.prepare()
             if (live) exo.seekToDefaultPosition() else if (at > 0) exo.seekTo(at)
         }
@@ -1971,6 +1997,26 @@ fun PlayerScreen(
             val playing = exo.isPlaying
             isPlaying = playing
             val position = exo.currentPosition.coerceAtLeast(0L)
+            // A few servers silently jump back to 00:00 after a seek. If a
+            // user seek lands at the start while playback is ready, re-apply it
+            // once instead of making the user scrub again.
+            seekRecoveryTarget?.let { target ->
+                val since = SystemClock.elapsedRealtime() - lastUserSeekAt
+                if (since > 6_000L) {
+                    seekRecoveryTarget = null
+                } else if (position < 2_000L && target > 5_000L && since >= 600L &&
+                    exo.playbackState == Player.STATE_READY && !exo.isCurrentMediaItemLive
+                ) {
+                    if (seekRecoveryRetried) {
+                        seekRecoveryTarget = null
+                    } else {
+                        seekRecoveryRetried = true
+                        runCatching { exo.seekTo(target) }
+                    }
+                } else if (position >= target - 3_000L) {
+                    seekRecoveryTarget = null
+                }
+            }
             playbackNotification.sync(playing, position)
             val duration = exo.duration
             if (duration > 0) {
@@ -2563,7 +2609,7 @@ fun PlayerScreen(
         val raw = exo.currentPosition + deltaMs
         // Same trap as the double tap: TIME_UNSET must not bound the target.
         val target = if (exo.duration > 0) raw.coerceIn(0, exo.duration) else raw.coerceAtLeast(0)
-        exo.seekTo(target)
+        seekToAndRemember(target)
         seekFlash = seekLabel(seekFlash, deltaMs)
     }
 
@@ -3014,7 +3060,7 @@ fun PlayerScreen(
                             exo = exo,
                             onScrub = { seekPreviewMs = it },
                             onSeek = {
-                                exo.seekTo(it)
+                                seekToAndRemember(it)
                                 controlsEpoch++
                             }
                         )
@@ -3732,7 +3778,7 @@ fun PlayerScreen(
                         }
 
                         if (!longPress && mode == 1) {
-                            seekPreviewMs?.let { exo.seekTo(it) }
+                            seekPreviewMs?.let { seekToAndRemember(it) }
                         } else if (!longPress && mode == 0 && !aborted && !pinching && !moved) {
                             val held = System.currentTimeMillis() - startTime
                             if (held < 450L) {
