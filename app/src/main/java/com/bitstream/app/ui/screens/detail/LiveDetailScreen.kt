@@ -78,6 +78,7 @@ import coil3.compose.AsyncImage
 import com.bitstream.app.ui.components.openLink
 import com.bitstream.app.ui.tv.tvRemembersFocus
 import com.bitstream.app.R
+import com.bitstream.app.data.DownloadMeta
 import com.bitstream.app.data.AppLanguage
 import com.bitstream.app.data.EpisodeProgressStore
 import com.bitstream.app.data.InterfacePrefs
@@ -90,6 +91,7 @@ import com.bitstream.app.data.matchesEpisode
 import com.bitstream.app.data.WatchlistEntry
 import com.bitstream.app.data.WatchlistStore
 import com.bitstream.app.data.encodeEpisodes
+import com.bitstream.app.engine.OfflineStore
 import com.bitstream.app.engine.LiveResult
 import com.bitstream.app.engine.PlaybackEvent
 import com.bitstream.app.engine.PlaybackResolver
@@ -262,6 +264,8 @@ fun LiveDetailScreen(
     var sheetTitle by remember { mutableStateOf("") }
     var sheetData by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
+    // The same source list can be opened to pick a download instead of playback.
+    var downloadMode by remember { mutableStateOf(false) }
     // Episode whose long-press menu is open (mark watched / up to here).
     var episodeAction by remember { mutableStateOf<Episode?>(null) }
     var inList by remember(response.url) {
@@ -426,10 +430,62 @@ fun LiveDetailScreen(
         )
     }
 
-    fun resolve(data: String, title: String) {
+    fun downloadLink(link: ExtractorLink, data: String) {
+        val epIndex = orderedEpisodes.indexOfFirst { it.data == data }
+        val current = orderedEpisodes.getOrNull(epIndex)
+        val isEpisode = current?.episode != null
+        val displayTitle = when {
+            !isEpisode -> response.name
+            current?.season != null -> "${response.name} · S${current.season}:E${current.episode}"
+            else -> "${response.name} · E${current?.episode}"
+        }
+        val epList = orderedEpisodes.map { e ->
+            EpisodeRef(
+                title = e.name ?: "${s.extra2.episodeTag} ${e.episode ?: 0}",
+                data = e.data,
+                season = e.season,
+                episode = e.episode
+            )
+        }
+        val headers = link.getAllHeaders()
+        val type = playbackTypeFor(link.url, link.isM3u8, link.isDash)
+        val nsfw = com.bitstream.app.engine.isNsfwType(response.type.name) ||
+            com.bitstream.app.engine.isNsfwApiName(apiName)
+        val meta = DownloadMeta(
+            title = response.name,
+            posterUrl = response.posterUrl,
+            apiName = apiName,
+            source = link.source,
+            type = type,
+            key = watchKey(apiName, response.name),
+            resolveData = data,
+            detailUrl = response.url,
+            episodes = encodeEpisodes(epList),
+            episodeIndex = if (epIndex >= 0) epIndex else 0,
+            season = current?.season,
+            episode = current?.episode,
+            year = response.year,
+            malId = response.getMalId()?.toIntOrNull(),
+            headers = encodeHeaders(headers),
+            referer = link.referer
+        )
+        OfflineStore.enqueue(
+            context,
+            link.url,
+            OfflineStore.mimeForType(type),
+            displayTitle,
+            headers,
+            nsfw = nsfw,
+            meta = meta.toJson()
+        )
+        NoticeBus.show(s.extra4.downloadStarted)
+    }
+
+    fun resolve(data: String, title: String, forDownload: Boolean = false) {
         resolveJob?.cancel()
         resolving = true
         searching = true
+        downloadMode = forDownload
         status = s.findingLink
         sheetLinks = emptyList()
         sheetSubs = emptyList()
@@ -437,9 +493,9 @@ fun LiveDetailScreen(
         sheetData = data
 
         // Without auto-play the source list opens right away and fills as links
-        // arrive, so the tap visibly does something.
-        val autoPlay = SettingsPrefs.autoPlay(context)
-        showSheet = !autoPlay
+        // arrive, so the tap visibly does something. A download always picks a link.
+        val autoPlay = !forDownload && SettingsPrefs.autoPlay(context)
+        showSheet = forDownload || !autoPlay
         val collected = mutableListOf<ExtractorLink>()
         val collectedSubs = mutableListOf<SubtitleFile>()
         var started = false
@@ -854,6 +910,14 @@ fun LiveDetailScreen(
                             ) {
                                 openLink(context, link)
                             }
+                        }
+                    }
+
+                    if (!response.comingSoon) {
+                        Spacer(Modifier.height(10.dp))
+                        DetailDownloadPill(s.extra.download) {
+                            val data = movieData ?: nextUp?.data ?: response.url
+                            resolve(data, response.name, forDownload = true)
                         }
                     }
 
@@ -1302,7 +1366,11 @@ fun LiveDetailScreen(
                     showChevron = true
                 ) {
                     showSheet = false
-                    playLink(link, sheetTitle, sheetSubs, sheetData)
+                    if (downloadMode) {
+                        downloadLink(link, sheetData)
+                    } else {
+                        playLink(link, sheetTitle, sheetSubs, sheetData)
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -1391,6 +1459,14 @@ fun LiveDetailScreen(
                         }
                     )
                 }
+                add(
+                    MediaAction(
+                        label = s.extra.download,
+                        icon = R.drawable.ic_player_download
+                    ) {
+                        resolve(episode.data, response.name, forDownload = true)
+                    }
+                )
             },
             onDismiss = { episodeAction = null }
         )
@@ -1923,6 +1999,32 @@ private fun PosterCard(
             contentDescription = name,
             modifier = Modifier.fillMaxSize()
         )
+    }
+}
+
+/** A compact secondary action such as Download under the main buttons. */
+@Composable
+private fun DetailDownloadPill(label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .glassSurface(RoundedCornerShape(50), tint = InkSurfaceVariant)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_player_download),
+                contentDescription = null,
+                tint = CloudMuted,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 }
 
