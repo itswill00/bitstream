@@ -25,6 +25,9 @@ object SourceTasks {
         private set
     var reloading by mutableStateOf(false)
         private set
+    /** Internal names currently being installed by a batch install. */
+    var batchInstalling by mutableStateOf<Set<String>>(emptySet())
+        private set
 
     /** Bumped when a task finishes, so lists can be rebuilt. */
     var revision by mutableIntStateOf(0)
@@ -35,7 +38,7 @@ object SourceTasks {
         private set
 
     fun install(context: Context, provider: AvailableProvider, onResult: (Boolean) -> Unit) {
-        if (installing != null || updatingAll) return
+        if (installing != null || updatingAll || batchInstalling.isNotEmpty()) return
         installing = provider.internalName
         val app = context.applicationContext
         scope.launch {
@@ -53,7 +56,7 @@ object SourceTasks {
         pending: List<AvailableProvider>,
         onResult: (failed: Int) -> Unit
     ) {
-        if (updatingAll || installing != null || pending.isEmpty()) return
+        if (updatingAll || installing != null || batchInstalling.isNotEmpty() || pending.isEmpty()) return
         updatingAll = true
         val app = context.applicationContext
         scope.launch {
@@ -63,6 +66,28 @@ object SourceTasks {
             }
             refreshCatalog(app)
             updatingAll = false
+            revision++
+            onResult(failed)
+        }
+    }
+
+    /** Installs several extensions in order; [onResult] receives how many failed. */
+    fun installMany(
+        context: Context,
+        pending: List<AvailableProvider>,
+        onResult: (failed: Int) -> Unit
+    ) {
+        if (updatingAll || installing != null || batchInstalling.isNotEmpty() || pending.isEmpty()) return
+        batchInstalling = pending.map { it.internalName }.toSet()
+        val app = context.applicationContext
+        scope.launch {
+            var failed = 0
+            pending.forEach {
+                if (!catchingCancellation { installProvider(app, it) }.getOrDefault(false)) failed++
+                batchInstalling = batchInstalling - it.internalName
+            }
+            refreshCatalog(app)
+            batchInstalling = emptySet()
             revision++
             onResult(failed)
         }

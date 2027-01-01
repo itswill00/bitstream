@@ -163,7 +163,8 @@ private enum class SourceFilterDialog {
     ProviderLanguages,
     ProviderTypes,
     ExtensionLanguages,
-    ExtensionTypes
+    ExtensionTypes,
+    ExtensionRepos
 }
 
 private class SourceFilterState(context: Context) {
@@ -171,6 +172,7 @@ private class SourceFilterState(context: Context) {
     var providerTypes by mutableStateOf(SourcesPrefs.providerTypes(context))
     var extensionLanguages by mutableStateOf(SourcesPrefs.extensionLanguages(context))
     var extensionTypes by mutableStateOf(SourcesPrefs.extensionTypes(context))
+    var extensionRepos by mutableStateOf(SourcesPrefs.extensionRepos(context))
     var dialog by mutableStateOf<SourceFilterDialog?>(null)
 
     fun setProviderLanguages(ctx: Context, value: Set<String>) {
@@ -198,9 +200,15 @@ private class SourceFilterState(context: Context) {
         SourcesPrefs.setExtensionTypes(ctx, value)
     }
 
+    fun setExtensionRepos(ctx: Context, value: Set<String>) {
+        extensionRepos = value
+        SourcesPrefs.setExtensionRepos(ctx, value)
+    }
+
     fun clearExtensions(ctx: Context) {
         setExtensionLanguages(ctx, emptySet())
         setExtensionTypes(ctx, emptySet())
+        setExtensionRepos(ctx, emptySet())
     }
 }
 
@@ -294,6 +302,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     var pendingUninstall by remember { mutableStateOf<List<String>>(emptyList()) }
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var installSelecting by remember { mutableStateOf(false) }
+    var installSelected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showSort by remember { mutableStateOf(false) }
     // Rows installed individually stay where they were until the user changes
     // the filter, search, sort or tab.
@@ -309,6 +319,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     fun clearSelection() {
         selecting = false
         selected = emptySet()
+    }
+
+    fun clearInstallSelection() {
+        installSelecting = false
+        installSelected = emptySet()
     }
 
     LaunchedEffect(tab, catalogRevision, nsfwAllowed) {
@@ -346,7 +361,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     val listRequest = listOf(
         providerFilter, extensionFilter, providerSort, extensionSort,
         filters.providerLanguages, filters.providerTypes,
-        filters.extensionLanguages, filters.extensionTypes
+        filters.extensionLanguages, filters.extensionTypes, filters.extensionRepos
     ).joinToString("|")
     var shownRequest by rememberSaveable { mutableStateOf(listRequest) }
     var shownQuery by rememberSaveable { mutableStateOf(query) }
@@ -364,8 +379,12 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         listState.requestScrollToItem(target)
     }
     // Back ends a selection, then clears the search, before leaving the tab.
-    BackHandler(enabled = selecting || query.isNotBlank()) {
-        if (selecting) clearSelection() else query = ""
+    BackHandler(enabled = selecting || installSelecting || query.isNotBlank()) {
+        when {
+            selecting -> clearSelection()
+            installSelecting -> clearInstallSelection()
+            else -> query = ""
+        }
     }
 
     val engineState by Engine.state.collectAsState()
@@ -516,13 +535,21 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             }
         }
     }
+    val extensionRepoOptions = remember(catalog) {
+        catalog.map { it.repoName.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+            .map { it.lowercase() to it }
+    }
 
     val installedSearchIndex = remember(installedPlugins) {
         installedPlugins.associate { it.path to foldForSearch(it.internalName) }
     }
     val installedSorted = remember(
         installedPlugins, catalogByInternal, query, extensionSort,
-        filters.extensionLanguages, filters.extensionTypes, typeGroups, installedSearchIndex
+        filters.extensionLanguages, filters.extensionTypes, filters.extensionRepos,
+        typeGroups, installedSearchIndex
     ) {
         val q = foldForSearch(query)
         val filtered = installedPlugins.filter { plugin ->
@@ -536,7 +563,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 filters.extensionTypes,
                 typeGroups
             )
-            matchesQuery && matchesLanguage && matchesType
+            val matchesRepo = filters.extensionRepos.isEmpty() ||
+                meta?.repoName.orEmpty().lowercase() in filters.extensionRepos
+            matchesQuery && matchesLanguage && matchesType && matchesRepo
         }
         when (extensionSort) {
             EXTENSION_SORT_NAME_DESC -> filtered.sortedByDescending { it.internalName.lowercase() }
@@ -571,7 +600,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
     }
     val availableItems = remember(
         catalog, extensionFilter, query, extensionSort, keptStates,
-        filters.extensionLanguages, filters.extensionTypes, typeGroups, catalogSearchIndex
+        filters.extensionLanguages, filters.extensionTypes, filters.extensionRepos,
+        typeGroups, catalogSearchIndex
     ) {
         val q = foldForSearch(query)
         fun wasInstalled(provider: AvailableProvider) =
@@ -591,9 +621,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 filters.extensionTypes,
                 typeGroups
             )
+            val matchesRepo = filters.extensionRepos.isEmpty() ||
+                provider.repoName.lowercase() in filters.extensionRepos
             val matchesQuery = q.isBlank() ||
                 catalogSearchIndex[provider.internalName].orEmpty().any { it.matchesFolded(q) }
-            matchesFilter && matchesLanguage && matchesType && matchesQuery
+            matchesFilter && matchesLanguage && matchesType && matchesRepo && matchesQuery
         }
         when (extensionSort) {
             EXTENSION_SORT_NAME_DESC -> filtered.sortedByDescending { it.name.lowercase() }
@@ -614,6 +646,18 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         }
     }
     val updateCount = remember(catalog) { catalog.count { it.updateAvailable } }
+    val installCandidates = remember(availableItems) {
+        availableItems.filter { !it.installed || it.updateAvailable }
+            .map { it.internalName }
+            .toSet()
+    }
+
+    LaunchedEffect(installSelecting, installCandidates) {
+        if (!installSelecting) return@LaunchedEffect
+        if (!installSelected.all { it in installCandidates }) {
+            installSelected = installSelected.filterTo(mutableSetOf()) { it in installCandidates }
+        }
+    }
 
     val taskRevision = SourceTasks.revision
     var seenTaskRevision by remember { mutableIntStateOf(taskRevision) }
@@ -729,6 +773,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         query = ""
                         shownQuery = ""
                         clearSelection()
+                        clearInstallSelection()
                     }
                 }
             )
@@ -965,17 +1010,25 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         languageCount = filters.extensionLanguages.size,
                         typeLabel = s.extra4.sourceFilterType,
                         typeCount = filters.extensionTypes.size,
+                        repoLabel = s.extra4.sourceFilterRepo,
+                        repoCount = filters.extensionRepos.size,
                         showLanguage = extensionLanguageOptions.isNotEmpty(),
                         showType = extensionTypeOptions.isNotEmpty(),
+                        showRepo = extensionRepoOptions.size > 1 ||
+                            filters.extensionRepos.isNotEmpty(),
                         clearLabel = s.extra2.clearFilter.takeIf {
                             filters.extensionLanguages.isNotEmpty() ||
-                                filters.extensionTypes.isNotEmpty()
+                                filters.extensionTypes.isNotEmpty() ||
+                                filters.extensionRepos.isNotEmpty()
                         },
                         onLanguage = {
                             filters.dialog = SourceFilterDialog.ExtensionLanguages
                         },
                         onType = {
                             filters.dialog = SourceFilterDialog.ExtensionTypes
+                        },
+                        onRepo = {
+                            filters.dialog = SourceFilterDialog.ExtensionRepos
                         },
                         onClear = { filters.clearExtensions(context) }
                     )
@@ -1119,12 +1172,51 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             if (!selecting) {
                 item(key = "available-header") {
                     Spacer(Modifier.height(18.dp))
-                    SectionHeader(
-                        title = withCount(s.extra2.availableExtensions, availableItems.size),
-                        actionLabel = null,
-                        actionBusy = false,
-                        onAction = {}
-                    )
+                    if (installSelecting) {
+                        SelectionBar(
+                            count = installSelected.size,
+                            allSelected = installCandidates.isNotEmpty() &&
+                                installSelected.containsAll(installCandidates),
+                            primaryLabel = s.extra2.installSelected(installSelected.size),
+                            primaryTone = BulkTone.Primary,
+                            secondaryLabel = null,
+                            onToggleAll = {
+                                installSelected = if (installCandidates.isNotEmpty() &&
+                                    installSelected.containsAll(installCandidates)
+                                ) {
+                                    emptySet()
+                                } else {
+                                    installCandidates
+                                }
+                            },
+                            onPrimary = {
+                                val pending = availableItems.filter {
+                                    it.internalName in installSelected
+                                }
+                                clearInstallSelection()
+                                SourceTasks.installMany(context, pending) { failed ->
+                                    NoticeBus.show(
+                                        if (failed == 0) s.done
+                                        else s.extra2.providerInstallFailed
+                                    )
+                                }
+                            },
+                            onSecondary = null,
+                            onCancel = { clearInstallSelection() }
+                        )
+                    } else {
+                        SectionHeader(
+                            title = withCount(s.extra2.availableExtensions, availableItems.size),
+                            actionLabel = s.extra2.select.takeIf {
+                                installCandidates.isNotEmpty() && !updatingAll
+                            },
+                            actionBusy = false,
+                            onAction = {
+                                installSelecting = true
+                                installSelected = emptySet()
+                            }
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 when {
@@ -1177,10 +1269,20 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             iconUrl = provider.iconUrl,
                             installed = provider.installed,
                             updateAvailable = provider.updateAvailable,
-                            installing = installing == provider.internalName,
+                            installing = installing == provider.internalName ||
+                                provider.internalName in SourceTasks.batchInstalling,
                             installLabel = s.install,
                             installedLabel = s.installed,
                             updateLabel = s.extra.providerUpdate,
+                            selecting = installSelecting,
+                            selected = provider.internalName in installSelected,
+                            onSelect = {
+                                installSelected = if (provider.internalName in installSelected) {
+                                    installSelected - provider.internalName
+                                } else {
+                                    installSelected + provider.internalName
+                                }
+                            },
                             onInstall = {
                                 if (installing == null && !updatingAll) {
                                     // Keep the row where it is once it changes.
@@ -1228,6 +1330,11 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 options = extensionTypeOptions.map { it.id to it.label }
                 selected = filters.extensionTypes
             }
+            SourceFilterDialog.ExtensionRepos -> {
+                title = s.extra4.sourceFilterRepo
+                options = extensionRepoOptions
+                selected = filters.extensionRepos
+            }
         }
         MultiSelectFilterDialog(
             title = title,
@@ -1245,6 +1352,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         filters.setExtensionLanguages(context, chosen)
                     SourceFilterDialog.ExtensionTypes ->
                         filters.setExtensionTypes(context, chosen)
+                    SourceFilterDialog.ExtensionRepos ->
+                        filters.setExtensionRepos(context, chosen)
                 }
                 filters.dialog = null
             },
@@ -1502,9 +1611,13 @@ private fun SourceFilterBar(
     clearLabel: String?,
     onLanguage: () -> Unit,
     onType: () -> Unit,
+    repoLabel: String = "",
+    repoCount: Int = 0,
+    showRepo: Boolean = false,
+    onRepo: () -> Unit = {},
     onClear: () -> Unit
 ) {
-    if (!showLanguage && !showType && clearLabel == null) return
+    if (!showLanguage && !showType && !showRepo && clearLabel == null) return
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1522,6 +1635,13 @@ private fun SourceFilterBar(
                 label = if (typeCount > 0) "$typeLabel ($typeCount)" else typeLabel,
                 active = typeCount > 0,
                 onClick = onType
+            )
+        }
+        if (showRepo) {
+            SourceFilterPill(
+                label = if (repoCount > 0) "$repoLabel ($repoCount)" else repoLabel,
+                active = repoCount > 0,
+                onClick = onRepo
             )
         }
         if (clearLabel != null) {
@@ -1972,6 +2092,9 @@ private fun AvailableRow(
     installLabel: String,
     installedLabel: String,
     updateLabel: String,
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onSelect: () -> Unit = {},
     onInstall: () -> Unit
 ) {
     val canAct = !installed || updateAvailable
@@ -1983,6 +2106,10 @@ private fun AvailableRow(
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (selecting) {
+                SelectDot(selected)
+                Spacer(Modifier.width(12.dp))
+            }
             ExtensionIcon(iconUrl, name)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -2002,21 +2129,30 @@ private fun AvailableRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            when {
-                !installed -> ActionPill(installLabel, installing)
-                updateAvailable -> ActionPill(updateLabel, installing)
-                else -> Text(
-                    text = installedLabel,
-                    color = BitCyan,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (!selecting) {
+                Spacer(Modifier.width(10.dp))
+                when {
+                    !installed -> ActionPill(installLabel, installing)
+                    updateAvailable -> ActionPill(updateLabel, installing)
+                    else -> Text(
+                        text = installedLabel,
+                        color = BitCyan,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }
     // On TV the row stays focusable after installing, so focus does not jump.
-    if (canAct || LocalIsTv.current) {
+    if (selecting) {
+        Pressable(
+            onClick = onSelect,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { this.selected = selected }
+        ) { content() }
+    } else if (canAct || LocalIsTv.current) {
         Pressable(
             onClick = { if (canAct && !installing) onInstall() },
             modifier = Modifier.fillMaxWidth()

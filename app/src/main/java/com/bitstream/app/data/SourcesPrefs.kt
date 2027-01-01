@@ -17,6 +17,7 @@ object SourcesPrefs {
     private const val KEY_EXTENSION_FILTER = "extension_filter"
     private const val KEY_EXTENSION_LANGUAGES = "extension_languages"
     private const val KEY_EXTENSION_TYPES = "extension_types"
+    private const val KEY_EXTENSION_REPOS = "extension_repos"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -76,5 +77,11 @@ object SourcesPrefs {
 
     fun setExtensionTypes(ctx: Context, value: Set<String>) {
         writeSet(ctx, KEY_EXTENSION_TYPES, value)
+    }
+
+    fun extensionRepos(ctx: Context): Set<String> = readSet(ctx, KEY_EXTENSION_REPOS)
+
+    fun setExtensionRepos(ctx: Context, value: Set<String>) {
+        writeSet(ctx, KEY_EXTENSION_REPOS, value)
     }
 }

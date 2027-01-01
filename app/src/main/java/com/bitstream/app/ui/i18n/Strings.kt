@@ -537,6 +537,7 @@ data class BitStringsExtra2(
     val clearSelection: String = "Clear",
     val selectedCount: (Int) -> String = { n -> "$n selected" },
     val uninstallSelected: (Int) -> String = { n -> "Uninstall ($n)" },
+    val installSelected: (Int) -> String = { n -> "Install ($n)" },
     val uninstallSelectedConfirm: (Int) -> String = { n ->
         "Remove $n selected extensions? Their providers will stop being searched."
     },
@@ -932,6 +933,7 @@ data class BitStringsExtra4(
     val colorPink: String = "Pink",
     val colorOrange: String = "Orange",
     val downloadWithApp: String = "Download with another app",
+    val sourceFilterRepo: String = "Repository",
 )
 
 val EnglishStrings = BitStrings(
