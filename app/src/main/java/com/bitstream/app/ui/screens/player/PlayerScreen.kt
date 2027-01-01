@@ -3328,7 +3328,13 @@ fun PlayerScreen(
                     PlayPauseButton(
                         isPlaying = isPlaying,
                         buffering = buffering,
-                        willPause = if (buffering) wantsPlay else isPlaying
+                        willPause = if (buffering) wantsPlay else isPlaying,
+                        onLongClick = {
+                            // Hold play to hand the stream to another player.
+                            runCatching { exo.pause() }
+                            openInExternalPlayer()
+                            bumpControls()
+                        }
                     ) {
                         Util.handlePlayPauseButtonAction(exo)
                         bumpControls()
@@ -4996,12 +5002,14 @@ private fun PlayPauseButton(
     isPlaying: Boolean,
     buffering: Boolean,
     willPause: Boolean,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val s = LocalStrings.current
     val haptics = rememberHaptics()
     Pressable(
         onClick = { haptics.play(Haptic.Tap); onClick() },
+        onLongClick = onLongClick,
         modifier = Modifier
             .size(74.dp)
             .semantics {
