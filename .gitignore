@@ -21,6 +21,9 @@ build/
 dist/
 .kotlin/
 
+# Local-only internal rules
+internal_rules.md
+
 # Python (release tooling)
 __pycache__/
 *.pyc
