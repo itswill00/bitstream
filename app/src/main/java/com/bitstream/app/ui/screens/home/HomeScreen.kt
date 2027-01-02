@@ -302,6 +302,25 @@ fun HomeScreen(
                 }
             }
         }
+        // Streaming app shortcuts are useful even before any provider is set up,
+        // so they live outside the feed state instead of inside the ready feed.
+        val showStreamingApps = remember(interfaceRevision) {
+            InterfacePrefs.showStreamingApps(context)
+        }
+        val appLifecycleOwner = LocalLifecycleOwner.current
+        var installedApps by remember { mutableStateOf(StreamingApps.installed(context)) }
+        DisposableEffect(appLifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    installedApps = StreamingApps.installed(context)
+                }
+            }
+            appLifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { appLifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        if (showStreamingApps && installedApps.isNotEmpty()) {
+            StreamingAppsRow(installedApps, context)
+        }
 
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -401,6 +420,27 @@ fun HomeScreen(
             actions = actions,
             onDismiss = { actionTarget = null }
         )
+    }
+}
+
+@Composable
+private fun StreamingAppsRow(apps: List<com.bitstream.app.data.StreamingApp>, context: android.content.Context) {
+    val s = LocalStrings.current
+    val window = LocalBitWindow.current
+    Column(modifier = Modifier.padding(top = 14.dp)) {
+        SectionHeader(
+            title = s.extra4.streamingAppsTitle,
+            modifier = Modifier.padding(horizontal = window.pagePadding)
+        )
+        Spacer(Modifier.height(10.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = window.pagePadding),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            itemsIndexed(apps, key = { _, app -> app.packageName }) { _, app ->
+                StreamingAppTile(context, app)
+            }
+        }
     }
 }
 
@@ -602,7 +642,6 @@ private fun FeedContent(
     val rowGap = if (window.isCompactLandscape) 8.dp else 12.dp
     val posterSpacing = if (window.isCompactLandscape) 10.dp else 14.dp
     val interfaceRevision = InterfacePrefs.revision
-    val showStreamingApps = remember(interfaceRevision) { InterfacePrefs.showStreamingApps(context) }
     val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
     val showMyList = remember(interfaceRevision) { InterfacePrefs.showMyList(context) }
     // Poster rows need an explicit width; the setting used to reach only the grids.
@@ -636,45 +675,12 @@ private fun FeedContent(
             .take(12)
     }
 
-    // Refresh on resume so installing or uninstalling a streaming app updates
-    // the row without restarting Bitstream.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var installedApps by remember { mutableStateOf(StreamingApps.installed(context)) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                installedApps = StreamingApps.installed(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = window.bottomPadding)
     ) {
         if (featured.isNotEmpty()) {
             item(key = "hero") { HomeHero(featured, onOpenLive) }
-        }
-
-        if (showStreamingApps && installedApps.isNotEmpty()) {
-            item(key = "streaming-apps") {
-                Column(modifier = Modifier.padding(top = sectionGap)) {
-                    SectionHeader(
-                        title = s.extra4.streamingAppsTitle,
-                        modifier = Modifier.padding(horizontal = window.pagePadding)
-                    )
-                    Spacer(Modifier.height(rowGap))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = window.pagePadding),
-                        horizontalArrangement = Arrangement.spacedBy(posterSpacing)
-                    ) {
-                        itemsIndexed(installedApps, key = { _, app -> app.packageName }) { _, app ->
-                            StreamingAppTile(context, app)
-                        }
-                    }
-                }
-            }
         }
 
         if (showTelegram) {
