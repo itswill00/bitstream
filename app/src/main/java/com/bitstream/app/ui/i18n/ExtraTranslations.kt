@@ -333,6 +333,8 @@ private val EXTRA4_ID = BitStringsExtra4(
     preferredAudioLangDesc =
         "Pilih otomatis bahasa ini kalau stream menyediakannya. Pilihan manual tetap diingat per judul.",
     streamingAppsTitle = "Aplikasi streaming",
+    showStreamingApps = "Tampilkan aplikasi streaming",
+    showStreamingAppsDesc = "Shortcut ke aplikasi streaming yang terpasang di halaman Beranda.",
 )
 
 private val EXTRA4_ES = BitStringsExtra4(

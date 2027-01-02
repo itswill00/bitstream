@@ -20,6 +20,7 @@ object InterfacePrefs {
     private const val KEY_MY_LIST = "show_my_list"
     private const val KEY_HOME_PROVIDER = "home_provider"
     private const val KEY_PINNED_PROVIDERS = "pinned_providers"
+    private const val KEY_STREAMING_APPS = "show_streaming_apps"
     private const val KEY_CAST = "show_cast"
     private const val KEY_SIMILAR = "show_similar"
     private const val KEY_PLAYER_SOURCE = "player_show_source"
@@ -114,6 +115,14 @@ object InterfacePrefs {
 
     fun setHeroAutoRotate(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_HERO_ROTATE, value).apply()
+        revisionState.intValue++
+    }
+
+    fun showStreamingApps(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_STREAMING_APPS, true)
+
+    fun setShowStreamingApps(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_STREAMING_APPS, value).apply()
         revisionState.intValue++
     }
 

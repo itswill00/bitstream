@@ -72,6 +72,7 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
     var showProvider by remember { mutableStateOf(InterfacePrefs.showPosterProvider(context)) }
     var showRating by remember { mutableStateOf(InterfacePrefs.showPosterRating(context)) }
     var heroRotate by remember { mutableStateOf(InterfacePrefs.heroAutoRotate(context)) }
+    var showStreamingApps by remember { mutableStateOf(InterfacePrefs.showStreamingApps(context)) }
     var showContinue by remember { mutableStateOf(InterfacePrefs.showContinueWatching(context)) }
     var showMyList by remember { mutableStateOf(InterfacePrefs.showMyList(context)) }
     var showCast by remember { mutableStateOf(InterfacePrefs.showCast(context)) }
@@ -225,6 +226,16 @@ fun InterfaceSettingsScreen(onBack: () -> Unit) {
             SettingsToggleRow(R.drawable.ic_set_rotate, s.extra.heroAutoRotate, null, heroRotate) {
                 heroRotate = it
                 InterfacePrefs.setHeroAutoRotate(context, it)
+            }
+            RowDivider()
+            SettingsToggleRow(
+                R.drawable.ic_set_layers,
+                s.extra4.showStreamingApps,
+                s.extra4.showStreamingAppsDesc,
+                showStreamingApps
+            ) {
+                showStreamingApps = it
+                InterfacePrefs.setShowStreamingApps(context, it)
             }
             RowDivider()
             SettingsToggleRow(R.drawable.ic_set_progress, s.extra.showContinueWatching, null, showContinue) {

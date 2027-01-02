@@ -600,6 +600,7 @@ private fun FeedContent(
     val rowGap = if (window.isCompactLandscape) 8.dp else 12.dp
     val posterSpacing = if (window.isCompactLandscape) 10.dp else 14.dp
     val interfaceRevision = InterfacePrefs.revision
+    val showStreamingApps = remember(interfaceRevision) { InterfacePrefs.showStreamingApps(context) }
     val showContinue = remember(interfaceRevision) { InterfacePrefs.showContinueWatching(context) }
     val showMyList = remember(interfaceRevision) { InterfacePrefs.showMyList(context) }
     // Poster rows need an explicit width; the setting used to reach only the grids.
@@ -642,7 +643,7 @@ private fun FeedContent(
             item(key = "hero") { HomeHero(featured, onOpenLive) }
         }
 
-        if (installedApps.isNotEmpty()) {
+        if (showStreamingApps && installedApps.isNotEmpty()) {
             item(key = "streaming-apps") {
                 Column(modifier = Modifier.padding(top = sectionGap)) {
                     SectionHeader(
