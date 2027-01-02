@@ -172,7 +172,9 @@ fun ProviderPickerSheet(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 20.dp)
                 )
-                if (onTogglePin != null) {
+                val anyPinnable = onTogglePin != null &&
+                    (pinnable == null || providers.any { it in pinnable })
+                if (anyPinnable) {
                     Text(
                         text = s.extra4.pinProviderHint,
                         color = CloudMuted,
