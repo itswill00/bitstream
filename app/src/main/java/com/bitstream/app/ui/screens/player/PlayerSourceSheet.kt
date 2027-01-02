@@ -85,6 +85,9 @@ internal fun PlayerSourceSheet(
     val resolutionChoices = remember(sources) { resolutionOptions(sources) }
     var sourceResolution by remember { mutableStateOf<Int?>(null) }
     var bestSourceBusy by remember { mutableStateOf(false) }
+    // Bumped on a manual source reload so rows re-probe even when the URL list
+    // is unchanged (the probe cache was just cleared).
+    var probeEpoch by remember { mutableStateOf(0) }
     LaunchedEffect(resolutionChoices) {
         if (sourceResolution != null && sourceResolution !in resolutionChoices) {
             sourceResolution = null
@@ -170,8 +173,10 @@ internal fun PlayerSourceSheet(
             val name = link.name.ifBlank { link.source.ifBlank { s.source } }
             // Probe only while the row is on screen, so a long list does not
             // fire a request for every source at once.
-            var health by remember(link.url) { mutableStateOf(SourceProbe.cached(link.url)) }
-            LaunchedEffect(link.url) {
+            var health by remember(link.url, probeEpoch) {
+                mutableStateOf(SourceProbe.cached(link.url))
+            }
+            LaunchedEffect(link.url, probeEpoch) {
                 if (health == null) health = SourceProbe.probe(link)
             }
             PickerRow(
@@ -242,7 +247,10 @@ internal fun PlayerSourceSheet(
                             }
                         }
                     }
-                    GhostPill(s.reloadSources) { onReloadSources() }
+                    GhostPill(s.reloadSources) {
+                        probeEpoch++
+                        onReloadSources()
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 SourceHealthLegend()
