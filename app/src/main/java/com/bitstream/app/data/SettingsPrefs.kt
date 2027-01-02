@@ -58,7 +58,7 @@ object SettingsPrefs {
 
     /** Options offered in Settings → Player. */
     val SEEK_OPTIONS_MS = listOf(5_000, 10_000, 15_000, 30_000)
-    val QUALITY_OPTIONS = listOf(0, 1080, 720, 480) // 0 = Auto
+    val QUALITY_OPTIONS = listOf(0, 2160, 1080, 720, 480, 360) // 0 = Auto
     val TIMEOUT_OPTIONS_S = listOf(2, 3, 4, 6, 0) // 0 = Never
 
     /** Options for the auto-skip countdown, in seconds; 0 skips instantly. */
