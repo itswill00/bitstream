@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -120,6 +121,7 @@ import com.bitstream.app.ui.theme.rememberPosterCardWidth
 import com.bitstream.app.ui.theme.SmoothCornerShape
 import com.bitstream.app.ui.tv.LocalIsTv
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.async
@@ -634,7 +636,19 @@ private fun FeedContent(
             .take(12)
     }
 
-    val installedApps = remember { StreamingApps.installed(context) }
+    // Refresh on resume so installing or uninstalling a streaming app updates
+    // the row without restarting Bitstream.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var installedApps by remember { mutableStateOf(StreamingApps.installed(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                installedApps = StreamingApps.installed(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = window.bottomPadding)

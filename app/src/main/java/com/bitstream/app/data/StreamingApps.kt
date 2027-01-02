@@ -21,6 +21,13 @@ object StreamingApps {
         StreamingApp("YouTube", "com.google.android.youtube"),
         StreamingApp("Max", "com.wbd.stream"),
         StreamingApp("Hulu", "com.hulu.plus"),
+        StreamingApp("JioHotstar", "com.jio.media.ondemand"),
+        StreamingApp("Hotstar", "in.startv.hotstar"),
+        StreamingApp("ZEE5", "com.graymatrix.did"),
+        StreamingApp("SonyLIV", "com.sonyliv"),
+        StreamingApp("MX Player", "com.mxtech.videoplayer.ad"),
+        StreamingApp("Stremio", "com.stremio.one"),
+        StreamingApp("Kodi", "org.xbmc.kodi"),
         StreamingApp("VLC", "org.videolan.vlc")
     )
 

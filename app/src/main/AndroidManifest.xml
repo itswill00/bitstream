@@ -37,6 +37,13 @@
         <package android:name="com.google.android.youtube" />
         <package android:name="com.wbd.stream" />
         <package android:name="com.hulu.plus" />
+        <package android:name="com.jio.media.ondemand" />
+        <package android:name="in.startv.hotstar" />
+        <package android:name="com.graymatrix.did" />
+        <package android:name="com.sonyliv" />
+        <package android:name="com.mxtech.videoplayer.ad" />
+        <package android:name="com.stremio.one" />
+        <package android:name="org.xbmc.kodi" />
         <package android:name="org.videolan.vlc" />
     </queries>
 
