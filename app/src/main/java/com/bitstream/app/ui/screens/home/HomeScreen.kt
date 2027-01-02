@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -279,31 +280,8 @@ fun HomeScreen(
             providerLabel = if (providers.isNotEmpty()) selectedProvider ?: s.all else null,
             onOpenProviders = { providerSheet = true }
         )
-        if (pinnedProviders.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(
-                        start = window.pagePadding,
-                        end = window.pagePadding,
-                        bottom = 8.dp
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                fun pick(provider: String?) {
-                    selectedProvider = provider
-                    InterfacePrefs.setHomeProvider(context, provider)
-                }
-                PinnedProviderChip(s.all, selectedProvider == null) { pick(null) }
-                pinnedProviders.forEach { name ->
-                    PinnedProviderChip(name, selectedProvider == name) { pick(name) }
-                }
-            }
-        }
         // Streaming app shortcuts are useful even before any provider is set up,
-        // so they live outside the feed state instead of inside the ready feed.
+        // but they live inside the feed items so they scroll away with the rest.
         val showStreamingApps = remember(interfaceRevision) {
             InterfacePrefs.showStreamingApps(context)
         }
@@ -318,8 +296,9 @@ fun HomeScreen(
             appLifecycleOwner.lifecycle.addObserver(observer)
             onDispose { appLifecycleOwner.lifecycle.removeObserver(observer) }
         }
-        if (showStreamingApps && installedApps.isNotEmpty()) {
-            StreamingAppsRow(installedApps, context)
+        fun pickProvider(provider: String?) {
+            selectedProvider = provider
+            InterfacePrefs.setHomeProvider(context, provider)
         }
 
         PullToRefreshBox(
@@ -343,7 +322,12 @@ fun HomeScreen(
                             if (engineState.providers == 0) Engine.resync(context)
                             forceRefresh = true
                             reload++
-                        }
+                        },
+                        pinnedProviders = pinnedProviders,
+                        installedApps = installedApps,
+                        showStreamingApps = showStreamingApps,
+                        selectedProvider = selectedProvider,
+                        onPickProvider = ::pickProvider
                     )
                 } else {
                     FeedContent(
@@ -360,7 +344,12 @@ fun HomeScreen(
                             if (engineState.providers == 0) Engine.resync(context)
                             forceRefresh = true
                             reload++
-                        }
+                        },
+                        pinnedProviders = pinnedProviders,
+                        installedApps = installedApps,
+                        showStreamingApps = showStreamingApps,
+                        selectedProvider = selectedProvider,
+                        onPickProvider = ::pickProvider
                     )
                 }
                 is FeedState.Ready -> FeedContent(
@@ -371,7 +360,12 @@ fun HomeScreen(
                     onOpenCategory,
                     onSeeAllContinue,
                     onSeeAllList,
-                    onLongPress = { actionTarget = it }
+                    onLongPress = { actionTarget = it },
+                    pinnedProviders = pinnedProviders,
+                    installedApps = installedApps,
+                    showStreamingApps = showStreamingApps,
+                    selectedProvider = selectedProvider,
+                    onPickProvider = ::pickProvider
                 )
             }
         }
@@ -424,10 +418,14 @@ fun HomeScreen(
 }
 
 @Composable
-private fun StreamingAppsRow(apps: List<com.bitstream.app.data.StreamingApp>, context: android.content.Context) {
+private fun StreamingAppsRow(
+    apps: List<com.bitstream.app.data.StreamingApp>,
+    context: android.content.Context,
+    topPadding: Dp = 14.dp
+) {
     val s = LocalStrings.current
     val window = LocalBitWindow.current
-    Column(modifier = Modifier.padding(top = 14.dp)) {
+    Column(modifier = Modifier.padding(top = topPadding)) {
         SectionHeader(
             title = s.extra4.streamingAppsTitle,
             modifier = Modifier.padding(horizontal = window.pagePadding)
@@ -497,6 +495,28 @@ private fun StreamingAppTile(context: android.content.Context, app: com.bitstrea
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun PinnedProviderChipsRow(
+    pinnedProviders: List<String>,
+    selectedProvider: String?,
+    onPickProvider: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val s = LocalStrings.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PinnedProviderChip(s.all, selectedProvider == null) { onPickProvider(null) }
+        pinnedProviders.forEach { name ->
+            PinnedProviderChip(name, selectedProvider == name) { onPickProvider(name) }
         }
     }
 }
@@ -633,7 +653,12 @@ private fun FeedContent(
     onSeeAllContinue: () -> Unit,
     onSeeAllList: () -> Unit,
     onLongPress: (HomePoster) -> Unit,
-    onRetryFeed: (() -> Unit)? = null
+    onRetryFeed: (() -> Unit)? = null,
+    pinnedProviders: List<String> = emptyList(),
+    installedApps: List<com.bitstream.app.data.StreamingApp> = emptyList(),
+    showStreamingApps: Boolean = true,
+    selectedProvider: String? = null,
+    onPickProvider: (String?) -> Unit = {}
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -679,6 +704,31 @@ private fun FeedContent(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = window.bottomPadding)
     ) {
+        if (pinnedProviders.isNotEmpty()) {
+            item(key = "pinned-chips") {
+                PinnedProviderChipsRow(
+                    pinnedProviders = pinnedProviders,
+                    selectedProvider = selectedProvider,
+                    onPickProvider = onPickProvider,
+                    modifier = Modifier.padding(
+                        start = window.pagePadding,
+                        end = window.pagePadding,
+                        top = sectionGap,
+                        bottom = 4.dp
+                    )
+                )
+            }
+        }
+        if (showStreamingApps && installedApps.isNotEmpty()) {
+            item(key = "streaming-apps") {
+                StreamingAppsRow(
+                    apps = installedApps,
+                    context = context,
+                    topPadding = sectionGap
+                )
+            }
+        }
+
         if (featured.isNotEmpty()) {
             item(key = "hero") { HomeHero(featured, onOpenLive) }
         }
@@ -1273,12 +1323,42 @@ private fun EmptyFeed(
     hasSources: Boolean,
     noneInstalled: Boolean,
     onOpenSources: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    pinnedProviders: List<String> = emptyList(),
+    installedApps: List<com.bitstream.app.data.StreamingApp> = emptyList(),
+    showStreamingApps: Boolean = true,
+    selectedProvider: String? = null,
+    onPickProvider: (String?) -> Unit = {}
 ) {
     val s = LocalStrings.current
+    val context = LocalContext.current
     // A LazyColumn keeps the empty state scrollable so pull-to-refresh receives
     // nested scroll events instead of being stuck on a static Box.
     LazyColumn(modifier = Modifier.fillMaxSize()) {
+        if (pinnedProviders.isNotEmpty()) {
+            item(key = "pinned-chips") {
+                PinnedProviderChipsRow(
+                    pinnedProviders = pinnedProviders,
+                    selectedProvider = selectedProvider,
+                    onPickProvider = onPickProvider,
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 4.dp
+                    )
+                )
+            }
+        }
+        if (showStreamingApps && installedApps.isNotEmpty()) {
+            item(key = "streaming-apps") {
+                StreamingAppsRow(
+                    apps = installedApps,
+                    context = context,
+                    topPadding = 14.dp
+                )
+            }
+        }
         item {
             if (noneInstalled) {
                 Column(
