@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -20,6 +22,8 @@ const val ALL_PROVIDERS = "__all__"
 private const val MAX_MERGE_PROVIDERS = 6
 private const val MAX_SECTIONS_PER_PROVIDER = 9
 private const val MAX_TOTAL_SECTIONS = 30
+private const val MAX_CONCURRENT_HOME_REQUESTS = 8
+private val homeRequestGate = Semaphore(MAX_CONCURRENT_HOME_REQUESTS)
 
 data class HomeSection(
     val name: String,
@@ -326,10 +330,12 @@ private suspend fun loadProviderSections(api: MainAPI): List<HomeSection> = coro
     val requests = api.mainPage
     val responses = requests.mapIndexed { index, mp ->
         async {
-            index to withTimeoutOrNull(15_000) {
-                catchingCancellation {
-                    api.getMainPage(1, MainPageRequest(mp.name, mp.data, mp.horizontalImages))
-                }.getOrNull()
+            index to homeRequestGate.withPermit {
+                withTimeoutOrNull(15_000) {
+                    catchingCancellation {
+                        api.getMainPage(1, MainPageRequest(mp.name, mp.data, mp.horizontalImages))
+                    }.getOrNull()
+                }
             }
         }
     }.awaitAll()

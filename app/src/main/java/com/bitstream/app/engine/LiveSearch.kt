@@ -186,12 +186,15 @@ fun searchLiveProgressive(
                 val results = searchProvider(api, query) ?: return@launch
                 lock.withLock { answered++ }
                 if (results.isEmpty()) return@launch
-                // Build and send under one lock so a slower provider cannot
-                // deliver an older snapshot after a newer one and erase rows.
-                lock.withLock {
+                // Snapshot under the lock, then send outside it: the merged map
+                // only grows, so a later snapshot is always a superset and
+                // cannot erase rows even if two sends interleave. Sending while
+                // holding the lock stalled every other provider on a slow collector.
+                val snapshot = lock.withLock {
                     results.forEach { merged.putIfAbsent(it.apiName + "|" + it.url, it) }
-                    send(merged.values.toList())
+                    merged.values.toList()
                 }
+                send(snapshot)
             }
         }.forEach { it.join() }
     }
