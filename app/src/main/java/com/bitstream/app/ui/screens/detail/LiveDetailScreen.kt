@@ -152,6 +152,7 @@ import com.lagradost.cloudstream3.Actor
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.getMalId
+import com.lagradost.cloudstream3.LiveStreamLoadResponse
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
@@ -292,7 +293,11 @@ fun LiveDetailScreen(
         ?.episodes
         ?.filterValues { it.isNotEmpty() }
         .orEmpty()
+    // Live streams expose their real stream URL through dataUrl just like
+    // movies; without it, resolvers got the detail page URL instead of the
+    // stream and prefetch/Watch/Download all failed to find links.
     val movieData = (response as? MovieLoadResponse)?.dataUrl
+        ?: (response as? LiveStreamLoadResponse)?.dataUrl
 
     // Global "continue watching": the detail page is history-aware, so a title
     // you already started resumes here instead of only from Home.
