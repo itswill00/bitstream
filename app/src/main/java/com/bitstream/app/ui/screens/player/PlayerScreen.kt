@@ -1101,7 +1101,13 @@ fun PlayerScreen(
 
     fun recentUserSeekTarget(): Long? {
         val target = lastUserSeekTarget ?: return null
-        return target.takeIf { SystemClock.elapsedRealtime() - lastUserSeekAt < 15_000L }
+        if (SystemClock.elapsedRealtime() - lastUserSeekAt >= 15_000L) return null
+        // Only reuse the remembered target when playback actually fell back
+        // behind it (a seek that snapped to 00:00, or a failover after one).
+        // A healthy seek has currentPosition at the target, so a manual source
+        // switch or retry keeps exo.currentPosition instead of rewinding.
+        val position = exo.currentPosition.coerceAtLeast(0L)
+        return target.takeIf { position < target - 2_000L }
     }
 
     // Optional GPU frame interpolation. Media3 decides on the first prepare whether
@@ -1692,6 +1698,13 @@ fun PlayerScreen(
                 null
             }
             episodeIdx = index
+            // A new episode must not inherit the previous one's seek-recovery
+            // state: it could re-seek the fresh stream to the old episode's
+            // position or apply a stale target on a source switch.
+            lastUserSeekTarget = null
+            lastUserSeekAt = 0L
+            seekRecoveryTarget = null
+            seekRecoveryRetried = false
             // Keep the series name in the notification and sheet headers.
             playingTitle = if (next.title.contains(title, ignoreCase = true)) {
                 next.title
