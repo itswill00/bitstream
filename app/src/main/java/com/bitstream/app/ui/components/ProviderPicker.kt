@@ -118,6 +118,8 @@ fun ProviderPickerSheet(
     allLabel: String,
     pinned: Set<String> = emptySet(),
     onTogglePin: ((String) -> Unit)? = null,
+    /** Providers that can actually appear on Home; others cannot be pinned. */
+    pinnable: Set<String>? = null,
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -200,6 +202,8 @@ fun ProviderPickerSheet(
                     }
                     items(ordered, key = { it }) { provider ->
                         val isPinned = provider in pinned
+                        val canPin = onTogglePin != null &&
+                            (pinnable == null || provider in pinnable)
                         PickerRow(
                             title = provider,
                             selected = selected == provider,
@@ -215,7 +219,11 @@ fun ProviderPickerSheet(
                             } else {
                                 null
                             },
-                            onLongClick = onTogglePin?.let { toggle -> { toggle(provider) } },
+                            onLongClick = if (canPin) {
+                                onTogglePin?.let { toggle -> { toggle(provider) } }
+                            } else {
+                                null
+                            },
                             onClick = { onSelect(provider) }
                         )
                     }

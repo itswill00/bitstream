@@ -83,6 +83,7 @@ import com.bitstream.app.engine.ProviderPrefs
 import com.bitstream.app.engine.TmdbGenres
 import com.bitstream.app.engine.catchingCancellation
 import com.bitstream.app.engine.HomeFeedCache
+import com.bitstream.app.engine.homeProviders
 import com.bitstream.app.engine.ALL_PROVIDERS
 import com.bitstream.app.engine.loadHomeFeed
 import com.bitstream.app.engine.providerNames
@@ -314,6 +315,7 @@ fun SearchScreen(
     val pinnedProviders = remember(interfaceRevision, providerOptions) {
         InterfacePrefs.pinnedProviders(context).filter { it in providerOptions }
     }
+    val homeCapable = remember(providerVersion) { homeProviders().toSet() }
     val shown = remember(live, selectedApi) {
         if (selectedApi == null) live else live.filter { it.apiName == selectedApi }
     }
@@ -874,6 +876,7 @@ fun SearchScreen(
             allLabel = s.extra3.allProviders,
             pinned = pinnedProviders.toSet(),
             onTogglePin = { name -> InterfacePrefs.togglePinnedProvider(context, name) },
+            pinnable = homeCapable,
             onSelect = { api ->
                 selectedApi = api
                 providerSheet = false
