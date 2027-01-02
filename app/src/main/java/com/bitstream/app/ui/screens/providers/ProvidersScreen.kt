@@ -572,7 +572,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 typeGroups
             )
             val matchesRepo = filters.extensionRepos.isEmpty() ||
-                meta?.repoName.orEmpty().lowercase() in filters.extensionRepos
+                meta?.repoName.orEmpty().trim().lowercase() in filters.extensionRepos
             matchesQuery && matchesLanguage && matchesType && matchesRepo
         }
         when (extensionSort) {
@@ -630,7 +630,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                 typeGroups
             )
             val matchesRepo = filters.extensionRepos.isEmpty() ||
-                provider.repoName.lowercase() in filters.extensionRepos
+                provider.repoName.trim().lowercase() in filters.extensionRepos
             val matchesQuery = q.isBlank() ||
                 catalogSearchIndex[provider.internalName].orEmpty().any { it.matchesFolded(q) }
             matchesFilter && matchesLanguage && matchesType && matchesRepo && matchesQuery
