@@ -42,8 +42,10 @@ import androidx.compose.ui.unit.dp
 import com.bitstream.app.R
 import com.bitstream.app.data.SettingsPrefs
 import com.bitstream.app.engine.SkipStamps
+import com.bitstream.app.engine.SubtitleLanguages
 import com.bitstream.app.ui.components.switchRow
 import com.bitstream.app.ui.components.BackPill
+import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.PickerDialog
 import com.bitstream.app.ui.components.SectionLabel
@@ -97,6 +99,7 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
     var autoSubtitle by remember { mutableStateOf(SettingsPrefs.autoSubtitle(context)) }
     var preferredAudioLang by remember { mutableStateOf(SettingsPrefs.preferredAudioLang(context)) }
     var showAudioLangPicker by remember { mutableStateOf(false) }
+    var audioLangQuery by remember { mutableStateOf("") }
     var orientation by remember { mutableIntStateOf(SettingsPrefs.orientation(context)) }
     // Touch and picture-in-picture settings do nothing with a remote.
     val isTv = LocalIsTv.current
@@ -285,9 +288,10 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
         ActionCard(
             icon = R.drawable.ic_set_volume,
             title = s.extra4.preferredAudioLang,
-            desc = "${preferredAudioLang?.let { audioLanguageName(it) } ?: s.extra.deviceLanguage} · " +
+            desc = "${preferredAudioLang?.let { SubtitleLanguages.nativeName(it) } ?: s.extra.deviceLanguage} · " +
                 s.extra4.preferredAudioLangDesc
         ) {
+            audioLangQuery = ""
             showAudioLangPicker = true
         }
 
@@ -357,22 +361,40 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             maxWidth = 520.dp,
             onClose = { showAudioLangPicker = false }
         ) {
+            GlassSearchField(
+                value = audioLangQuery,
+                placeholder = s.search,
+                onChange = { audioLangQuery = it }
+            )
+            Spacer(Modifier.height(10.dp))
+            val codes = remember(audioLangQuery) {
+                val q = audioLangQuery.trim().lowercase()
+                if (q.isEmpty()) SubtitleLanguages.selectableCodes
+                else SubtitleLanguages.selectableCodes.filter { code ->
+                    ("${SubtitleLanguages.nativeName(code)} " +
+                        "${SubtitleLanguages.displayName(code).orEmpty()} $code")
+                        .lowercase()
+                        .contains(q)
+                }
+            }
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PickerChoiceChip(
-                    label = s.extra.deviceLanguage,
-                    selected = preferredAudioLang == null
-                ) {
-                    preferredAudioLang = null
-                    SettingsPrefs.setPreferredAudioLang(context, null)
-                    showAudioLangPicker = false
-                }
-                AudioLanguageCodes.forEach { code ->
+                if (audioLangQuery.isBlank()) {
                     PickerChoiceChip(
-                        label = audioLanguageName(code),
+                        label = s.extra.deviceLanguage,
+                        selected = preferredAudioLang == null
+                    ) {
+                        preferredAudioLang = null
+                        SettingsPrefs.setPreferredAudioLang(context, null)
+                        showAudioLangPicker = false
+                    }
+                }
+                codes.forEach { code ->
+                    PickerChoiceChip(
+                        label = SubtitleLanguages.nativeName(code),
                         selected = preferredAudioLang == code
                     ) {
                         preferredAudioLang = code
@@ -424,17 +446,6 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
             }
         }
     }
-}
-
-private val AudioLanguageCodes = listOf(
-    "en", "id", "ms", "es", "pt", "fr", "de", "it", "nl", "ru",
-    "ar", "hi", "bn", "tr", "pl", "vi", "th", "ja", "ko", "zh"
-)
-
-private fun audioLanguageName(code: String): String {
-    val locale = java.util.Locale.forLanguageTag(code)
-    val name = locale.getDisplayLanguage(locale)
-    return name.replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
 }
 
 private fun skipKindLabel(

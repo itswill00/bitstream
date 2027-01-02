@@ -1,6 +1,7 @@
 package com.bitstream.app.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitleLanguagesTest {
@@ -25,5 +26,14 @@ class SubtitleLanguagesTest {
         assertEquals("hr", SubtitleLanguages.normalize("hbs-hrv"))
         assertEquals("sr", SubtitleLanguages.normalize("hbs-srp"))
         assertEquals("no", SubtitleLanguages.normalize("no-nob"))
+    }
+
+    @Test
+    fun `selectable languages include hindi and are sorted by native name`() {
+        val codes = SubtitleLanguages.selectableCodes
+        assertTrue(codes.contains("hi"))
+        assertTrue(codes.contains("id"))
+        assertTrue(codes.size > 40)
+        assertEquals(codes.sortedBy { SubtitleLanguages.nativeName(it).lowercase() }, codes)
     }
 }

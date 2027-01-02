@@ -41,9 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
 import com.bitstream.app.R
+import com.bitstream.app.engine.SubtitleLanguages
 import com.bitstream.app.engine.SubtitlePrefs
 import com.bitstream.app.engine.SubtitleStyle
 import com.bitstream.app.data.SettingsPrefs
+import com.bitstream.app.ui.components.GlassSearchField
 import com.bitstream.app.ui.components.PickerChoiceChip
 import com.bitstream.app.ui.components.PickerDialog
 import com.bitstream.app.ui.components.BackPill
@@ -70,6 +72,7 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
     var style by remember { mutableStateOf(SubtitlePrefs.style(context)) }
     var preferredLang by remember { mutableStateOf(SettingsPrefs.preferredSubtitleLang(context)) }
     var showLangPicker by remember { mutableStateOf(false) }
+    var langQuery by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -94,8 +97,11 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
                 icon = R.drawable.ic_set_language,
                 title = s.extra.preferredSubtitleLang,
                 desc = s.extra.preferredSubtitleLangDesc,
-                value = preferredLang?.let { subtitleLanguageName(it) } ?: s.extra.deviceLanguage,
-                onClick = { showLangPicker = true }
+                value = preferredLang?.let { SubtitleLanguages.nativeName(it) } ?: s.extra.deviceLanguage,
+                onClick = {
+                    langQuery = ""
+                    showLangPicker = true
+                }
             )
         }
         if (window.isLandscape) {
@@ -142,22 +148,40 @@ fun SubtitleSettingsScreen(onBack: () -> Unit) {
             maxWidth = 520.dp,
             onClose = { showLangPicker = false }
         ) {
+            GlassSearchField(
+                value = langQuery,
+                placeholder = s.search,
+                onChange = { langQuery = it }
+            )
+            Spacer(Modifier.height(10.dp))
+            val codes = remember(langQuery) {
+                val q = langQuery.trim().lowercase()
+                if (q.isEmpty()) SubtitleLanguages.selectableCodes
+                else SubtitleLanguages.selectableCodes.filter { code ->
+                    ("${SubtitleLanguages.nativeName(code)} " +
+                        "${SubtitleLanguages.displayName(code).orEmpty()} $code")
+                        .lowercase()
+                        .contains(q)
+                }
+            }
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PickerChoiceChip(
-                    label = s.extra.deviceLanguage,
-                    selected = preferredLang == null
-                ) {
-                    preferredLang = null
-                    SettingsPrefs.setPreferredSubtitleLang(context, null)
-                    showLangPicker = false
-                }
-                SubtitleLanguageCodes.forEach { code ->
+                if (langQuery.isBlank()) {
                     PickerChoiceChip(
-                        label = subtitleLanguageName(code),
+                        label = s.extra.deviceLanguage,
+                        selected = preferredLang == null
+                    ) {
+                        preferredLang = null
+                        SettingsPrefs.setPreferredSubtitleLang(context, null)
+                        showLangPicker = false
+                    }
+                }
+                codes.forEach { code ->
+                    PickerChoiceChip(
+                        label = SubtitleLanguages.nativeName(code),
                         selected = preferredLang == code
                     ) {
                         preferredLang = code
@@ -219,18 +243,6 @@ private fun SubtitleLangRow(
             }
         }
     }
-}
-
-/** Common subtitle languages, named in their own language so no lookup is needed. */
-private val SubtitleLanguageCodes = listOf(
-    "en", "id", "ms", "es", "pt", "fr", "de", "it", "nl", "ru",
-    "ar", "hi", "bn", "tr", "pl", "vi", "th", "ja", "ko", "zh"
-)
-
-private fun subtitleLanguageName(code: String): String {
-    val locale = Locale.forLanguageTag(code)
-    val name = locale.getDisplayLanguage(locale)
-    return name.replaceFirstChar { it.titlecase(Locale.getDefault()) }
 }
 
 /**

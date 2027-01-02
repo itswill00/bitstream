@@ -63,6 +63,21 @@ object SubtitleLanguages {
         return raw
     }
 
+    /**
+     * Languages offered by the audio and subtitle preference pickers: every
+     * supported base language, sorted by the name shown in the picker.
+     */
+    val selectableCodes: List<String> by lazy {
+        names.keys.filter { it.length == 2 }.sortedBy { nativeName(it).lowercase() }
+    }
+
+    /** Language name written in that language, e.g. "Bahasa Indonesia". */
+    fun nativeName(code: String): String {
+        val locale = Locale.forLanguageTag(code)
+        val name = locale.getDisplayLanguage(locale)
+        return name.replaceFirstChar { it.titlecase(Locale.getDefault()) }
+    }
+
     /** Name of [code] in the app language, or null when it names no language. */
     fun displayName(code: String?): String? {
         val normalized = normalize(code)?.takeIf { it != "und" } ?: return null
