@@ -250,8 +250,6 @@ import com.bitstream.app.engine.decodeSubtitles
 import com.bitstream.app.engine.declaredQualityLabel
 import com.bitstream.app.engine.heightLabel
 import com.bitstream.app.engine.linkHeight
-import com.bitstream.app.engine.resolutionHeight
-import com.bitstream.app.engine.SourceHealth
 import com.bitstream.app.engine.releaseHintFromUrl
 import com.bitstream.app.engine.resolutionOptions
 import com.bitstream.app.engine.SourceProbe
@@ -269,8 +267,6 @@ import com.bitstream.app.ui.components.PickerDialog
 import com.bitstream.app.ui.components.PickerOverlayLazy
 import com.bitstream.app.ui.components.PickerRow
 import com.bitstream.app.ui.components.PickerSectionLabel
-import com.bitstream.app.ui.components.SourceHealthBadge
-import com.bitstream.app.ui.components.SourceHealthLegend
 import com.bitstream.app.ui.components.PickerSplitOverlay
 import com.bitstream.app.ui.components.PlayerSeekBar
 import com.bitstream.app.ui.components.Pressable
@@ -316,9 +312,6 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -4427,193 +4420,21 @@ fun PlayerScreen(
         }
 
         if (sheets.showSourceSheet) {
-            val canPickSource = apiName != null && !currentData.isNullOrBlank()
-            val currentSourceName = sourceLinks.firstOrNull { it.url == variant.url }
-                ?.let { it.name.ifBlank { it.source } }
-                ?.takeIf { it.isNotBlank() }
-            // Rank and label the sources once per list change instead of on
-            // every recomposition; linkHeight and the quality label both run a
-            // regex, and the sort calls linkHeight many times.
-            val rankedSources = remember(sourceLinks) {
-                sourceLinks
-                    .map { Triple(it, linkHeight(it), declaredQualityLabel(it)) }
-                    .sortedByDescending { it.second }
-            }
-            // Resolution filter: the list is often long and the user already knows
-            // which quality they want.
-            val resolutionChoices = remember(sourceLinks) { resolutionOptions(sourceLinks) }
-            var sourceResolution by remember { mutableStateOf<Int?>(null) }
-            var bestSourceBusy by remember { mutableStateOf(false) }
-            // A reload can drop the resolution the filter points at; fall back to All
-            // instead of showing an empty list with no explanation.
-            LaunchedEffect(resolutionChoices) {
-                if (sourceResolution != null && sourceResolution !in resolutionChoices) {
-                    sourceResolution = null
-                }
-            }
-            val shownSources = if (sourceResolution == null) {
-                rankedSources
-            } else {
-                rankedSources.filter { it.second == sourceResolution }
-            }
-            PickerOverlayLazy(
-                    windowInsets = rememberSymmetricSafeDrawing(),
-                title = if (canPickSource) s.source else s.quality,
-                subtitle = currentSourceName?.let { "${s.extra.sourcesNowPlaying}: $it" },
-                onClose = {
+            PlayerSourceSheet(
+                sources = sourceLinks,
+                currentUrl = variant.url,
+                sourcesLoading = sourcesLoading,
+                canPickSource = apiName != null && !currentData.isNullOrBlank(),
+                videoHeights = videoHeights,
+                maxHeight = maxHeight,
+                onApplyMaxHeight = ::applyMaxHeight,
+                onSwitchSource = ::switchVariant,
+                onReloadSources = { loadSources(reload = true) },
+                onDismiss = {
                     sheets.showSourceSheet = false
                     resumeAfterSheetIfNeeded()
                 }
-            ) {
-                if (videoHeights.size > 1) {
-                    item(key = "quality") {
-                        if (canPickSource) {
-                            PickerSectionLabel(s.quality)
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ChoicePill(label = s.auto, selected = maxHeight == 0) {
-                                applyMaxHeight(0)
-                            }
-                            videoHeights.forEach { height ->
-                                ChoicePill(label = heightLabel(height), selected = maxHeight == height) {
-                                    applyMaxHeight(height)
-                                }
-                            }
-                        }
-                        if (canPickSource) {
-                            Spacer(Modifier.height(18.dp))
-                            PickerSectionLabel(s.source)
-                            Spacer(Modifier.height(8.dp))
-                        }
-                    }
-                }
-                if (sourcesLoading) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                color = BitCyan,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(16.dp))
-                    }
-                }
-                if (resolutionChoices.size > 1) {
-                    item {
-                        PickerSectionLabel(s.extra4.sourceFilter)
-                        Spacer(Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PickerChoiceChip(s.all, sourceResolution == null) {
-                                sourceResolution = null
-                            }
-                            resolutionChoices.forEach { h ->
-                                PickerChoiceChip(heightLabel(h), sourceResolution == h) {
-                                    sourceResolution = h
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                    }
-                }
-                items(shownSources, key = { it.first.url }) { (link, _, quality) ->
-                    val isCurrent = link.url == variant.url
-                    val name = link.name.ifBlank { link.source.ifBlank { s.source } }
-                    // Probe only while the row is on screen, so a long list does not
-                    // fire a request for every source at once.
-                    var health by remember(link.url) { mutableStateOf(SourceProbe.cached(link.url)) }
-                    LaunchedEffect(link.url) {
-                        if (health == null) health = SourceProbe.probe(link)
-                    }
-                    PickerRow(
-                        title = name,
-                        subtitle = link.source.takeIf { it.isNotBlank() && !name.equals(it, true) },
-                        selected = isCurrent,
-                        leading = { PickerBadge(quality ?: health?.resolution, accent = isCurrent) },
-                        trailing = { SourceHealthBadge(health) }
-                    ) {
-                        if (!isCurrent) {
-                            switchVariant(link)
-                        } else {
-                            sheets.showSourceSheet = false
-                            resumeAfterSheetIfNeeded()
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (canPickSource && sourceLinks.isEmpty() && !sourcesLoading) {
-                    item {
-                        Text(
-                            text = s.noPlayableLink,
-                            color = CloudMuted,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-                if (canPickSource) {
-                    item {
-                        Spacer(Modifier.height(14.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (sourceLinks.isNotEmpty()) {
-                                GhostPill(
-                                    if (bestSourceBusy) s.findingLink
-                                    else s.extra4.pickBestSource
-                                ) {
-                                    if (!bestSourceBusy) {
-                                        bestSourceBusy = true
-                                        scope.launch {
-                                            val probed = coroutineScope {
-                                                sourceLinks.map { link ->
-                                                    async { link to SourceProbe.probe(link) }
-                                                }.awaitAll()
-                                            }
-                                            val target = SettingsPrefs.defaultQualityHeight(context)
-                                            val best = probed
-                                                .filter { it.second.playable }
-                                                .minWithOrNull(
-                                                    compareBy<Pair<ExtractorLink, SourceHealth>> { (link, health) ->
-                                                        val height = linkHeight(link)
-                                                            .takeIf { it > 0 }
-                                                            ?: resolutionHeight(health.resolution)
-                                                        if (target > 0) {
-                                                            if (height > 0) abs(height - target) else 10_000
-                                                        } else {
-                                                            -height
-                                                        }
-                                                    }.thenByDescending { it.second.bytesPerSec ?: 0L }
-                                                        .thenBy { it.second.latencyMs }
-                                                )
-                                            bestSourceBusy = false
-                                            if (best != null) switchVariant(best.first)
-                                        }
-                                    }
-                                }
-                            }
-                            GhostPill(s.reloadSources) { loadSources(reload = true) }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        SourceHealthLegend()
-                    }
-                }
-            }
+            )
         }
 
         if (sheets.showSleepSheet) {
@@ -4921,7 +4742,7 @@ private fun sleepLabel(extra: BitStringsExtra, ms: Long): String {
 }
 
 @Composable
-private fun GhostPill(label: String, onClick: () -> Unit) {
+internal fun GhostPill(label: String, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     Pressable(onClick = { haptics.play(Haptic.Tap); onClick() }) {
         Text(
@@ -6767,7 +6588,7 @@ private fun smoothStatusText(status: FrameInterpolationStatus?): String {
 }
 
 @Composable
-private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     Pressable(
         onClick = { haptics.play(if (selected) Haptic.Tap else Haptic.Select); onClick() },
