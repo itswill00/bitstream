@@ -311,6 +311,9 @@ fun SearchScreen(
     val providerOptions = remember(live) {
         live.map { it.apiName }.filter { it.isNotBlank() }.distinct().sorted()
     }
+    val pinnedProviders = remember(interfaceRevision, providerOptions) {
+        InterfacePrefs.pinnedProviders(context).filter { it in providerOptions }
+    }
     val shown = remember(live, selectedApi) {
         if (selectedApi == null) live else live.filter { it.apiName == selectedApi }
     }
@@ -869,6 +872,8 @@ fun SearchScreen(
             providers = providerOptions,
             selected = selectedApi,
             allLabel = s.extra3.allProviders,
+            pinned = pinnedProviders.toSet(),
+            onTogglePin = { name -> InterfacePrefs.togglePinnedProvider(context, name) },
             onSelect = { api ->
                 selectedApi = api
                 providerSheet = false
