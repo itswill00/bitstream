@@ -2429,11 +2429,12 @@ fun PlayerScreen(
     LaunchedEffect(trackInfo, watchKeyValue, preferredAudioLang) {
         if (audioGroups.isEmpty()) return@LaunchedEffect
         val saved = savedAudioState
-        val target = if (saved != null) {
-            pickSavedAudioTrack(audioEntries, saved.key, saved.label, saved.lang)
-        } else {
-            pickPreferredAudioTrack(audioEntries, preferredAudioLang)
-        } ?: return@LaunchedEffect
+        // Fall back to the preferred language when the remembered track is not
+        // present in this source (a different episode or a stream with other
+        // audio tracks), instead of leaving the stream default.
+        val target = saved?.let {
+            pickSavedAudioTrack(audioEntries, it.key, it.label, it.lang)
+        } ?: pickPreferredAudioTrack(audioEntries, preferredAudioLang) ?: return@LaunchedEffect
         // Already active: leave it, so the user's own change is not fought.
         if (target.selected) return@LaunchedEffect
         selectAudio(target.handle, target.trackIndex, persist = false)
