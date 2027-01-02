@@ -312,7 +312,7 @@ fun SearchScreen(
     val providerOptions = remember(live) {
         live.map { it.apiName }.filter { it.isNotBlank() }.distinct().sorted()
     }
-    val pinnedProviders = remember(interfaceRevision, providerOptions) {
+    val pinnedProviders = remember(interfaceRevision, InterfacePrefs.pinRevision, providerOptions) {
         InterfacePrefs.pinnedProviders(context).filter { it in providerOptions }
     }
     val homeCapable = remember(providerVersion) { homeProviders().toSet() }

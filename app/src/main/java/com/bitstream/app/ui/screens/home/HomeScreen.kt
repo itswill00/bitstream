@@ -197,7 +197,7 @@ fun HomeScreen(
 
     val providerVersion = ProviderPrefs.version
     val providers = remember(providerVersion, engineState.providers) { homeProviders() }
-    val pinnedProviders = remember(interfaceRevision, providers) {
+    val pinnedProviders = remember(interfaceRevision, InterfacePrefs.pinRevision, providers) {
         InterfacePrefs.pinnedProviders(context).filter { it in providers }
     }
     // Drop a remembered provider that is no longer installed or enabled, but stay

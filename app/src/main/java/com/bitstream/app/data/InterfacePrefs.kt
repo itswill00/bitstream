@@ -45,9 +45,15 @@ object InterfacePrefs {
     val POSTER_SIZES_DP = listOf(84, 96, 112)
 
     private val revisionState = mutableIntStateOf(0)
+    // Pinned sources change without restarting searches or feeds, so they get
+    // their own revision instead of bumping the global interface revision.
+    private val pinRevisionState = mutableIntStateOf(0)
 
     /** Read in Compose to react to an interface change. */
     val revision: Int get() = revisionState.intValue
+
+    /** Bumped when a source is pinned or unpinned. */
+    val pinRevision: Int get() = pinRevisionState.intValue
 
     /** Notify Compose readers after prefs were replaced wholesale (backup restore). */
     fun bumpRevision() {
@@ -160,7 +166,7 @@ object InterfacePrefs {
         val pinned = name !in current
         val next = if (pinned) current + name else current - name
         prefs(ctx).edit().putStringSet(KEY_PINNED_PROVIDERS, next).apply()
-        revisionState.intValue++
+        pinRevisionState.intValue++
         return pinned
     }
 
