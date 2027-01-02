@@ -84,12 +84,27 @@ internal fun <T> pickPreferredAudioTrack(
     preferredLang: String?
 ): AudioTrackOption<T>? {
     val wanted = SubtitleLanguages.normalize(preferredLang) ?: return null
+    // Compare base codes: normalize keeps regional tags like zh-cn and pt-br
+    // whole, while the picker offers the 2-letter code, so zh must still match
+    // zh-TW and pt must match pt-BR.
+    val wantedBase = wanted.take(2)
     options.firstOrNull { option ->
-        SubtitleLanguages.normalize(option.lang) == wanted
+        option.lang?.let { SubtitleLanguages.normalize(it)?.take(2) } == wantedBase
     }?.let { return it }
-    val englishName = SubtitleLanguages.englishName(preferredLang)?.lowercase() ?: return null
+    // Fall back to the label, matching against the English name plus the name in
+    // the app language and in the language itself, since labels are not always
+    // in English.
+    val names = mutableSetOf<String>()
+    listOf(
+        SubtitleLanguages.englishName(preferredLang),
+        SubtitleLanguages.displayName(preferredLang),
+        preferredLang?.let { SubtitleLanguages.nativeName(it) }
+    ).forEach { name ->
+        name?.lowercase()?.let { names += it }
+    }
+    if (names.isEmpty()) return null
     return options.firstOrNull { option ->
-        option.label.lowercase().contains(englishName)
+        names.any { name -> option.label.lowercase().contains(name) }
     }
 }
 

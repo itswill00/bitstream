@@ -68,7 +68,13 @@ object SubtitleLanguages {
      * supported base language, sorted by the name shown in the picker.
      */
     val selectableCodes: List<String> by lazy {
-        names.keys.filter { it.length == 2 }.sortedBy { nativeName(it).lowercase() }
+        // The base codes plus the regional variants users actually pick between,
+        // so simplified and traditional Chinese (and Brazilian Portuguese) can
+        // be chosen explicitly instead of only matching the base code.
+        val regional = listOf("zh-cn", "zh-tw", "pt-br", "pt-pt")
+        (names.keys.filter { it.length == 2 } + regional)
+            .distinct()
+            .sortedBy { nativeName(it).lowercase() }
     }
 
     /** Language name written in that language, e.g. "Bahasa Indonesia". */

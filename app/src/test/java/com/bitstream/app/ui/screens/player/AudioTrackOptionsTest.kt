@@ -112,6 +112,20 @@ class AudioTrackOptionsTest {
     }
 
     @Test
+    fun preferredBaseLanguageMatchesRegionalTracks() {
+        val options = buildAudioTrackOptions(
+            listOf(
+                candidate("g", 0, label = "English", lang = "en"),
+                candidate("g", 1, label = "国语", lang = "zh-TW"),
+                candidate("g", 2, label = "Português", lang = "pt-BR")
+            )
+        ) { "Audio $it" }
+        assertEquals(options[1], pickPreferredAudioTrack(options, "zh"))
+        assertEquals(options[2], pickPreferredAudioTrack(options, "pt"))
+        assertEquals(options[2], pickPreferredAudioTrack(options, "pt-br"))
+    }
+
+    @Test
     fun savedChoiceFallsBackToLanguage() {
         val options = buildAudioTrackOptions(
             listOf(
