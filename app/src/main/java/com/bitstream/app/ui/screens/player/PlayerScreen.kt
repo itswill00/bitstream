@@ -1604,6 +1604,7 @@ fun PlayerScreen(
             return
         }
         sourcesLoading = true
+        if (reload) SourceProbe.clear()
         val session = if (reload) PlaybackResolver.reload(apiName, data)
         else PlaybackResolver.session(apiName, data)
         sourceLinks = session.links.distinctBy { it.url }

@@ -32,6 +32,7 @@ object SourceProbe {
     private const val MANIFEST_MAX_BYTES = 512 * 1024
     private const val TIMEOUT_MS = 8_000L
     private const val NEGATIVE_TTL_MS = 60_000L
+    private const val POSITIVE_TTL_MS = 5 * 60_000L
     private const val MAX_CACHE = 200
 
     private data class Entry(val health: SourceHealth, val at: Long)
@@ -41,9 +42,9 @@ object SourceProbe {
 
     private fun lookup(url: String): SourceHealth? {
         val entry = cache[url] ?: return null
-        if (!entry.health.playable &&
-            SystemClock.elapsedRealtime() - entry.at > NEGATIVE_TTL_MS
-        ) {
+        val age = SystemClock.elapsedRealtime() - entry.at
+        val ttl = if (entry.health.playable) POSITIVE_TTL_MS else NEGATIVE_TTL_MS
+        if (age > ttl) {
             cache.remove(url, entry)
             return null
         }
@@ -51,6 +52,11 @@ object SourceProbe {
     }
 
     fun cached(url: String): SourceHealth? = lookup(url)
+
+    /** Drops every cached result, so a manual source reload probes fresh. */
+    fun clear() {
+        cache.clear()
+    }
 
     suspend fun probe(link: ExtractorLink): SourceHealth {
         lookup(link.url)?.let { return it }
