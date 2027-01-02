@@ -2525,6 +2525,12 @@ private fun AddRepositoryDialog(onDismiss: () -> Unit, onAdded: () -> Unit) {
             url = it
             error = null
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = s.extra4.repoShortcodeHint,
+            color = CloudMuted,
+            style = MaterialTheme.typography.bodySmall
+        )
         Spacer(Modifier.height(10.dp))
         GlassDialogField(value = name, placeholder = s.repoName, onSubmit = submit) { name = it }
         if (error != null) {
