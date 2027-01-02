@@ -3,6 +3,75 @@
 All notable changes to this project are documented here.
 Version format: `YYYY.MM.DD-HHMM` (full date + time).
 
+## [2027.01.02-1033](https://github.com/itswill00/bitstream/releases/tag/v2027.01.02-1033)
+
+> **Release focus:** the issue #5 feature batch, a smarter player and more reliable sources,
+> with fewer redundant requests and better extension management.
+>
+> **Full diff:** [v2026.12.27-1047...v2027.01.02-1033](https://github.com/itswill00/bitstream/compare/v2026.12.27-1047...v2027.01.02-1033)
+
+### Added
+
+- **Player audio and sources**: a preferred audio language setting with a searchable full
+  language list, a Pick best source action that probes every server, episode thumbnails in the
+  episode sheet, hold-play to open the stream in another player, and seek recovery when a
+  stream restarts at 00:00.
+  Commits: [`5730475`](https://github.com/itswill00/bitstream/commit/5730475),
+  [`ad55e63`](https://github.com/itswill00/bitstream/commit/ad55e63),
+  [`1e525a1`](https://github.com/itswill00/bitstream/commit/1e525a1),
+  [`86dc7e2`](https://github.com/itswill00/bitstream/commit/86dc7e2),
+  [`1244ffa`](https://github.com/itswill00/bitstream/commit/1244ffa)
+- **Downloads**: a Download action on titles and episodes opens the source list in download
+  mode, and Download with another app sends the stream link to FDM, ADM or similar.
+  Commits: [`492c59d`](https://github.com/itswill00/bitstream/commit/492c59d),
+  [`5f40311`](https://github.com/itswill00/bitstream/commit/5f40311)
+- **Sources**: repository icons, a per-repository filter, bulk install and update mode,
+  `owner/repo` shortcode input, and opening a repository's extensions from the Repositories
+  dialog.
+  Commits: [`d09f1fb`](https://github.com/itswill00/bitstream/commit/d09f1fb),
+  [`3e64c27`](https://github.com/itswill00/bitstream/commit/3e64c27),
+  [`f81c6df`](https://github.com/itswill00/bitstream/commit/f81c6df),
+  [`5349fa9`](https://github.com/itswill00/bitstream/commit/5349fa9)
+- **Search**: results grouped under their extension name and a Live filter for live channels.
+  Commits: [`b3b4dd3`](https://github.com/itswill00/bitstream/commit/b3b4dd3),
+  [`6ac2241`](https://github.com/itswill00/bitstream/commit/6ac2241)
+- **Home**: pinned sources (long-press a source, quick-switch chips on Home), shortcuts to
+  installed streaming apps with a show/hide switch.
+  Commits: [`e2ddf0e`](https://github.com/itswill00/bitstream/commit/e2ddf0e),
+  [`6f08160`](https://github.com/itswill00/bitstream/commit/6f08160),
+  [`fb2a8c2`](https://github.com/itswill00/bitstream/commit/fb2a8c2),
+  [`54bf7e8`](https://github.com/itswill00/bitstream/commit/54bf7e8)
+- **Look and feel**: six accent color palettes in Interface settings and 4K/360p in the
+  default quality choices.
+  Commits: [`18f5ed5`](https://github.com/itswill00/bitstream/commit/18f5ed5),
+  [`65ffedc`](https://github.com/itswill00/bitstream/commit/65ffedc)
+
+### Fixed
+
+- **Player**: the chosen audio track survives duplicate track keys and falls back to the
+  preferred audio language when the saved track is absent; manual source reload re-probes
+  every row.
+  Commits: [`37780f9`](https://github.com/itswill00/bitstream/commit/37780f9),
+  [`e4d5b4a`](https://github.com/itswill00/bitstream/commit/e4d5b4a),
+  [`5e1b07c`](https://github.com/itswill00/bitstream/commit/5e1b07c)
+- **Source health**: probes retry transient failures, ignore range rejection, measure speed
+  without response latency, and show Fast/OK/Slow/Offline with a legend.
+  Commits: [`9a9ca94`](https://github.com/itswill00/bitstream/commit/9a9ca94),
+  [`89807e3`](https://github.com/itswill00/bitstream/commit/89807e3)
+
+### Changed
+
+- **Performance**: extension repositories fetch in parallel, Home feed requests are capped at
+  eight at a time, progressive search sends results outside the lock, and the player source
+  sheet is split out of PlayerScreen.
+  Commits: [`84af49b`](https://github.com/itswill00/bitstream/commit/84af49b),
+  [`8bae71a`](https://github.com/itswill00/bitstream/commit/8bae71a),
+  [`e7c423f`](https://github.com/itswill00/bitstream/commit/e7c423f)
+- **Settings and sources**: searchable full language pickers for audio and subtitles and
+  installed-extension search by repository, name and language.
+  Commits: [`4e4ed12`](https://github.com/itswill00/bitstream/commit/4e4ed12),
+  [`eb724a9`](https://github.com/itswill00/bitstream/commit/eb724a9)
+
 ## [2026.12.27-1047](https://github.com/itswill00/bitstream/releases/tag/v2026.12.27-1047)
 
 > **Release focus:** a redesigned player and a complete UI/UX audit across phone and TV, with
