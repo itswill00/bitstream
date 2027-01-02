@@ -1198,15 +1198,17 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                 }
                             },
                             onPrimary = {
-                                val pending = availableItems.filter {
-                                    it.internalName in installSelected
-                                }
-                                clearInstallSelection()
-                                SourceTasks.installMany(context, pending) { failed ->
-                                    NoticeBus.show(
-                                        if (failed == 0) s.done
-                                        else s.extra2.providerInstallFailed
-                                    )
+                                if (SourceTasks.batchInstalling.isEmpty()) {
+                                    val pending = availableItems.filter {
+                                        it.internalName in installSelected
+                                    }
+                                    clearInstallSelection()
+                                    SourceTasks.installMany(context, pending) { failed ->
+                                        NoticeBus.show(
+                                            if (failed == 0) s.done
+                                            else s.extra2.providerInstallFailed
+                                        )
+                                    }
                                 }
                             },
                             onSecondary = null,
@@ -1216,7 +1218,8 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                         SectionHeader(
                             title = withCount(s.extra2.availableExtensions, availableItems.size),
                             actionLabel = s.extra2.select.takeIf {
-                                installCandidates.isNotEmpty() && !updatingAll
+                                installCandidates.isNotEmpty() && !updatingAll &&
+                                    SourceTasks.batchInstalling.isEmpty()
                             },
                             actionBusy = false,
                             onAction = {
@@ -1284,6 +1287,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                             updateLabel = s.extra.providerUpdate,
                             selecting = installSelecting,
                             selected = provider.internalName in installSelected,
+                            selectable = provider.internalName in installCandidates,
                             onSelect = {
                                 installSelected = if (provider.internalName in installSelected) {
                                     installSelected - provider.internalName
@@ -1292,7 +1296,9 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
                                 }
                             },
                             onInstall = {
-                                if (installing == null && !updatingAll) {
+                                if (installing == null && !updatingAll &&
+                                    SourceTasks.batchInstalling.isEmpty()
+                                ) {
                                     // Keep the row where it is once it changes.
                                     keptStates = keptStates + (
                                         provider.internalName to KeptExtensionState(
@@ -2115,6 +2121,7 @@ private fun AvailableRow(
     updateLabel: String,
     selecting: Boolean = false,
     selected: Boolean = false,
+    selectable: Boolean = true,
     onSelect: () -> Unit = {},
     onInstall: () -> Unit
 ) {
@@ -2168,9 +2175,10 @@ private fun AvailableRow(
     // On TV the row stays focusable after installing, so focus does not jump.
     if (selecting) {
         Pressable(
-            onClick = onSelect,
+            onClick = { if (selectable) onSelect() },
             modifier = Modifier
                 .fillMaxWidth()
+                .alpha(if (selectable) 1f else 0.5f)
                 .semantics { this.selected = selected }
         ) { content() }
     } else if (canAct || LocalIsTv.current) {
