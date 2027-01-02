@@ -55,6 +55,10 @@ class RepositoryManagerTest {
             "https://github.com/user/repo",
             RepositoryManager.normalizeRepoInput("github:user/repo")
         )
+        assertEquals(
+            "https://github.com/user/repo",
+            RepositoryManager.normalizeRepoInput("user/repo/")
+        )
     }
 
     @Test

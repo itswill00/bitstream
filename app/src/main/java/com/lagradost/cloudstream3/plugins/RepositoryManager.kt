@@ -63,7 +63,7 @@ object RepositoryManager {
         }
         // Short form for GitHub repositories: "owner/repo" or "gh:owner/repo".
         // A host-like first segment (example.com/repo.json) is left as a URL.
-        val short = SHORT_REPO_REGEX.matchEntire(upgraded)
+        val short = SHORT_REPO_REGEX.matchEntire(upgraded.trimEnd('/'))
         if (short != null) {
             val (owner, repo) = short.destructured
             return "https://github.com/$owner/$repo"
