@@ -179,22 +179,30 @@ fun searchLiveProgressive(
     val apis = ProviderPrefs.enabledApis()
     val merged = LinkedHashMap<String, LiveResult>()
     val lock = Mutex()
+    val sendLock = Mutex()
     var answered = 0
+    var snapshotSeq = 0
+    var sentSeq = 0
     coroutineScope {
         apis.map { api ->
             launch(Dispatchers.IO) {
                 val results = searchProvider(api, query) ?: return@launch
                 lock.withLock { answered++ }
                 if (results.isEmpty()) return@launch
-                // Snapshot under the lock, then send outside it: the merged map
-                // only grows, so a later snapshot is always a superset and
-                // cannot erase rows even if two sends interleave. Sending while
-                // holding the lock stalled every other provider on a slow collector.
-                val snapshot = lock.withLock {
+                // Snapshot under the lock, then send through a separate lock.
+                // Snapshot seq numbers make sure a newer list can never be
+                // overwritten by an older one, while the state lock is free
+                // during a slow collector send so other providers can keep merging.
+                val (snapshot, seq) = lock.withLock {
                     results.forEach { merged.putIfAbsent(it.apiName + "|" + it.url, it) }
-                    merged.values.toList()
+                    merged.values.toList() to ++snapshotSeq
                 }
-                send(snapshot)
+                sendLock.withLock {
+                    if (seq > sentSeq) {
+                        send(snapshot)
+                        sentSeq = seq
+                    }
+                }
             }
         }.forEach { it.join() }
     }
