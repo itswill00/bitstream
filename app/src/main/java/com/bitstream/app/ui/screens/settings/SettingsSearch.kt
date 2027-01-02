@@ -81,7 +81,9 @@ internal object SettingsSearch {
                 s.osUsername, s.osPassword, s.osApiKey, s.osSignIn, s.osSignOut,
                 s.extra2.subtitleProvidersHint, s.extra2.signOutConfirm,
                 s.extra4.tmdbTitle, s.extra4.tmdbDesc, s.extra4.tmdbApiKey,
-                s.extra2.aspectLabel, s.quality, s.source, s.subtitles, s.audio
+                s.extra2.aspectLabel, s.quality, s.source, s.subtitles, s.audio,
+                s.extra4.audioSection,
+                s.extra4.preferredAudioLang, s.extra4.preferredAudioLangDesc
             ) || (debugBuild && hit(
                 s.extra2.smoothMotion, s.extra2.smoothMotionDesc,
                 s.extra2.smRateCap, s.extra2.smShowStats,
@@ -118,7 +120,9 @@ internal object SettingsSearch {
                 s.extra2.playerActionBarLabel, s.extra2.playerActionBarDesc,
                 s.extra2.playerIconsOnlyLabel, s.extra2.playerIconsOnlyDesc,
                 s.extra2.glassEffects, s.extra2.glassEffectsDesc,
-                s.extra3.sectionNavigation, s.extra3.navAutoHide, s.extra3.navAutoHideDesc
+                s.extra3.sectionNavigation, s.extra3.navAutoHide, s.extra3.navAutoHideDesc,
+                s.extra4.accentColorTitle, s.extra4.accentColorDesc,
+                s.extra4.showStreamingApps, s.extra4.showStreamingAppsDesc
             ) || (debugBuild && hit(
                 s.extra2.playerStatsLabel, s.extra2.playerStatsDesc
             ))
