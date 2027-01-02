@@ -392,6 +392,13 @@ fun PlayerSettingsScreen(onBack: () -> Unit) {
                         showAudioLangPicker = false
                     }
                 }
+                if (codes.isEmpty()) {
+                    Text(
+                        text = s.extra2.noMatches,
+                        color = CloudMuted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
                 codes.forEach { code ->
                     PickerChoiceChip(
                         label = SubtitleLanguages.nativeName(code),
