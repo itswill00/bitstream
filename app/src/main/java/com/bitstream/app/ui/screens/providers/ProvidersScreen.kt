@@ -543,8 +543,16 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
             .map { it.lowercase() to it }
     }
 
-    val installedSearchIndex = remember(installedPlugins) {
-        installedPlugins.associate { it.path to foldForSearch(it.internalName) }
+    val installedSearchIndex = remember(installedPlugins, catalogByInternal) {
+        installedPlugins.associate { plugin ->
+            val meta = catalogByInternal[plugin.internalName]
+            plugin.path to listOf(
+                foldForSearch(plugin.internalName),
+                foldForSearch(meta?.name.orEmpty()),
+                foldForSearch(meta?.repoName.orEmpty()),
+                foldForSearch(meta?.language.orEmpty())
+            )
+        }
     }
     val installedSorted = remember(
         installedPlugins, catalogByInternal, query, extensionSort,
@@ -555,7 +563,7 @@ fun ProvidersScreen(onBack: () -> Unit, showBack: Boolean = true) {
         val filtered = installedPlugins.filter { plugin ->
             val meta = catalogByInternal[plugin.internalName]
             val matchesQuery = q.isBlank() ||
-                installedSearchIndex[plugin.path]?.matchesFolded(q) == true
+                installedSearchIndex[plugin.path].orEmpty().any { it.matchesFolded(q) }
             val matchesLanguage = filters.extensionLanguages.isEmpty() ||
                 sourceLanguageKey(meta?.language) in filters.extensionLanguages
             val matchesType = matchesSourceTypeFilter(
